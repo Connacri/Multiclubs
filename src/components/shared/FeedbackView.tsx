@@ -186,7 +186,7 @@ export function FeedbackView({
           </div>
 
           <img
-            src={THEME_ASSETS.feedback}
+referrerPolicy="no-referrer"             src={THEME_ASSETS.feedback}
             alt="Feedback et suggestions"
             className="h-32 w-32 sm:h-36 sm:w-36 shrink-0 rounded-3xl object-cover shadow-md self-center sm:self-auto"
           />
@@ -296,7 +296,7 @@ export function FeedbackView({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <img
-                      src={
+referrerPolicy="no-referrer"                       src={
                         item.authorRole === 'club'
                           ? getClubLogo(db.clubs.find((c) => c.id === item.clubId))
                           : item.authorRole === 'coach' || item.authorRole === 'admin'

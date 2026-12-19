@@ -208,7 +208,7 @@ export function AuthModal({
           <div className="flex items-center gap-3 rounded-2xl bg-petrol-50/80 p-3.5 dark:bg-white/5">
             {user.photoURL ? (
               <img
-                src={user.photoURL}
+referrerPolicy="no-referrer"                 src={user.photoURL}
                 alt=""
                 className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400"
               />

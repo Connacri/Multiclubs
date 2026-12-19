@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFirebase } from '../../contexts/FirebaseContext';
 import {
   castClubVoteInCloud,
@@ -8,7 +8,9 @@ import {
   createMoonshotInCloud,
   createSkillBarterInCloud,
   createTrustItemInCloud,
+  fetchUserLabState,
   logMoodCheckInToCloud,
+  saveUserLabStateToCloud,
   publishSocialBeaconToCloud,
   sendKarmaGiftToCloud,
   sendSilentPingToCloud,
@@ -275,6 +277,111 @@ export function InnovationHubView({
     window.addEventListener(JOY_STATE_EVENT, sync);
     return () => window.removeEventListener(JOY_STATE_EVENT, sync);
   }, []);
+
+  const labHydratedUidRef = useRef<string | null>(null);
+  const labSkipFirstSaveRef = useRef(true);
+
+  // Hydrate personal Innovation Lab modules once per signed-in user (1 read)
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) return;
+    if (labHydratedUidRef.current === user.uid) return;
+    labHydratedUidRef.current = user.uid;
+    let cancelled = false;
+    void fetchUserLabState(user.uid).then((cloud) => {
+      if (cancelled || !cloud) return;
+      try {
+        const parsed = JSON.parse(cloud.payloadJson) as Partial<{
+          gear: FutureLabV5State['gear'];
+          savedKgWaste: number;
+          graceTokensLeft: number;
+          streakDays: FutureLabV5State['streakDays'];
+          sensoryResetsDone: number;
+          legacyNodes: FutureLabV4State['legacyNodes'];
+          breathLogs: FutureLabV3State['breathLogs'];
+          mentorLogs: FutureLabV3State['mentorLogs'];
+        }>;
+        labSkipFirstSaveRef.current = true;
+        setLabV5((prev) => {
+          const next: FutureLabV5State = {
+            ...prev,
+            gear: Array.isArray(parsed.gear) ? parsed.gear : prev.gear,
+            savedKgWaste: typeof parsed.savedKgWaste === 'number' ? parsed.savedKgWaste : cloud.savedKgWaste,
+            graceTokensLeft: typeof parsed.graceTokensLeft === 'number' ? parsed.graceTokensLeft : cloud.graceTokensLeft,
+            streakDays: Array.isArray(parsed.streakDays) ? parsed.streakDays : prev.streakDays,
+            sensoryResetsDone: typeof parsed.sensoryResetsDone === 'number' ? parsed.sensoryResetsDone : cloud.sensoryResetsDone,
+          };
+          saveFutureLabV5State(next);
+          return next;
+        });
+        if (Array.isArray(parsed.legacyNodes)) {
+          setLabV4((prev) => {
+            const next = { ...prev, legacyNodes: parsed.legacyNodes! };
+            saveFutureLabV4State(next);
+            return next;
+          });
+        }
+        if (Array.isArray(parsed.breathLogs) || Array.isArray(parsed.mentorLogs)) {
+          setLabV3((prev) => {
+            const next = {
+              ...prev,
+              breathLogs: Array.isArray(parsed.breathLogs) ? parsed.breathLogs : prev.breathLogs,
+              mentorLogs: Array.isArray(parsed.mentorLogs) ? parsed.mentorLogs : prev.mentorLogs,
+            };
+            saveFutureLabV3State(next);
+            return next;
+          });
+        }
+      } catch (err) {
+        console.warn('Invalid cloud lab_state JSON:', err);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
+
+  // Debounced cloud sync for personal Lab modules (>= 1.5s, bounded <= 24KB)
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified) return;
+    if (labSkipFirstSaveRef.current) {
+      labSkipFirstSaveRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const compact = {
+        gear: labV5.gear.slice(0, 30),
+        savedKgWaste: labV5.savedKgWaste,
+        graceTokensLeft: labV5.graceTokensLeft,
+        streakDays: labV5.streakDays.slice(0, 30),
+        sensoryResetsDone: labV5.sensoryResetsDone,
+        legacyNodes: labV4.legacyNodes.slice(0, 20),
+        breathLogs: labV3.breathLogs.slice(0, 25),
+        mentorLogs: labV3.mentorLogs.slice(0, 20),
+      };
+      const payloadJson = JSON.stringify(compact);
+      if (payloadJson.length > 24000) return;
+      void saveUserLabStateToCloud(user, {
+        payloadJson,
+        savedKgWaste: labV5.savedKgWaste,
+        graceTokensLeft: labV5.graceTokensLeft,
+        sensoryResetsDone: labV5.sensoryResetsDone,
+      }).catch((err) => {
+        console.warn('Cloud lab_state save skipped (local fallback active):', err);
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    user,
+    labV5.gear,
+    labV5.savedKgWaste,
+    labV5.graceTokensLeft,
+    labV5.streakDays,
+    labV5.sensoryResetsDone,
+    labV4.legacyNodes,
+    labV3.breathLogs,
+    labV3.mentorLogs,
+  ]);
 
   useEffect(() => {
     if (!authReady) return;

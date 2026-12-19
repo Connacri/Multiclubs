@@ -2777,6 +2777,60 @@ export async function logMoodCheckInToCloud(
   }
 }
 
+export interface CloudUserLabState {
+  payloadJson: string;
+  savedKgWaste: number;
+  graceTokensLeft: number;
+  sensoryResetsDone: number;
+  updatedAt: string;
+}
+
+export async function fetchUserLabState(uid: string): Promise<CloudUserLabState | null> {
+  if (!uid) return null;
+  try {
+    const snap = await getDoc(doc(firestoreDb, 'users', sanitizeId(uid), 'private', 'lab_state'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (typeof data.payloadJson !== 'string' || !data.payloadJson.trim()) return null;
+    return {
+      payloadJson: data.payloadJson,
+      savedKgWaste: Math.max(0, Math.min(10000, Number(data.savedKgWaste) || 0)),
+      graceTokensLeft: Math.max(0, Math.min(30, Math.round(Number(data.graceTokensLeft) || 0))),
+      sensoryResetsDone: Math.max(0, Math.min(100000, Math.round(Number(data.sensoryResetsDone) || 0))),
+      updatedAt: toIsoSafe(data.updatedAt),
+    };
+  } catch (error) {
+    console.warn('user lab_state read skipped:', error);
+    return null;
+  }
+}
+
+export async function saveUserLabStateToCloud(
+  user: User,
+  payload: {
+    payloadJson: string;
+    savedKgWaste: number;
+    graceTokensLeft: number;
+    sensoryResetsDone: number;
+  }
+): Promise<void> {
+  const safeUid = sanitizeId(user.uid);
+  const clampedPayload = payload.payloadJson.slice(0, 24000);
+  if (clampedPayload.length < 2) return;
+  try {
+    await setDoc(doc(firestoreDb, 'users', safeUid, 'private', 'lab_state'), {
+      uid: user.uid,
+      payloadJson: clampedPayload,
+      savedKgWaste: Math.max(0, Math.min(10000, Number(payload.savedKgWaste) || 0)),
+      graceTokensLeft: Math.max(0, Math.min(30, Math.round(Number(payload.graceTokensLeft) || 0))),
+      sensoryResetsDone: Math.max(0, Math.min(100000, Math.round(Number(payload.sensoryResetsDone) || 0))),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${safeUid}/private/lab_state`);
+  }
+}
+
 
 
 

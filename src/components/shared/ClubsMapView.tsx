@@ -410,7 +410,7 @@ export function ClubsMapView({
                       }`}
                     >
                       <img
-                        src={getClubLogo(club)}
+referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                         alt={club.name}
                         className="h-full w-full rounded-full object-cover"
                       />
@@ -428,7 +428,7 @@ export function ClubsMapView({
                   <div className="max-w-[230px] p-1 space-y-1.5 text-slate-900">
                     <div className="flex items-center gap-2">
                       <img
-                        src={getClubLogo(selectedEntry.club)}
+referrerPolicy="no-referrer"                         src={getClubLogo(selectedEntry.club)}
                         alt=""
                         className="h-8 w-8 rounded-full object-cover shrink-0 border border-slate-200"
                       />
@@ -511,7 +511,7 @@ export function ClubsMapView({
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
-                        src={getClubLogo(club)}
+referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                         alt={`Logo ${club.name}`}
                         className="h-12 w-12 shrink-0 rounded-full object-cover border border-petrol-200 bg-white"
                       />

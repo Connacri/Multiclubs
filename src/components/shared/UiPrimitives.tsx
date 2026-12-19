@@ -372,7 +372,7 @@ export function QrBadge({
     >
       {dataUrl ? (
         <img
-          src={dataUrl}
+referrerPolicy="no-referrer"           src={dataUrl}
           alt={`QR ${code}`}
           width={size}
           height={size}

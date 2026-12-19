@@ -463,7 +463,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
         <div className="bg-[#14404E] px-5 py-5 sm:px-7 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
-              src={getClubLogo(selectedClub || db.clubs[0])}
+referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.clubs[0])}
               alt={`Logo ${selectedClub?.name || db.settings.organizationName}`}
               className="h-12 w-12 shrink-0 rounded-full border-2 border-[#F5AA46] bg-white object-cover"
             />

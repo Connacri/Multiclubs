@@ -91,6 +91,17 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidUserLabState(data) {
+      return data.keys().hasAll(['uid', 'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 24000 &&
+        data.savedKgWaste is number && data.savedKgWaste >= 0 && data.savedKgWaste <= 10000 &&
+        data.graceTokensLeft is number && data.graceTokensLeft >= 0 && data.graceTokensLeft <= 30 &&
+        data.sensoryResetsDone is number && data.sensoryResetsDone >= 0 && data.sensoryResetsDone <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidClub(data) {
       return data.keys().hasAll([
           'ownerUid', 'name', 'city', 'address', 'phone', 'capacity',
@@ -722,6 +733,27 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           (isOwner(userId) || isAdmin()) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'emergencyContact', 'address', 'updatedAt']);
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /private/lab_state {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidUserLabState(incoming()) &&
+          isOwner(userId) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidUserLabState(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt'
+          ]);
         allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
       }
     }

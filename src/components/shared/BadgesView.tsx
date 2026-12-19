@@ -144,7 +144,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
-                    src={getMemberAvatar(focusedMember.member)}
+referrerPolicy="no-referrer"                     src={getMemberAvatar(focusedMember.member)}
                     alt={focusedMember.member.fullName}
                     className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
                   />
@@ -246,7 +246,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative shrink-0">
                       <img
-                        src={getMemberAvatar(member)}
+referrerPolicy="no-referrer"                         src={getMemberAvatar(member)}
                         alt={member.fullName}
                         className="h-12 w-12 rounded-full object-cover ring-2 ring-petrol-100 dark:ring-white/15"
                       />
@@ -318,7 +318,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="relative shrink-0">
                       <img
-                        src={getCoachAvatar(coach)}
+referrerPolicy="no-referrer"                         src={getCoachAvatar(coach)}
                         alt={coach.name}
                         className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400/70"
                       />
@@ -374,7 +374,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
-                      src={getClubLogo(club)}
+referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                       alt={`Logo ${club.name}`}
                       className="h-12 w-12 shrink-0 rounded-full border border-petrol-200 bg-white object-cover shadow-xs"
                     />

@@ -14,6 +14,7 @@ import {
   formatDateTime,
 } from '../../utils/logic';
 import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 export interface NewExtraPayload {
   guestName: string;
@@ -118,26 +119,35 @@ export function ExtrasView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Extras, séances &amp; heures à la carte
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Vendez et suivez les accès ponctuels sans abonnement pour visiteurs et invités.
-          </p>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={THEME_ASSETS.training}
+          alt="Séances et pass extras PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Extras, séances &amp; heures à la carte
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              Vendez et suivez les accès ponctuels sans abonnement pour visiteurs et invités.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              setShowModal(true);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Vendre un pass extra</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setError('');
-            setShowModal(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Vendre un pass extra</span>
-        </button>
       </div>
 
       {/* Summary Bar */}

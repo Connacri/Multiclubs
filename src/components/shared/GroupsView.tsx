@@ -205,7 +205,7 @@ export function GroupsView({
           </div>
 
           <img
-            src={THEME_ASSETS.groups}
+referrerPolicy="no-referrer"             src={THEME_ASSETS.groups}
             alt="Groupes sportifs algériens"
             className="h-32 w-32 sm:h-36 sm:w-36 shrink-0 rounded-3xl object-cover shadow-lg ring-4 ring-white/10 self-center sm:self-auto"
           />
@@ -245,7 +245,7 @@ export function GroupsView({
                     <div className="flex -space-x-2">
                       {b.members.slice(0, 4).map((m) => (
                         <img
-                          key={m.id}
+referrerPolicy="no-referrer"                           key={m.id}
                           src={getMemberAvatar(m)}
                           alt={m.fullName}
                           className="h-6 w-6 rounded-full object-cover ring-2 ring-white dark:ring-petrol-900"
@@ -313,7 +313,7 @@ export function GroupsView({
             >
               <div className="flex gap-3.5 p-4 sm:p-5 min-w-0">
                 <img
-                  src={group.imageUrl || THEME_ASSETS.groups}
+referrerPolicy="no-referrer"                   src={group.imageUrl || THEME_ASSETS.groups}
                   alt={group.name}
                   className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl object-cover shadow-xs"
                 />
@@ -342,7 +342,7 @@ export function GroupsView({
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-petrol-800 dark:text-slate-200">
                   <div className="flex items-center gap-2 min-w-0">
                     <img
-                      src={getClubLogo(db.clubs.find((c) => c.id === group.clubId))}
+referrerPolicy="no-referrer"                       src={getClubLogo(db.clubs.find((c) => c.id === group.clubId))}
                       alt=""
                       className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
                     />
@@ -357,7 +357,7 @@ export function GroupsView({
                         if (!m) return null;
                         return (
                           <img
-                            key={id}
+referrerPolicy="no-referrer"                             key={id}
                             src={getMemberAvatar(m)}
                             alt={m.fullName}
                             title={m.fullName}
@@ -605,7 +605,7 @@ export function GroupsView({
                   }`}
                 >
                   <img
-                    src={c.url}
+referrerPolicy="no-referrer"                     src={c.url}
                     alt={c.label}
                     className="h-14 w-14 rounded-xl object-cover"
                   />
@@ -658,7 +658,7 @@ export function GroupsView({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <img
-                        src={getMemberAvatar(member)}
+referrerPolicy="no-referrer"                         src={getMemberAvatar(member)}
                         alt={member.fullName}
                         className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/40"
                       />

@@ -63,7 +63,7 @@ export function SeasonBanner({ activeTheme = 'auto', onChangeTheme }: SeasonBann
 
         <div className="lg:col-span-6 relative min-h-[120px] sm:min-h-[144px] lg:min-h-0">
           <img
-            src={resolved.bannerUrl}
+referrerPolicy="no-referrer"             src={resolved.bannerUrl}
             alt={resolved.headline}
             className="absolute inset-0 h-full w-full object-cover"
           />

@@ -424,7 +424,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
           <div className="p-5 bg-slate-50/80 dark:bg-white/5 flex items-center gap-4">
             <div className="h-24 w-24 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200 flex items-center justify-center">
               {qrUrl ? (
-                <img src={qrUrl} alt="QR Code PulseClub" className="h-full w-full rounded-lg" />
+                <img referrerPolicy="no-referrer" src={qrUrl} alt="QR Code PulseClub" className="h-full w-full rounded-lg" />
               ) : (
                 <div className="h-6 w-6 rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
               )}

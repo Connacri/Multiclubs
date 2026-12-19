@@ -1679,6 +1679,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["creatorUid", "memberId", "memberName", "clubId", "mood", "energyLevel", "isPublic", "createdAt"]
+    },
+    "UserLabState": {
+      "title": "UserLabState",
+      "description": "Private per-user personal Innovation Lab snapshot (GearLife, GraceStreak, BreathBank, LegacyChain, MentorLogs).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "payloadJson": { "type": "string", "minLength": 2, "maxLength": 24000 },
+        "savedKgWaste": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "graceTokensLeft": { "type": "number", "minimum": 0, "maximum": 30 },
+        "sensoryResetsDone": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "payloadJson", "savedKgWaste", "graceTokensLeft", "sensoryResetsDone", "updatedAt"]
     }
   },
   "firestore": {
@@ -1789,6 +1803,10 @@
     "/mood_checkins/{checkInId}": {
       "schema": { "$ref": "#/entities/MoodCheckIn" },
       "description": "Club mood and energy check-ins for collective biorhythm weather."
+    },
+    "/users/{userId}/private/lab_state": {
+      "schema": { "$ref": "#/entities/UserLabState" },
+      "description": "Owner-only synced personal Innovation Lab state across devices."
     }
   }
 }

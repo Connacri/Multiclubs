@@ -168,7 +168,7 @@ export function TactileGoalCard({
             )}
           </div>
           <img
-            src={THEME_ASSETS.companionKibo}
+referrerPolicy="no-referrer"             src={THEME_ASSETS.companionKibo}
             alt="Kibo 3D"
             className="h-18 w-18 rounded-2xl object-cover ring-2 ring-apricot-500/60 shrink-0 shadow-md"
           />

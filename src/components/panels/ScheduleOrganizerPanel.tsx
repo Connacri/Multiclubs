@@ -312,7 +312,7 @@ export function ScheduleOrganizerPanel({
         <div className="flex items-start gap-3.5 min-w-0">
           {(scopeRole === 'club' || scopeRole === 'coach') && (
             <img
-              src={scopeRole === 'club' ? getClubLogo(activeClub) : getCoachAvatar(activeCoach)}
+referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLogo(activeClub) : getCoachAvatar(activeCoach)}
               alt=""
               className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-apricot-400 bg-white mt-0.5"
             />

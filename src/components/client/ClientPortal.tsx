@@ -542,7 +542,7 @@ export function ClientPortal({
                   <div className="relative z-10 p-6 sm:p-8 text-white">
                   <div className="flex items-center gap-2 text-xs text-apricot-200 font-medium drop-shadow-sm">
                       <img
-                        src={getClubLogo(club)}
+referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                         alt={`Logo ${club?.name || 'PulseClub'}`}
                         className="h-7 w-7 rounded-full border border-white/80 bg-white object-cover shrink-0"
                       />
@@ -578,7 +578,7 @@ export function ClientPortal({
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <img
-                        src={getMemberAvatar(member)}
+referrerPolicy="no-referrer"                         src={getMemberAvatar(member)}
                         alt={member.fullName}
                         className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
                       />

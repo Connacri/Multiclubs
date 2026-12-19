@@ -280,7 +280,7 @@ export function KioskView({
         <div className="flex items-center gap-3.5 min-w-0">
           {club && (
             <img
-              src={getClubLogo(club)}
+referrerPolicy="no-referrer"               src={getClubLogo(club)}
               alt={club.name}
               className="h-12 w-12 rounded-full object-cover border-2 border-apricot-400 bg-white shrink-0"
             />
@@ -441,7 +441,7 @@ export function KioskView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <img
-                    src={getMemberAvatar(matchedMember)}
+referrerPolicy="no-referrer"                     src={getMemberAvatar(matchedMember)}
                     alt={matchedMember.fullName}
                     className="h-16 w-16 rounded-full object-cover border-2 border-apricot-500 shrink-0"
                   />

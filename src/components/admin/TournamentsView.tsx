@@ -329,7 +329,7 @@ export function TournamentsView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <img
-                        src={getClubLogo(db.clubs.find((c) => c.id === tr.clubId))}
+referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.find((c) => c.id === tr.clubId))}
                         alt=""
                         className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
                       />
@@ -371,7 +371,7 @@ export function TournamentsView({
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <img
-                        src={getClubLogo(db.clubs.find((c) => c.id === activeTournament.clubId))}
+referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.find((c) => c.id === activeTournament.clubId))}
                         alt=""
                         className="h-5 w-5 rounded-full object-cover bg-white ring-1 ring-petrol-900/10"
                       />

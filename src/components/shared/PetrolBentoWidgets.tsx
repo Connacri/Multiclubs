@@ -174,7 +174,7 @@ export function BentoScheduleWidget({ heading, items }: BentoScheduleWidgetProps
             {item.imageUrl && item.tone !== 'petrol' && (
               <div className="mt-3 flex justify-end w-full">
                 <img
-                  src={item.imageUrl}
+referrerPolicy="no-referrer"                   src={item.imageUrl}
                   alt={item.title}
                   className="h-24 w-24 sm:h-28 sm:w-28 rounded-2xl object-cover shadow-xs"
                 />

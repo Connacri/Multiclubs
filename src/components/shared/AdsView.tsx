@@ -627,7 +627,7 @@ export function AdsView({
                     >
                       {ad.imageUrl && (
                         <img
-                          src={ad.imageUrl}
+referrerPolicy="no-referrer"                           src={ad.imageUrl}
                           alt={ad.title}
                           className="h-full w-full object-cover"
                         />
@@ -1086,7 +1086,7 @@ export function AdsView({
                 }}
               >
                 <img
-                  src={imageUrl}
+referrerPolicy="no-referrer"                   src={imageUrl}
                   alt="Prévisualisation publicité"
                   className="h-full w-full object-cover"
                 />
@@ -1204,7 +1204,7 @@ export function AdsView({
                       className="h-16 w-20 shrink-0 rounded-2xl overflow-hidden cursor-pointer"
                     >
                       <img
-                        src={ad.imageUrl}
+referrerPolicy="no-referrer"                         src={ad.imageUrl}
                         alt={ad.title}
                         className="h-full w-full object-cover"
                       />
@@ -1461,7 +1461,7 @@ export function AdsView({
             <div className="flex items-center gap-3 min-w-0">
               {editImageUrl && (
                 <img
-                  src={editImageUrl}
+referrerPolicy="no-referrer"                   src={editImageUrl}
                   alt=""
                   className="h-12 w-16 rounded-xl object-cover shrink-0"
                 />

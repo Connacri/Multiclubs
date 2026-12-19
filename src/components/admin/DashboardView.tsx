@@ -135,7 +135,7 @@ export function DashboardView({
                 }`}
               >
                 <img
-                  src={getClubLogo(club)}
+referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                   alt=""
                   className="h-4 w-4 rounded-full object-cover bg-white shrink-0"
                 />
@@ -248,7 +248,7 @@ export function DashboardView({
               </div>
             </div>
             <img
-              src={THEME_ASSETS.analytics}
+referrerPolicy="no-referrer"               src={THEME_ASSETS.analytics}
               alt="Statistiques PulseClub"
               className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-xs"
             />

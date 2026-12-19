@@ -487,7 +487,7 @@ export function PublicVisitorShell({
                         <div className="space-y-2">
                           <div className="flex items-center gap-2.5">
                             <img
-                              src={getClubLogo(club)}
+referrerPolicy="no-referrer"                               src={getClubLogo(club)}
                               alt=""
                               className="h-9 w-9 rounded-xl object-cover border border-petrol-900/10 shrink-0"
                             />

@@ -459,7 +459,7 @@ export function ProfileManagerView({
         <div className="flex items-center gap-4 min-w-0">
           {user.photoURL ? (
             <img
-              src={user.photoURL}
+referrerPolicy="no-referrer"               src={user.photoURL}
               alt=""
               className="h-14 w-14 rounded-2xl object-cover ring-2 ring-apricot-400 shrink-0"
             />
@@ -853,7 +853,7 @@ export function ProfileManagerView({
                       </div>
                       {entry.photoURL && (
                         <img
-                          src={entry.photoURL}
+referrerPolicy="no-referrer"                           src={entry.photoURL}
                           alt=""
                           className="h-10 w-10 rounded-full object-cover ring-2 ring-apricot-400/50 shrink-0"
                         />

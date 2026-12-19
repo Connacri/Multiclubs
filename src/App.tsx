@@ -3516,7 +3516,7 @@ export default function App() {
                 }`}
               >
                 {user?.photoURL ? (
-                  <img src={user.photoURL} alt="" className="h-5 w-5 rounded-full object-cover" />
+                  <img referrerPolicy="no-referrer" src={user.photoURL} alt="" className="h-5 w-5 rounded-full object-cover" />
                 ) : (
                   <Cloud className="h-4 w-4 shrink-0" />
                 )}

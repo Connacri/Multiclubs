@@ -11,6 +11,7 @@ import {
 import type { Payment, PulseClubDatabase } from '../../types/pulseclub';
 import { formatCurrency, formatDateTime } from '../../utils/logic';
 import { EASE_SMOOTH, Modal, QrBadge } from '../shared/UiPrimitives';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 export function PaymentsView({
   db,
@@ -81,24 +82,33 @@ export function PaymentsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Paiements cash &amp; cartes prépayées
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Caisse centralisée, reçus horodatés et gestion des soldes prépayés.
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={THEME_ASSETS.analytics}
+          alt="Paiements et cartes prépayées PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Paiements cash &amp; cartes prépayées
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              Caisse centralisée, reçus horodatés et gestion des soldes prépayés.
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setShowNewCardModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Émettre une carte prépayée</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowNewCardModal(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Émettre une carte prépayée</span>
+          </button>
+        </div>
       </div>
 
       {/* Totals */}

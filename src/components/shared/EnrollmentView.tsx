@@ -125,7 +125,7 @@ function AttestationModal({
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <img
-                  src={getClubLogo(club)}
+referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                   alt={`Logo ${club.name}`}
                   className="h-14 w-14 shrink-0 rounded-full border-2 border-[#F5AA46] bg-white object-cover shadow-md"
                 />
@@ -188,7 +188,7 @@ function AttestationModal({
               <div className="shrink-0 flex flex-col items-center gap-1.5">
                 {application.selfieDataUrl ? (
                   <img
-                    src={application.selfieDataUrl}
+referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
                     alt={`Portrait vérifié de ${application.fullName}`}
                     className="h-24 w-24 rounded-2xl object-cover ring-2 ring-[#14404E]/20"
                   />
@@ -948,7 +948,7 @@ export function EnrollmentView({
                       </div>
                       {uploaded?.dataUrl && (
                         <img
-                          src={uploaded.dataUrl}
+referrerPolicy="no-referrer"                           src={uploaded.dataUrl}
                           alt={slot.label}
                           className="h-24 w-full rounded-xl object-cover"
                         />
@@ -984,7 +984,7 @@ export function EnrollmentView({
                 <div className="relative mx-auto w-full max-w-xs aspect-square overflow-hidden rounded-[28px] bg-[#0B242C] ring-4 ring-apricot-500/25 flex items-center justify-center">
                   {selfieDataUrl ? (
                     <img
-                      src={selfieDataUrl}
+referrerPolicy="no-referrer"                       src={selfieDataUrl}
                       alt="Selfie vérifié"
                       className="h-full w-full object-cover"
                     />
@@ -1216,7 +1216,7 @@ export function EnrollmentView({
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <img
-                          src={
+referrerPolicy="no-referrer"                           src={
                             item.selfieDataUrl ||
                             getMemberAvatar({ gender: item.gender })
                           }
@@ -1316,7 +1316,7 @@ export function EnrollmentView({
               <div className="sm:col-span-1 text-center">
                 {reviewTarget.selfieDataUrl ? (
                   <img
-                    src={reviewTarget.selfieDataUrl}
+referrerPolicy="no-referrer"                     src={reviewTarget.selfieDataUrl}
                     alt={reviewTarget.fullName}
                     className="mx-auto h-32 w-32 rounded-2xl object-cover ring-2 ring-petrol-200"
                   />

@@ -182,17 +182,25 @@ export function ClubsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {isClubRole ? 'Mon club & localisation carte' : 'Réseau multi-salles & clubs'}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {isClubRole
-              ? 'Mettez à jour la position GPS, les horaires, les disciplines et les coordonnées de votre établissement.'
-              : `${db.clubs.length} établissements actifs · Localisation GPS, édition, capacités, horaires et disciplines.`}
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={CLUB_IMAGES.centre}
+          alt="Réseau des clubs PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/35" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              {isClubRole ? 'Mon club & localisation carte' : 'Réseau multi-salles & clubs'}
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              {isClubRole
+                ? 'Mettez à jour la position GPS, les horaires, les disciplines et les coordonnées de votre établissement.'
+                : `${db.clubs.length} établissements actifs · Localisation GPS, édition, capacités, horaires et disciplines.`}
+            </p>
+          </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="inline-flex rounded-full border border-petrol-200 bg-white p-1 dark:border-white/15 dark:bg-petrol-900">
@@ -232,6 +240,7 @@ export function ClubsView({
               <span>Ajouter un club</span>
             </button>
           )}
+        </div>
         </div>
       </div>
 
@@ -278,7 +287,7 @@ export function ClubsView({
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
                   <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3 text-white">
                     <img
-                      src={getClubLogo(club)}
+referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                       alt={`Logo ${club.name}`}
                       className="h-12 w-12 shrink-0 rounded-full border-2 border-white/90 bg-white object-cover shadow-md"
                     />
@@ -418,7 +427,7 @@ export function ClubsView({
           <div className="flex items-center gap-3.5 rounded-2xl bg-petrol-50/70 p-3 dark:bg-white/5">
             {logoUrl ? (
               <img
-                src={logoUrl}
+referrerPolicy="no-referrer"                 src={logoUrl}
                 alt="Logo sélectionné"
                 className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400 bg-white"
               />

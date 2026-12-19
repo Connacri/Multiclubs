@@ -502,7 +502,7 @@ function KiboCanvas({
     return (
       <div className="flex h-[164px] w-full items-center justify-center p-3">
         <img
-          src={THEME_ASSETS.companionKibo}
+referrerPolicy="no-referrer"           src={THEME_ASSETS.companionKibo}
           alt="Kibo, fennec mascotte PulseClub"
           className="h-32 w-32 rounded-2xl object-cover shadow-md"
         />
@@ -660,7 +660,7 @@ export function Companion3D({
         className="flex items-center gap-2 rounded-full border border-petrol-800/15 bg-white p-1 sm:pr-3 shadow-lg shadow-petrol-900/15 dark:border-white/15 dark:bg-petrol-900 cursor-pointer"
       >
         <img
-          src={THEME_ASSETS.companionKibo}
+referrerPolicy="no-referrer"           src={THEME_ASSETS.companionKibo}
           alt="Kibo"
           className="h-10 w-10 rounded-full object-cover ring-2 ring-apricot-500/60"
         />

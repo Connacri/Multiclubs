@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import { motion } from 'framer-motion';
 import {
   Download,
@@ -209,15 +210,23 @@ export function MembersView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Adhérents &amp; abonnements
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {db.members.length} adhérents enregistrés · Enregistrement, badges QR et renouvellements.
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={THEME_ASSETS.groups}
+          alt="Adhérents et communauté PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Adhérents &amp; abonnements
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              {db.members.length} adhérents enregistrés · Enregistrement, badges QR et renouvellements.
+            </p>
+          </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -239,6 +248,7 @@ export function MembersView({
             <UserPlus className="h-4 w-4" />
             <span>Nouvel adhérent</span>
           </button>
+        </div>
         </div>
       </div>
 
@@ -335,7 +345,7 @@ export function MembersView({
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3 min-w-0">
                           <img
-                            src={getMemberAvatar(m)}
+referrerPolicy="no-referrer"                             src={getMemberAvatar(m)}
                             alt={m.fullName}
                             className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-petrol-100 dark:ring-white/15"
                           />
@@ -666,7 +676,7 @@ export function MembersView({
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
               <img
-                src={getMemberAvatar(selectedMember)}
+referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember)}
                 alt={selectedMember.fullName}
                 className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
               />

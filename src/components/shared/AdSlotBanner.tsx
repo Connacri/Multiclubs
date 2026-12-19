@@ -107,7 +107,7 @@ export function AdSlotBanner({
             <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-apricot-400">
               {ad.imageUrl && (
                 <img
-                  src={ad.imageUrl}
+referrerPolicy="no-referrer"                   src={ad.imageUrl}
                   alt={ad.title}
                   className="h-full w-full object-cover"
                 />
@@ -141,7 +141,7 @@ export function AdSlotBanner({
             <div className="relative aspect-[9/14] w-full overflow-hidden rounded-3xl bg-petrol-950">
               {ad.imageUrl && (
                 <img
-                  src={ad.imageUrl}
+referrerPolicy="no-referrer"                   src={ad.imageUrl}
                   alt={ad.title}
                   className="h-full w-full object-cover"
                 />
@@ -217,7 +217,7 @@ export function AdSlotBanner({
             aria-label={`Ouvrir ${ad.title}`}
           >
             <img
-              src={ad.imageUrl}
+referrerPolicy="no-referrer"               src={ad.imageUrl}
               alt={ad.title}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -232,7 +232,7 @@ export function AdSlotBanner({
       <article className="card-peach overflow-hidden rounded-[26px] p-4 flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
         {ad.imageUrl && (
           <img
-            src={ad.imageUrl}
+referrerPolicy="no-referrer"             src={ad.imageUrl}
             alt={ad.title}
             className="h-24 w-24 shrink-0 rounded-2xl object-cover shadow-xs"
           />
@@ -265,7 +265,7 @@ export function AdSlotBanner({
     <article className="card-porcelain overflow-hidden rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 min-w-0">
       {ad.imageUrl && (
         <img
-          src={ad.imageUrl}
+referrerPolicy="no-referrer"           src={ad.imageUrl}
           alt={ad.title}
           className="h-20 w-full sm:w-28 shrink-0 rounded-2xl object-cover"
         />
@@ -436,7 +436,7 @@ export function ProfileHomeAds({
             aria-label={`Ouvrir ${featured.title}`}
           >
             <img
-              src={featured.imageUrl}
+referrerPolicy="no-referrer"               src={featured.imageUrl}
               alt={featured.title}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -457,7 +457,7 @@ export function ProfileHomeAds({
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#FFF0DF]">
                 {ad.imageUrl && (
                   <img
-                    src={ad.imageUrl}
+referrerPolicy="no-referrer"                     src={ad.imageUrl}
                     alt={ad.title}
                     className="h-full w-full object-cover"
                   />

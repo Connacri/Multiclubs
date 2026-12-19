@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   Line,
   LineChart,
@@ -100,15 +101,23 @@ export function TrackingView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Suivi des présences, absences &amp; performances
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Pointage rapide, détection d’absences répétées et courbes de progression.
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={THEME_ASSETS.analytics}
+          alt="Suivi des présences et performances PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Suivi des présences, absences &amp; performances
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              Pointage rapide, détection d’absences répétées et courbes de progression.
+            </p>
+          </div>
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
@@ -143,6 +152,7 @@ export function TrackingView({
             <Plus className="h-4 w-4" />
             <span>Saisir perf.</span>
           </button>
+        </div>
         </div>
       </div>
 
@@ -193,7 +203,7 @@ export function TrackingView({
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <img
-                            src={getMemberAvatar(m)}
+referrerPolicy="no-referrer"                             src={getMemberAvatar(m)}
                             alt={m.fullName}
                             className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-apricot-400/70"
                           />

@@ -146,7 +146,7 @@ export function GuerrillaQrPanel({
           {qrDataUrl && (
             <div className="my-4 rounded-2xl border-2 border-dashed border-petrol-200 bg-white p-2.5">
               <img
-                src={qrDataUrl}
+referrerPolicy="no-referrer"                 src={qrDataUrl}
                 alt={`QR sticker ${selectedSpot.location}`}
                 className="h-36 w-36 object-contain"
               />

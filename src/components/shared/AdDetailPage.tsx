@@ -354,7 +354,7 @@ export function AdDetailPage({
                 {targetClub ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-petrol-200 bg-white px-3 py-1 text-xs font-semibold text-petrol-800 dark:border-white/15 dark:bg-petrol-950 dark:text-slate-200">
                     <img
-                      src={getClubLogo(targetClub)}
+referrerPolicy="no-referrer"                       src={getClubLogo(targetClub)}
                       alt=""
                       className="h-4 w-4 rounded-full object-cover bg-white"
                     />
