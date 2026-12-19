@@ -99,15 +99,15 @@ export function DashboardView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900 overflow-x-auto max-w-full">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 min-w-0 max-w-full">
+          <div className="flex items-center gap-1 rounded-2xl border border-petrol-900/10 bg-white p-1 dark:border-white/10 dark:bg-petrol-900 overflow-x-auto no-scrollbar max-w-full">
             <button
               type="button"
               onClick={() => onSelectClub('all')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 selectedClubId === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-teal-600'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  ? 'bg-petrol-800 text-white'
+                  : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
               }`}
             >
               Tous les clubs
@@ -117,10 +117,10 @@ export function DashboardView({
                 key={club.id}
                 type="button"
                 onClick={() => onSelectClub(club.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedClubId === club.id
-                    ? 'bg-slate-900 text-white dark:bg-teal-600'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    ? 'bg-petrol-800 text-white'
+                    : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
                 {club.name.replace('PulseClub ', '')}
@@ -131,7 +131,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenNewMember}
-            className="btn-amber inline-flex min-h-[42px] items-center gap-2 rounded-full bg-apricot-500 px-4 py-2 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-4 py-2 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
             <span>Nouvel adhérent</span>
@@ -140,25 +140,41 @@ export function DashboardView({
       </div>
 
       {/* Signature Petrol Hero + 2x2 Illustrated Bento Grid matching reference image */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch min-w-0">
         <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
           <PetrolProgressHeroCard
             title="Pilotage réseau plus fluide et actif"
-            subtitle={`${metrics.activeMembers} adhérents actifs sur ${metrics.totalMembers} · ${(db.feedbacks || []).filter((f) => f.status === 'nouveau').length} nouveaux retours à traiter`}
+            subtitle={`${metrics.activeMembers} adhérents actifs sur ${metrics.totalMembers} · ${(db.enrollments || []).filter((e) => e.status === 'en_attente').length} dossier(s) à valider`}
             percent={metrics.attendanceRate}
             rightBadgeLabel="présence"
-            ctaLabel="Ouvrir planning"
-            onCta={() => onNavigate('schedule')}
+            ctaLabel="Valider dossiers"
+            onCta={() => onNavigate('enrollments')}
           />
 
           <div className="card-peach rounded-[24px] p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1.5">
               <p className="font-display text-sm font-bold text-petrol-900 dark:text-white">
-                Vue analytique &amp; objectifs
+                Badges, Étoiles &amp; Listes A4
               </p>
-              <p className="text-xs text-petrol-700/80 dark:text-slate-300 mt-0.5">
+              <p className="text-xs text-petrol-700/80 dark:text-slate-300">
                 {metrics.upcomingTournaments} tournois · {(db.groups || []).length} groupes actifs
               </p>
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('badges')}
+                  className="rounded-full bg-petrol-800 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  Badges &amp; Niveaux
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('prints')}
+                  className="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-petrol-900 border border-petrol-900/15 cursor-pointer"
+                >
+                  Imprimer listes
+                </button>
+              </div>
             </div>
             <img
               src={THEME_ASSETS.analytics}

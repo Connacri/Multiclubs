@@ -163,7 +163,7 @@ export function BentoScheduleWidget({ heading, items }: BentoScheduleWidgetProps
               <p
                 className={`mt-1 text-xs font-medium tabular-nums ${
                   item.tone === 'petrol'
-                    ? 'text-apricot-300 text-apricot-400'
+                    ? 'text-apricot-400'
                     : 'text-petrol-700/75 dark:text-slate-300'
                 }`}
               >

@@ -2,12 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
+  Award,
   Bell,
   CalendarDays,
   CreditCard,
   Flag,
   Home,
   MessageSquarePlus,
+  ShieldCheck,
   Trophy,
   UsersRound,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import {
 } from 'recharts';
 import type {
   ClientView,
+  EnrollmentApplication,
   FeedbackItem,
   InterestGroup,
   PulseClubDatabase,
@@ -49,6 +52,8 @@ import { TactileGoalCard } from '../shared/TactileGoalCard';
 import { MobileDock } from '../shared/MobileDock';
 import { FeedbackView } from '../shared/FeedbackView';
 import { GroupsView } from '../shared/GroupsView';
+import { EnrollmentView } from '../shared/EnrollmentView';
+import { BadgesView } from '../shared/BadgesView';
 import {
   BentoScheduleWidget,
   PetrolProgressHeroCard,
@@ -67,6 +72,8 @@ export function ClientPortal({
   onCreateGroup,
   onDeleteGroup,
   onToggleJoinGroup,
+  onSubmitEnrollment,
+  onReviewEnrollment,
   onMarkAllNotificationsRead,
 }: {
   db: PulseClubDatabase;
@@ -80,6 +87,17 @@ export function ClientPortal({
   onCreateGroup: (group: Omit<InterestGroup, 'id' | 'createdAt'>) => void;
   onDeleteGroup: (groupId: string) => void;
   onToggleJoinGroup: (groupId: string, memberId: string) => void;
+  onSubmitEnrollment: (
+    app: Omit<
+      EnrollmentApplication,
+      'id' | 'referenceCode' | 'insurancePolicyNumber' | 'status' | 'submittedAt'
+    >
+  ) => void;
+  onReviewEnrollment: (
+    id: string,
+    decision: 'valide' | 'refuse' | 'en_revue',
+    reason?: string
+  ) => void;
   onMarkAllNotificationsRead: () => void;
 }) {
   const [selectedDay, setSelectedDay] = useState<string>('all');
@@ -147,6 +165,8 @@ export function ClientPortal({
     { id: 'home', label: 'Accueil', icon: Home },
     { id: 'schedule', label: 'Planning', icon: CalendarDays },
     { id: 'groups', label: 'Groupes', icon: UsersRound },
+    { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
+    { id: 'badges', label: 'Badges', icon: Award },
     { id: 'tournaments', label: 'Tournois', icon: Trophy },
     { id: 'card', label: 'Ma Carte', icon: CreditCard },
     { id: 'progress', label: 'Suivi', icon: Activity },
@@ -156,10 +176,10 @@ export function ClientPortal({
   if (!member) return null;
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6">
+    <div className="space-y-6 pb-24 md:pb-6 w-full min-w-0">
       {/* Client Sub-toolbar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="hidden md:flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between min-w-0">
+        <div className="hidden md:flex items-center gap-1 rounded-2xl border border-petrol-900/8 bg-white p-1 dark:border-white/10 dark:bg-petrol-900 overflow-x-auto no-scrollbar max-w-full">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeView === item.id;
@@ -168,20 +188,20 @@ export function ClientPortal({
                 key={item.id}
                 type="button"
                 onClick={() => onChangeView(item.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    : 'text-petrol-700/85 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="client-tab-pill"
                     transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                    className="absolute inset-0 rounded-lg bg-slate-900 dark:bg-teal-600"
+                    className="absolute inset-0 rounded-xl bg-petrol-800 dark:bg-apricot-500/25"
                   />
                 )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
+                <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-apricot-400' : ''}`} />
                 <span className="relative z-10">{item.label}</span>
               </button>
             );
@@ -189,15 +209,43 @@ export function ClientPortal({
           <button
             type="button"
             onClick={() => onChangeView('notifications')}
-            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'notifications'
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                ? 'bg-petrol-800 text-white'
+                : 'text-petrol-700/85 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             <Bell className="h-3.5 w-3.5" />
             <span>Alertes</span>
           </button>
+        </div>
+
+        {/* Mobile quick chips for Dossier & Badges (zero overflow) */}
+        <div className="flex md:hidden items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
+          {[
+            { id: 'enrollment' as const, label: 'Inscription & Assur.', icon: ShieldCheck },
+            { id: 'badges' as const, label: 'Badges & Niveaux', icon: Award },
+            { id: 'tournaments' as const, label: 'Tournois', icon: Trophy },
+            { id: 'progress' as const, label: 'Suivi', icon: Activity },
+          ].map((chip) => {
+            const Icon = chip.icon;
+            const active = activeView === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => onChangeView(chip.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-petrol-800 text-white'
+                    : 'bg-white text-petrol-800 border border-petrol-900/10 dark:bg-petrol-900 dark:text-slate-200 dark:border-white/10'
+                }`}
+              >
+                <Icon className={`h-3.5 w-3.5 ${active ? 'text-apricot-400' : 'text-apricot-600'}`} />
+                <span>{chip.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center justify-between gap-2">
@@ -249,17 +297,17 @@ export function ClientPortal({
                     <div className="mt-5 flex flex-wrap gap-2.5">
                       <button
                         type="button"
-                        onClick={() => onChangeView('schedule')}
-                        className="rounded-lg bg-teal-500 px-4 py-2 text-sm font-medium text-white hover:bg-teal-600 transition-colors cursor-pointer"
+                        onClick={() => onChangeView('enrollment')}
+                        className="btn-amber rounded-full bg-apricot-500 px-5 py-2.5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer"
                       >
-                        Réserver une séance
+                        Dossier &amp; Attestation
                       </button>
                       <button
                         type="button"
-                        onClick={() => onChangeView('card')}
-                        className="rounded-lg bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm hover:bg-white/25 transition-colors cursor-pointer"
+                        onClick={() => onChangeView('schedule')}
+                        className="rounded-full bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/25 transition-colors cursor-pointer"
                       >
-                        Mon badge QR
+                        Réserver une séance
                       </button>
                     </div>
                   </div>
@@ -744,6 +792,21 @@ export function ClientPortal({
               onAddFeedback={onAddFeedback}
               onUpdateFeedback={onUpdateFeedback}
             />
+          )}
+
+          {activeView === 'enrollment' && (
+            <EnrollmentView
+              db={db}
+              role="client"
+              activeMemberId={member.id}
+              reviewerName={club?.managerName || 'Direction Club'}
+              onSubmitEnrollment={onSubmitEnrollment}
+              onReviewEnrollment={onReviewEnrollment}
+            />
+          )}
+
+          {activeView === 'badges' && (
+            <BadgesView db={db} role="client" activeMemberId={member.id} />
           )}
         </motion.div>
       </AnimatePresence>

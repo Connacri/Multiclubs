@@ -341,6 +341,98 @@ export interface InterestGroup {
   createdAt: string;
 }
 
+export type EnrollmentStatus = 'en_attente' | 'en_revue' | 'valide' | 'refuse';
+
+export type EnrollmentDocKind = 'identite' | 'medical' | 'photo' | 'residence_assurance';
+
+export interface EnrollmentDocument {
+  kind: EnrollmentDocKind;
+  label: string;
+  fileName: string;
+  fileSizeKb: number;
+  mimeType: string;
+  dataUrl?: string;
+  uploadedAt: string;
+}
+
+export interface EnrollmentApplication {
+  id: string;
+  referenceCode: string; // INS-2026-XXXX
+  memberId?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  birthDate: string; // ISO YYYY-MM-DD
+  age: number;
+  gender: MemberGender;
+  emergencyContact: string;
+  clubId: string;
+  disciplines: Discipline[];
+  planType: MembershipPlanType;
+  insuranceIncluded: boolean;
+  insurancePlan: 'basique_rc' | 'confort_corporelle' | 'premium_competition';
+  insurancePolicyNumber: string;
+  documents: EnrollmentDocument[];
+  selfieDataUrl?: string;
+  selfieVerifiedAt?: string;
+  selfieMethod?: 'camera' | 'upload';
+  privacyConsents: {
+    dataProcessing: boolean;
+    biometricSelfie: boolean;
+    medicalInsurance: boolean;
+    clubRules: boolean;
+    acceptedAt: string;
+  };
+  status: EnrollmentStatus;
+  rejectionReason?: string;
+  submittedAt: string; // ISO datetime
+  reviewedAt?: string;
+  reviewedBy?: string;
+  attestationNumber?: string; // ATT-DZ-2026-XXXX
+}
+
+export type BadgeTier = 'bronze' | 'argent' | 'or' | 'platine' | 'legende';
+
+export type BadgeScope = 'member' | 'coach' | 'club' | 'role';
+
+export interface BadgeDefinition {
+  id: string;
+  title: string;
+  description: string;
+  scope: BadgeScope;
+  tier: BadgeTier;
+  xpBonus: number;
+  iconKey:
+    | 'shield'
+    | 'award'
+    | 'star'
+    | 'trophy'
+    | 'flame'
+    | 'heart'
+    | 'users'
+    | 'sparkles'
+    | 'calendar'
+    | 'check'
+    | 'crown';
+}
+
+export interface EarnedBadge extends BadgeDefinition {
+  earned: boolean;
+  progressLabel?: string;
+}
+
+export interface ProfileRankInfo {
+  level: number;
+  levelTitle: string;
+  tier: BadgeTier;
+  xp: number;
+  nextLevelXp: number;
+  progressPercent: number;
+  stars: number; // 1.0 - 5.0
+  badges: EarnedBadge[];
+  roleLabel: string;
+}
+
 export interface PulseClubDatabase {
   version: number;
   clubs: Club[];
@@ -355,6 +447,7 @@ export interface PulseClubDatabase {
   holidays?: Holiday[];
   feedbacks?: FeedbackItem[];
   groups?: InterestGroup[];
+  enrollments?: EnrollmentApplication[];
   attendance: AttendanceRecord[];
   performances: PerformanceEntry[];
   notifications: AppNotification[];
@@ -367,10 +460,13 @@ export type AppMode = AppRole;
 export type AdminView =
   | 'dashboard'
   | 'members'
+  | 'enrollments'
   | 'extras'
   | 'schedule'
   | 'tournaments'
   | 'groups'
+  | 'badges'
+  | 'prints'
   | 'tracking'
   | 'payments'
   | 'clubs'
@@ -383,6 +479,8 @@ export type ClientView =
   | 'home'
   | 'schedule'
   | 'groups'
+  | 'enrollment'
+  | 'badges'
   | 'card'
   | 'tournaments'
   | 'progress'

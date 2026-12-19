@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Activity,
+  Award,
   Bell,
   Building2,
   CalendarClock,
@@ -18,7 +19,9 @@ import {
   Menu,
   MessageSquarePlus,
   Moon,
+  Printer,
   Settings,
+  ShieldCheck,
   Sun,
   Ticket,
   Trophy,
@@ -35,6 +38,7 @@ import type {
   ClientView,
   Club,
   Discipline,
+  EnrollmentApplication,
   FeedbackItem,
   Holiday,
   InterestGroup,
@@ -93,6 +97,10 @@ import { HolidaysView } from './components/admin/HolidaysView';
 import { MobileDock } from './components/shared/MobileDock';
 import { FeedbackView } from './components/shared/FeedbackView';
 import { GroupsView } from './components/shared/GroupsView';
+import { EnrollmentView } from './components/shared/EnrollmentView';
+import { BadgesView } from './components/shared/BadgesView';
+import { PrintableListsView } from './components/admin/PrintableListsView';
+import { buildDefaultEnrollments } from './data/privacyClauses';
 import { recordMatchResult } from './utils/tournaments';
 
 type WorkspaceView = AdminView | 'organizer';
@@ -104,9 +112,12 @@ const ADMIN_NAV: {
 }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { id: 'organizer', label: 'Horaires & Coachs', icon: CalendarClock },
+  { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'members', label: 'Adhérents', icon: Users },
+  { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'schedule', label: 'Planning & Tournois', icon: CalendarDays },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
@@ -124,7 +135,10 @@ const CLUB_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Horaires du club', icon: CalendarClock },
+  { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'badges', label: 'Badges & Niveaux', icon: Award },
+  { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'members', label: 'Adhérents', icon: Users },
@@ -141,6 +155,8 @@ const COACH_NAV: {
 }[] = [
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'badges', label: 'Badges & Niveaux', icon: Award },
+  { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
@@ -172,10 +188,17 @@ export default function App() {
     let active = true;
     loadLocalDatabase().then((loaded) => {
       if (active) {
-        setDb(loaded);
-        if (loaded.settings.activeRole) {
-          setMode(loaded.settings.activeRole);
-          if (loaded.settings.activeRole === 'club' || loaded.settings.activeRole === 'coach') {
+        const hydrated: PulseClubDatabase = {
+          ...loaded,
+          enrollments:
+            loaded.enrollments && loaded.enrollments.length > 0
+              ? loaded.enrollments
+              : buildDefaultEnrollments(loaded.members),
+        };
+        setDb(hydrated);
+        if (hydrated.settings.activeRole) {
+          setMode(hydrated.settings.activeRole);
+          if (hydrated.settings.activeRole === 'club' || hydrated.settings.activeRole === 'coach') {
             setAdminView('organizer');
           }
         }
@@ -1045,6 +1068,84 @@ export default function App() {
     pushToast('Inscription au groupe mise à jour.');
   };
 
+  const handleSubmitEnrollment = (
+    payload: Omit<
+      EnrollmentApplication,
+      'id' | 'referenceCode' | 'insurancePolicyNumber' | 'status' | 'submittedAt'
+    >
+  ) => {
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const seq = 100 + (db.enrollments?.length || 0) + 1;
+    const entry: EnrollmentApplication = {
+      ...payload,
+      id: `enr-${Date.now()}`,
+      referenceCode: `INS-2026-0${seq}`,
+      insurancePolicyNumber: payload.insuranceIncluded
+        ? `ASS-DZ-2026-${Math.floor(10000 + Math.random() * 89999)}`
+        : 'NON-SOUSCRITE',
+      status: 'en_attente',
+      submittedAt: nowIso,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      enrollments: [entry, ...(prev.enrollments || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Nouveau dossier · ${payload.fullName}`,
+          message: `Inscription ${entry.referenceCode} déposée (${payload.documents.length} pièces + selfie + clauses signées).`,
+          category: 'abonnement',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'enrollments',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Dossier ${entry.referenceCode} envoyé pour validation du club.`);
+  };
+
+  const handleReviewEnrollment = (
+    id: string,
+    decision: 'valide' | 'refuse' | 'en_revue',
+    reason?: string
+  ) => {
+    if (!db) return;
+    const reviewer =
+      mode === 'club'
+        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
+        : 'Amira Benali';
+    const nowIso = new Date().toISOString();
+    const attSeq = `ATT-DZ-2026-${String(420 + (db.enrollments?.length || 0)).padStart(5, '0')}`;
+
+    updateDb((prev) => ({
+      ...prev,
+      enrollments: (prev.enrollments || []).map((e) => {
+        if (e.id !== id) return e;
+        return {
+          ...e,
+          status: decision,
+          reviewedAt: nowIso,
+          reviewedBy: reviewer,
+          rejectionReason: decision === 'refuse' ? reason : undefined,
+          attestationNumber: decision === 'valide' ? e.attestationNumber || attSeq : e.attestationNumber,
+        };
+      }),
+    }));
+
+    if (decision === 'valide') {
+      setCelebrationTrigger((c) => c + 1);
+      pushToast(`Dossier validé ! Attestation officielle ${attSeq} disponible.`);
+    } else if (decision === 'refuse') {
+      pushToast('Dossier refusé avec motif transmis.', 'error');
+    } else {
+      pushToast('Dossier placé en revue.', 'info');
+    }
+  };
+
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
     updateDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   };
@@ -1257,45 +1358,45 @@ export default function App() {
         {/* Main Column */}
         <div className="relative z-10 flex-1 flex flex-col min-w-0">
           {/* Clean Top Bar (Single Row) */}
-          <header className="sticky top-0 z-30 h-16 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/85 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          <header className="sticky top-0 z-30 h-16 border-b border-petrol-900/8 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-[#0F262F]/90 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0 max-w-full">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {mode !== 'client' && (
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Ouvrir le menu"
-                  className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 shrink-0"
+                  className="lg:hidden flex h-10 w-10 items-center justify-center rounded-xl text-petrol-800 hover:bg-petrol-50 dark:text-slate-200 dark:hover:bg-white/10 shrink-0 cursor-pointer"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
               )}
               {mode === 'client' ? (
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400 dark:bg-teal-600 dark:text-white shrink-0">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shrink-0">
                     <Activity className="h-4 w-4" />
                   </div>
-                  <span className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
+                  <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white truncate">
                     <span className="sm:hidden">PulseClub</span>
                     <span className="hidden sm:inline">{db.settings.organizationName}</span>
                   </span>
                 </div>
               ) : (
-                <span className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
+                <span className="text-xs sm:text-sm font-semibold text-petrol-800 dark:text-slate-200 truncate">
                   {roleLabel} / {activeNav.find((n) => n.id === adminView)?.label || ''}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => handleUpdateSettings({ ghibliAtmosphere: !ghibliOn })}
                 aria-label={ghibliOn ? 'Désactiver l’arrière-plan animé' : 'Activer l’arrière-plan animé'}
                 title={ghibliOn ? 'Ambiance animée active' : 'Activer l’ambiance animée'}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
                   ghibliOn
-                    ? 'border-teal-300 bg-teal-50 text-teal-700 dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
-                    : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400'
+                    ? 'border-apricot-400/60 bg-apricot-100 text-petrol-900 dark:border-apricot-500/40 dark:bg-apricot-500/20 dark:text-apricot-300'
+                    : 'border-petrol-200 text-petrol-600 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-300'
                 }`}
               >
                 <CloudSun className="h-4 w-4" />
@@ -1305,16 +1406,16 @@ export default function App() {
                 type="button"
                 onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
                 aria-label={db.settings.darkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
-                {db.settings.darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+                {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
               </button>
 
               <select
                 value={mode}
                 onChange={(e) => handleRoleSwitch(e.target.value as AppRole)}
                 aria-label="Choisir le rôle utilisateur"
-                className="rounded-lg bg-slate-900 px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[140px] sm:max-w-none"
+                className="rounded-xl bg-petrol-800 px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[128px] sm:max-w-none"
               >
                 <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
                 <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
@@ -1325,7 +1426,7 @@ export default function App() {
           </header>
 
           {/* Main Content Viewport */}
-          <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-12">
+          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 md:pb-12 min-w-0 overflow-x-clip">
             <AnimatePresence mode="wait">
               {mode !== 'client' ? (
                 <motion.div
@@ -1357,6 +1458,28 @@ export default function App() {
                         setAdminView('members');
                         setShowNewMemberModal(true);
                       }}
+                    />
+                  )}
+                  {adminView === 'enrollments' && (
+                    <EnrollmentView
+                      db={db}
+                      role={mode}
+                      reviewerName={
+                        mode === 'club'
+                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
+                          : 'Amira Benali'
+                      }
+                      onSubmitEnrollment={handleSubmitEnrollment}
+                      onReviewEnrollment={handleReviewEnrollment}
+                    />
+                  )}
+                  {adminView === 'badges' && (
+                    <BadgesView db={db} role={mode} />
+                  )}
+                  {adminView === 'prints' && (
+                    <PrintableListsView
+                      db={db}
+                      defaultClubId={mode === 'club' ? db.settings.activeClubManagerId || 'all' : 'all'}
                     />
                   )}
                   {adminView === 'members' && (
@@ -1508,6 +1631,8 @@ export default function App() {
                     onCreateGroup={handleCreateGroup}
                     onDeleteGroup={handleDeleteGroup}
                     onToggleJoinGroup={handleToggleJoinGroup}
+                    onSubmitEnrollment={handleSubmitEnrollment}
+                    onReviewEnrollment={handleReviewEnrollment}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
