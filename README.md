@@ -1,5 +1,70 @@
 # PulseClub — Gestion Multi-Clubs
 
+<p align="center">
+  <img src="docs/assets/pulseclub-banner.svg" alt="PulseClub — Gestion Multi-Clubs" width="100%" />
+</p>
+
+<p align="center">
+  <a href="https://connacri.github.io/Multiclubs/"><img src="https://img.shields.io/badge/🌐_Application-en_ligne-16b8a6?style=for-the-badge" alt="Application en ligne" /></a>
+  <a href="https://github.com/Connacri/Multiclubs/actions/workflows/deploy-pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/Connacri/Multiclubs/deploy-pages.yml?branch=main&style=for-the-badge&label=Build%20%26%20Deploy" alt="Build et déploiement" /></a>
+  <a href="https://github.com/Connacri/Multiclubs"><img src="https://img.shields.io/github/last-commit/Connacri/Multiclubs/main?style=for-the-badge&label=Dernier%20commit" alt="Dernier commit" /></a>
+  <a href="https://github.com/Connacri/Multiclubs"><img src="https://img.shields.io/github/repo-size/Connacri/Multiclubs?style=for-the-badge&label=Taille%20du%20repo" alt="Taille du dépôt" /></a>
+</p>
+
+<p align="center">
+  <strong>🏟️ Clubs · 👥 Adhérents · 📅 Planning · 💳 Paiements · 🏆 Tournois · 📈 Pilotage</strong>
+</p>
+
+**PulseClub** est une plateforme web de gestion et d’animation d’un réseau de clubs sportifs. Elle regroupe dans une seule application la gestion des établissements, des adhérents, des abonnements, des séances, des présences, des paiements, des tournois, des activités communautaires et des services proposés aux membres.
+
+L’application est conçue pour un réseau multi-sites : les informations peuvent être consultées à l’échelle du réseau ou dans le périmètre d’un club selon le rôle et les droits accordés.
+
+> Dépôt : [Connacri/Multiclubs](https://github.com/Connacri/Multiclubs)  
+> Application : [PulseClub sur GitHub Pages](https://connacri.github.io/Multiclubs/)  
+> Branche de référence : `main`
+
+## ⚡ PulseClub en un coup d’œil
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>🏢 Multi-clubs</h3>
+      Réseau centralisé, établissements, équipes et géolocalisation.
+    </td>
+    <td align="center" width="33%">
+      <h3>🧑‍🤝‍🧑 Membres</h3>
+      Adhésions, abonnements, dossiers, présences et fidélité.
+    </td>
+    <td align="center" width="33%">
+      <h3>📆 Activités</h3>
+      Cours, réservations, coachs, salles et calendrier.
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <h3>💳 Finance</h3>
+      Paiements, caisse, cartes prépayées et commandes.
+    </td>
+    <td align="center">
+      <h3>🏆 Compétitions</h3>
+      Tournois, tableaux, scores et classements.
+    </td>
+    <td align="center">
+      <h3>🚀 Innovation</h3>
+      Communauté, défis, coaching et Innovation Hub.
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="#-fonctionnalités">Explorer les fonctionnalités</a> ·
+  <a href="#-installation-et-développement">Installer le projet</a> ·
+  <a href="#-architecture-technique">Voir l’architecture</a> ·
+  <a href="https://connacri.github.io/Multiclubs/">Ouvrir PulseClub</a>
+</p>
+
+---
+
 **PulseClub** est une plateforme web de gestion et d’animation d’un réseau de clubs sportifs. Elle regroupe dans une seule application la gestion des établissements, des adhérents, des abonnements, des séances, des présences, des paiements, des tournois, des activités communautaires et des services proposés aux membres.
 
 L’application est conçue pour un réseau multi-sites : les informations peuvent être consultées à l’échelle du réseau ou dans le périmètre d’un club selon le rôle et les droits accordés.
