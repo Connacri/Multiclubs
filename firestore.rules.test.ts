@@ -82,7 +82,7 @@ export const DIRTY_DOZEN_CASES = [
     name: 'ID Poisoning (invalid characters)',
     path: '/clubs/bad..id$poison',
     operation: 'create',
-    auth: { uid: 'admin', email: 'la3youne.oran@gmail.com', email_verified: true },
+    auth: { uid: 'admin', email: 'ramzy.seattle@gmail.com', email_verified: true },
     payload: { name: 'Poison' },
     expected: 'PERMISSION_DENIED',
   },

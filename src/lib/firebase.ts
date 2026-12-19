@@ -13,7 +13,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'la3youne.oran@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'ramzy.seattle@gmail.com';
 
 export enum OperationType {
   CREATE = 'create',
