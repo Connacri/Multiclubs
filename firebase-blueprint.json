@@ -1,0 +1,635 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile synchronized with Firebase Authentication.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "preferredRole": {
+          "type": "string",
+          "enum": ["admin", "club", "coach", "client", "extra"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredRole", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated PII document for a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Registered sports club with geographic coordinates and metadata.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "capacity": {
+          "type": "number"
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Bounded list of up to 12 sports disciplines."
+        },
+        "openingHours": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "worksOnHolidays": {
+          "type": "boolean"
+        },
+        "holidayHours": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "googlePlaceId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "rating": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "city",
+        "address",
+        "phone",
+        "capacity",
+        "disciplines",
+        "openingHours",
+        "managerName",
+        "worksOnHolidays",
+        "holidayHours",
+        "lat",
+        "lng",
+        "rating",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Feedback": {
+      "title": "Feedback",
+      "description": "User feedback, issue reports, recommendations, or suggestions.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["admin", "club", "coach", "client", "extra"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["feedback", "signalement", "recommandation", "suggestion"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["basse", "normale", "haute"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["nouveau", "en_cours", "resolu", "archive"]
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "authorRole",
+        "kind",
+        "title",
+        "message",
+        "priority",
+        "status",
+        "clubId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InterestGroup": {
+      "title": "InterestGroup",
+      "description": "Community interest group anchored to a club; memberships live in subcollection.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "genderPolicy": {
+          "type": "string",
+          "enum": ["mixte", "hommes", "femmes"]
+        },
+        "minAge": {
+          "type": "number"
+        },
+        "maxAge": {
+          "type": "number"
+        },
+        "maxCapacity": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Bounded list of up to 10 disciplines."
+        },
+        "interests": {
+          "type": "array",
+          "description": "Bounded list of up to 10 interest tags."
+        },
+        "scheduleNote": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "name",
+        "description",
+        "clubId",
+        "genderPolicy",
+        "minAge",
+        "maxAge",
+        "maxCapacity",
+        "level",
+        "disciplines",
+        "interests",
+        "scheduleNote",
+        "memberCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupMembership": {
+      "title": "GroupMembership",
+      "description": "Per-user membership document inside an interest group subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "joinedAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Sponsored advertisement campaign metadata without base64 blobs.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "fullDescription": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "promoCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "locationNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "ctaLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "advertiserName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "advertiserType": {
+          "type": "string",
+          "enum": ["admin", "club", "coach", "client", "extra"]
+        },
+        "placement": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetAudience": {
+          "type": "array",
+          "description": "Bounded list of up to 6 audience roles."
+        },
+        "clubId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "price": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "active", "pause", "refusee"]
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "impressions": {
+          "type": "number"
+        },
+        "clicks": {
+          "type": "number"
+        },
+        "startsAt": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endsAt": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "referenceCode",
+        "title",
+        "subtitle",
+        "ctaLabel",
+        "advertiserName",
+        "advertiserType",
+        "placement",
+        "targetAudience",
+        "durationDays",
+        "price",
+        "status",
+        "impressions",
+        "clicks",
+        "startsAt",
+        "endsAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EnrollmentApplication": {
+      "title": "EnrollmentApplication",
+      "description": "Strictly private membership & insurance enrollment metadata (no base64 files).",
+      "type": "object",
+      "properties": {
+        "applicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "insuranceIncluded": {
+          "type": "boolean"
+        },
+        "insurancePlan": {
+          "type": "string",
+          "enum": ["basique_rc", "confort_corporelle", "premium_competition"]
+        },
+        "insurancePolicyNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "documentCount": {
+          "type": "number"
+        },
+        "hasSelfie": {
+          "type": "boolean"
+        },
+        "privacyAccepted": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "en_revue", "valide", "refuse"]
+        },
+        "attestationNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "applicantUid",
+        "referenceCode",
+        "fullName",
+        "email",
+        "phone",
+        "clubId",
+        "planType",
+        "insuranceIncluded",
+        "insurancePlan",
+        "insurancePolicyNumber",
+        "documentCount",
+        "hasSelfie",
+        "privacyAccepted",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-provisioned admin role document (read-only to owner).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin allowlist documents managed only outside client SDK."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile preferences (strictly owner/admin read & write)."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII sub-document for email and phone."
+    },
+    "/clubs/{clubId}": {
+      "schema": { "$ref": "#/entities/Club" },
+      "description": "Multi-club catalog with coordinates and hours."
+    },
+    "/feedbacks/{feedbackId}": {
+      "schema": { "$ref": "#/entities/Feedback" },
+      "description": "Feedbacks, reports, recommendations, and suggestions."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/InterestGroup" },
+      "description": "Community interest groups linked to a club."
+    },
+    "/groups/{groupId}/memberships/{memberUid}": {
+      "schema": { "$ref": "#/entities/GroupMembership" },
+      "description": "Scalable membership records synchronized atomically with group memberCount."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Sponsored campaigns with moderation status and click/impression counters."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/EnrollmentApplication" },
+      "description": "Strictly private membership and insurance enrollment records."
+    }
+  }
+}

@@ -11,6 +11,8 @@ export interface SelectedPlaceResult {
 
 interface PlaceSearchInputProps {
   onSelect: (result: SelectedPlaceResult) => void;
+  placeholder?: string;
+  darkMode?: boolean;
   className?: string;
   onError?: (message: string) => void;
 }
@@ -21,11 +23,14 @@ interface PlaceSearchInputProps {
  */
 export function PlaceSearchInput({
   onSelect,
+  placeholder = 'Rechercher une adresse, un quartier ou une ville…',
+  darkMode = false,
   className = '',
   onError,
 }: PlaceSearchInputProps) {
   const placesLibrary = useMapsLibrary('places');
   const containerRef = useRef<HTMLDivElement>(null);
+  const elementRef = useRef<google.maps.places.PlaceAutocompleteElement | null>(null);
   const onSelectRef = useRef(onSelect);
   const onErrorRef = useRef(onError);
 
@@ -34,6 +39,14 @@ export function PlaceSearchInput({
     onErrorRef.current = onError;
   });
 
+  // Sync placeholder and theme color-scheme without remounting the Web Component
+  useEffect(() => {
+    const el = elementRef.current;
+    if (!el) return;
+    el.setAttribute('placeholder', placeholder);
+    el.style.colorScheme = darkMode ? 'dark' : 'light';
+  }, [placeholder, darkMode]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!placesLibrary || !container) return;
@@ -41,8 +54,12 @@ export function PlaceSearchInput({
     const autocomplete = new placesLibrary.PlaceAutocompleteElement();
     autocomplete.style.width = '100%';
     autocomplete.style.display = 'block';
+    autocomplete.style.colorScheme = darkMode ? 'dark' : 'light';
+    autocomplete.setAttribute('placeholder', placeholder);
+    autocomplete.setAttribute('aria-label', placeholder);
     container.innerHTML = '';
     container.appendChild(autocomplete);
+    elementRef.current = autocomplete;
 
     const handleSelect = (event: Event) => {
       const selectEvent = event as google.maps.places.PlacePredictionSelectEvent;
@@ -79,10 +96,13 @@ export function PlaceSearchInput({
     autocomplete.addEventListener('gmp-select', handleSelect);
     return () => {
       autocomplete.removeEventListener('gmp-select', handleSelect);
+      elementRef.current = null;
       if (container) {
         container.innerHTML = '';
       }
     };
+    // Mount only once per placesLibrary instance
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placesLibrary]);
 
   return (

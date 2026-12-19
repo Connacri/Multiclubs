@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdvancedMarker,
   InfoWindow,
@@ -53,13 +53,59 @@ function MapFocusController({
   zoom?: number;
 }) {
   const map = useMap();
-  React.useEffect(() => {
+  useEffect(() => {
     if (!map) return;
     map.panTo(center);
     if (typeof zoom === 'number') {
       map.setZoom(zoom);
     }
   }, [map, center.lat, center.lng, zoom]);
+  return null;
+}
+
+function ClubRadiusCircleOverlay({
+  center,
+  radiusKm,
+}: {
+  center: LatLngPoint;
+  radiusKm: number | null;
+}) {
+  const map = useMap();
+  const circleRef = useRef<google.maps.Circle | null>(null);
+
+  useEffect(() => {
+    if (!map) return;
+    if (radiusKm === null) {
+      circleRef.current?.setMap(null);
+      return;
+    }
+    const radiusMeters = radiusKm * 1000;
+    if (!circleRef.current) {
+      circleRef.current = new google.maps.Circle({
+        map,
+        center,
+        radius: radiusMeters,
+        strokeColor: '#F5AA46',
+        strokeOpacity: 0.9,
+        strokeWeight: 2,
+        fillColor: '#F5AA46',
+        fillOpacity: 0.1,
+        clickable: false,
+      });
+    } else {
+      circleRef.current.setCenter(center);
+      circleRef.current.setRadius(radiusMeters);
+      circleRef.current.setMap(map);
+    }
+    const bounds = circleRef.current.getBounds();
+    if (bounds) {
+      map.fitBounds(bounds, 28);
+    }
+    return () => {
+      circleRef.current?.setMap(null);
+    };
+  }, [map, center.lat, center.lng, radiusKm]);
+
   return null;
 }
 
@@ -99,7 +145,7 @@ export function ClubsMapView({
         if (disciplineFilter !== 'all' && !item.club.disciplines.includes(disciplineFilter)) {
           return false;
         }
-        if (maxKm !== null && userPoint && item.distanceKm > maxKm) {
+        if (maxKm !== null && item.distanceKm > maxKm) {
           return false;
         }
         return true;
@@ -172,6 +218,8 @@ export function ClubsMapView({
           <div className="md:col-span-7 min-w-0">
             <label className="field-label">Où souhaitez-vous vous entraîner ?</label>
             <PlaceSearchInput
+              placeholder="Rechercher un quartier, une ville ou une adresse…"
+              darkMode={db.settings.darkMode}
               onSelect={handlePlaceSelect}
               onError={(msg) => setUserLabel(msg)}
             />
@@ -216,7 +264,7 @@ export function ClubsMapView({
           <p className="text-[11px] font-medium text-petrol-600 dark:text-slate-400 truncate max-w-full">
             {userLabel
               ? `Point de départ : ${userLabel}`
-              : 'Astuce : cliquez aussi sur la carte pour placer votre point de départ.'}
+              : 'Référence : Alger Centre — activez le GPS ou cliquez sur la carte pour personnaliser.'}
           </p>
         </div>
       </div>
@@ -244,6 +292,7 @@ export function ClubsMapView({
               }}
             >
               <MapFocusController center={focusTarget.pt} zoom={focusTarget.zoom} />
+              <ClubRadiusCircleOverlay center={referencePoint} radiusKm={maxKm} />
 
               {/* User reference point marker */}
               {userPoint && (
@@ -382,12 +431,10 @@ export function ClubsMapView({
                         </p>
                       </div>
                     </div>
-                    {userPoint && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#9A5B0B] whitespace-nowrap">
-                        <Navigation className="h-3 w-3" />
-                        {formatDistance(distanceKm)}
-                      </span>
-                    )}
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#9A5B0B] whitespace-nowrap">
+                      <Navigation className="h-3 w-3" />
+                      {formatDistance(distanceKm)}
+                    </span>
                   </div>
 
                   <div className="space-y-1 text-xs text-petrol-700/90 dark:text-slate-300">

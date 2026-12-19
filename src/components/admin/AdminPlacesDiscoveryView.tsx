@@ -81,6 +81,10 @@ function RadiusCircleOverlay({
       circleRef.current.setRadius(radiusMeters);
       circleRef.current.setMap(map);
     }
+    const bounds = circleRef.current.getBounds();
+    if (bounds) {
+      map.fitBounds(bounds, 32);
+    }
     return () => {
       circleRef.current?.setMap(null);
     };
@@ -89,8 +93,23 @@ function RadiusCircleOverlay({
   return null;
 }
 
-function MapCenterSync({ center }: { center: LatLngPoint }) {
+function MapCenterSync({
+  center,
+  selectedLocation,
+}: {
+  center: LatLngPoint;
+  selectedLocation?: LatLngPoint | null;
+}) {
   const map = useMap();
+  useEffect(() => {
+    if (!map || !selectedLocation) return;
+    map.panTo(selectedLocation);
+    const z = map.getZoom();
+    if (typeof z === 'number' && z < 14) {
+      map.setZoom(14);
+    }
+  }, [map, selectedLocation?.lat, selectedLocation?.lng]);
+
   useEffect(() => {
     if (!map) return;
     map.panTo(center);
@@ -99,6 +118,7 @@ function MapCenterSync({ center }: { center: LatLngPoint }) {
 }
 
 interface AdminPlacesDiscoveryViewProps {
+  darkMode?: boolean;
   onPrefillAddClub?: (payload: {
     lat: number;
     lng: number;
@@ -112,6 +132,7 @@ interface AdminPlacesDiscoveryViewProps {
  * without unauthorized scraping or bulk downloading of Google Maps content.
  */
 export function AdminPlacesDiscoveryView({
+  darkMode = false,
   onPrefillAddClub,
 }: AdminPlacesDiscoveryViewProps) {
   const placesLib = useMapsLibrary('places');
@@ -309,6 +330,8 @@ export function AdminPlacesDiscoveryView({
           <div className="md:col-span-5 min-w-0">
             <label className="field-label">Zone / ville de recherche</label>
             <PlaceSearchInput
+              placeholder="Rechercher une ville, une wilaya ou un quartier…"
+              darkMode={darkMode}
               onSelect={handlePlaceCenter}
               onError={(msg) => setErrorMsg(msg)}
             />
@@ -433,7 +456,7 @@ export function AdminPlacesDiscoveryView({
                 setCenterLabel(`${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}`);
               }}
             >
-              <MapCenterSync center={center} />
+              <MapCenterSync center={center} selectedLocation={selectedPlace?.location || null} />
               <RadiusCircleOverlay center={center} radiusMeters={radiusMeters} />
 
               <AdvancedMarker position={center} title="Centre de recherche">

@@ -13,6 +13,7 @@ interface ClubLocationPickerProps {
   value: LatLngPoint;
   onChange: (point: LatLngPoint, meta?: { address?: string; placeId?: string }) => void;
   heightClass?: string;
+  darkMode?: boolean;
 }
 
 function MapPanController({ target }: { target: LatLngPoint }) {
@@ -32,6 +33,7 @@ export function ClubLocationPicker({
   value,
   onChange,
   heightClass = 'h-[260px]',
+  darkMode = false,
 }: ClubLocationPickerProps) {
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [locating, setLocating] = useState(false);
@@ -79,6 +81,8 @@ export function ClubLocationPicker({
       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <div className="flex-1 min-w-0">
           <PlaceSearchInput
+            placeholder="Rechercher l’adresse ou le quartier du club…"
+            darkMode={darkMode}
             onSelect={handlePlaceSelect}
             onError={(msg) => setStatusMsg(msg)}
           />

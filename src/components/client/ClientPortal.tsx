@@ -134,6 +134,7 @@ export function ClientPortal({
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [pendingJoinClubId, setPendingJoinClubId] = useState<string | null>(null);
   const member =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const card = member
@@ -550,8 +551,9 @@ export function ClientPortal({
               subtitle="Recherchez votre quartier ou activez le GPS pour voir tous les clubs disponibles selon votre endroit et démarrer votre adhésion."
               primaryActionLabel="Adhérer à ce club"
               onSelectClubToJoin={(selectedClub) => {
+                setPendingJoinClubId(selectedClub.id);
                 onNotify?.(
-                  `Club sélectionné : ${selectedClub.name}. Complétez votre dossier d’inscription.`,
+                  `Club présélectionné : ${selectedClub.name}. Complétez votre dossier d’inscription.`,
                   'info'
                 );
                 onChangeView('enrollment');
@@ -900,6 +902,8 @@ export function ClientPortal({
               db={db}
               role="client"
               activeMemberId={member.id}
+              initialClubId={pendingJoinClubId}
+              onConsumeInitialClub={() => setPendingJoinClubId(null)}
               reviewerName={club?.managerName || 'Direction Club'}
               onSubmitEnrollment={onSubmitEnrollment}
               onReviewEnrollment={onReviewEnrollment}
@@ -934,9 +938,9 @@ export function ClientPortal({
         ariaLabel="Navigation mobile client"
         items={[
           { id: 'home', label: 'Accueil', icon: Home },
+          { id: 'clubs_map', label: 'Carte', icon: MapPin },
           { id: 'schedule', label: 'Planning', icon: CalendarDays },
-          { id: 'groups', label: 'Groupes', icon: UsersRound },
-          { id: 'card', label: 'Ma Carte', icon: CreditCard },
+          { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
         ]}
         activeId={activeView}
         onSelect={(id) => onChangeView(id as ClientView)}

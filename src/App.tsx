@@ -12,12 +12,15 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  Cloud,
   CloudSun,
   Compass,
   CreditCard,
   Flag,
   LayoutDashboard,
   Lock,
+  LogIn,
+  LogOut,
   Megaphone,
   Menu,
   MessageSquarePlus,
@@ -115,6 +118,17 @@ import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses'
 import { buildDefaultAds } from './data/adsConfig';
 import { getClubLogo, getCoachAvatar } from './utils/seasons';
 import { recordMatchResult } from './utils/tournaments';
+import { useFirebase } from './contexts/FirebaseContext';
+import { isQuotaExceededError } from './lib/firebase';
+import {
+  deleteClubFromCloud,
+  saveAdToCloud,
+  saveClubToCloud,
+  saveEnrollmentMetadataToCloud,
+  saveFeedbackToCloud,
+  saveGroupToCloud,
+  seedClubsCatalogOnce,
+} from './lib/firestoreSync';
 
 type WorkspaceView = AdminView | 'organizer';
 
@@ -160,6 +174,7 @@ const CLUB_NAV: {
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
+  { id: 'clubs', label: 'Mon club & Carte', icon: Building2 },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
@@ -197,6 +212,9 @@ const EXTRA_NAV: {
 ];
 
 export default function App() {
+  const { user, isAdmin, signingIn, authError, signInWithGoogle, signOutUser } = useFirebase();
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [syncingSeed, setSyncingSeed] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('admin');
   const [adminView, setAdminView] = useState<WorkspaceView>('dashboard');
@@ -888,18 +906,61 @@ export default function App() {
   };
 
   const handleAddClub = (clubData: Omit<Club, 'id' | 'rating'>) => {
+    const newClub: Club = {
+      ...clubData,
+      id: `club-${Date.now()}`,
+      rating: 4.9,
+    };
     updateDb((prev) => ({
       ...prev,
-      clubs: [
-        ...prev.clubs,
-        {
-          ...clubData,
-          id: `club-${Date.now()}`,
-          rating: 4.9,
-        },
-      ],
+      clubs: [...prev.clubs, newClub],
     }));
+    if (user && isAdmin) {
+      void saveClubToCloud(user, newClub, true).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud Firestore atteint pour aujourd’hui.', 'error');
+        }
+      });
+    }
     pushToast(`Club ${clubData.name} ajouté au réseau.`);
+  };
+
+  const handleUpdateClub = (clubId: string, patch: Partial<Omit<Club, 'id'>>) => {
+    if (!db) return;
+    const existingClub = db.clubs.find((c) => c.id === clubId);
+    if (!existingClub) return;
+    const updatedClub: Club = { ...existingClub, ...patch };
+    updateDb((prev) => ({
+      ...prev,
+      clubs: prev.clubs.map((c) => (c.id === clubId ? updatedClub : c)),
+    }));
+    if (user && isAdmin) {
+      void saveClubToCloud(user, updatedClub, false).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud Firestore atteint pour aujourd’hui.', 'error');
+        }
+      });
+    }
+    pushToast(`Club ${updatedClub.name} mis à jour.`);
+  };
+
+  const handleDeleteClub = (clubId: string) => {
+    if (!db || db.clubs.length <= 1) {
+      pushToast('Impossible de supprimer le dernier club du réseau.', 'error');
+      return;
+    }
+    const target = db.clubs.find((c) => c.id === clubId);
+    updateDb((prev) => ({
+      ...prev,
+      clubs: prev.clubs.filter((c) => c.id !== clubId),
+    }));
+    if (selectedClubId === clubId) setSelectedClubId('all');
+    if (user && isAdmin) {
+      void deleteClubFromCloud(clubId).catch(() => {
+        pushToast('Suppression Cloud impossible (vérifiez vos droits).', 'error');
+      });
+    }
+    pushToast(`Club ${target?.name || ''} retiré du réseau.`, 'info');
   };
 
   const handleUpdateClubLocation = (
@@ -908,13 +969,7 @@ export default function App() {
     lng: number,
     googlePlaceId?: string
   ) => {
-    updateDb((prev) => ({
-      ...prev,
-      clubs: prev.clubs.map((c) =>
-        c.id === clubId ? { ...c, lat, lng, googlePlaceId } : c
-      ),
-    }));
-    pushToast('Localisation GPS du club mise à jour sur la carte.');
+    handleUpdateClub(clubId, { lat, lng, googlePlaceId });
   };
 
   const handleSendAnnouncement = (
@@ -1098,6 +1153,11 @@ export default function App() {
         ...prev.notifications,
       ],
     }));
+    if (user && user.emailVerified) {
+      void saveFeedbackToCloud(user, entry).catch(() => {
+        // Offline local DB remains source of truth if club isn't published in cloud yet
+      });
+    }
     pushToast('Merci ! Votre retour a bien été enregistré.');
   };
 
@@ -1119,6 +1179,11 @@ export default function App() {
       ...prev,
       groups: [newGroup, ...(prev.groups || [])],
     }));
+    if (user && user.emailVerified) {
+      void saveGroupToCloud(user, newGroup).catch(() => {
+        // Local DB already updated
+      });
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(`Groupe « ${group.name} » créé (${group.memberIds.length} membres).`);
   };
@@ -1186,6 +1251,11 @@ export default function App() {
         ...prev.notifications,
       ],
     }));
+    if (user && user.emailVerified) {
+      void saveEnrollmentMetadataToCloud(user, entry).catch(() => {
+        // Local DB already holds full dossier
+      });
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(`Dossier ${entry.referenceCode} envoyé pour validation du club.`);
   };
@@ -1322,6 +1392,11 @@ export default function App() {
       ],
     }));
 
+    if (user && user.emailVerified) {
+      void saveAdToCloud(user, newAd, isAdmin).catch(() => {
+        // Local DB already updated
+      });
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(
       isStaff
@@ -1793,6 +1868,27 @@ export default function App() {
                 {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
               </button>
 
+              <button
+                type="button"
+                onClick={() => setAccountModalOpen(true)}
+                aria-label={user ? 'Compte Firebase connecté' : 'Connexion Google / Cloud'}
+                title={user ? `Connecté : ${user.email || user.displayName}` : 'Synchronisation Cloud Firebase'}
+                className={`flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                  user
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : 'border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10'
+                }`}
+              >
+                {user?.photoURL ? (
+                  <img src={user.photoURL} alt="" className="h-5 w-5 rounded-full object-cover" />
+                ) : (
+                  <Cloud className="h-4 w-4 shrink-0" />
+                )}
+                <span className="hidden md:inline max-w-[90px] truncate">
+                  {user ? (user.displayName?.split(' ')[0] || 'Cloud') : 'Cloud'}
+                </span>
+              </button>
+
               <select
                 value={mode}
                 onChange={(e) => handleRoleSwitch(e.target.value as AppRole)}
@@ -1964,7 +2060,11 @@ export default function App() {
                   {adminView === 'clubs' && (
                     <ClubsView
                       db={db}
+                      role={mode}
+                      scopedClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
                       onAddClub={handleAddClub}
+                      onUpdateClub={handleUpdateClub}
+                      onDeleteClub={handleDeleteClub}
                       onUpdateClubLocation={handleUpdateClubLocation}
                       prefillCoords={pendingClubCoords}
                       onConsumePrefillCoords={() => setPendingClubCoords(null)}
@@ -1972,6 +2072,7 @@ export default function App() {
                   )}
                   {adminView === 'map_discovery' && mode === 'admin' && (
                     <AdminPlacesDiscoveryView
+                      darkMode={db.settings.darkMode}
                       onPrefillAddClub={(coords) => {
                         setPendingClubCoords(coords);
                         setAdminView('clubs');
@@ -2199,6 +2300,117 @@ export default function App() {
                 </p>
               </div>
             ))}
+          </div>
+        </Modal>
+
+        <Modal
+          open={accountModalOpen}
+          onClose={() => setAccountModalOpen(false)}
+          title="Compte Google & Cloud Firebase"
+          subtitle="Synchronisez vos clubs, groupes, publicités et retours sur Firestore"
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-4">
+            {user ? (
+              <>
+                <div className="flex items-center gap-3 rounded-2xl bg-petrol-50/70 p-3.5 dark:bg-white/5">
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt=""
+                      className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-petrol-800 text-apricot-400 font-bold">
+                      {(user.displayName || user.email || 'U')[0].toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
+                      {user.displayName || 'Utilisateur PulseClub'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
+                      {user.email}
+                    </p>
+                    <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {isAdmin ? 'Administrateur vérifié' : 'Compte membre vérifié'}
+                    </p>
+                  </div>
+                </div>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    disabled={syncingSeed}
+                    onClick={async () => {
+                      setSyncingSeed(true);
+                      try {
+                        const created = await seedClubsCatalogOnce(user, db.clubs);
+                        pushToast(
+                          created > 0
+                            ? `${created} club(s) publié(s) dans Cloud Firestore.`
+                            : 'Tous les clubs sont déjà présents dans Cloud Firestore.',
+                          'success'
+                        );
+                      } catch (err) {
+                        pushToast(
+                          isQuotaExceededError(err)
+                            ? 'Quota Firestore dépassé pour aujourd’hui.'
+                            : 'Impossible de publier les clubs pour le moment.',
+                          'error'
+                        );
+                      } finally {
+                        setSyncingSeed(false);
+                      }
+                    }}
+                    className="btn-amber w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Cloud className="h-4 w-4" />
+                    <span>
+                      {syncingSeed ? 'Synchronisation…' : 'Publier les clubs dans le Cloud'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutUser();
+                    setAccountModalOpen(false);
+                    pushToast('Déconnecté du compte Cloud.', 'info');
+                  }}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-5 text-sm font-bold text-rose-700 hover:bg-rose-100 cursor-pointer dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Se déconnecter</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  L’application fonctionne hors-ligne par défaut. Connectez-vous avec Google pour activer la sauvegarde Cloud Firestore de vos clubs, feedbacks, groupes, publicités et métadonnées d’inscription.
+                </p>
+                {authError && (
+                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                    {authError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={async () => {
+                    const signedUser = await signInWithGoogle(mode);
+                    if (signedUser) {
+                      pushToast(`Connecté en tant que ${signedUser.displayName || signedUser.email}.`);
+                    }
+                  }}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-bold text-white hover:bg-petrol-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4 text-apricot-400" />
+                  <span>{signingIn ? 'Connexion…' : 'Continuer avec Google'}</span>
+                </button>
+              </>
+            )}
           </div>
         </Modal>
 

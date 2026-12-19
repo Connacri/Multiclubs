@@ -7,12 +7,14 @@ import {
   LayoutGrid,
   Map as MapIcon,
   MapPin,
+  Pencil,
   Phone,
   Plus,
+  Trash2,
   Upload,
   Users,
 } from 'lucide-react';
-import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
+import type { AppRole, Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
 import { DEFAULT_MAP_CENTER, getClubCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
@@ -28,19 +30,38 @@ export interface PrefillClubCoords {
 
 export function ClubsView({
   db,
+  role = 'admin',
+  scopedClubId,
   onAddClub,
+  onUpdateClub,
+  onDeleteClub,
   onUpdateClubLocation,
   prefillCoords,
   onConsumePrefillCoords,
 }: {
   db: PulseClubDatabase;
+  role?: AppRole;
+  scopedClubId?: string;
   onAddClub: (club: Omit<Club, 'id' | 'rating'>) => void;
+  onUpdateClub?: (clubId: string, patch: Partial<Omit<Club, 'id'>>) => void;
+  onDeleteClub?: (clubId: string) => void;
   onUpdateClubLocation?: (clubId: string, lat: number, lng: number, googlePlaceId?: string) => void;
   prefillCoords?: PrefillClubCoords | null;
   onConsumePrefillCoords?: () => void;
 }) {
+  const isClubRole = role === 'club';
+  const dark = Boolean(db.settings.darkMode);
+
+  const visibleClubs =
+    isClubRole && scopedClubId
+      ? db.clubs.filter((c) => c.id === scopedClubId)
+      : db.clubs;
+
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [showModal, setShowModal] = useState(false);
+  const [editingClub, setEditingClub] = useState<Club | null>(null);
+  const [deletingClub, setDeletingClub] = useState<Club | null>(null);
+
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
@@ -60,8 +81,51 @@ export function ClubsView({
   const [relocatePoint, setRelocatePoint] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
   const [relocatePlaceId, setRelocatePlaceId] = useState<string | undefined>(undefined);
 
+  const resetForm = () => {
+    setEditingClub(null);
+    setName('');
+    setCity('');
+    setAddress('');
+    setPhone('');
+    setCapacity(120);
+    setManagerName('');
+    setOpeningHours('07h00 – 22h00');
+    setWorksOnHolidays(true);
+    setHolidayHours('09h00 – 14h00');
+    setDisciplines(['Musculation', 'CrossFit']);
+    setLogoUrl('');
+    setCoords(DEFAULT_MAP_CENTER);
+    setGooglePlaceId(undefined);
+  };
+
+  const openCreateModal = () => {
+    resetForm();
+    setShowModal(true);
+  };
+
+  const openEditModal = (club: Club) => {
+    setEditingClub(club);
+    setName(club.name);
+    setCity(club.city);
+    setAddress(club.address);
+    setPhone(club.phone);
+    setCapacity(club.capacity);
+    setManagerName(club.managerName);
+    setOpeningHours(club.openingHours);
+    setWorksOnHolidays(club.worksOnHolidays !== false);
+    setHolidayHours(
+      club.worksOnHolidays !== false ? club.holidayHours || '09h00 – 14h00' : '09h00 – 14h00'
+    );
+    setDisciplines(club.disciplines.length ? club.disciplines : ['Musculation']);
+    setLogoUrl(club.logoUrl || '');
+    setCoords(getClubCoords(club));
+    setGooglePlaceId(club.googlePlaceId);
+    setShowModal(true);
+  };
+
   useEffect(() => {
     if (!prefillCoords) return;
+    resetForm();
     setCoords({ lat: prefillCoords.lat, lng: prefillCoords.lng });
     setGooglePlaceId(prefillCoords.googlePlaceId);
     setShowModal(true);
@@ -85,15 +149,15 @@ export function ClubsView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !city.trim()) return;
-    onAddClub({
+
+    const payload = {
       name: name.trim(),
       city: city.trim(),
       address: address.trim() || 'Adresse principale',
       phone: phone.trim() || '+213 21 00 00 00',
       capacity: Math.max(20, capacity),
-      disciplines: disciplines.length ? disciplines : ['Musculation'],
+      disciplines: disciplines.length ? disciplines : (['Musculation'] as Discipline[]),
       openingHours: openingHours.trim() || '07h00 – 22h00',
-      imageUrl: CLUB_IMAGES.centre,
       logoUrl: logoUrl || undefined,
       managerName: managerName.trim() || 'Responsable club',
       worksOnHolidays,
@@ -101,15 +165,17 @@ export function ClubsView({
       lat: coords.lat,
       lng: coords.lng,
       googlePlaceId,
-    });
-    setName('');
-    setCity('');
-    setAddress('');
-    setPhone('');
-    setManagerName('');
-    setLogoUrl('');
-    setCoords(DEFAULT_MAP_CENTER);
-    setGooglePlaceId(undefined);
+    };
+
+    if (editingClub && onUpdateClub) {
+      onUpdateClub(editingClub.id, payload);
+    } else {
+      onAddClub({
+        ...payload,
+        imageUrl: CLUB_IMAGES.centre,
+      });
+    }
+    resetForm();
     setShowModal(false);
   };
 
@@ -118,10 +184,12 @@ export function ClubsView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Réseau multi-salles &amp; clubs
+            {isClubRole ? 'Mon club & localisation carte' : 'Réseau multi-salles & clubs'}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {db.clubs.length} établissements actifs · Localisation GPS, capacités, horaires et disciplines.
+            {isClubRole
+              ? 'Mettez à jour la position GPS, les horaires, les disciplines et les coordonnées de votre établissement.'
+              : `${db.clubs.length} établissements actifs · Localisation GPS, édition, capacités, horaires et disciplines.`}
           </p>
         </div>
 
@@ -153,35 +221,39 @@ export function ClubsView({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowModal(true)}
-            className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Ajouter un club</span>
-          </button>
+          {!isClubRole && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Ajouter un club</span>
+            </button>
+          )}
         </div>
       </div>
 
       {viewMode === 'map' ? (
         <ClubsMapView
           db={db}
-          heading="Carte de tous les clubs enregistrés"
-          subtitle="Visualisez la position exacte de chaque salle du réseau ou ajustez leur repère GPS depuis la vue Liste."
+          heading={isClubRole ? 'Position de mon club & réseau' : 'Carte de tous les clubs enregistrés'}
+          subtitle="Visualisez la position exacte des salles du réseau ou ajustez leur repère GPS."
           primaryActionLabel="Modifier la position"
           onSelectClubToJoin={(club) => {
+            if (isClubRole && scopedClubId && club.id !== scopedClubId) return;
             setRelocatingClub(club);
             setRelocatePoint(getClubCoords(club));
             setRelocatePlaceId(club.googlePlaceId);
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {db.clubs.map((club, idx) => {
+        <div className={`grid grid-cols-1 gap-6 ${visibleClubs.length === 1 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+          {visibleClubs.map((club, idx) => {
             const memberCount = db.members.filter((m) => m.clubId === club.id).length;
             const eventCount = db.events.filter((e) => e.clubId === club.id).length;
             const c = getClubCoords(club);
+            const canDelete = !isClubRole && Boolean(onDeleteClub) && db.clubs.length > 1;
             return (
               <motion.article
                 key={club.id}
@@ -267,20 +339,42 @@ export function ClubsView({
                       <span className="font-mono tabular-nums">{eventCount} créneaux</span>
                     </div>
 
-                    {onUpdateClubLocation && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRelocatingClub(club);
-                          setRelocatePoint(c);
-                          setRelocatePlaceId(club.googlePlaceId);
-                        }}
-                        className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-petrol-50/70 px-3 text-xs font-bold text-petrol-900 hover:border-apricot-500 cursor-pointer dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
-                      >
-                        <MapPin className="h-3.5 w-3.5 text-apricot-600" />
-                        <span>Localiser sur la carte</span>
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onUpdateClubLocation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRelocatingClub(club);
+                            setRelocatePoint(c);
+                            setRelocatePlaceId(club.googlePlaceId);
+                          }}
+                          className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-petrol-50/70 px-3 text-xs font-bold text-petrol-900 hover:border-apricot-500 cursor-pointer dark:border-white/15 dark:bg-white/5 dark:text-slate-200 whitespace-nowrap"
+                        >
+                          <MapPin className="h-3.5 w-3.5 text-apricot-600" />
+                          <span>Localiser</span>
+                        </button>
+                      )}
+                      {onUpdateClub && (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(club)}
+                          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-white px-3.5 text-xs font-bold text-petrol-900 hover:border-petrol-800 cursor-pointer dark:border-white/15 dark:bg-slate-800 dark:text-slate-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Modifier</span>
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingClub(club)}
+                          aria-label={`Supprimer ${club.name}`}
+                          className="min-h-[38px] w-[38px] shrink-0 inline-flex items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </motion.article>
@@ -289,12 +383,19 @@ export function ClubsView({
         </div>
       )}
 
-      {/* Register New Club Modal (with Mandatory Interactive Map Location Picker) */}
+      {/* Create / Edit Club Modal (with Interactive Map Location Picker) */}
       <Modal
         open={showModal}
-        onClose={() => setShowModal(false)}
-        title="Ajouter un nouvel établissement"
-        subtitle="Renseignez les informations et placez exactement le club sur la carte"
+        onClose={() => {
+          setShowModal(false);
+          resetForm();
+        }}
+        title={editingClub ? `Modifier ${editingClub.name}` : 'Ajouter un nouvel établissement'}
+        subtitle={
+          editingClub
+            ? 'Ajustez les informations, le logo, les disciplines ou la position sur la carte'
+            : 'Renseignez les informations et placez exactement le club sur la carte'
+        }
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -421,6 +522,7 @@ export function ClubsView({
             </label>
             <ClubLocationPicker
               value={coords}
+              darkMode={dark}
               onChange={(pt, meta) => {
                 setCoords(pt);
                 if (meta?.address && !address.trim()) {
@@ -495,7 +597,10 @@ export function ClubsView({
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
-              onClick={() => setShowModal(false)}
+              onClick={() => {
+                setShowModal(false);
+                resetForm();
+              }}
               className="min-h-[46px] rounded-full border border-petrol-200 px-5 text-sm font-semibold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
             >
               Annuler
@@ -504,7 +609,7 @@ export function ClubsView({
               type="submit"
               className="btn-amber min-h-[46px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
             >
-              Enregistrer le club
+              {editingClub ? 'Enregistrer les modifications' : 'Enregistrer le club'}
             </button>
           </div>
         </form>
@@ -521,6 +626,7 @@ export function ClubsView({
         <div className="space-y-4">
           <ClubLocationPicker
             value={relocatePoint}
+            darkMode={dark}
             heightClass="h-[320px]"
             onChange={(pt, meta) => {
               setRelocatePoint(pt);
@@ -553,6 +659,42 @@ export function ClubsView({
               className="btn-amber min-h-[42px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 cursor-pointer"
             >
               Enregistrer la position
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Delete Club Confirmation Modal */}
+      <Modal
+        open={Boolean(deletingClub)}
+        onClose={() => setDeletingClub(null)}
+        title={`Supprimer ${deletingClub?.name || ''} ?`}
+        subtitle="Cette action retire définitivement cet établissement du réseau."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Vérifiez que les adhérents et créneaux rattachés ont bien été transférés avant de confirmer la suppression.
+          </p>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeletingClub(null)}
+              className="min-h-[42px] rounded-full border border-petrol-200 px-4 text-xs font-bold text-petrol-800 cursor-pointer dark:border-white/15 dark:text-slate-200"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (deletingClub && onDeleteClub) {
+                  onDeleteClub(deletingClub.id);
+                }
+                setDeletingClub(null);
+              }}
+              className="min-h-[42px] rounded-full bg-rose-600 px-5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
+            >
+              Confirmer la suppression
             </button>
           </div>
         </div>

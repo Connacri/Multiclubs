@@ -44,6 +44,8 @@ interface EnrollmentViewProps {
   db: PulseClubDatabase;
   role: AppRole;
   activeMemberId?: string;
+  initialClubId?: string | null;
+  onConsumeInitialClub?: () => void;
   reviewerName: string;
   onSubmitEnrollment: (
     app: Omit<
@@ -331,6 +333,8 @@ export function EnrollmentView({
   db,
   role,
   activeMemberId,
+  initialClubId,
+  onConsumeInitialClub,
   reviewerName,
   onSubmitEnrollment,
   onReviewEnrollment,
@@ -358,8 +362,18 @@ export function EnrollmentView({
     role === 'client' && activeMember ? activeMember.emergencyContact : ''
   );
   const [clubId, setClubId] = useState(
-    role === 'client' && activeMember ? activeMember.clubId : db.clubs[0]?.id || ''
+    initialClubId ||
+      (role === 'client' && activeMember ? activeMember.clubId : db.clubs[0]?.id || '')
   );
+
+  useEffect(() => {
+    if (!initialClubId) return;
+    setClubId(initialClubId);
+    setTab('form');
+    setStep(1);
+    onConsumeInitialClub?.();
+  }, [initialClubId, onConsumeInitialClub]);
+
   const [disciplines, setDisciplines] = useState<Discipline[]>(
     role === 'client' && activeMember ? activeMember.disciplines : ['Musculation']
   );
