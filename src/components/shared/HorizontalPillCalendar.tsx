@@ -118,17 +118,25 @@ export function HorizontalPillCalendar({
       extendRight();
     }
 
-    // Update live visible month title based on the centered day button
-    const itemWidth = 64;
-    const approxIndex = Math.max(
-      0,
-      Math.min(days.length - 1, Math.round((el.scrollLeft + el.clientWidth * 0.35) / itemWidth))
-    );
-    const iso = days[approxIndex];
-    if (iso && iso.slice(0, 7) !== visibleMonthIso.slice(0, 7)) {
-      setVisibleMonthIso(iso);
+    // Update live visible month title accurately from the DOM element nearest 35% of the strip
+    const probeX = el.scrollLeft + el.clientWidth * 0.35;
+    const buttons = el.querySelectorAll<HTMLElement>('[data-date]');
+    let bestIso = visibleMonthIso;
+    let bestDist = Infinity;
+    for (let i = 0; i < buttons.length; i++) {
+      const btn = buttons[i];
+      const center = btn.offsetLeft + btn.offsetWidth / 2;
+      const dist = Math.abs(center - probeX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        const isoAttr = btn.getAttribute('data-date');
+        if (isoAttr) bestIso = isoAttr;
+      }
     }
-  }, [days, extendLeft, extendRight, visibleMonthIso]);
+    if (bestIso && bestIso.slice(0, 7) !== visibleMonthIso.slice(0, 7)) {
+      setVisibleMonthIso(bestIso);
+    }
+  }, [extendLeft, extendRight, visibleMonthIso]);
 
   const scrollBy = (delta: number) => {
     const el = scrollRef.current;

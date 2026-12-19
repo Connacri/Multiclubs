@@ -26,6 +26,7 @@ import {
   validatePrepaidDebit,
 } from '../../utils/logic';
 import { downloadTextFile } from '../../utils/localDb';
+import { getMemberAvatar } from '../../utils/seasons';
 import {
   EASE_SMOOTH,
   EmptyState,
@@ -233,7 +234,7 @@ export function MembersView({
               setCashReceived(String(selectedPlanDef.price));
               setShowNewModal(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 transition-colors cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
             <span>Nouvel adhérent</span>
@@ -251,7 +252,7 @@ export function MembersView({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher par nom, code ADH, email ou téléphone..."
             aria-label="Rechercher un adhérent"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-apricot-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
 
@@ -260,7 +261,7 @@ export function MembersView({
             value={clubFilter}
             onChange={(e) => setClubFilter(e.target.value)}
             aria-label="Filtrer par club"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-apricot-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="all">Tous les clubs</option>
             {db.clubs.map((c) => (
@@ -332,11 +333,20 @@ export function MembersView({
                       className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                     >
                       <td className="px-4 py-3.5">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">
-                          {m.fullName}
-                        </div>
-                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          {m.memberCode} · {m.phone}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={getMemberAvatar(m)}
+                            alt={m.fullName}
+                            className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-petrol-100 dark:ring-white/15"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                              {m.fullName}
+                            </div>
+                            <div className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                              {m.memberCode} · {m.phone}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -500,7 +510,7 @@ export function MembersView({
                     onClick={() => toggleDiscipline(disc)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'border-teal-600 bg-teal-600 text-white'
+                        ? 'border-petrol-800 bg-petrol-800 text-white'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                     }`}
                   >
@@ -528,7 +538,7 @@ export function MembersView({
                     }}
                     className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'border-teal-600 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/30'
+                        ? 'border-petrol-800 bg-petrol-50/70 dark:border-apricot-400 dark:bg-petrol-900/30'
                         : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60'
                     }`}
                   >
@@ -536,7 +546,7 @@ export function MembersView({
                       <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {p.label}
                       </span>
-                      <span className="font-mono text-sm font-semibold tabular-nums text-teal-700 dark:text-teal-400">
+                      <span className="font-mono text-sm font-semibold tabular-nums text-petrol-800 dark:text-apricot-400">
                         {formatCurrency(p.price, currency)}
                       </span>
                     </div>
@@ -565,7 +575,7 @@ export function MembersView({
                 onClick={() => setPaymentMethod('cash')}
                 className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
                   paymentMethod === 'cash'
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-apricot-500 dark:bg-petrol-600'
                     : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -576,7 +586,7 @@ export function MembersView({
                 onClick={() => setPaymentMethod('carte_prepayee')}
                 className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
                   paymentMethod === 'carte_prepayee'
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-apricot-500 dark:bg-petrol-600'
                     : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -637,7 +647,7 @@ export function MembersView({
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 transition-colors cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 transition-colors cursor-pointer"
             >
               Valider l’adhésion ({formatCurrency(selectedPlanDef.price, currency)})
             </button>
@@ -654,9 +664,13 @@ export function MembersView({
       >
         {selectedMember && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-center gap-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-              <QrBadge code={selectedMember.memberCode} size={96} />
-              <div className="space-y-1.5 text-center sm:text-left">
+            <div className="flex flex-col sm:flex-row items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+              <img
+                src={getMemberAvatar(selectedMember)}
+                alt={selectedMember.fullName}
+                className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
+              />
+              <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0">
                 <StatusText status={selectedMember.status} />
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   {getPlanById(db.plans, selectedMember.planType)?.label}
@@ -668,6 +682,7 @@ export function MembersView({
                   Score perf. {selectedMember.performanceScore}/100 · Présence {calculateAttendanceRate(db.attendance, selectedMember.id)}%
                 </p>
               </div>
+              <QrBadge code={selectedMember.memberCode} size={84} />
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -697,7 +712,7 @@ export function MembersView({
               className="space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800"
             >
               <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-teal-600" />
+                <RefreshCw className="h-4 w-4 text-apricot-600" />
                 <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Renouveler l’abonnement
                 </h3>
@@ -753,7 +768,7 @@ export function MembersView({
               <div className="flex items-center gap-2.5">
                 <button
                   type="submit"
-                  className="flex-1 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+                  className="flex-1 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
                 >
                   Valider le renouvellement
                 </button>

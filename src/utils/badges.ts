@@ -82,6 +82,12 @@ export const ROLE_BADGE_MAP: Record<
     tier: 'argent',
     stars: 4.3,
   },
+  extra: {
+    label: 'Extra / Partenaire',
+    badgeTitle: 'Invité & Annonceur',
+    tier: 'bronze',
+    stars: 4.0,
+  },
 };
 
 function resolveLevel(xp: number): {

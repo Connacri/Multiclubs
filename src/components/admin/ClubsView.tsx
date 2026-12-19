@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, Clock, Flag, MapPin, Phone, Plus, Users } from 'lucide-react';
+import { Building2, Clock, Flag, MapPin, Phone, Plus, Upload, Users } from 'lucide-react';
 import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
 
 export function ClubsView({
@@ -23,6 +24,17 @@ export function ClubsView({
   const [worksOnHolidays, setWorksOnHolidays] = useState(true);
   const [holidayHours, setHolidayHours] = useState('09h00 – 14h00');
   const [disciplines, setDisciplines] = useState<Discipline[]>(['Musculation', 'CrossFit']);
+  const [logoUrl, setLogoUrl] = useState<string>('');
+
+  const handleLogoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setLogoUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const toggleDisc = (d: Discipline) => {
     setDisciplines((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
@@ -40,6 +52,7 @@ export function ClubsView({
       disciplines: disciplines.length ? disciplines : ['Musculation'],
       openingHours: openingHours.trim() || '07h00 – 22h00',
       imageUrl: CLUB_IMAGES.centre,
+      logoUrl: logoUrl || undefined,
       managerName: managerName.trim() || 'Responsable club',
       worksOnHolidays,
       holidayHours: worksOnHolidays ? holidayHours.trim() || '09h00 – 14h00' : 'Fermé',
@@ -49,6 +62,7 @@ export function ClubsView({
     setAddress('');
     setPhone('');
     setManagerName('');
+    setLogoUrl('');
     setShowModal(false);
   };
 
@@ -66,7 +80,7 @@ export function ClubsView({
         <button
           type="button"
           onClick={() => setShowModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+          className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Ajouter un club</span>
@@ -92,9 +106,16 @@ export function ClubsView({
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <h2 className="font-display text-lg font-bold">{club.name}</h2>
-                  <p className="text-xs text-slate-200">{club.city}</p>
+                <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3 text-white">
+                  <img
+                    src={getClubLogo(club)}
+                    alt={`Logo ${club.name}`}
+                    className="h-12 w-12 shrink-0 rounded-full border-2 border-white/90 bg-white object-cover shadow-md"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-display text-lg font-bold truncate">{club.name}</h2>
+                    <p className="text-xs text-slate-200 truncate">{club.city}</p>
+                  </div>
                 </div>
               </div>
 
@@ -143,7 +164,7 @@ export function ClubsView({
 
                 <div className="flex items-center justify-between text-xs pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                   <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                    <Users className="h-3.5 w-3.5 text-teal-600" />
+                    <Users className="h-3.5 w-3.5 text-apricot-600" />
                     {memberCount} adhérents / {club.capacity} cap.
                   </span>
                   <span className="font-mono tabular-nums">{eventCount} créneaux</span>
@@ -161,6 +182,39 @@ export function ClubsView({
         subtitle="Intégrez une nouvelle salle à votre réseau multi-clubs"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Custom Club Logo Upload */}
+          <div className="flex items-center gap-3.5 rounded-2xl bg-petrol-50/70 p-3 dark:bg-white/5">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt="Logo sélectionné"
+                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400 bg-white"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-petrol-800 text-apricot-400">
+                <Building2 className="h-6 w-6" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-petrol-900 dark:text-white">
+                Logo officiel du club (circulaire)
+              </p>
+              <p className="text-[11px] text-petrol-600 dark:text-slate-300">
+                Affiché sur le portail, les attestations et les listes imprimables.
+              </p>
+            </div>
+            <label className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-white border border-petrol-200 px-3.5 text-xs font-bold text-petrol-900 hover:bg-petrol-50 cursor-pointer dark:bg-petrol-900 dark:text-white dark:border-white/15">
+              <Upload className="h-3.5 w-3.5 text-apricot-600" />
+              <span>{logoUrl ? 'Changer' : 'Importer'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleLogoPick}
+                className="sr-only"
+              />
+            </label>
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="cl-name" className="field-label">
@@ -292,10 +346,10 @@ export function ClubsView({
                   key={d}
                   type="button"
                   onClick={() => toggleDisc(d)}
-                  className={`min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold cursor-pointer ${
+                  className={`min-h-[40px] rounded-full border px-3.5 text-xs font-bold cursor-pointer ${
                     disciplines.includes(d)
-                      ? 'border-teal-600 bg-teal-600 text-white'
-                      : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
+                      ? 'border-petrol-800 bg-petrol-800 text-white'
+                      : 'border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200'
                   }`}
                 >
                   {d}
@@ -308,13 +362,13 @@ export function ClubsView({
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="min-h-[46px] rounded-full border border-petrol-200 px-5 text-sm font-semibold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-amber min-h-[46px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
             >
               Créer le club
             </button>

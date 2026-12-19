@@ -133,7 +133,7 @@ export function ExtrasView({
             setError('');
             setShowModal(true);
           }}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 transition-colors cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Vendre un pass extra</span>
@@ -175,7 +175,7 @@ export function ExtrasView({
             onClick={() => setFilter(tab.id)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               filter === tab.id
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
+                ? 'bg-slate-900 text-white dark:bg-petrol-600'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
@@ -215,7 +215,7 @@ export function ExtrasView({
                         {ex.discipline} · {(clubMap[ex.clubId] || '').replace('PulseClub ', '')}
                       </p>
                     </div>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-teal-700 dark:text-teal-400">
+                    <span className="font-mono text-sm font-semibold tabular-nums text-petrol-800 dark:text-apricot-400">
                       {formatCurrency(ex.totalPrice, currency)}
                     </span>
                   </div>
@@ -232,7 +232,7 @@ export function ExtrasView({
                   <div className="mt-2 h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        ex.status === 'consomme' ? 'bg-slate-400' : 'bg-teal-600'
+                        ex.status === 'consomme' ? 'bg-slate-400' : 'bg-petrol-800'
                       }`}
                       style={{ width: `${Math.min(100, (ex.usedQuantity / ex.quantity) * 100)}%` }}
                     />
@@ -249,7 +249,7 @@ export function ExtrasView({
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                   <span
                     className={`text-xs font-medium ${
-                      remaining > 0 ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
+                      remaining > 0 ? 'text-petrol-800 dark:text-apricot-400' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     {remaining > 0
@@ -260,7 +260,7 @@ export function ExtrasView({
                     <button
                       type="button"
                       onClick={() => onConsumeExtra(ex.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-petrol-600 dark:hover:bg-petrol-500 transition-colors cursor-pointer"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>Valider 1 {ex.unit === 'heure' ? 'h' : 'séance'}</span>
@@ -400,7 +400,7 @@ export function ExtrasView({
               onClick={() => setPaymentMethod('cash')}
               className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
                 paymentMethod === 'cash'
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-apricot-500 dark:bg-petrol-600'
                   : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300'
               }`}
             >
@@ -411,7 +411,7 @@ export function ExtrasView({
               onClick={() => setPaymentMethod('carte_prepayee')}
               className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
                 paymentMethod === 'carte_prepayee'
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-apricot-500 dark:bg-petrol-600'
                   : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300'
               }`}
             >
@@ -457,7 +457,7 @@ export function ExtrasView({
             </div>
             <button
               type="submit"
-              className="btn-ghibli min-h-[48px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[48px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
             >
               Encaisser &amp; délivrer
             </button>

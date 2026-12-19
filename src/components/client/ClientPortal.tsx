@@ -8,6 +8,7 @@ import {
   CreditCard,
   Flag,
   Home,
+  Megaphone,
   MessageSquarePlus,
   ShieldCheck,
   Trophy,
@@ -22,11 +23,13 @@ import {
   YAxis,
 } from 'recharts';
 import type {
+  AdStatus,
   ClientView,
   EnrollmentApplication,
   FeedbackItem,
   InterestGroup,
   PulseClubDatabase,
+  SeasonEventTheme,
 } from '../../types/pulseclub';
 import { CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
@@ -39,11 +42,13 @@ import {
 } from '../../utils/logic';
 import {
   EASE_SMOOTH,
+  Modal,
   PWAInstallButton,
   QrBadge,
   SafeImage,
   StatusText,
 } from '../shared/UiPrimitives';
+import { DatePickerField } from '../shared/FormWidgets';
 import { TournamentsView } from '../admin/TournamentsView';
 import { AvailableSessionsTable } from '../shared/AvailableSessionsTable';
 import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
@@ -54,6 +59,10 @@ import { FeedbackView } from '../shared/FeedbackView';
 import { GroupsView } from '../shared/GroupsView';
 import { EnrollmentView } from '../shared/EnrollmentView';
 import { BadgesView } from '../shared/BadgesView';
+import { AdsView, type CreateAdPayload, type UpdateAdPayload } from '../shared/AdsView';
+import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
+import { SeasonBanner } from '../shared/SeasonBanner';
+import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import {
   BentoScheduleWidget,
   PetrolProgressHeroCard,
@@ -74,6 +83,16 @@ export function ClientPortal({
   onToggleJoinGroup,
   onSubmitEnrollment,
   onReviewEnrollment,
+  onCreateAd,
+  onUpdateAd,
+  onDeleteAd,
+  onModerateAd,
+  onClickAd,
+  onOpenAdDetail,
+  initialEditAdId,
+  onConsumeInitialEdit,
+  onNotify,
+  onChangeSeasonTheme,
   onMarkAllNotificationsRead,
 }: {
   db: PulseClubDatabase;
@@ -98,10 +117,21 @@ export function ClientPortal({
     decision: 'valide' | 'refuse' | 'en_revue',
     reason?: string
   ) => void;
+  onCreateAd: (payload: CreateAdPayload) => { ok: boolean; error?: string; createdAdId?: string };
+  onUpdateAd?: (adId: string, patch: UpdateAdPayload) => { ok: boolean; error?: string };
+  onDeleteAd?: (adId: string) => void;
+  onModerateAd: (adId: string, status: AdStatus, reason?: string) => void;
+  onClickAd: (adId: string) => void;
+  onOpenAdDetail?: (adId: string) => void;
+  initialEditAdId?: string | null;
+  onConsumeInitialEdit?: () => void;
+  onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
+  onChangeSeasonTheme: (theme: SeasonEventTheme) => void;
   onMarkAllNotificationsRead: () => void;
 }) {
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const member =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const card = member
@@ -168,6 +198,7 @@ export function ClientPortal({
     { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
     { id: 'badges', label: 'Badges', icon: Award },
     { id: 'tournaments', label: 'Tournois', icon: Trophy },
+    { id: 'ads', label: 'Publicités', icon: Megaphone },
     { id: 'card', label: 'Ma Carte', icon: CreditCard },
     { id: 'progress', label: 'Suivi', icon: Activity },
     { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
@@ -225,6 +256,7 @@ export function ClientPortal({
           {[
             { id: 'enrollment' as const, label: 'Inscription & Assur.', icon: ShieldCheck },
             { id: 'badges' as const, label: 'Badges & Niveaux', icon: Award },
+            { id: 'ads' as const, label: 'Publicités', icon: Megaphone },
             { id: 'tournaments' as const, label: 'Tournois', icon: Trophy },
             { id: 'progress' as const, label: 'Suivi', icon: Activity },
           ].map((chip) => {
@@ -285,10 +317,15 @@ export function ClientPortal({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/65 to-slate-950/25" />
                   <div className="relative z-10 p-6 sm:p-8 text-white">
-                    <p className="text-xs text-teal-200 font-medium drop-shadow-sm">
-                      Espace adhérent · {club?.name || 'PulseClub'}
-                    </p>
-                    <h1 className="mt-1.5 font-display text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-sm [text-wrap:balance]">
+                  <div className="flex items-center gap-2 text-xs text-apricot-200 font-medium drop-shadow-sm">
+                      <img
+                        src={getClubLogo(club)}
+                        alt={`Logo ${club?.name || 'PulseClub'}`}
+                        className="h-7 w-7 rounded-full border border-white/80 bg-white object-cover shrink-0"
+                      />
+                      <span className="truncate">Espace adhérent · {club?.name || 'PulseClub'}</span>
+                    </div>
+                    <h1 className="mt-2 font-display text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-sm [text-wrap:balance]">
                       Bonjour {member.fullName.split(' ')[0]}
                     </h1>
                     <p className="mt-2 max-w-md text-sm text-slate-100 drop-shadow-sm">
@@ -315,18 +352,25 @@ export function ClientPortal({
 
                 {/* Member Quick Summary */}
                 <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between gap-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Statut d’adhésion</p>
-                      <div className="mt-1">
-                        <StatusText status={member.status} />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <img
+                        src={getMemberAvatar(member)}
+                        alt={member.fullName}
+                        className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Statut d’adhésion</p>
+                        <div className="mt-1">
+                          <StatusText status={member.status} />
+                        </div>
+                        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Code membre</p>
+                        <p className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {member.memberCode}
+                        </p>
                       </div>
-                      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Code membre</p>
-                      <p className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {member.memberCode}
-                      </p>
                     </div>
-                    <QrBadge code={member.memberCode} size={84} />
+                    <QrBadge code={member.memberCode} size={80} />
                   </div>
 
                   <div className="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
@@ -338,7 +382,7 @@ export function ClientPortal({
                     </div>
                     <div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Perf.</p>
-                      <p className="font-display text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap text-teal-700 dark:text-teal-400">
+                      <p className="font-display text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap text-petrol-800 dark:text-apricot-400">
                         {member.performanceScore}
                       </p>
                     </div>
@@ -351,6 +395,12 @@ export function ClientPortal({
                   </div>
                 </div>
               </div>
+
+              {/* Season / Event Theme Banner */}
+              <SeasonBanner
+                activeTheme={db.settings.seasonTheme}
+                onChangeTheme={onChangeSeasonTheme}
+              />
 
               {/* Petrol Progress Hero Card + 2x2 Illustrated Bento Grid (matching reference left screen) */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
@@ -438,7 +488,7 @@ export function ClientPortal({
                     <button
                       type="button"
                       onClick={() => onChangeView('schedule')}
-                      className="self-start sm:self-auto text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 whitespace-nowrap cursor-pointer"
+                      className="self-start sm:self-auto text-xs font-medium text-petrol-800 hover:text-petrol-900 dark:text-apricot-400 whitespace-nowrap cursor-pointer"
                     >
                       Explorer le planning
                     </button>
@@ -475,6 +525,17 @@ export function ClientPortal({
                   )}
                 </div>
               </div>
+
+              {/* All Active Matching Ads on Client Homepage */}
+              <ProfileHomeAds
+                ads={db.ads}
+                audience="client"
+                clubId={member.clubId}
+                heading="Partenaires & Annonces pour vous"
+                onClickAd={onClickAd}
+                onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
+              />
             </div>
           )}
 
@@ -496,7 +557,7 @@ export function ClientPortal({
                     onClick={() => setScheduleMode('timeline')}
                     className={`min-h-[38px] rounded-full px-4 text-xs font-semibold cursor-pointer transition-colors ${
                       scheduleMode === 'timeline'
-                        ? 'bg-slate-900 text-white dark:bg-teal-600'
+                        ? 'bg-slate-900 text-white dark:bg-petrol-600'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -507,7 +568,7 @@ export function ClientPortal({
                     onClick={() => setScheduleMode('table')}
                     className={`min-h-[38px] rounded-full px-4 text-xs font-semibold cursor-pointer transition-colors ${
                       scheduleMode === 'table'
-                        ? 'bg-slate-900 text-white dark:bg-teal-600'
+                        ? 'bg-slate-900 text-white dark:bg-petrol-600'
                         : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
@@ -522,8 +583,19 @@ export function ClientPortal({
                 events={db.events}
                 holidays={db.holidays}
                 includeAllOption
+                onOpenMonthPicker={() => setMonthPickerOpen(true)}
                 primaryCtaLabel="Rappel / Avis"
                 onPrimaryCta={() => onChangeView('feedback')}
+              />
+
+              <AdSlotBanner
+                ads={db.ads}
+                placement="schedule_strip"
+                audience="client"
+                clubId={member.clubId}
+                onClickAd={onClickAd}
+                onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               {selectedHoliday && (
@@ -565,7 +637,13 @@ export function ClientPortal({
 
           {activeView === 'tournaments' && (
             <div className="space-y-8">
-              <TournamentsView db={db} readOnly />
+              <TournamentsView
+                db={db}
+                readOnly
+                onClickAd={onClickAd}
+                onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
+              />
 
               <div className="space-y-4">
                 <div>
@@ -615,8 +693,8 @@ export function ClientPortal({
                               onClick={() => onToggleRegister(t.id, member.id)}
                               className={`btn-ghibli rounded-lg px-4 py-2 text-xs font-medium cursor-pointer ${
                                 booked
-                                  ? 'border border-teal-600 text-teal-700 dark:text-teal-400'
-                                  : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700'
+                                  ? 'border border-petrol-800 text-petrol-800 dark:text-apricot-400'
+                                  : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-petrol-600 dark:hover:bg-petrol-500'
                               }`}
                             >
                               {booked ? 'Inscrit · Se retirer' : 'Participer'}
@@ -634,13 +712,13 @@ export function ClientPortal({
           {activeView === 'card' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className="lg:col-span-6 space-y-5">
-                <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-teal-900 p-6 sm:p-7 text-white shadow-lg">
+                <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-petrol-900 p-6 sm:p-7 text-white shadow-lg">
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="text-xs text-teal-200">Carte membre &amp; prépayée</p>
+                      <p className="text-xs text-apricot-200">Carte membre &amp; prépayée</p>
                       <h2 className="mt-1 font-display text-xl font-bold">{member.fullName}</h2>
                     </div>
-                    <span className="font-mono text-xs text-teal-100">{member.memberCode}</span>
+                    <span className="font-mono text-xs text-apricot-100">{member.memberCode}</span>
                   </div>
 
                   <div className="mt-8 flex items-end justify-between gap-4">
@@ -668,7 +746,7 @@ export function ClientPortal({
                           key={amt}
                           type="button"
                           onClick={() => onRechargeSelf(card.id, amt)}
-                          className="min-h-[46px] rounded-xl border border-slate-300 text-sm font-mono font-semibold text-slate-800 hover:border-teal-600 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          className="min-h-[46px] rounded-xl border border-slate-300 text-sm font-mono font-semibold text-slate-800 hover:border-petrol-800 hover:text-petrol-800 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
                         >
                           +{formatCurrency(amt, currency)}
                         </button>
@@ -736,7 +814,7 @@ export function ClientPortal({
                             fontSize: '12px',
                           }}
                         />
-                        <Line type="monotone" dataKey="score" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 4, fill: '#0D9488' }} />
+                        <Line type="monotone" dataKey="score" stroke="#F5AA46" strokeWidth={2.5} dot={{ r: 4, fill: '#F5AA46' }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -754,7 +832,7 @@ export function ClientPortal({
                 <button
                   type="button"
                   onClick={onMarkAllNotificationsRead}
-                  className="text-xs font-medium text-teal-700 dark:text-teal-400 cursor-pointer"
+                  className="text-xs font-medium text-petrol-800 dark:text-apricot-400 cursor-pointer"
                 >
                   Tout marquer lu
                 </button>
@@ -779,6 +857,9 @@ export function ClientPortal({
               onCreateGroup={onCreateGroup}
               onDeleteGroup={onDeleteGroup}
               onToggleJoinGroup={onToggleJoinGroup}
+              onClickAd={onClickAd}
+              onOpenAdDetail={onOpenAdDetail}
+              onOpenAdsSpace={() => onChangeView('ads')}
             />
           )}
 
@@ -808,6 +889,23 @@ export function ClientPortal({
           {activeView === 'badges' && (
             <BadgesView db={db} role="client" activeMemberId={member.id} />
           )}
+
+          {activeView === 'ads' && (
+            <AdsView
+              db={db}
+              role="client"
+              defaultAdvertiserName={member.fullName}
+              initialEditAdId={initialEditAdId}
+              onConsumeInitialEdit={onConsumeInitialEdit}
+              onCreateAd={onCreateAd}
+              onUpdateAd={onUpdateAd}
+              onDeleteAd={onDeleteAd}
+              onModerateAd={onModerateAd}
+              onClickAd={onClickAd}
+              onOpenAdDetail={onOpenAdDetail}
+              onNotify={onNotify}
+            />
+          )}
         </motion.div>
       </AnimatePresence>
 
@@ -825,6 +923,38 @@ export function ClientPortal({
         onCenterAction={() => onChangeView('feedback')}
         centerActionLabel="Envoyer un feedback ou signalement"
       />
+
+      {/* Quick Month / Date Jump Modal for Infinite Calendar */}
+      <Modal
+        open={monthPickerOpen}
+        onClose={() => setMonthPickerOpen(false)}
+        title="Aller à une date précise"
+        subtitle="Sélectionnez n’importe quelle date pour recentrer le calendrier infini"
+        maxWidth="max-w-sm"
+      >
+        <div className="space-y-4">
+          <DatePickerField
+            id="client-jump-date"
+            label="Choisir la date"
+            value={selectedDay === 'all' ? new Date().toISOString().slice(0, 10) : selectedDay}
+            onChange={(iso) => {
+              setSelectedDay(iso);
+              setMonthPickerOpen(false);
+            }}
+            showYearSelector
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDay('all');
+              setMonthPickerOpen(false);
+            }}
+            className="w-full min-h-[42px] rounded-full border border-petrol-200 text-xs font-bold text-petrol-800 hover:bg-petrol-50 cursor-pointer dark:border-white/15 dark:text-slate-200"
+          >
+            Afficher toutes les dates
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -124,12 +124,12 @@ export function MonthlyScheduleCalendar({
               className={`relative flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold tabular-nums transition-all cursor-pointer ${
                 isSelected
                   ? dayHoliday
-                    ? 'bg-slate-900 text-white shadow-md scale-105 ring-2 ring-amber-400 ring-offset-2 dark:bg-teal-500 dark:ring-offset-slate-900'
-                    : 'bg-slate-900 text-white shadow-md scale-105 dark:bg-teal-500'
+                    ? 'bg-slate-900 text-white shadow-md scale-105 ring-2 ring-amber-400 ring-offset-2 dark:bg-apricot-500 dark:ring-offset-slate-900'
+                    : 'bg-slate-900 text-white shadow-md scale-105 dark:bg-apricot-500'
                   : dayHoliday
                   ? 'bg-amber-400/25 text-amber-900 ring-1 ring-amber-400/60 hover:bg-amber-400/40 dark:bg-amber-500/25 dark:text-amber-200'
                   : hasEvents
-                  ? 'bg-teal-500/20 text-teal-900 hover:bg-teal-500/35 dark:bg-teal-500/25 dark:text-teal-200'
+                  ? 'bg-apricot-500/20 text-petrol-950 hover:bg-apricot-500/35 dark:bg-apricot-500/25 dark:text-apricot-200'
                   : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
@@ -153,7 +153,7 @@ export function MonthlyScheduleCalendar({
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-teal-500/45" />
+          <span className="h-2.5 w-2.5 rounded-full bg-apricot-500/45" />
           Séances prévues
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -161,7 +161,7 @@ export function MonthlyScheduleCalendar({
           Jour férié Algérie / Club
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-slate-900 dark:bg-teal-500" />
+          <span className="h-2.5 w-2.5 rounded-full bg-slate-900 dark:bg-apricot-500" />
           Sélectionné
         </span>
       </div>
@@ -189,7 +189,7 @@ export function MonthlyScheduleCalendar({
                     <span
                       className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold ${
                         status.working
-                          ? 'bg-slate-900 text-white dark:bg-teal-600'
+                          ? 'bg-slate-900 text-white dark:bg-petrol-600'
                           : 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >

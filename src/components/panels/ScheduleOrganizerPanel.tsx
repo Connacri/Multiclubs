@@ -27,9 +27,11 @@ import {
   validateTimeRange,
 } from '../../utils/logic';
 import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
+import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
+import { ProfileHomeAds } from '../shared/AdSlotBanner';
 
 export interface SaveEventPayload {
   id?: string;
@@ -64,6 +66,9 @@ export function ScheduleOrganizerPanel({
   onChangeScopedCoach,
   onSaveEvent,
   onDeleteEvent,
+  onClickAd,
+  onOpenAdDetail,
+  onOpenAdsSpace,
 }: {
   db: PulseClubDatabase;
   scopeRole: 'admin' | 'club' | 'coach';
@@ -73,6 +78,9 @@ export function ScheduleOrganizerPanel({
   onChangeScopedCoach?: (coachId: string) => void;
   onSaveEvent: (payload: SaveEventPayload) => { ok: boolean; error?: string };
   onDeleteEvent: (eventId: string) => void;
+  onClickAd?: (adId: string) => void;
+  onOpenAdDetail?: (adId: string) => void;
+  onOpenAdsSpace?: () => void;
 }) {
   const coaches: CoachProfile[] =
     Array.isArray(db.coaches) && db.coaches.length > 0 ? db.coaches : DEFAULT_COACHES;
@@ -301,24 +309,33 @@ export function ScheduleOrganizerPanel({
     <div className="space-y-6">
       {/* Header scoped by Role */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
-            {scopeRole === 'club'
-              ? `Espace Responsable Club · ${activeClub?.city || ''}`
-              : scopeRole === 'coach'
-              ? `Espace Coach · ${activeCoach?.specialties.join(' & ') || ''}`
-              : 'Organisation multi-clubs sans chevauchement'}
-          </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {scopeRole === 'club'
-              ? `Planning · ${activeClub?.name || 'Club'}`
-              : scopeRole === 'coach'
-              ? `Mes horaires · ${activeCoach?.name || 'Coach'}`
-              : 'Organisateur horaires & coachs'}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Créez ou déplacez les créneaux avec blocage automatique des conflits de salle et de coach.
-          </p>
+        <div className="flex items-start gap-3.5 min-w-0">
+          {(scopeRole === 'club' || scopeRole === 'coach') && (
+            <img
+              src={scopeRole === 'club' ? getClubLogo(activeClub) : getCoachAvatar(activeCoach)}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-apricot-400 bg-white mt-0.5"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-apricot-600 dark:text-apricot-400">
+              {scopeRole === 'club'
+                ? `Espace Responsable Club · ${activeClub?.city || ''}`
+                : scopeRole === 'coach'
+                ? `Espace Coach · ${activeCoach?.specialties.join(' & ') || ''}`
+                : 'Organisation multi-clubs sans chevauchement'}
+            </p>
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              {scopeRole === 'club'
+                ? `Planning · ${activeClub?.name || 'Club'}`
+                : scopeRole === 'coach'
+                ? `Mes horaires · ${activeCoach?.name || 'Coach'}`
+                : 'Organisateur horaires & coachs'}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Créez ou déplacez les créneaux avec blocage automatique des conflits de salle et de coach.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -327,7 +344,7 @@ export function ScheduleOrganizerPanel({
               value={activeClub?.id || ''}
               onChange={(e) => onChangeScopedClub(e.target.value)}
               aria-label="Choisir le club à gérer"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="rounded-xl border border-petrol-200 bg-white px-3 py-2 text-sm text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
             >
               {db.clubs.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -342,7 +359,7 @@ export function ScheduleOrganizerPanel({
               value={activeCoach?.id || ''}
               onChange={(e) => onChangeScopedCoach(e.target.value)}
               aria-label="Choisir le profil coach"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="rounded-xl border border-petrol-200 bg-white px-3 py-2 text-sm text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
             >
               {coaches.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -355,7 +372,7 @@ export function ScheduleOrganizerPanel({
           <button
             type="button"
             onClick={() => openCreateModal(selectedDay)}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-amber inline-flex min-h-[42px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             <span>Nouveau créneau</span>
@@ -395,7 +412,7 @@ export function ScheduleOrganizerPanel({
           <p
             className={`mt-1.5 font-display text-2xl font-bold tabular-nums flex items-center gap-2 ${
               existingConflictIds.size === 0
-                ? 'text-teal-700 dark:text-teal-400'
+                ? 'text-petrol-800 dark:text-apricot-400'
                 : 'text-red-600 dark:text-red-400'
             }`}
           >
@@ -408,6 +425,23 @@ export function ScheduleOrganizerPanel({
           </p>
         </div>
       </div>
+
+      {/* Matching Active Ads on Club / Coach / Admin Organizer Homepage */}
+      <ProfileHomeAds
+        ads={db.ads}
+        audience={scopeRole}
+        clubId={scopeRole === 'club' ? activeClub?.id : undefined}
+        heading={
+          scopeRole === 'coach'
+            ? 'Annonces actives · Espace Coach'
+            : scopeRole === 'club'
+            ? `Annonces actives · ${activeClub?.name || 'Club'}`
+            : 'Annonces actives · Planning'
+        }
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={onOpenAdsSpace}
+      />
 
       {/* Animated Horizontal Pill Calendar with Algerian Holiday markers */}
       <div className="space-y-4">
@@ -442,7 +476,7 @@ export function ScheduleOrganizerPanel({
             onClick={() => setGroupBy('jour')}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
               groupBy === 'jour'
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
+                ? 'bg-slate-900 text-white dark:bg-petrol-600'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -453,7 +487,7 @@ export function ScheduleOrganizerPanel({
             onClick={() => setGroupBy('salle')}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
               groupBy === 'salle'
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
+                ? 'bg-slate-900 text-white dark:bg-petrol-600'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -500,7 +534,7 @@ export function ScheduleOrganizerPanel({
                     >
                       <div className="flex items-start gap-4 min-w-0">
                         <div className="w-24 shrink-0">
-                          <p className="font-mono text-sm font-semibold tabular-nums text-teal-700 dark:text-teal-400">
+                          <p className="font-mono text-sm font-semibold tabular-nums text-petrol-800 dark:text-apricot-400">
                             {ev.startTime}
                           </p>
                           <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -596,13 +630,13 @@ export function ScheduleOrganizerPanel({
                           {c.specialties.join(' · ')}
                         </p>
                       </div>
-                      <span className="font-mono text-xs tabular-nums text-teal-700 dark:text-teal-400">
+                      <span className="font-mono text-xs tabular-nums text-petrol-800 dark:text-apricot-400">
                         {hrs}h / {c.weeklyHoursTarget}h
                       </span>
                     </div>
                     <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                        className="h-full rounded-full bg-petrol-800 transition-all duration-300"
                         style={{ width: `${Math.max(5, pct)}%` }}
                       />
                     </div>
@@ -666,7 +700,7 @@ export function ScheduleOrganizerPanel({
                           setEndTime(slot.endTime);
                           setSubmitError('');
                         }}
-                        className="rounded-lg border border-teal-600 bg-white px-3 py-1.5 font-mono text-xs font-medium text-teal-700 hover:bg-teal-50 dark:bg-slate-900 dark:text-teal-300 cursor-pointer"
+                        className="rounded-lg border border-petrol-800 bg-white px-3 py-1.5 font-mono text-xs font-medium text-petrol-800 hover:bg-petrol-50 dark:bg-slate-900 dark:text-apricot-300 cursor-pointer"
                       >
                         {slot.startTime} – {slot.endTime}
                       </button>
@@ -676,7 +710,7 @@ export function ScheduleOrganizerPanel({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs text-teal-800 dark:border-teal-900/60 dark:bg-teal-950/35 dark:text-teal-200 flex items-center gap-2">
+            <div className="rounded-xl border border-petrol-100 bg-petrol-50/70 px-4 py-2.5 text-xs text-petrol-900 dark:border-petrol-700/60 dark:bg-petrol-900/35 dark:text-apricot-200 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>Créneau disponible — aucun conflit salle ni coach détecté.</span>
             </div>
@@ -852,7 +886,7 @@ export function ScheduleOrganizerPanel({
             <button
               type="submit"
               disabled={!timeValidation.ok || liveConflicts.length > 0}
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {editingId ? 'Enregistrer le changement' : 'Publier l’horaire'}
             </button>

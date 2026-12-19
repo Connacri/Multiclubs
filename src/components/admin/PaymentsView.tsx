@@ -94,7 +94,7 @@ export function PaymentsView({
         <button
           type="button"
           onClick={() => setShowNewCardModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Émettre une carte prépayée</span>
@@ -124,9 +124,9 @@ export function PaymentsView({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>Crédits en circulation</span>
-            <CreditCard className="h-4 w-4 text-teal-600" />
+            <CreditCard className="h-4 w-4 text-apricot-600" />
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-400">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-petrol-800 dark:text-apricot-400">
             {formatCurrency(totalBalance, currency)}
           </p>
         </div>
@@ -140,7 +140,7 @@ export function PaymentsView({
             onClick={() => setTab('cards')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               tab === 'cards'
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
+                ? 'bg-slate-900 text-white dark:bg-petrol-600'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
             }`}
           >
@@ -151,7 +151,7 @@ export function PaymentsView({
             onClick={() => setTab('ledger')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               tab === 'ledger'
-                ? 'bg-slate-900 text-white dark:bg-teal-600'
+                ? 'bg-slate-900 text-white dark:bg-petrol-600'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
             }`}
           >
@@ -199,11 +199,11 @@ export function PaymentsView({
                   className={`p-5 text-white ${
                     card.status === 'bloquee'
                       ? 'bg-gradient-to-br from-slate-600 to-slate-800'
-                      : 'bg-gradient-to-br from-slate-900 via-slate-800 to-teal-900'
+                      : 'bg-gradient-to-br from-slate-900 via-slate-800 to-petrol-900'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-display text-xs tracking-wide text-teal-200">
+                    <span className="font-display text-xs tracking-wide text-apricot-200">
                       Carte Prépayée PulseClub
                     </span>
                     <span className="text-xs font-medium">
@@ -245,7 +245,7 @@ export function PaymentsView({
                         setRechargeAmount('5000');
                       }}
                       disabled={card.status === 'bloquee'}
-                      className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40 cursor-pointer"
+                      className="rounded-lg bg-petrol-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-petrol-700 disabled:opacity-40 cursor-pointer"
                     >
                       Recharger
                     </button>
@@ -385,7 +385,7 @@ export function PaymentsView({
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
             >
               Créer la carte
             </button>
@@ -414,7 +414,7 @@ export function PaymentsView({
                   onClick={() => setRechargeAmount(String(amt))}
                   className={`min-h-[44px] rounded-xl border text-xs font-mono font-semibold cursor-pointer ${
                     rechargeAmount === String(amt)
-                      ? 'border-teal-600 bg-teal-600 text-white'
+                      ? 'border-petrol-800 bg-petrol-800 text-white'
                       : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
                   }`}
                 >
@@ -447,7 +447,7 @@ export function PaymentsView({
               </button>
               <button
                 type="submit"
-                className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+                className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
               >
                 Créditer (+{formatCurrency(Number(rechargeAmount) || 0, currency)})
               </button>
@@ -505,7 +505,7 @@ export function PaymentsView({
               )}
               <div className="flex justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
                 <span className="font-semibold text-slate-900 dark:text-slate-100">Total réglé</span>
-                <span className="font-display text-lg font-bold tabular-nums text-teal-700 dark:text-teal-400">
+                <span className="font-display text-lg font-bold tabular-nums text-petrol-800 dark:text-apricot-400">
                   {formatCurrency(receipt.amount, currency)}
                 </span>
               </div>
@@ -522,7 +522,7 @@ export function PaymentsView({
               <button
                 type="button"
                 onClick={() => setReceipt(null)}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white dark:bg-teal-600 cursor-pointer"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white dark:bg-petrol-600 cursor-pointer"
               >
                 Fermer
               </button>

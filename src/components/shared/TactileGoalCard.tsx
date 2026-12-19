@@ -92,7 +92,7 @@ export function TactileGoalCard({
 
         <div className="mt-2.5 flex items-center justify-between text-xs">
           <div>
-            <p className="uppercase tracking-wider text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+            <p className="uppercase tracking-wider text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
               {spentLabel}
             </p>
             <p className="font-mono font-bold tabular-nums text-slate-800 dark:text-slate-100 mt-0.5">
@@ -100,7 +100,7 @@ export function TactileGoalCard({
             </p>
           </div>
           <div className="text-right">
-            <p className="uppercase tracking-wider text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+            <p className="uppercase tracking-wider text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
               {leftLabel}
             </p>
             <p className="font-mono font-bold tabular-nums text-slate-800 dark:text-slate-100 mt-0.5">
@@ -116,7 +116,7 @@ export function TactileGoalCard({
               <Target className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+              <p className="text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 font-semibold">
                 {goalLabel}
               </p>
               <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -130,7 +130,7 @@ export function TactileGoalCard({
               <PieChart className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+              <p className="text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300 font-semibold">
                 {quotaLabel}
               </p>
               <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -155,7 +155,7 @@ export function TactileGoalCard({
       {rewardTitle && (
         <div className="card-petrol rounded-3xl p-5 text-white shadow-sm flex items-center justify-between gap-4 overflow-hidden">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-apricot-400">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-apricot-400">
               Récompense du jour
             </p>
             <h3 className="mt-1 font-display text-lg font-bold leading-tight">

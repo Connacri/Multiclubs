@@ -20,6 +20,7 @@ import {
   countConsecutiveAbsences,
   formatDateShort,
 } from '../../utils/logic';
+import { getMemberAvatar } from '../../utils/seasons';
 import { Modal } from '../shared/UiPrimitives';
 
 export function TrackingView({
@@ -116,7 +117,7 @@ export function TrackingView({
               onClick={() => setSelectedTab('attendance')}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 selectedTab === 'attendance'
-                  ? 'bg-slate-900 text-white dark:bg-teal-600'
+                  ? 'bg-slate-900 text-white dark:bg-petrol-600'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
               }`}
             >
@@ -127,7 +128,7 @@ export function TrackingView({
               onClick={() => setSelectedTab('performance')}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 selectedTab === 'performance'
-                  ? 'bg-slate-900 text-white dark:bg-teal-600'
+                  ? 'bg-slate-900 text-white dark:bg-petrol-600'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
               }`}
             >
@@ -137,7 +138,7 @@ export function TrackingView({
           <button
             type="button"
             onClick={() => setShowPerfModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-teal-700 cursor-pointer whitespace-nowrap"
+            className="btn-amber inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
           >
             <Plus className="h-4 w-4" />
             <span>Saisir perf.</span>
@@ -190,8 +191,17 @@ export function TrackingView({
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">{m.fullName}</div>
-                        <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{m.memberCode}</div>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={getMemberAvatar(m)}
+                            alt={m.fullName}
+                            className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-apricot-400/70"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{m.fullName}</div>
+                            <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{m.memberCode}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{primaryDisc}</td>
                       <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-800 dark:text-slate-200">
@@ -209,7 +219,7 @@ export function TrackingView({
                           <button
                             type="button"
                             onClick={() => onMarkAttendance(m.id, primaryDisc, 'present')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-petrol-100 bg-petrol-50 px-2.5 py-1.5 text-xs font-medium text-petrol-900 hover:bg-petrol-100 dark:border-petrol-700 dark:bg-petrol-900/50 dark:text-apricot-300 cursor-pointer"
                             aria-label={`Marquer ${m.fullName} présent`}
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -256,7 +266,7 @@ export function TrackingView({
                   onClick={() => setSelectedMemberId(m.id)}
                   className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                     active
-                      ? 'bg-teal-50 text-teal-900 font-medium dark:bg-teal-950/50 dark:text-teal-200'
+                      ? 'bg-petrol-50 text-petrol-950 font-medium dark:bg-petrol-900/50 dark:text-apricot-200'
                       : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50'
                   }`}
                 >
@@ -278,7 +288,7 @@ export function TrackingView({
                     {db.members.find((m) => m.id === selectedMemberId)?.fullName}
                   </p>
                 </div>
-                <Activity className="h-4 w-4 text-teal-600" />
+                <Activity className="h-4 w-4 text-apricot-600" />
               </div>
               {memberPerfHistory.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-500">
@@ -299,7 +309,7 @@ export function TrackingView({
                           fontSize: '12px',
                         }}
                       />
-                      <Line type="monotone" dataKey="score" stroke="#0D9488" strokeWidth={2.5} dot={{ r: 4, fill: '#0D9488' }} />
+                      <Line type="monotone" dataKey="score" stroke="#F5AA46" strokeWidth={2.5} dot={{ r: 4, fill: '#F5AA46' }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -331,7 +341,7 @@ export function TrackingView({
                         <p className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                           {p.value} {p.unit}
                         </p>
-                        <p className="text-xs font-mono tabular-nums text-teal-700 dark:text-teal-400">
+                        <p className="text-xs font-mono tabular-nums text-petrol-800 dark:text-apricot-400">
                           Score {p.score}/100
                         </p>
                       </div>
@@ -481,7 +491,7 @@ export function TrackingView({
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+              className="rounded-lg bg-petrol-800 px-5 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
             >
               Enregistrer
             </button>

@@ -30,6 +30,8 @@ import {
   INTERNATIONAL_STANDARDS,
   suggestTournamentConfig,
 } from '../../utils/tournaments';
+import { getClubLogo } from '../../utils/seasons';
+import { AdSlotBanner } from '../shared/AdSlotBanner';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { DatePickerField } from '../shared/FormWidgets';
 
@@ -45,6 +47,9 @@ interface TournamentsViewProps {
     detail?: string
   ) => { ok: boolean; error?: string };
   onDeleteTournament?: (tournamentId: string) => void;
+  onClickAd?: (adId: string) => void;
+  onOpenAdDetail?: (adId: string) => void;
+  onOpenAdsSpace?: () => void;
 }
 
 const DEFAULT_PARTICIPANTS_BY_SIZE = (count: number, memberNames: string[]): string => {
@@ -64,6 +69,9 @@ export function TournamentsView({
   onCreateTournament,
   onRecordResult,
   onDeleteTournament,
+  onClickAd,
+  onOpenAdDetail,
+  onOpenAdsSpace,
 }: TournamentsViewProps) {
   const tournaments = db.tournaments || [];
   const [selectedId, setSelectedId] = useState<string>(tournaments[0]?.id || '');
@@ -257,7 +265,7 @@ export function TournamentsView({
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/20" />
         <div className="relative z-10 w-full p-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium text-teal-300">
+            <p className="text-xs font-medium text-apricot-300">
               Tableaux officiels · Quarts, Demis, Finale & Petite finale
             </p>
             <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-sm">
@@ -271,7 +279,7 @@ export function TournamentsView({
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="btn-ghibli inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer shrink-0 self-start md:self-auto whitespace-nowrap shadow-md"
+              className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer shrink-0 self-start md:self-auto whitespace-nowrap shadow-md"
             >
               <Plus className="h-4 w-4" />
               <span>Nouveau tournoi</span>
@@ -279,6 +287,16 @@ export function TournamentsView({
           )}
         </div>
       </div>
+
+      {/* Official Partner Square Ad */}
+      <AdSlotBanner
+        ads={db.ads}
+        placement="square_partner"
+        audience="all"
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={onOpenAdsSpace}
+      />
 
       {/* Tournament Switcher Strip */}
       {tournaments.length === 0 ? (
@@ -304,26 +322,33 @@ export function TournamentsView({
                   onClick={() => setSelectedId(tr.id)}
                   className={`text-left rounded-2xl border p-4 transition-colors cursor-pointer ${
                     selected
-                      ? 'border-teal-600 bg-white shadow-sm dark:border-teal-500 dark:bg-slate-900'
+                      ? 'border-petrol-800 bg-white shadow-sm dark:border-apricot-400 dark:bg-slate-900'
                       : 'border-slate-200 bg-white/85 hover:bg-white dark:border-slate-800 dark:bg-slate-900/75'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {tr.discipline} · Norme {tr.standardRef}
-                      </p>
-                      <h2 className="mt-0.5 font-display text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                        {tr.title}
-                      </h2>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={getClubLogo(db.clubs.find((c) => c.id === tr.clubId))}
+                        alt=""
+                        className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {tr.discipline} · Norme {tr.standardRef}
+                        </p>
+                        <h2 className="mt-0.5 font-display text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {tr.title}
+                        </h2>
+                      </div>
                     </div>
-                    <span className="font-mono text-xs tabular-nums font-semibold text-teal-700 dark:text-teal-400 shrink-0">
+                    <span className="font-mono text-xs tabular-nums font-semibold text-petrol-800 dark:text-apricot-400 shrink-0">
                       {prog.percent}%
                     </span>
                   </div>
                   <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                      className="h-full rounded-full bg-petrol-800 transition-all duration-300"
                       style={{ width: `${Math.max(4, prog.percent)}%` }}
                     />
                   </div>
@@ -344,13 +369,20 @@ export function TournamentsView({
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between rounded-2xl border border-slate-200 bg-white/95 p-5 dark:border-slate-800 dark:bg-slate-900/95">
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span>{clubMap[activeTournament.clubId] || activeTournament.clubId}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <img
+                        src={getClubLogo(db.clubs.find((c) => c.id === activeTournament.clubId))}
+                        alt=""
+                        className="h-5 w-5 rounded-full object-cover bg-white ring-1 ring-petrol-900/10"
+                      />
+                      {clubMap[activeTournament.clubId] || activeTournament.clubId}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span>{getFormatLabel(activeTournament.format)}</span>
                     <span aria-hidden="true">·</span>
                     <span>Début {formatDateShort(activeTournament.startDate)}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-medium text-teal-700 dark:text-teal-400">
+                    <span className="font-semibold text-petrol-800 dark:text-apricot-400">
                       Norme {activeTournament.standardRef}
                     </span>
                   </div>
@@ -389,7 +421,7 @@ export function TournamentsView({
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, ease: EASE_SMOOTH }}
-                  className="rounded-2xl border border-amber-300/70 bg-gradient-to-r from-amber-50 via-[#FFFBF0] to-emerald-50 p-5 dark:border-amber-700/60 dark:from-amber-950/35 dark:via-slate-900 dark:to-teal-950/35"
+                  className="rounded-2xl border border-amber-300/70 bg-gradient-to-r from-amber-50 via-[#FFFBF0] to-emerald-50 p-5 dark:border-amber-700/60 dark:from-amber-950/35 dark:via-slate-900 dark:to-petrol-900/35"
                 >
                   <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
                     <Crown className="h-5 w-5" />
@@ -488,9 +520,9 @@ export function TournamentsView({
               </div>
 
               {/* International Standards & Organizer Suggestions Card */}
-              <div className="rounded-2xl border border-emerald-200/80 bg-[#F4F9F5] p-5 dark:border-teal-900/50 dark:bg-teal-950/25">
+              <div className="rounded-2xl border border-emerald-200/80 bg-[#F4F9F5] p-5 dark:border-petrol-700/50 dark:bg-petrol-900/25">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-petrol-800 text-white">
                     <BookOpen className="h-4 w-4" />
                   </div>
                   <div className="space-y-2 min-w-0 flex-1">
@@ -498,7 +530,7 @@ export function TournamentsView({
                       <h3 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
                         Recommandations internationales · {activeStd.body} ({activeStd.code})
                       </h3>
-                      <span className="text-xs font-medium text-teal-700 dark:text-teal-300">
+                      <span className="text-xs font-medium text-petrol-800 dark:text-apricot-300">
                         Repos min. : {activeStd.minRestMinutes} min · {activeStd.matchDurationLabel}
                       </span>
                     </div>
@@ -539,9 +571,9 @@ export function TournamentsView({
           )}
 
           {/* Live International Standards Suggestion Banner */}
-          <div className="rounded-xl border border-teal-200 bg-teal-50/80 p-4 space-y-2 dark:border-teal-900/60 dark:bg-teal-950/40">
+          <div className="rounded-xl border border-petrol-100 bg-petrol-50/80 p-4 space-y-2 dark:border-petrol-700/60 dark:bg-petrol-900/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold text-teal-900 dark:text-teal-200 flex items-center gap-1.5">
+              <p className="text-xs font-bold text-petrol-950 dark:text-apricot-200 flex items-center gap-1.5">
                 <BookOpen className="h-3.5 w-3.5" />
                 Conseil officiel · {liveRecommendation.standard.body} ({liveRecommendation.standard.code})
               </p>
@@ -551,17 +583,17 @@ export function TournamentsView({
                   setFormat(liveRecommendation.standard.recommendedFormat);
                   setIncludeThirdPlace(true);
                 }}
-                className="text-xs font-semibold text-teal-700 underline hover:text-teal-900 dark:text-teal-300 cursor-pointer"
+                className="text-xs font-semibold text-petrol-800 underline hover:text-petrol-950 dark:text-apricot-300 cursor-pointer"
               >
                 Appliquer la norme
               </button>
             </div>
-            <ul className="space-y-1 text-xs text-teal-900/90 dark:text-teal-100/90">
+            <ul className="space-y-1 text-xs text-petrol-950/90 dark:text-apricot-100/90">
               {liveRecommendation.advice.map((line, i) => (
                 <li key={i}>• {line}</li>
               ))}
             </ul>
-            <p className="text-[11px] text-teal-800/80 dark:text-teal-200/80">
+            <p className="text-[11px] text-petrol-900/80 dark:text-apricot-200/80">
               Étapes générées : {liveRecommendation.stageLabels.join(' → ')} · Durée totale estimée : ~{liveRecommendation.estimatedTotalDurationHours} h
             </p>
           </div>
@@ -712,7 +744,7 @@ export function TournamentsView({
               type="checkbox"
               checked={includeThirdPlace}
               onChange={(e) => setIncludeThirdPlace(e.target.checked)}
-              className="h-4.5 w-4.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              className="h-4.5 w-4.5 rounded border-slate-300 text-apricot-600 focus:ring-apricot-500"
             />
             <span>Inclure une petite finale pour la 3e place (recommandé par FIP &amp; FIBA)</span>
           </label>
@@ -727,7 +759,7 @@ export function TournamentsView({
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
             >
               Générer le tableau
             </button>
@@ -813,7 +845,7 @@ export function TournamentsView({
               </button>
               <button
                 type="submit"
-                className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+                className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
               >
                 Valider &amp; qualifier
               </button>
@@ -849,7 +881,7 @@ function BracketMatchCard({
         <div
           className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
             aWon
-              ? 'bg-teal-50/90 font-semibold text-teal-900 dark:bg-teal-950/55 dark:text-teal-200'
+              ? 'bg-petrol-50/90 font-semibold text-petrol-950 dark:bg-petrol-900/55 dark:text-apricot-200'
               : 'text-slate-700 dark:text-slate-300'
           }`}
         >
@@ -874,7 +906,7 @@ function BracketMatchCard({
         <div
           className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
             bWon
-              ? 'bg-teal-50/90 font-semibold text-teal-900 dark:bg-teal-950/55 dark:text-teal-200'
+              ? 'bg-petrol-50/90 font-semibold text-petrol-950 dark:bg-petrol-900/55 dark:text-apricot-200'
               : 'text-slate-700 dark:text-slate-300'
           }`}
         >
@@ -903,7 +935,7 @@ function BracketMatchCard({
         <span className="truncate text-slate-500 dark:text-slate-400 flex items-center gap-1">
           {match.status === 'termine' ? (
             <>
-              <CheckCircle2 className="h-3 w-3 text-teal-600 dark:text-teal-400 shrink-0" />
+              <CheckCircle2 className="h-3 w-3 text-apricot-600 dark:text-apricot-400 shrink-0" />
               <span className="truncate">{match.detail || 'Validé'}</span>
             </>
           ) : (
@@ -917,7 +949,7 @@ function BracketMatchCard({
           <button
             type="button"
             onClick={onScore}
-            className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-200 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 font-semibold text-petrol-800 hover:text-petrol-950 dark:text-apricot-400 dark:hover:text-apricot-200 cursor-pointer shrink-0"
           >
             <Pencil className="h-2.5 w-2.5" />
             <span>{match.status === 'termine' ? 'Modifier' : 'Score'}</span>

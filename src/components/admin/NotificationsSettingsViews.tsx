@@ -76,7 +76,7 @@ export function NotificationsView({
           <button
             type="button"
             onClick={() => setShowCompose(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-medium text-white hover:bg-teal-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-petrol-800 px-4 py-2 text-xs font-medium text-white hover:bg-petrol-700 cursor-pointer"
           >
             <Send className="h-4 w-4" />
             Envoyer une annonce
@@ -89,7 +89,7 @@ export function NotificationsView({
           type="button"
           onClick={() => setFilter('all')}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-            filter === 'all' ? 'bg-slate-900 text-white dark:bg-teal-600' : 'text-slate-600 dark:text-slate-400'
+            filter === 'all' ? 'bg-slate-900 text-white dark:bg-petrol-600' : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           Toutes ({notifications.length})
@@ -98,7 +98,7 @@ export function NotificationsView({
           type="button"
           onClick={() => setFilter('unread')}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-            filter === 'unread' ? 'bg-slate-900 text-white dark:bg-teal-600' : 'text-slate-600 dark:text-slate-400'
+            filter === 'unread' ? 'bg-slate-900 text-white dark:bg-petrol-600' : 'text-slate-600 dark:text-slate-400'
           }`}
         >
           Non lues ({unreadCount})
@@ -116,7 +116,7 @@ export function NotificationsView({
             <div
               key={n.id}
               className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                n.read ? 'opacity-75' : 'bg-teal-50/30 dark:bg-teal-950/15'
+                n.read ? 'opacity-75' : 'bg-petrol-50/30 dark:bg-petrol-900/15'
               }`}
             >
               <div className="min-w-0">
@@ -214,7 +214,7 @@ export function NotificationsView({
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+              className="rounded-lg bg-petrol-800 px-5 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
             >
               Diffuser
             </button>
@@ -392,7 +392,7 @@ export function SettingsView({
               onClick={() => onUpdateSettings({ showCompanion: !(db.settings.showCompanion ?? true) })}
               className={`min-h-[42px] rounded-xl px-4 text-xs font-semibold cursor-pointer shrink-0 ${
                 (db.settings.showCompanion ?? true)
-                  ? 'bg-teal-600 text-white'
+                  ? 'bg-petrol-800 text-white'
                   : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
@@ -405,7 +405,7 @@ export function SettingsView({
       {/* Local Database Backup */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
         <div className="flex items-center gap-2">
-          <Database className="h-4 w-4 text-teal-600" />
+          <Database className="h-4 w-4 text-apricot-600" />
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
             Base de données locale (IndexedDB)
           </h2>
@@ -423,15 +423,15 @@ export function SettingsView({
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 text-apricot-400" />
             Exporter la sauvegarde (.json)
           </button>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-petrol-200 bg-white px-4 text-sm font-semibold text-petrol-900 hover:bg-petrol-50 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-200 cursor-pointer"
           >
             <Upload className="h-4 w-4" />
             Importer (.json)
@@ -446,11 +446,18 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-red-200 px-4 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
             Réinitialiser démo
           </button>
+        </div>
+
+        <div className="rounded-2xl bg-[#FFF0DF] p-4 text-xs leading-relaxed text-petrol-900 dark:bg-apricot-500/12 dark:text-apricot-100">
+          <p className="font-bold">Protection des données &amp; confidentialité (Loi 18-07)</p>
+          <p className="mt-1">
+            En mode local hors-ligne, aucune donnée personnelle (pièces d’identité, selfies, dossiers médicaux, paiements) n’est transmise vers un serveur externe. Utilisez <strong>Exporter (.json)</strong> pour exercer votre droit à la portabilité ou <strong>Réinitialiser démo</strong> pour effacer intégralement les données locales de ce navigateur.
+          </p>
         </div>
       </section>
 

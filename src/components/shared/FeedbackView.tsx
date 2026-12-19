@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Lightbulb,
+  Lock,
   MessageSquarePlus,
   Search,
   Send,
@@ -23,6 +24,7 @@ import { ALL_DISCIPLINES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { filterFeedbacks } from '../../utils/community';
 import { formatDateShort } from '../../utils/logic';
+import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
 interface FeedbackViewProps {
@@ -67,6 +69,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   club: 'Club',
   coach: 'Coach',
   client: 'Client',
+  extra: 'Extra / Partenaire',
 };
 
 const STATUS_META: Record<FeedbackStatus, { label: string; cls: string }> = {
@@ -251,6 +254,7 @@ export function FeedbackView({
           >
             <option value="all">Tous les rôles</option>
             <option value="client">Clients</option>
+            <option value="extra">Extras / Partenaires</option>
             <option value="coach">Coachs</option>
             <option value="club">Clubs</option>
             <option value="admin">Administrateurs</option>
@@ -291,6 +295,17 @@ export function FeedbackView({
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <img
+                      src={
+                        item.authorRole === 'club'
+                          ? getClubLogo(db.clubs.find((c) => c.id === item.clubId))
+                          : item.authorRole === 'coach' || item.authorRole === 'admin'
+                          ? getCoachAvatar((db.coaches || []).find((c) => c.id === item.authorId || c.name === item.authorName))
+                          : getMemberAvatar(db.members.find((m) => m.id === item.authorId || m.fullName === item.authorName))
+                      }
+                      alt={item.authorName}
+                      className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-apricot-400/70 bg-white"
+                    />
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${meta.badge}`}>
                       <KindIcon className="h-3.5 w-3.5" />
                       {meta.label}
@@ -522,6 +537,13 @@ export function FeedbackView({
               </div>
             </div>
           )}
+
+          <p className="flex items-start gap-2 rounded-2xl bg-petrol-50/70 p-3 text-xs text-petrol-800 dark:bg-white/5 dark:text-slate-300">
+            <Lock className="h-4 w-4 shrink-0 text-apricot-600 mt-0.5" />
+            <span>
+              Conformité confidentialité (Loi 18-07) : vos retours et signalements sont réservés à la direction et ne sont jamais partagés hors du réseau.
+            </span>
+          </p>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button

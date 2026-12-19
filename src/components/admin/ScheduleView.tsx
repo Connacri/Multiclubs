@@ -183,7 +183,7 @@ export function ScheduleView({
             setFormError('');
             setShowCreateModal(true);
           }}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 transition-colors cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Créer un créneau / tournoi</span>
@@ -369,7 +369,7 @@ export function ScheduleView({
                           {ev.title}
                         </h3>
                       </div>
-                      <span className="font-mono text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-petrol-800 dark:text-apricot-400 whitespace-nowrap">
                         {ev.startTime} – {ev.endTime}
                       </span>
                     </div>
@@ -398,7 +398,7 @@ export function ScheduleView({
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${isTournament ? 'bg-amber-500' : 'bg-teal-600'}`}
+                          className={`h-full rounded-full ${isTournament ? 'bg-amber-500' : 'bg-petrol-800'}`}
                           style={{ width: `${fillPct}%` }}
                         />
                       </div>
@@ -450,7 +450,7 @@ export function ScheduleView({
               <button
                 type="button"
                 onClick={() => onToggleRegister(managedEvent.id, selectedMemberToAdd)}
-                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer whitespace-nowrap"
+                className="rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer whitespace-nowrap"
               >
                 {managedEvent.registeredMemberIds.includes(selectedMemberToAdd) ? 'Retirer' : 'Inscrire'}
               </button>
@@ -515,7 +515,7 @@ export function ScheduleView({
                 onClick={() => setKind(k)}
                 className={`min-h-[44px] rounded-xl border px-3 text-xs sm:text-sm font-semibold cursor-pointer ${
                   kind === k
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-apricot-500 dark:bg-petrol-600'
                     : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -730,7 +730,7 @@ export function ScheduleView({
             <button
               type="submit"
               disabled={!liveTimeCheck.ok || liveConflicts.length > 0}
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Publier au planning
             </button>

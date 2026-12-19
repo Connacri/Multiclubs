@@ -22,6 +22,8 @@ import {
   canMemberJoinGroup,
   suggestMembersForGroup,
 } from '../../utils/community';
+import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
+import { AdSlotBanner } from './AdSlotBanner';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
 interface GroupsViewProps {
@@ -32,6 +34,9 @@ interface GroupsViewProps {
   onCreateGroup: (group: Omit<InterestGroup, 'id' | 'createdAt'>) => void;
   onDeleteGroup: (groupId: string) => void;
   onToggleJoinGroup: (groupId: string, memberId: string) => void;
+  onClickAd?: (adId: string) => void;
+  onOpenAdDetail?: (adId: string) => void;
+  onOpenAdsSpace?: () => void;
 }
 
 const GENDER_BADGE: Record<GroupGenderPolicy, { label: string; cls: string }> = {
@@ -56,6 +61,9 @@ export function GroupsView({
   onCreateGroup,
   onDeleteGroup,
   onToggleJoinGroup,
+  onClickAd,
+  onOpenAdDetail,
+  onOpenAdsSpace,
 }: GroupsViewProps) {
   const canManage = role === 'admin' || role === 'club' || role === 'coach';
   const groups = db.groups || [];
@@ -223,7 +231,7 @@ export function GroupsView({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${GENDER_BADGE[b.genderPolicy].cls}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${GENDER_BADGE[b.genderPolicy].cls}`}>
                       {b.genderLabel}
                     </span>
                     <span className="font-mono text-[11px] font-bold text-petrol-700 dark:text-apricot-400">
@@ -233,9 +241,21 @@ export function GroupsView({
                   <p className="mt-2 font-display text-sm font-bold text-petrol-900 dark:text-white">
                     {b.topDiscipline}
                   </p>
-                  <p className="text-xs text-petrol-600 dark:text-slate-300">
-                    {b.members.length} adhérent{b.members.length > 1 ? 's' : ''} compatible{b.members.length > 1 ? 's' : ''}
-                  </p>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="flex -space-x-2">
+                      {b.members.slice(0, 4).map((m) => (
+                        <img
+                          key={m.id}
+                          src={getMemberAvatar(m)}
+                          alt={m.fullName}
+                          className="h-6 w-6 rounded-full object-cover ring-2 ring-white dark:ring-petrol-900"
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs text-petrol-600 dark:text-slate-300">
+                      {b.members.length} adhérent{b.members.length > 1 ? 's' : ''}
+                    </p>
+                  </div>
                 </div>
                 <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-apricot-600">
                   <UserPlus className="h-3.5 w-3.5" />
@@ -265,6 +285,16 @@ export function GroupsView({
         ))}
       </div>
 
+      {/* Native Sponsored Feed Card Ad */}
+      <AdSlotBanner
+        ads={db.ads}
+        placement="feed_card"
+        audience={role === 'client' ? 'client' : role === 'extra' ? 'extra' : role === 'coach' ? 'coach' : role === 'club' ? 'club' : 'admin'}
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={onOpenAdsSpace}
+      />
+
       {/* Group Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
         {filteredGroups.map((group, idx) => {
@@ -289,13 +319,13 @@ export function GroupsView({
                 />
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${GENDER_BADGE[group.genderPolicy].cls}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${GENDER_BADGE[group.genderPolicy].cls}`}>
                       {GENDER_BADGE[group.genderPolicy].label}
                     </span>
-                    <span className="rounded-full bg-apricot-100 px-2 py-0.5 text-[10px] font-bold text-petrol-900">
+                    <span className="rounded-full bg-apricot-100 px-2 py-0.5 text-[11px] font-bold text-petrol-900">
                       {group.minAge}–{group.maxAge} ans
                     </span>
-                    <span className="rounded-full bg-petrol-50 px-2 py-0.5 text-[10px] font-semibold text-petrol-700">
+                    <span className="rounded-full bg-petrol-50 px-2 py-0.5 text-[11px] font-semibold text-petrol-700">
                       {group.level}
                     </span>
                   </div>
@@ -309,10 +339,34 @@ export function GroupsView({
               </div>
 
               <div className="px-4 sm:px-5 pb-4 sm:pb-5 mt-auto space-y-3">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-petrol-800 dark:text-slate-200">
-                  <span>{(clubMap[group.clubId] || '').replace('PulseClub ', '')}</span>
-                  <span>•</span>
-                  <span>{group.scheduleNote}</span>
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-petrol-800 dark:text-slate-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img
+                      src={getClubLogo(db.clubs.find((c) => c.id === group.clubId))}
+                      alt=""
+                      className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
+                    />
+                    <span className="truncate">{(clubMap[group.clubId] || '').replace('PulseClub ', '')}</span>
+                    <span>•</span>
+                    <span className="truncate">{group.scheduleNote}</span>
+                  </div>
+                  {group.memberIds.length > 0 && (
+                    <div className="flex -space-x-2 shrink-0">
+                      {group.memberIds.slice(0, 4).map((id) => {
+                        const m = memberMap[id];
+                        if (!m) return null;
+                        return (
+                          <img
+                            key={id}
+                            src={getMemberAvatar(m)}
+                            alt={m.fullName}
+                            title={m.fullName}
+                            className="h-6 w-6 rounded-full object-cover ring-2 ring-white dark:ring-petrol-900"
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Progress bar */}
@@ -338,7 +392,7 @@ export function GroupsView({
                     {group.disciplines.map((d) => (
                       <span
                         key={d}
-                        className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[10px] font-medium text-petrol-700 dark:bg-white/10 dark:text-slate-200"
+                        className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[11px] font-medium text-petrol-700 dark:bg-white/10 dark:text-slate-200"
                       >
                         {d}
                       </span>
@@ -602,13 +656,20 @@ export function GroupsView({
                         : 'bg-white text-petrol-900 hover:bg-petrol-50'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <p className="font-bold truncate">{member.fullName}</p>
-                      <p className={`text-[11px] truncate ${picked ? 'text-white/75' : 'text-petrol-600'}`}>
-                        {reasons.join(' · ')}
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={getMemberAvatar(member)}
+                        alt={member.fullName}
+                        className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/40"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-bold truncate">{member.fullName}</p>
+                        <p className={`text-[11px] truncate ${picked ? 'text-white/75' : 'text-petrol-600'}`}>
+                          {reasons.join(' · ')}
+                        </p>
+                      </div>
                     </div>
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${picked ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold shrink-0 ${picked ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
                       {picked && <Check className="h-3 w-3" />}
                       {score}%
                     </span>

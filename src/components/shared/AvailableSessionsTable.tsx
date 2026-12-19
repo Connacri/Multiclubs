@@ -93,7 +93,7 @@ export function AvailableSessionsTable({
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <div>
               <span className="text-xs text-slate-500 dark:text-slate-400 block">Places libres</span>
-              <span className="font-display font-bold tabular-nums text-teal-700 dark:text-teal-400">
+              <span className="font-display font-bold tabular-nums text-petrol-800 dark:text-apricot-400">
                 {totalSeatsLeft} place{totalSeatsLeft > 1 ? 's' : ''}
               </span>
             </div>
@@ -160,7 +160,7 @@ export function AvailableSessionsTable({
               aria-pressed={onlyAvailable}
               className={`w-full min-h-[46px] rounded-xl border px-3 text-sm font-semibold transition-colors cursor-pointer ${
                 onlyAvailable
-                  ? 'border-teal-600 bg-teal-600 text-white'
+                  ? 'border-petrol-800 bg-petrol-800 text-white'
                   : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'
               }`}
             >
@@ -203,7 +203,7 @@ export function AvailableSessionsTable({
                       <p className="font-semibold text-slate-900 dark:text-slate-100">
                         {formatDateShort(ev.date)}
                       </p>
-                      <p className="font-mono text-xs tabular-nums text-teal-700 dark:text-teal-400 mt-0.5">
+                      <p className="font-mono text-xs tabular-nums text-petrol-800 dark:text-apricot-400 mt-0.5">
                         {ev.startTime} – {ev.endTime}
                       </p>
                     </td>
@@ -239,7 +239,7 @@ export function AvailableSessionsTable({
                               ? 'text-red-600 dark:text-red-400'
                               : isLow
                               ? 'text-amber-700 dark:text-amber-400'
-                              : 'text-teal-700 dark:text-teal-400'
+                              : 'text-petrol-800 dark:text-apricot-400'
                           }`}
                         >
                           {isFull ? (
@@ -258,7 +258,7 @@ export function AvailableSessionsTable({
                       <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            isFull ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-teal-600'
+                            isFull ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-petrol-800'
                           }`}
                           style={{ width: `${ratio}%` }}
                         />
@@ -280,10 +280,10 @@ export function AvailableSessionsTable({
                           onClick={() => onAction(ev)}
                           className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                             isMine
-                              ? 'border border-teal-600 text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/40'
+                              ? 'border border-petrol-800 text-petrol-800 hover:bg-petrol-50 dark:text-apricot-300 dark:hover:bg-petrol-900/40'
                               : isFull
                               ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                              : 'btn-ghibli bg-teal-600 text-white hover:bg-teal-700'
+                              : 'btn-ghibli bg-petrol-800 text-white hover:bg-petrol-700'
                           }`}
                         >
                           {isMine ? 'Annuler' : isFull ? 'Complet' : 'Réserver'}
@@ -310,7 +310,7 @@ export function AvailableSessionsTable({
               <div key={ev.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                    <p className="text-xs font-medium text-petrol-800 dark:text-apricot-400">
                       {formatDateShort(ev.date)} · {ev.startTime} – {ev.endTime}
                     </p>
                     <h3 className="mt-0.5 font-display text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
@@ -337,7 +337,7 @@ export function AvailableSessionsTable({
                           ? 'text-red-600 dark:text-red-400'
                           : isLow
                           ? 'text-amber-700 dark:text-amber-400'
-                          : 'text-teal-700 dark:text-teal-400'
+                          : 'text-petrol-800 dark:text-apricot-400'
                       }`}
                     >
                       <Users className="h-3.5 w-3.5" />
@@ -350,7 +350,7 @@ export function AvailableSessionsTable({
                   <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${
-                        isFull ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-teal-600'
+                        isFull ? 'bg-red-500' : isLow ? 'bg-amber-500' : 'bg-petrol-800'
                       }`}
                       style={{ width: `${ratio}%` }}
                     />
@@ -364,10 +364,10 @@ export function AvailableSessionsTable({
                   className={`w-full min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                     mode === 'client'
                       ? isMine
-                        ? 'border border-teal-600 text-teal-700 dark:text-teal-300'
+                        ? 'border border-petrol-800 text-petrol-800 dark:text-apricot-300'
                         : isFull
                         ? 'bg-slate-200 text-slate-500 dark:bg-slate-800'
-                        : 'btn-ghibli bg-teal-600 text-white'
+                        : 'btn-ghibli bg-petrol-800 text-white'
                       : 'border border-slate-300 text-slate-800 dark:border-slate-700 dark:text-slate-200'
                   }`}
                 >

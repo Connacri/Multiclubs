@@ -20,11 +20,14 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import type { AdminView, PulseClubDatabase } from '../../types/pulseclub';
+import type { AdminView, PulseClubDatabase, SeasonEventTheme } from '../../types/pulseclub';
 import { computeDashboardMetrics, formatCurrency, formatDateShort } from '../../utils/logic';
 import { CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
+import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
+import { SeasonBanner } from '../shared/SeasonBanner';
+import { ProfileHomeAds } from '../shared/AdSlotBanner';
 import {
   BentoScheduleWidget,
   PetrolProgressHeroCard,
@@ -36,12 +39,18 @@ export function DashboardView({
   onSelectClub,
   onNavigate,
   onOpenNewMember,
+  onChangeSeasonTheme,
+  onClickAd,
+  onOpenAdDetail,
 }: {
   db: PulseClubDatabase;
   selectedClubId: string;
   onSelectClub: (id: string) => void;
   onNavigate: (view: AdminView) => void;
   onOpenNewMember: () => void;
+  onChangeSeasonTheme?: (theme: SeasonEventTheme) => void;
+  onClickAd?: (adId: string) => void;
+  onOpenAdDetail?: (adId: string) => void;
 }) {
   const metrics = computeDashboardMetrics(db, selectedClubId);
   const currency = db.settings.currency;
@@ -117,13 +126,18 @@ export function DashboardView({
                 key={club.id}
                 type="button"
                 onClick={() => onSelectClub(club.id)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedClubId === club.id
                     ? 'bg-petrol-800 text-white'
                     : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
-                {club.name.replace('PulseClub ', '')}
+                <img
+                  src={getClubLogo(club)}
+                  alt=""
+                  className="h-4 w-4 rounded-full object-cover bg-white shrink-0"
+                />
+                <span>{club.name.replace('PulseClub ', '')}</span>
               </button>
             ))}
           </div>
@@ -138,6 +152,14 @@ export function DashboardView({
           </button>
         </div>
       </div>
+
+      {/* Seasonal & Event Theme Banner */}
+      {onChangeSeasonTheme && (
+        <SeasonBanner
+          activeTheme={db.settings.seasonTheme}
+          onChangeTheme={onChangeSeasonTheme}
+        />
+      )}
 
       {/* Signature Petrol Hero + 2x2 Illustrated Bento Grid matching reference image */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch min-w-0">
@@ -224,6 +246,21 @@ export function DashboardView({
         </div>
       </div>
 
+      {/* Sponsored Homepage Showcase (all matching active ads) */}
+      <ProfileHomeAds
+        ads={db.ads}
+        audience={selectedClubId === 'all' ? 'admin' : 'club'}
+        clubId={selectedClubId === 'all' ? undefined : selectedClubId}
+        heading={
+          selectedClubId === 'all'
+            ? 'Annonces actives sur l’accueil Administrateur'
+            : 'Annonces actives pour ce club'
+        }
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={() => onNavigate('ads')}
+      />
+
       {/* KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi, idx) => {
@@ -237,13 +274,13 @@ export function DashboardView({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.28, delay: idx * 0.04, ease: EASE_SMOOTH }}
               whileHover={{ y: -2 }}
-              className="group text-left rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-teal-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700 cursor-pointer"
+              className="group text-left rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-apricot-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-apricot-400 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {kpi.label}
                 </span>
-                <Icon className="h-4 w-4 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors" />
+                <Icon className="h-4 w-4 text-slate-400 group-hover:text-apricot-600 dark:group-hover:text-apricot-400 transition-colors" />
               </div>
               <div className="mt-2.5 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 tabular-nums">
                 {kpi.value}
@@ -274,7 +311,7 @@ export function DashboardView({
                 Abonnements, extras à la séance, tournois et recharges prépayées
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-teal-700 dark:text-teal-400">
+            <span className="text-xs font-mono tabular-nums text-petrol-800 dark:text-apricot-400">
               {formatCurrency(metrics.totalRevenue, currency)} ce mois
             </span>
           </div>
@@ -283,8 +320,8 @@ export function DashboardView({
               <AreaChart data={metrics.monthlyTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="pulseTealGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#0D9488" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#F5AA46" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#F5AA46" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
@@ -309,7 +346,7 @@ export function DashboardView({
                 <Area
                   type="monotone"
                   dataKey="revenus"
-                  stroke="#0D9488"
+                  stroke="#F5AA46"
                   strokeWidth={2.5}
                   fill="url(#pulseTealGrad)"
                 />
@@ -359,7 +396,7 @@ export function DashboardView({
                   ]}
                 />
                 <Bar dataKey="cash" name="cash" fill={dark ? '#CBD5E1' : '#0F172A'} radius={[6, 6, 0, 0]} maxBarSize={32} />
-                <Bar dataKey="prepaid" name="prepaid" fill="#0D9488" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="prepaid" name="prepaid" fill="#F5AA46" radius={[6, 6, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -369,7 +406,7 @@ export function DashboardView({
               Espèces
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm bg-teal-600" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-petrol-800" />
               Carte prépayée
             </span>
           </div>
@@ -387,7 +424,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('clubs')}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 cursor-pointer"
+              className="text-xs font-medium text-petrol-800 hover:text-petrol-900 dark:text-apricot-400 cursor-pointer"
             >
               Voir salles
             </button>
@@ -409,7 +446,7 @@ export function DashboardView({
                       animate={{ scaleX: Math.max(0.06, pct / 100) }}
                       transition={{ duration: 0.45, ease: EASE_SMOOTH }}
                       style={{ transformOrigin: 'left center' }}
-                      className="h-full w-full rounded-full bg-teal-600"
+                      className="h-full w-full rounded-full bg-petrol-800"
                     />
                   </div>
                 </div>
@@ -427,7 +464,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
-              className="text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 cursor-pointer"
+              className="text-xs font-medium text-petrol-800 hover:text-petrol-900 dark:text-apricot-400 cursor-pointer"
             >
               Tout voir ({metrics.unreadNotifications})
             </button>
@@ -480,7 +517,7 @@ export function DashboardView({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent" />
             <div className="absolute bottom-3 left-4 right-4 text-white">
-              <div className="flex items-center gap-1.5 text-xs text-teal-200">
+              <div className="flex items-center gap-1.5 text-xs text-apricot-200">
                 <Trophy className="h-3.5 w-3.5" />
                 <span>Calendrier compétitions</span>
               </div>

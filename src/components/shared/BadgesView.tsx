@@ -27,6 +27,7 @@ import {
   computeCoachRank,
   computeMemberRank,
 } from '../../utils/badges';
+import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH } from './UiPrimitives';
 
 function BadgeIcon({ iconKey, className }: { iconKey: BadgeDefinition['iconKey']; className?: string }) {
@@ -141,15 +142,22 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
           {focusedMember && (
             <div className="rounded-3xl bg-white/10 p-4 sm:p-5 min-w-0 sm:min-w-[270px] space-y-2.5 shrink-0">
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-white/70">
-                    {role === 'client' ? 'Votre progression' : 'Top adhérent du réseau'}
-                  </p>
-                  <p className="font-display text-base font-bold text-white truncate">
-                    {focusedMember.member.fullName}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={getMemberAvatar(focusedMember.member)}
+                    alt={focusedMember.member.fullName}
+                    className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-white/70">
+                      {role === 'client' ? 'Votre progression' : 'Top adhérent du réseau'}
+                    </p>
+                    <p className="font-display text-base font-bold text-white truncate">
+                      {focusedMember.member.fullName}
+                    </p>
+                  </div>
                 </div>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-apricot-500 font-display text-sm font-extrabold text-petrol-950">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-apricot-500 font-display text-xs font-extrabold text-petrol-950">
                   N{focusedMember.rank.level}
                 </span>
               </div>
@@ -169,8 +177,8 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
       </div>
 
       {/* Role Badges Summary Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-        {(['admin', 'club', 'coach', 'client'] as AppRole[]).map((r) => {
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 min-w-0">
+        {(['admin', 'club', 'coach', 'client', 'extra'] as AppRole[]).map((r) => {
           const meta = ROLE_BADGE_MAP[r];
           const tier = TIER_META[meta.tier];
           return (
@@ -236,8 +244,15 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-extrabold ${tier.bg} ${tier.text}`}>
-                      N{rank.level}
+                    <div className="relative shrink-0">
+                      <img
+                        src={getMemberAvatar(member)}
+                        alt={member.fullName}
+                        className="h-12 w-12 rounded-full object-cover ring-2 ring-petrol-100 dark:ring-white/15"
+                      />
+                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[9px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
+                        N{rank.level}
+                      </span>
                     </div>
                     <div className="min-w-0">
                       <p className="font-display text-base font-bold text-petrol-900 dark:text-white truncate">
@@ -301,8 +316,15 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-sm font-extrabold ${tier.bg} ${tier.text}`}>
-                      N{rank.level}
+                    <div className="relative shrink-0">
+                      <img
+                        src={getCoachAvatar(coach)}
+                        alt={coach.name}
+                        className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400/70"
+                      />
+                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[9px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
+                        N{rank.level}
+                      </span>
                     </div>
                     <div className="min-w-0">
                       <p className="font-display text-base font-bold text-petrol-900 dark:text-white truncate">
@@ -350,14 +372,21 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                 className="card-porcelain rounded-[26px] p-5 space-y-4 min-w-0"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className={`inline-block rounded-lg px-2 py-0.5 text-[10px] font-bold ${tier.bg} ${tier.text}`}>
-                      Niveau {rank.level} · {rank.levelTitle}
-                    </span>
-                    <h3 className="mt-1.5 font-display text-base font-bold text-petrol-900 dark:text-white truncate">
-                      {club.name}
-                    </h3>
-                    <p className="text-xs text-petrol-600 dark:text-slate-300">{club.city}</p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={getClubLogo(club)}
+                      alt={`Logo ${club.name}`}
+                      className="h-12 w-12 shrink-0 rounded-full border border-petrol-200 bg-white object-cover shadow-xs"
+                    />
+                    <div className="min-w-0">
+                      <span className={`inline-block rounded-lg px-2 py-0.5 text-[10px] font-bold ${tier.bg} ${tier.text}`}>
+                        Niveau {rank.level} · {rank.levelTitle}
+                      </span>
+                      <h3 className="mt-1 font-display text-base font-bold text-petrol-900 dark:text-white truncate">
+                        {club.name}
+                      </h3>
+                      <p className="text-xs text-petrol-600 dark:text-slate-300 truncate">{club.city}</p>
+                    </div>
                   </div>
                   <StarRow stars={rank.stars} />
                 </div>

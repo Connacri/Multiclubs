@@ -32,6 +32,7 @@ export interface Club {
   disciplines: Discipline[];
   openingHours: string;
   imageUrl: string;
+  logoUrl?: string;
   managerName: string;
   rating: number;
   worksOnHolidays?: boolean;
@@ -69,6 +70,7 @@ export interface Member {
   gender?: 'homme' | 'femme';
   interests?: string[];
   notes?: string;
+  avatarUrl?: string;
   createdAt: string;
 }
 
@@ -109,7 +111,7 @@ export interface Payment {
   clubId: string;
   payerName: string;
   memberId?: string;
-  category: 'abonnement' | 'extra' | 'recharge_carte' | 'tournoi';
+  category: 'abonnement' | 'extra' | 'recharge_carte' | 'tournoi' | 'publicite';
   description: string;
   amount: number;
   method: PaymentMethod;
@@ -190,6 +192,7 @@ export interface AppSettings {
   activeCoachId?: string;
   ghibliAtmosphere?: boolean;
   showCompanion?: boolean;
+  seasonTheme?: SeasonEventTheme;
   lastBackupAt?: string;
 }
 
@@ -202,6 +205,7 @@ export interface CoachProfile {
   specialties: Discipline[];
   weeklyHoursTarget: number;
   bio?: string;
+  avatarUrl?: string;
   worksOnHolidays?: boolean;
 }
 
@@ -433,6 +437,61 @@ export interface ProfileRankInfo {
   roleLabel: string;
 }
 
+export type SeasonEventTheme =
+  | 'auto'
+  | 'printemps'
+  | 'ete'
+  | 'automne'
+  | 'hiver'
+  | 'ramadan'
+  | 'tournoi_open'
+  | 'rentree';
+
+export type AdPlacementId =
+  | 'hero_banner'
+  | 'feed_card'
+  | 'mobile_story'
+  | 'square_partner'
+  | 'schedule_strip';
+
+export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee';
+
+export type AdAudience = 'all' | 'admin' | 'client' | 'coach' | 'club' | 'extra';
+
+export interface AdCampaign {
+  id: string;
+  referenceCode: string; // ADS-2026-XXX
+  title: string;
+  subtitle: string;
+  fullDescription?: string;
+  promoCode?: string;
+  locationNote?: string;
+  ctaLabel: string;
+  targetUrl: string;
+  advertiserName: string;
+  advertiserType: 'extra' | 'partenaire' | 'club' | 'coach' | 'membre';
+  advertiserContact: string;
+  placement: AdPlacementId;
+  targetAudience: AdAudience[];
+  clubId?: string; // undefined = tous les clubs
+  imageUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageSizeKb?: number;
+  durationDays: 7 | 14 | 30;
+  price: number;
+  paymentMethod: PaymentMethod;
+  paymentReceipt?: string;
+  status: AdStatus;
+  impressions: number;
+  clicks: number;
+  createdAt: string;
+  updatedAt?: string;
+  startsAt: string;
+  endsAt: string;
+  rejectionReason?: string;
+}
+
 export interface PulseClubDatabase {
   version: number;
   clubs: Club[];
@@ -448,13 +507,14 @@ export interface PulseClubDatabase {
   feedbacks?: FeedbackItem[];
   groups?: InterestGroup[];
   enrollments?: EnrollmentApplication[];
+  ads?: AdCampaign[];
   attendance: AttendanceRecord[];
   performances: PerformanceEntry[];
   notifications: AppNotification[];
   settings: AppSettings;
 }
 
-export type AppRole = 'admin' | 'club' | 'coach' | 'client';
+export type AppRole = 'admin' | 'club' | 'coach' | 'client' | 'extra';
 export type AppMode = AppRole;
 
 export type AdminView =
@@ -462,6 +522,7 @@ export type AdminView =
   | 'members'
   | 'enrollments'
   | 'extras'
+  | 'ads'
   | 'schedule'
   | 'tournaments'
   | 'groups'
@@ -481,6 +542,7 @@ export type ClientView =
   | 'groups'
   | 'enrollment'
   | 'badges'
+  | 'ads'
   | 'card'
   | 'tournaments'
   | 'progress'

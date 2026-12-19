@@ -16,6 +16,8 @@ import {
   CreditCard,
   Flag,
   LayoutDashboard,
+  Lock,
+  Megaphone,
   Menu,
   MessageSquarePlus,
   Moon,
@@ -30,6 +32,8 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AdCampaign,
+  AdStatus,
   AdminView,
   AppNotification,
   AppRole,
@@ -45,6 +49,7 @@ import type {
   MembershipPlanType,
   PaymentMethod,
   PulseClubDatabase,
+  SeasonEventTheme,
   Tournament,
 } from './types/pulseclub';
 import { CLUB_IMAGES } from './data/seedData';
@@ -69,6 +74,7 @@ import {
 } from './utils/localDb';
 import {
   EASE_SMOOTH,
+  Modal,
   OfflineBanner,
   SafeImage,
   ToastHost,
@@ -99,8 +105,12 @@ import { FeedbackView } from './components/shared/FeedbackView';
 import { GroupsView } from './components/shared/GroupsView';
 import { EnrollmentView } from './components/shared/EnrollmentView';
 import { BadgesView } from './components/shared/BadgesView';
+import { AdsView, type CreateAdPayload, type UpdateAdPayload } from './components/shared/AdsView';
+import { AdDetailPage } from './components/shared/AdDetailPage';
 import { PrintableListsView } from './components/admin/PrintableListsView';
-import { buildDefaultEnrollments } from './data/privacyClauses';
+import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses';
+import { buildDefaultAds } from './data/adsConfig';
+import { getClubLogo, getCoachAvatar } from './utils/seasons';
 import { recordMatchResult } from './utils/tournaments';
 
 type WorkspaceView = AdminView | 'organizer';
@@ -119,6 +129,7 @@ const ADMIN_NAV: {
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
+  { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'schedule', label: 'Planning & Tournois', icon: CalendarDays },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'payments', label: 'Paiements & Cartes', icon: CreditCard },
@@ -138,6 +149,7 @@ const CLUB_NAV: {
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
+  { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
@@ -156,10 +168,26 @@ const COACH_NAV: {
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
+  { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
+  { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+];
+
+const EXTRA_NAV: {
+  id: WorkspaceView;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
+  { id: 'extras', label: 'Extras & Séances', icon: Ticket },
+  { id: 'schedule', label: 'Planning & Places', icon: CalendarDays },
+  { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'tournaments', label: 'Tournois', icon: Trophy },
+  { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
@@ -172,6 +200,7 @@ export default function App() {
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [celebrationTrigger, setCelebrationTrigger] = useState(0);
 
@@ -194,12 +223,18 @@ export default function App() {
             loaded.enrollments && loaded.enrollments.length > 0
               ? loaded.enrollments
               : buildDefaultEnrollments(loaded.members),
+          ads:
+            loaded.ads && loaded.ads.length > 0
+              ? loaded.ads
+              : buildDefaultAds(),
         };
         setDb(hydrated);
         if (hydrated.settings.activeRole) {
           setMode(hydrated.settings.activeRole);
           if (hydrated.settings.activeRole === 'club' || hydrated.settings.activeRole === 'coach') {
             setAdminView('organizer');
+          } else if (hydrated.settings.activeRole === 'extra') {
+            setAdminView('ads');
           }
         }
       }
@@ -214,6 +249,25 @@ export default function App() {
     const isDark = Boolean(db?.settings.darkMode);
     document.documentElement.classList.toggle('dark', isDark);
   }, [db?.settings.darkMode]);
+
+  const [selectedAdId, setSelectedAdId] = useState<string | null>(null);
+  const [pendingEditAdId, setPendingEditAdId] = useState<string | null>(null);
+  const [deepLinkChecked, setDeepLinkChecked] = useState(false);
+
+  // Resolve shareable deep-link (?ad=ADS-2026-XXX) once database is hydrated
+  useEffect(() => {
+    if (!db || deepLinkChecked) return;
+    setDeepLinkChecked(true);
+    if (typeof window === 'undefined') return;
+    const param = new URLSearchParams(window.location.search).get('ad');
+    if (!param) return;
+    const found = (db.ads || []).find(
+      (a) => a.referenceCode.toLowerCase() === param.toLowerCase() || a.id === param
+    );
+    if (found) {
+      setSelectedAdId(found.id);
+    }
+  }, [db, deepLinkChecked]);
 
   // Persist every state change atomically to IndexedDB + localStorage mirror
   const updateDb = useCallback((updater: (prev: PulseClubDatabase) => PulseClubDatabase) => {
@@ -1146,22 +1200,255 @@ export default function App() {
     }
   };
 
+  const handleCreateAd = (payload: CreateAdPayload): { ok: boolean; error?: string; createdAdId?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const today = nowIso.slice(0, 10);
+    const endsAt = addDays(today, payload.durationDays);
+    const seq = String((db.ads?.length || 0) + 1).padStart(3, '0');
+    const referenceCode = `ADS-2026-${seq}`;
+    const receiptNumber = generateCode('REC', 850 + db.payments.length + 1);
+    const isStaff = mode === 'admin' || mode === 'club';
+
+    let usedCardId: string | undefined;
+    if (payload.paymentMethod === 'carte_prepayee') {
+      const card = db.prepaidCards.find((c) => c.id === payload.prepaidCardId);
+      const debit = validatePrepaidDebit(card, payload.price);
+      if (!debit.ok || !card) {
+        return { ok: false, error: debit.reason || 'Carte prépayée invalide.' };
+      }
+      usedCardId = card.id;
+    }
+
+    const newAd: AdCampaign = {
+      id: `ad-${Date.now()}`,
+      referenceCode,
+      title: payload.title,
+      subtitle: payload.subtitle,
+      fullDescription: payload.fullDescription,
+      promoCode: payload.promoCode,
+      locationNote: payload.locationNote,
+      ctaLabel: payload.ctaLabel,
+      targetUrl: payload.targetUrl,
+      advertiserName: payload.advertiserName,
+      advertiserType: payload.advertiserType,
+      advertiserContact: payload.advertiserContact,
+      placement: payload.placement,
+      targetAudience: payload.targetAudience,
+      clubId: payload.clubId,
+      imageUrl: payload.imageUrl,
+      imageWidth: payload.imageWidth,
+      imageHeight: payload.imageHeight,
+      imageSizeKb: payload.imageSizeKb,
+      durationDays: payload.durationDays,
+      price: payload.price,
+      paymentMethod: payload.paymentMethod,
+      paymentReceipt: receiptNumber,
+      status: isStaff ? 'active' : 'en_attente',
+      impressions: isStaff ? 1 : 0,
+      clicks: 0,
+      createdAt: nowIso,
+      startsAt: today,
+      endsAt,
+    };
+
+    updateDb((prev) => ({
+      ...prev,
+      ads: [newAd, ...(prev.ads || [])],
+      prepaidCards: usedCardId
+        ? prev.prepaidCards.map((c) =>
+            c.id === usedCardId
+              ? { ...c, balance: Math.round((c.balance - payload.price) * 100) / 100, lastUsedAt: nowIso }
+              : c
+          )
+        : prev.prepaidCards,
+      payments: [
+        {
+          id: `pay-${Date.now()}`,
+          receiptNumber,
+          clubId: payload.clubId || prev.clubs[0]?.id || 'club-centre',
+          payerName: payload.advertiserName,
+          category: 'publicite',
+          description: `Publicité ${referenceCode} (${payload.durationDays}j · ${payload.placement})`,
+          amount: payload.price,
+          method: payload.paymentMethod,
+          prepaidCardId: usedCardId,
+          date: nowIso,
+          operator: payload.advertiserName,
+        },
+        ...prev.payments,
+      ],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Campagne pub · ${payload.title}`,
+          message: `${payload.advertiserName} · ${formatCurrency(payload.price, prev.settings.currency)} (${isStaff ? 'activée' : 'en attente de modération'}).`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'ads',
+        },
+        ...prev.notifications,
+      ],
+    }));
+
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(
+      isStaff
+        ? `Publicité ${referenceCode} publiée et activée (${receiptNumber}).`
+        : `Publicité ${referenceCode} payée et transmise à la modération.`
+    );
+    return { ok: true, createdAdId: newAd.id };
+  };
+
+  const handleModerateAd = (adId: string, status: AdStatus, reason?: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      ads: (prev.ads || []).map((a) =>
+        a.id === adId
+          ? { ...a, status, rejectionReason: status === 'refusee' ? reason : undefined }
+          : a
+      ),
+    }));
+    pushToast(
+      status === 'active'
+        ? 'Annonce activée sur le réseau.'
+        : status === 'pause'
+        ? 'Annonce mise en pause.'
+        : 'Annonce refusée.',
+      status === 'refusee' ? 'error' : 'info'
+    );
+  };
+
+  const handleClickAd = (adId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      ads: (prev.ads || []).map((a) =>
+        a.id === adId ? { ...a, clicks: a.clicks + 1, impressions: a.impressions + 1 } : a
+      ),
+    }));
+  };
+
+  const openAdDetail = useCallback(
+    (adId: string) => {
+      const target = db?.ads?.find((a) => a.id === adId);
+      setSelectedAdId(adId);
+      if (typeof window !== 'undefined' && target) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('ad', target.referenceCode);
+        window.history.replaceState({}, '', url.toString());
+      }
+      updateDb((prev) => ({
+        ...prev,
+        ads: (prev.ads || []).map((a) =>
+          a.id === adId ? { ...a, impressions: a.impressions + 1 } : a
+        ),
+      }));
+    },
+    [db?.ads, updateDb]
+  );
+
+  const closeAdDetail = useCallback(() => {
+    setSelectedAdId(null);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('ad');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
+  const handleUpdateAd = (
+    adId: string,
+    patch: UpdateAdPayload
+  ): { ok: boolean; error?: string } => {
+    updateDb((prev) => ({
+      ...prev,
+      ads: (prev.ads || []).map((a) =>
+        a.id === adId ? { ...a, ...patch, updatedAt: new Date().toISOString() } : a
+      ),
+    }));
+    pushToast('Campagne publicitaire mise à jour.', 'success');
+    return { ok: true };
+  };
+
+  const handleDeleteAd = (adId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      ads: (prev.ads || []).filter((a) => a.id !== adId),
+    }));
+    if (selectedAdId === adId) {
+      closeAdDetail();
+    }
+    pushToast('Annonce supprimée définitivement.', 'info');
+  };
+
+  const handleReportAd = (ad: AdCampaign, reason: string) => {
+    if (!db) return;
+    const authorName =
+      mode === 'client'
+        ? db.members.find((m) => m.id === db.settings.activeClientMemberId)?.fullName || 'Adhérent'
+        : mode === 'coach'
+        ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+        : mode === 'club'
+        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+        : mode === 'extra'
+        ? 'Partenaire Extra'
+        : 'Administrateur';
+    handleAddFeedback({
+      authorName,
+      authorRole: mode,
+      kind: 'signalement',
+      priority: 'haute',
+      title: `Signalement publicité ${ad.referenceCode} : ${ad.title}`,
+      message: `Motif signalé : ${reason}`,
+      clubId: ad.clubId,
+    });
+    pushToast('Signalement transmis à la modération.', 'info');
+  };
+
+  const handleEditAdFromDetail = (adId: string) => {
+    closeAdDetail();
+    setPendingEditAdId(adId);
+    if (mode === 'client') {
+      setClientView('ads');
+    } else {
+      setAdminView('ads');
+    }
+  };
+
+  const handleChangeSeasonTheme = (seasonTheme: SeasonEventTheme) => {
+    handleUpdateSettings({ seasonTheme });
+    pushToast('Thème saisonnier & visuel mis à jour.', 'info');
+  };
+
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
     updateDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   };
 
   const handleReset = async () => {
     const fresh = await resetLocalDatabase();
-    setDb(fresh);
+    setDb({
+      ...fresh,
+      enrollments:
+        fresh.enrollments && fresh.enrollments.length > 0
+          ? fresh.enrollments
+          : buildDefaultEnrollments(fresh.members),
+      ads:
+        fresh.ads && fresh.ads.length > 0
+          ? fresh.ads
+          : buildDefaultAds(),
+    });
     pushToast('Données de démonstration restaurées.', 'info');
   };
 
   if (!db) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F7F9] dark:bg-[#0B1120]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
         <div className="text-center space-y-2">
-          <div className="h-8 w-8 mx-auto rounded-full border-2 border-teal-600 border-t-transparent animate-spin" />
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <div className="h-8 w-8 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
+          <p className="text-sm text-petrol-700 dark:text-slate-300">
             Chargement de la base locale PulseClub…
           </p>
         </div>
@@ -1170,7 +1457,14 @@ export default function App() {
   }
 
   const unreadCount = db.notifications.filter((n) => !n.read).length;
-  const activeNav = mode === 'club' ? CLUB_NAV : mode === 'coach' ? COACH_NAV : ADMIN_NAV;
+  const activeNav =
+    mode === 'club'
+      ? CLUB_NAV
+      : mode === 'coach'
+      ? COACH_NAV
+      : mode === 'extra'
+      ? EXTRA_NAV
+      : ADMIN_NAV;
   const roleLabel =
     mode === 'admin'
       ? 'Administration'
@@ -1178,13 +1472,18 @@ export default function App() {
       ? 'Panel Club'
       : mode === 'coach'
       ? 'Panel Coach'
+      : mode === 'extra'
+      ? 'Extra / Partenaire'
       : 'Espace Client';
 
   const handleRoleSwitch = (nextRole: AppRole) => {
+    closeAdDetail();
     setMode(nextRole);
     handleUpdateSettings({ activeRole: nextRole });
     if (nextRole === 'club' || nextRole === 'coach') {
       setAdminView('organizer');
+    } else if (nextRole === 'extra') {
+      setAdminView('ads');
     } else if (nextRole === 'admin') {
       setAdminView('dashboard');
     } else {
@@ -1233,7 +1532,10 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setAdminView(item.id)}
+                    onClick={() => {
+                      closeAdDetail();
+                      setAdminView(item.id);
+                    }}
                     className={`relative w-full flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                       active
                         ? 'text-white'
@@ -1266,28 +1568,46 @@ export default function App() {
               })}
             </nav>
 
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0">
-              <SafeImage
-                src={CLUB_IMAGES.coachAvatar}
-                alt="Amira Benali"
-                className="h-9 w-9 rounded-full object-cover shrink-0"
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {mode === 'coach'
-                    ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
-                    : mode === 'club'
-                    ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
-                    : 'Amira Benali'}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {mode === 'coach'
-                    ? 'Rôle : Coach'
-                    : mode === 'club'
-                    ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
-                    : 'Rôle : Administrateur'}
-                </p>
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 shrink-0">
+              <div className="flex items-center gap-3">
+                <SafeImage
+                  src={
+                    mode === 'club'
+                      ? getClubLogo(db.clubs.find((c) => c.id === db.settings.activeClubManagerId))
+                      : getCoachAvatar((db.coaches || []).find((c) => c.id === db.settings.activeCoachId))
+                  }
+                  alt="Profil actif"
+                  className="h-9 w-9 rounded-full object-cover shrink-0 ring-2 ring-apricot-400/70 bg-white"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {mode === 'coach'
+                      ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                      : mode === 'club'
+                      ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
+                      : mode === 'extra'
+                      ? 'Partenaire Extra'
+                      : 'Amira Benali'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {mode === 'coach'
+                      ? 'Rôle : Coach'
+                      : mode === 'club'
+                      ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
+                      : mode === 'extra'
+                      ? 'Rôle : Invité / Annonceur'
+                      : 'Rôle : Administrateur'}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setPrivacyModalOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-petrol-50 px-2.5 py-1.5 text-[11px] font-semibold text-petrol-800 hover:bg-petrol-100 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer transition-colors"
+              >
+                <Lock className="h-3 w-3 shrink-0" />
+                <span>Confidentialité (Loi 18-07)</span>
+              </button>
             </div>
           </aside>
         )}
@@ -1330,21 +1650,22 @@ export default function App() {
                         key={item.id}
                         type="button"
                         onClick={() => {
+                          closeAdDetail();
                           setAdminView(item.id);
                           setMobileMenuOpen(false);
                         }}
                         className={`w-full flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium ${
                           active
-                            ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-200'
+                            ? 'bg-petrol-800 text-white dark:bg-apricot-500/20 dark:text-apricot-200'
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
                         <span className="flex items-center gap-3">
-                          <Icon className="h-4 w-4" />
+                          <Icon className={`h-4 w-4 ${active ? 'text-apricot-400' : ''}`} />
                           {item.label}
                         </span>
                         {item.id === 'notifications' && unreadCount > 0 && (
-                          <span className="font-mono text-xs text-teal-600">{unreadCount}</span>
+                          <span className={`font-mono text-xs font-bold ${active ? 'text-apricot-400' : 'text-petrol-800'}`}>{unreadCount}</span>
                         )}
                       </button>
                     );
@@ -1390,6 +1711,16 @@ export default function App() {
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => setPrivacyModalOpen(true)}
+                aria-label="Clauses de confidentialité"
+                title="Confidentialité & Loi 18-07"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <Lock className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleUpdateSettings({ ghibliAtmosphere: !ghibliOn })}
                 aria-label={ghibliOn ? 'Désactiver l’arrière-plan animé' : 'Activer l’arrière-plan animé'}
                 title={ghibliOn ? 'Ambiance animée active' : 'Activer l’ambiance animée'}
@@ -1421,6 +1752,7 @@ export default function App() {
                 <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
                 <option value="coach" className="bg-white text-slate-900">Rôle : Coach</option>
                 <option value="client" className="bg-white text-slate-900">Rôle : Client</option>
+                <option value="extra" className="bg-white text-slate-900">Rôle : Extra / Partenaire</option>
               </select>
             </div>
           </header>
@@ -1428,7 +1760,22 @@ export default function App() {
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 md:pb-12 min-w-0 overflow-x-clip">
             <AnimatePresence mode="wait">
-              {mode !== 'client' ? (
+              {selectedAdId && db.ads?.find((a) => a.id === selectedAdId) ? (
+                <AdDetailPage
+                  key={`ad-detail-${selectedAdId}`}
+                  ad={db.ads.find((a) => a.id === selectedAdId)!}
+                  db={db}
+                  role={mode}
+                  onBack={closeAdDetail}
+                  onOpenOtherAd={openAdDetail}
+                  onRecordClick={handleClickAd}
+                  onModerateAd={handleModerateAd}
+                  onEditAd={mode === 'admin' || mode === 'club' ? handleEditAdFromDetail : undefined}
+                  onDeleteAd={mode === 'admin' || mode === 'club' ? handleDeleteAd : undefined}
+                  onReportAd={handleReportAd}
+                  onNotify={pushToast}
+                />
+              ) : mode !== 'client' ? (
                 <motion.div
                   key={`${mode}-${adminView}`}
                   initial={{ opacity: 0, y: 8 }}
@@ -1436,7 +1783,7 @@ export default function App() {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2, ease: EASE_SMOOTH }}
                 >
-                  {adminView === 'organizer' && (
+                  {adminView === 'organizer' && mode !== 'extra' && (
                     <ScheduleOrganizerPanel
                       db={db}
                       scopeRole={mode}
@@ -1446,6 +1793,9 @@ export default function App() {
                       onChangeScopedCoach={(coachId) => handleUpdateSettings({ activeCoachId: coachId })}
                       onSaveEvent={handleSaveEvent}
                       onDeleteEvent={handleDeleteEvent}
+                      onClickAd={handleClickAd}
+                      onOpenAdDetail={openAdDetail}
+                      onOpenAdsSpace={() => setAdminView('ads')}
                     />
                   )}
                   {adminView === 'dashboard' && mode === 'admin' && (
@@ -1458,6 +1808,9 @@ export default function App() {
                         setAdminView('members');
                         setShowNewMemberModal(true);
                       }}
+                      onChangeSeasonTheme={handleChangeSeasonTheme}
+                      onClickAd={handleClickAd}
+                      onOpenAdDetail={openAdDetail}
                     />
                   )}
                   {adminView === 'enrollments' && (
@@ -1499,12 +1852,40 @@ export default function App() {
                       onConsumeExtra={handleConsumeExtra}
                     />
                   )}
+                  {adminView === 'ads' && (
+                    <AdsView
+                      db={db}
+                      role={mode}
+                      defaultAdvertiserName={
+                        mode === 'coach'
+                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                          : mode === 'club'
+                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
+                          : mode === 'extra'
+                          ? 'Partenaire Extra'
+                          : db.settings.organizationName
+                      }
+                      initialEditAdId={pendingEditAdId}
+                      onConsumeInitialEdit={() => setPendingEditAdId(null)}
+                      onCreateAd={handleCreateAd}
+                      onUpdateAd={handleUpdateAd}
+                      onDeleteAd={handleDeleteAd}
+                      onModerateAd={handleModerateAd}
+                      onClickAd={handleClickAd}
+                      onOpenAdDetail={openAdDetail}
+                      onNotify={pushToast}
+                    />
+                  )}
                   {adminView === 'tournaments' && (
                     <TournamentsView
                       db={db}
+                      readOnly={mode === 'extra'}
                       onCreateTournament={handleCreateTournament}
                       onRecordResult={handleRecordTournamentResult}
                       onDeleteTournament={handleDeleteTournament}
+                      onClickAd={handleClickAd}
+                      onOpenAdDetail={openAdDetail}
+                      onOpenAdsSpace={() => setAdminView('ads')}
                     />
                   )}
                   {adminView === 'schedule' && (
@@ -1552,11 +1933,16 @@ export default function App() {
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                          : mode === 'extra'
+                          ? 'Partenaire Extra'
                           : 'Administrateur'
                       }
                       onCreateGroup={handleCreateGroup}
                       onDeleteGroup={handleDeleteGroup}
                       onToggleJoinGroup={handleToggleJoinGroup}
+                      onClickAd={handleClickAd}
+                      onOpenAdDetail={openAdDetail}
+                      onOpenAdsSpace={() => setAdminView('ads')}
                     />
                   )}
                   {adminView === 'feedback' && (
@@ -1568,6 +1954,8 @@ export default function App() {
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                          : mode === 'extra'
+                          ? 'Partenaire Extra'
                           : 'Administrateur'
                       }
                       activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
@@ -1633,6 +2021,16 @@ export default function App() {
                     onToggleJoinGroup={handleToggleJoinGroup}
                     onSubmitEnrollment={handleSubmitEnrollment}
                     onReviewEnrollment={handleReviewEnrollment}
+                    onCreateAd={handleCreateAd}
+                    onUpdateAd={handleUpdateAd}
+                    onDeleteAd={handleDeleteAd}
+                    onModerateAd={handleModerateAd}
+                    onClickAd={handleClickAd}
+                    onOpenAdDetail={openAdDetail}
+                    initialEditAdId={pendingEditAdId}
+                    onConsumeInitialEdit={() => setPendingEditAdId(null)}
+                    onNotify={pushToast}
+                    onChangeSeasonTheme={handleChangeSeasonTheme}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
@@ -1654,12 +2052,18 @@ export default function App() {
               if (id === '__menu__') {
                 setMobileMenuOpen(true);
               } else {
+                closeAdDetail();
                 setAdminView(id as WorkspaceView);
               }
             }}
-            onCenterAction={() =>
-              mode === 'admin' ? setAdminView('groups') : setAdminView('feedback')
-            }
+            onCenterAction={() => {
+              closeAdDetail();
+              if (mode === 'admin') {
+                setAdminView('groups');
+              } else {
+                setAdminView('feedback');
+              }
+            }}
             centerActionLabel={mode === 'admin' ? 'Créer un groupe' : 'Nouveau feedback'}
             items={
               mode === 'admin'
@@ -1674,6 +2078,13 @@ export default function App() {
                     { id: 'organizer', label: 'Horaires', icon: CalendarClock },
                     { id: 'groups', label: 'Groupes', icon: UsersRound },
                     { id: 'holidays', label: 'Fériés', icon: Flag },
+                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                  ]
+                : mode === 'extra'
+                ? [
+                    { id: 'ads', label: 'Ads', icon: Megaphone },
+                    { id: 'extras', label: 'Extras', icon: Ticket },
+                    { id: 'schedule', label: 'Planning', icon: CalendarDays },
                     { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
                   ]
                 : [
@@ -1693,6 +2104,38 @@ export default function App() {
           darkMode={db.settings.darkMode}
           onClose={() => handleUpdateSettings({ showCompanion: false })}
         />
+
+        <Modal
+          open={privacyModalOpen}
+          onClose={() => setPrivacyModalOpen(false)}
+          title="Clauses de confidentialité & protection des données"
+          subtitle="Conformité Loi 18-07 · Accessible sur toute la plateforme PulseClub"
+          maxWidth="max-w-2xl"
+        >
+          <div className="space-y-3">
+            {PRIVACY_CLAUSES.map((clause) => (
+              <div
+                key={clause.id}
+                className="rounded-2xl border border-petrol-900/10 bg-petrol-50/50 p-4 dark:border-white/10 dark:bg-white/5 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white">
+                    {clause.title}
+                  </h3>
+                  <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] shrink-0">
+                    Obligatoire
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-petrol-700 dark:text-apricot-300">
+                  {clause.summary}
+                </p>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {clause.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Modal>
 
         <OfflineBanner />
         <ToastHost

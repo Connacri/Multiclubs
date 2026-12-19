@@ -35,12 +35,18 @@ export function DatePickerField({
   value,
   onChange,
   minIso,
+  maxIso,
+  showYearSelector = false,
+  showQuickShortcuts = true,
 }: {
   id?: string;
   label?: string;
   value: string;
   onChange: (iso: string) => void;
   minIso?: string;
+  maxIso?: string;
+  showYearSelector?: boolean;
+  showQuickShortcuts?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selectedDate = useMemo(() => isoToDate(value), [value]);
@@ -112,9 +118,16 @@ export function DatePickerField({
 
   const pickDate = (iso: string) => {
     if (minIso && iso < minIso) return;
+    if (maxIso && iso > maxIso) return;
     onChange(iso);
     setOpen(false);
   };
+
+  const currentYear = new Date().getFullYear();
+  const years = useMemo(
+    () => Array.from({ length: 100 }, (_, i) => currentYear - i),
+    [currentYear]
+  );
 
   const quickShortcuts = [
     { label: 'Aujourd’hui', iso: todayIso },
@@ -137,16 +150,16 @@ export function DatePickerField({
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`field-input flex items-center justify-between gap-2 text-left cursor-pointer ${
-          open ? 'border-teal-600 ring-2 ring-teal-500/20' : ''
+          open ? 'border-petrol-800 ring-2 ring-apricot-400/40' : ''
         }`}
       >
         <span className="inline-flex items-center gap-2.5 min-w-0">
-          <CalendarIcon className="h-4.5 w-4.5 shrink-0 text-teal-600 dark:text-teal-400" />
+          <CalendarIcon className="h-4.5 w-4.5 shrink-0 text-apricot-600 dark:text-apricot-400" />
           <span className="capitalize truncate font-medium text-[15px]">
             {formatReadableFr(value)}
           </span>
         </span>
-        <span className="font-mono text-xs text-slate-400 shrink-0 hidden sm:inline">
+        <span className="font-mono text-xs text-petrol-500 shrink-0 hidden sm:inline">
           {value}
         </span>
       </button>
@@ -160,44 +173,66 @@ export function DatePickerField({
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
             role="dialog"
             aria-label="Sélecteur de date"
-            className="absolute left-0 right-0 sm:right-auto sm:w-[344px] z-50 mt-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            className="absolute left-0 right-0 sm:right-auto sm:w-[344px] z-50 mt-2 rounded-3xl border border-petrol-900/12 bg-white p-4 shadow-2xl dark:border-white/15 dark:bg-[#0F262F]"
           >
             {/* Quick shortcuts */}
-            <div className="flex items-center justify-between gap-1.5 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800 overflow-x-auto">
-              {quickShortcuts.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => pickDate(s.iso)}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    value === s.iso
-                      ? 'bg-teal-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-teal-50 hover:text-teal-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            {showQuickShortcuts && !showYearSelector && (
+              <div className="flex items-center justify-between gap-1.5 pb-3 mb-3 border-b border-petrol-900/8 dark:border-white/10 overflow-x-auto no-scrollbar">
+                {quickShortcuts.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    onClick={() => pickDate(s.iso)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      value === s.iso
+                        ? 'bg-petrol-800 text-white'
+                        : 'bg-petrol-50 text-petrol-800 hover:bg-[#FFF0DF] dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-            {/* Month navigation */}
-            <div className="flex items-center justify-between mb-3">
+            {/* Month & optional Year navigation */}
+            <div className="flex items-center justify-between gap-2 mb-3">
               <button
                 type="button"
                 onClick={goPrevMonth}
                 aria-label="Mois précédent"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
-                {monthLabel}
-              </span>
+              {showYearSelector ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate capitalize">
+                    {new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(viewYear, viewMonth, 1, 12, 0, 0))}
+                  </span>
+                  <select
+                    value={viewYear}
+                    onChange={(e) => setViewYear(Number(e.target.value))}
+                    aria-label="Choisir l'année"
+                    className="rounded-xl border border-petrol-200 bg-petrol-50 px-2 py-1 text-xs font-bold text-petrol-900 dark:border-white/15 dark:bg-petrol-950 dark:text-white cursor-pointer"
+                  >
+                    {years.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <span className="font-display text-sm font-bold text-petrol-900 dark:text-white">
+                  {monthLabel}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={goNextMonth}
                 aria-label="Mois suivant"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -206,32 +241,32 @@ export function DatePickerField({
             {/* Weekday headers */}
             <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
               {WEEKDAYS_FR.map((wd) => (
-                <span key={wd} className="text-[11px] font-semibold text-slate-400">
+                <span key={wd} className="text-[11px] font-semibold text-petrol-500 dark:text-slate-400">
                   {wd}
                 </span>
               ))}
             </div>
 
-            {/* Day grid (>= 38-40px touch buttons) */}
+            {/* Day grid (>= 40px touch buttons) */}
             <div className="grid grid-cols-7 gap-1">
               {calendarCells.map((iso, idx) => {
                 if (!iso) return <div key={`empty-${idx}`} />;
                 const dayNum = Number(iso.slice(8, 10));
                 const isSelected = iso === value;
                 const isToday = iso === todayIso;
-                const disabled = Boolean(minIso && iso < minIso);
+                const disabled = Boolean((minIso && iso < minIso) || (maxIso && iso > maxIso));
                 return (
                   <button
                     key={iso}
                     type="button"
                     disabled={disabled}
                     onClick={() => pickDate(iso)}
-                    className={`h-10 w-full rounded-xl text-sm font-medium tabular-nums transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                    className={`h-10 w-full rounded-full text-sm font-semibold tabular-nums transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
                       isSelected
-                        ? 'bg-teal-600 text-white font-bold shadow-sm'
+                        ? 'bg-apricot-500 text-petrol-950 font-extrabold shadow-sm'
                         : isToday
-                        ? 'border border-teal-500 text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-950/40'
-                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+                        ? 'border border-petrol-700 text-petrol-800 dark:text-apricot-300 bg-[#FFF0DF] dark:bg-apricot-500/15'
+                        : 'text-petrol-900 hover:bg-petrol-50 dark:text-slate-200 dark:hover:bg-white/10'
                     }`}
                   >
                     {dayNum}
@@ -267,7 +302,7 @@ export function TimeSlotField({
         </label>
       )}
       <div className="relative">
-        <Clock className="h-4 w-4 text-teal-600 dark:text-teal-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+        <Clock className="h-4 w-4 text-apricot-600 dark:text-apricot-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           id={id}
           type="time"
@@ -283,10 +318,10 @@ export function TimeSlotField({
               key={t}
               type="button"
               onClick={() => onChange(t)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-mono font-medium transition-colors cursor-pointer ${
+              className={`rounded-full px-3 py-1 text-xs font-mono font-semibold transition-colors cursor-pointer ${
                 value === t
-                  ? 'bg-teal-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-petrol-800 text-white'
+                  : 'bg-petrol-50 text-petrol-800 hover:bg-[#FFF0DF] dark:bg-white/10 dark:text-slate-200'
               }`}
             >
               {t}

@@ -16,7 +16,6 @@ import {
   Star,
   Upload,
   UserCheck,
-  X,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -37,7 +36,9 @@ import {
 } from '../../data/privacyClauses';
 import { computeMemberRank } from '../../utils/badges';
 import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic';
-import { EASE_SMOOTH, Modal } from './UiPrimitives';
+import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
+import { DatePickerField } from './FormWidgets';
+import { EASE_SMOOTH, Modal, QrBadge } from './UiPrimitives';
 
 interface EnrollmentViewProps {
   db: PulseClubDatabase;
@@ -65,61 +66,6 @@ function triggerSheetPrint() {
       document.body.classList.remove('printing-sheet');
     }, 300);
   }, 60);
-}
-
-/** Deterministic institutional QR-like matrix SVG (no external API needed) */
-function VerificationMatrix({ code }: { code: string }) {
-  const cells = useMemo(() => {
-    const size = 15;
-    let hash = 2166136261;
-    for (let i = 0; i < code.length; i++) {
-      hash ^= code.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    const list: { x: number; y: number }[] = [];
-    const inFinder = (x: number, y: number) =>
-      (x < 4 && y < 4) || (x >= size - 4 && y < 4) || (x < 4 && y >= size - 4);
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        if (inFinder(x, y)) continue;
-        hash ^= (x * 31 + y * 17 + 7);
-        hash = Math.imul(hash, 16777619);
-        if ((hash >>> 0) % 2 === 0) {
-          list.push({ x, y });
-        }
-      }
-    }
-    return { size, list };
-  }, [code]);
-
-  return (
-    <svg
-      viewBox={`0 0 ${cells.size} ${cells.size}`}
-      className="h-24 w-24 rounded-lg bg-white p-1.5 ring-1 ring-petrol-900/15"
-      aria-label={`Code de vérification ${code}`}
-    >
-      <rect x="0" y="0" width="4" height="4" rx="0.6" fill="#14404E" />
-      <rect x="0.8" y="0.8" width="2.4" height="2.4" rx="0.3" fill="#FFFFFF" />
-      <rect x="1.4" y="1.4" width="1.2" height="1.2" fill="#F5AA46" />
-      <rect x={cells.size - 4} y="0" width="4" height="4" rx="0.6" fill="#14404E" />
-      <rect x={cells.size - 3.2} y="0.8" width="2.4" height="2.4" rx="0.3" fill="#FFFFFF" />
-      <rect x={cells.size - 2.6} y="1.4" width="1.2" height="1.2" fill="#F5AA46" />
-      <rect x="0" y={cells.size - 4} width="4" height="4" rx="0.6" fill="#14404E" />
-      <rect x="0.8" y={cells.size - 3.2} width="2.4" height="2.4" rx="0.3" fill="#FFFFFF" />
-      <rect x="1.4" y={cells.size - 2.6} width="1.2" height="1.2" fill="#F5AA46" />
-      {cells.list.map((c) => (
-        <rect
-          key={`${c.x}-${c.y}`}
-          x={c.x}
-          y={c.y}
-          width="0.92"
-          height="0.92"
-          rx="0.18"
-          fill="#14404E"
-        />
-      ))}
-    </svg>
-  );
 }
 
 /** Corporate-grade Official Registration & Insurance Attestation Modal */
@@ -176,9 +122,11 @@ function AttestationModal({
           <div className="bg-[#14404E] px-6 py-6 sm:px-8 text-white">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F5AA46] text-[#0B242C]">
-                  <ShieldCheck className="h-7 w-7" />
-                </div>
+                <img
+                  src={getClubLogo(club)}
+                  alt={`Logo ${club.name}`}
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-[#F5AA46] bg-white object-cover shadow-md"
+                />
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F7B762]">
                     {db.settings.organizationName} · Réseau Multi-Clubs
@@ -251,7 +199,7 @@ function AttestationModal({
                       .join('')}
                   </div>
                 )}
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#14404E]/70">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#14404E]/75">
                   Portrait vérifié
                 </span>
               </div>
@@ -260,7 +208,7 @@ function AttestationModal({
             {/* Structured Corporate Dossier Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[#14404E]/12 bg-[#F8FAFB] p-4 sm:p-5 text-xs">
               <div className="space-y-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#22667A]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22667A]">
                   Identité &amp; Adhésion
                 </p>
                 <div className="flex justify-between gap-2 border-b border-[#14404E]/8 pb-1.5">
@@ -286,7 +234,7 @@ function AttestationModal({
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#22667A]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#22667A]">
                   Assurance &amp; Conformité
                 </p>
                 <div className="flex justify-between gap-2 border-b border-[#14404E]/8 pb-1.5">
@@ -321,12 +269,15 @@ function AttestationModal({
             {/* Footer: QR Verification + Seal + Signature */}
             <div className="flex flex-col sm:flex-row items-center sm:items-end justify-between gap-6 pt-2">
               <div className="flex items-center gap-3.5">
-                <VerificationMatrix code={`${attNo}-${application.referenceCode}`} />
-                <div className="text-[11px] leading-relaxed text-[#4C6570] max-w-[200px]">
+                <QrBadge
+                  code={`PULSECLUB|ATT:${attNo}|DOS:${application.referenceCode}|NOM:${application.fullName}|CLUB:${club.name}|ASSUR:${application.insurancePolicyNumber}`}
+                  size={84}
+                />
+                <div className="text-xs leading-relaxed text-[#4C6570] max-w-[210px]">
                   <p className="font-bold text-[#14404E]">Contrôle d’authenticité</p>
-                  <p className="font-mono text-[10px] mt-0.5">{attNo}</p>
+                  <p className="font-mono text-[11px] mt-0.5">{attNo}</p>
                   <p className="mt-1">
-                    Présenter cette attestation à l’accueil ou lors de tout tournoi officiel.
+                    QR code vérifiable à l’accueil ou lors de tout tournoi officiel.
                   </p>
                 </div>
               </div>
@@ -335,20 +286,20 @@ function AttestationModal({
               <div className="flex items-end gap-5">
                 <div className="flex flex-col items-center justify-center rounded-full border-2 border-dashed border-[#14404E]/45 h-24 w-24 text-center -rotate-6">
                   <Award className="h-5 w-5 text-[#DD8B28]" />
-                  <span className="text-[8px] font-extrabold uppercase tracking-widest text-[#14404E] mt-0.5 leading-tight px-2">
+                  <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#14404E] mt-0.5 leading-tight px-2">
                     Cachet Officiel
                   </span>
-                  <span className="text-[8px] font-mono text-[#14404E]/75">{club.city}</span>
+                  <span className="text-[9px] font-mono text-[#14404E]/80">{club.city}</span>
                 </div>
 
                 <div className="text-right min-w-[140px]">
-                  <p className="text-[10px] uppercase tracking-wider text-[#5A727C]">
+                  <p className="text-[11px] uppercase tracking-wider text-[#5A727C]">
                     Pour la direction
                   </p>
                   <p className="mt-3 font-display text-base italic font-bold text-[#14404E]">
                     {application.reviewedBy || club.managerName}
                   </p>
-                  <div className="mt-1 border-t border-[#14404E]/30 pt-1 text-[10px] text-[#5A727C]">
+                  <div className="mt-1 border-t border-[#14404E]/30 pt-1 text-[11px] text-[#5A727C]">
                     {club.name} · Direction
                   </div>
                 </div>
@@ -356,7 +307,7 @@ function AttestationModal({
             </div>
 
             {/* Legal Privacy Footer */}
-            <div className="border-t border-[#14404E]/10 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] text-[#607A85]">
+            <div className="border-t border-[#14404E]/10 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#607A85]">
               <span>
                 Document confidentiel — Conformité protection des données (Loi 18-07). Usage strictement administratif et sportif.
               </span>
@@ -760,12 +711,14 @@ export function EnrollmentView({
                   />
                 </div>
                 <div>
-                  <label className="field-label">Date de naissance</label>
-                  <input
-                    type="date"
+                  <DatePickerField
+                    id="enr-birthdate"
+                    label="Date de naissance"
                     value={birthDate}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className="field-input"
+                    onChange={setBirthDate}
+                    maxIso={new Date().toISOString().slice(0, 10)}
+                    showYearSelector
+                    showQuickShortcuts={false}
                   />
                 </div>
                 <div>
@@ -1242,21 +1195,14 @@ export function EnrollmentView({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        {item.selfieDataUrl ? (
-                          <img
-                            src={item.selfieDataUrl}
-                            alt={item.fullName}
-                            className="h-12 w-12 shrink-0 rounded-2xl object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-peach bg-[#FFF0DF] font-display text-sm font-extrabold text-petrol-900">
-                            {item.fullName
-                              .split(' ')
-                              .map((p) => p[0])
-                              .slice(0, 2)
-                              .join('')}
-                          </div>
-                        )}
+                        <img
+                          src={
+                            item.selfieDataUrl ||
+                            getMemberAvatar({ gender: item.gender })
+                          }
+                          alt={item.fullName}
+                          className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-apricot-400/70"
+                        />
                         <div className="min-w-0">
                           <h3 className="font-display text-base font-bold text-petrol-900 dark:text-white truncate">
                             {item.fullName}
@@ -1273,7 +1219,7 @@ export function EnrollmentView({
 
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
                       <div className="rounded-xl bg-petrol-50 p-2.5 dark:bg-white/5">
-                        <p className="text-[10px] font-semibold text-petrol-600 dark:text-slate-400">
+                        <p className="text-[11px] font-semibold text-petrol-600 dark:text-slate-400">
                           Pièces &amp; Selfie
                         </p>
                         <p className="font-bold text-petrol-900 dark:text-white mt-0.5">
@@ -1281,7 +1227,7 @@ export function EnrollmentView({
                         </p>
                       </div>
                       <div className="rounded-xl bg-[#FFF0DF] p-2.5 dark:bg-apricot-500/12">
-                        <p className="text-[10px] font-semibold text-petrol-700 dark:text-apricot-200">
+                        <p className="text-[11px] font-semibold text-petrol-700 dark:text-apricot-200">
                           Assurance
                         </p>
                         <p className="font-bold text-petrol-900 dark:text-white mt-0.5 truncate">
@@ -1449,8 +1395,6 @@ export function EnrollmentView({
         onClose={() => setAttestationTarget(null)}
       />
 
-      {/* Keep unused icon import check clean */}
-      <span className="hidden"><X /></span>
     </div>
   );
 }

@@ -111,7 +111,7 @@ export function HolidaysView({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="btn-ghibli inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-teal-600 px-5 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer shrink-0"
+            className="btn-ghibli inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>Ajouter un jour férié</span>
@@ -136,7 +136,7 @@ export function HolidaysView({
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Building2 className="h-3.5 w-3.5 text-teal-600" />
+            <Building2 className="h-3.5 w-3.5 text-apricot-600" />
             Clubs ouverts les fériés
           </p>
           <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
@@ -149,7 +149,7 @@ export function HolidaysView({
 
         <div className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 text-teal-600" />
+            <Users className="h-3.5 w-3.5 text-apricot-600" />
             Coachs disponibles fériés
           </p>
           <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
@@ -329,7 +329,7 @@ export function HolidaysView({
                         onClick={() => onToggleCoachHoliday(coach.id, !coach.worksOnHolidays)}
                         className={`self-start sm:self-center min-h-[40px] rounded-full px-4 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           coach.worksOnHolidays
-                            ? 'bg-slate-900 text-white hover:bg-teal-600 dark:bg-teal-600'
+                            ? 'bg-slate-900 text-white hover:bg-petrol-800 dark:bg-petrol-600'
                             : 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200'
                         }`}
                       >
@@ -339,7 +339,7 @@ export function HolidaysView({
                       <span
                         className={`text-xs font-semibold ${
                           coach.worksOnHolidays
-                            ? 'text-teal-700 dark:text-teal-400'
+                            ? 'text-petrol-800 dark:text-apricot-400'
                             : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
@@ -376,7 +376,7 @@ export function HolidaysView({
                     <p className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
                       {formatDateShort(h.date)} · {h.scope === 'national' ? 'Algérie (officiel)' : h.clubId ? clubMap[h.clubId]?.name.replace('PulseClub ', '') || 'Club' : 'Tous les clubs'}
                     </p>
-                    <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-400 mt-0.5">
+                    <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-petrol-800 dark:group-hover:text-apricot-400 mt-0.5">
                       {h.title}
                     </p>
                     {h.notes && (
@@ -478,7 +478,7 @@ export function HolidaysView({
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
             >
               Enregistrer le jour férié
             </button>
