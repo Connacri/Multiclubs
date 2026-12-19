@@ -124,32 +124,32 @@ export function Modal({
             className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: 24 }}
+            initial={{ opacity: 0, scale: 0.98, y: 36 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 16 }}
-            transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0F262F] overflow-hidden`}
+            exit={{ opacity: 0, scale: 0.98, y: 28 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(11,36,44,0.45)] dark:border-white/12 dark:bg-[#0F262F] overflow-hidden`}
           >
-            <div className="sm:hidden mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-petrol-200 dark:bg-white/20 shrink-0" />
-            <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 shrink-0">
+            <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#0F262F]/95 shrink-0">
               <div className="min-w-0">
-                <h2 className="font-display text-base sm:text-xl font-bold text-petrol-900 dark:text-white leading-snug">
+                <h2 className="font-display text-base sm:text-xl font-extrabold text-petrol-900 dark:text-white leading-snug">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="mt-1 text-xs sm:text-sm text-petrol-600 dark:text-slate-300 leading-snug">{subtitle}</p>
+                  <p className="mt-0.5 text-xs sm:text-sm text-petrol-600 dark:text-slate-300 leading-snug">{subtitle}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer la fenêtre"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-petrol-50 text-petrol-700 hover:bg-petrol-100 hover:text-petrol-950 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-petrol-50 text-petrol-700 hover:bg-petrol-100 hover:text-petrol-950 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15 active:scale-95 transition cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-safe flex-1">{children}</div>
+            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
           </motion.div>
         </div>
       )}

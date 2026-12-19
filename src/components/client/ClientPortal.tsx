@@ -10,6 +10,7 @@ import {
   Dumbbell,
   Flag,
   Flame,
+  GraduationCap,
   Home,
   MapPin,
   Megaphone,
@@ -90,6 +91,7 @@ import { FamilyPanel } from '../shared/FamilyPanel';
 import { TrainingLogView } from '../shared/TrainingLogView';
 import { ChallengesView } from '../shared/ChallengesView';
 import { InnovationHubView } from '../innovation/InnovationHubView';
+import { TutorialHubView } from '../shared/TutorialHubView';
 import { SeasonBanner } from '../shared/SeasonBanner';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import {
@@ -320,6 +322,7 @@ export function ClientPortal({
     { id: 'training', label: 'Entraînement', icon: Dumbbell },
     { id: 'challenges', label: 'Défis', icon: Flame },
     { id: 'innovation', label: 'Labo', icon: Sparkles },
+    { id: 'tutorial', label: 'Tuto', icon: GraduationCap },
     { id: 'progress', label: 'Suivi', icon: Activity },
     { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
     { id: 'profile', label: 'Profil', icon: UserCog },
@@ -384,6 +387,7 @@ export function ClientPortal({
             { id: 'training' as const, label: 'Carnet', icon: Dumbbell },
             { id: 'challenges' as const, label: 'Défis', icon: Flame },
             { id: 'innovation' as const, label: 'Labo Innovation', icon: Sparkles },
+            { id: 'tutorial' as const, label: 'Tutoriel', icon: GraduationCap },
             { id: 'progress' as const, label: 'Suivi', icon: Activity },
             { id: 'profile' as const, label: 'Profil & Rôles', icon: UserCog },
           ].map((chip) => {
@@ -1186,6 +1190,13 @@ export function ClientPortal({
               onActivateMutantRule={onActivateMutantRule}
               onRefreshFlashSlots={onRefreshFlashSlots}
               onClaimFlashSlot={onClaimFlashSlot}
+            />
+          )}
+
+          {activeView === 'tutorial' && (
+            <TutorialHubView
+              role="client"
+              onNavigateClient={(v) => onChangeView(v)}
             />
           )}
 

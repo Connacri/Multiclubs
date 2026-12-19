@@ -1,17 +1,26 @@
 import { useState } from 'react';
 import {
+  AudioWaveform,
+  CloudSun,
+  Coins,
   Dices,
   Flame,
+  Ghost,
   Headphones,
+  Heart,
   HeartPulse,
   Leaf,
   MapPin,
+  Repeat,
+  Rocket,
+  Scale,
   ShieldAlert,
   Sparkles,
   Stamp,
   Swords,
   Timer,
   Trophy,
+  Wind,
 } from 'lucide-react';
 import type {
   AppRole,
@@ -34,8 +43,45 @@ import { EcoWattsPactPanel } from './future/EcoWattsPactPanel';
 import { DuoChemistryRecoveryPanel } from './future/DuoChemistryRecoveryPanel';
 import { TimeCapsuleMutantPanel } from './future/TimeCapsuleMutantPanel';
 import { FlashCourtsAudioPanel } from './future/FlashCourtsAudioPanel';
+import { MinuteMarketPanel } from './future/MinuteMarketPanel';
+import { BiorhythmWeatherPanel } from './future/BiorhythmWeatherPanel';
+import { SkillBarterPanel } from './future/SkillBarterPanel';
+import { ShadowRelayPanel } from './future/ShadowRelayPanel';
+import { WorldFirstBlueprintsPanel } from './future/WorldFirstBlueprintsPanel';
+import { BreathBankPanel } from './future/BreathBankPanel';
+import { FairPricePanel } from './future/FairPricePanel';
+import { SoundSymphonyPanel } from './future/SoundSymphonyPanel';
+import { KarmaFairPlayPanel } from './future/KarmaFairPlayPanel';
+import {
+  loadWorldFirstLabState,
+  saveWorldFirstLabState,
+  type MinuteOffer,
+  type MoodVibe,
+  type MoonshotIdea,
+  type ShadowRun,
+  type SkillBarterListing,
+  type WorldFirstLabState,
+} from '../../utils/worldFirstLab';
+import {
+  loadFutureLabV3State,
+  saveFutureLabV3State,
+  type BreathContribution,
+  type FutureLabV3State,
+  type KarmaTokenGift,
+  type MentorSessionLog,
+  type SavedSoundSignature,
+} from '../../utils/futureLabV3';
 
 type InnovationTab =
+  | 'breath_bank'
+  | 'fair_price'
+  | 'symphony'
+  | 'karma'
+  | 'minute_market'
+  | 'biorhythm'
+  | 'barter'
+  | 'shadow'
+  | 'blueprints'
   | 'ecowatts'
   | 'chemistry'
   | 'capsule'
@@ -100,7 +146,229 @@ export function InnovationHubView({
   onClaimFlashSlot,
 }: InnovationHubViewProps) {
   const isStaff = role === 'admin' || role === 'club' || role === 'coach';
-  const [tab, setTab] = useState<InnovationTab>('ecowatts');
+  const [tab, setTab] = useState<InnovationTab>('breath_bank');
+  const [labState, setLabState] = useState<WorldFirstLabState>(() =>
+    loadWorldFirstLabState(db.members, db.clubs)
+  );
+  const [labV3, setLabV3] = useState<FutureLabV3State>(() =>
+    loadFutureLabV3State(db.members, db.clubs)
+  );
+
+  const updateLab = (updater: (prev: WorldFirstLabState) => WorldFirstLabState) => {
+    setLabState((prev) => {
+      const next = updater(prev);
+      saveWorldFirstLabState(next);
+      return next;
+    });
+  };
+
+  const updateLabV3 = (updater: (prev: FutureLabV3State) => FutureLabV3State) => {
+    setLabV3((prev) => {
+      const next = updater(prev);
+      saveFutureLabV3State(next);
+      return next;
+    });
+  };
+
+  const handleLogBreath = (
+    protocol: BreathContribution['protocol'],
+    seconds: number,
+    clubId: string
+  ) => {
+    updateLabV3((prev) => ({
+      ...prev,
+      breathLogs: [
+        {
+          id: `br-${Date.now()}`,
+          memberName: activeMember?.fullName || 'Membre PulseClub',
+          clubId,
+          protocol,
+          seconds,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.breathLogs,
+      ],
+    }));
+  };
+
+  const handleLogMentorSession = (log: Omit<MentorSessionLog, 'id' | 'createdAt'>) => {
+    updateLabV3((prev) => ({
+      ...prev,
+      mentorLogs: [
+        {
+          ...log,
+          id: `ml-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.mentorLogs,
+      ],
+    }));
+  };
+
+  const handleSaveSignature = (sig: Omit<SavedSoundSignature, 'id' | 'createdAt'>) => {
+    updateLabV3((prev) => ({
+      ...prev,
+      savedSignatures: [
+        {
+          ...sig,
+          id: `sig-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.savedSignatures,
+      ],
+    }));
+  };
+
+  const handleSendKarma = (gift: Omit<KarmaTokenGift, 'id' | 'createdAt'>) => {
+    updateLabV3((prev) => {
+      if (prev.weeklyKarmaLeft <= 0) return prev;
+      return {
+        ...prev,
+        weeklyKarmaLeft: prev.weeklyKarmaLeft - 1,
+        karmaGifts: [
+          {
+            ...gift,
+            id: `kg-${Date.now()}`,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.karmaGifts,
+        ],
+      };
+    });
+  };
+
+  const handlePublishOffer = (offer: Omit<MinuteOffer, 'id' | 'createdAt' | 'status'>) => {
+    updateLab((prev) => ({
+      ...prev,
+      minuteOffers: [
+        {
+          ...offer,
+          id: `min-${Date.now()}`,
+          status: 'open',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.minuteOffers,
+      ],
+    }));
+  };
+
+  const handleClaimOffer = (offerId: string) => {
+    const claimerName = activeMember ? activeMember.fullName : 'Membre';
+    updateLab((prev) => {
+      const target = prev.minuteOffers.find((o) => o.id === offerId);
+      if (!target || target.status !== 'open') return prev;
+      const savedPrice = Math.round(target.baseValueDzd * (1 - target.decayPct / 100));
+      return {
+        ...prev,
+        savedMinutesTotal: prev.savedMinutesTotal + target.minutes,
+        savedValueDzd: prev.savedValueDzd + savedPrice,
+        minuteOffers: prev.minuteOffers.map((o) =>
+          o.id === offerId ? { ...o, status: 'claimed', claimedByName: claimerName } : o
+        ),
+      };
+    });
+  };
+
+  const handleTickDutchAuction = () => {
+    updateLab((prev) => ({
+      ...prev,
+      minuteOffers: prev.minuteOffers.map((o) =>
+        o.status === 'open'
+          ? {
+              ...o,
+              decayPct: Math.min(65, o.decayPct + 10),
+              expiresInHours: Math.max(1, o.expiresInHours - 1),
+            }
+          : o
+      ),
+    }));
+  };
+
+  const handleLogMood = (clubId: string, mood: MoodVibe, energyLevel: number) => {
+    updateLab((prev) => ({
+      ...prev,
+      moodCheckIns: [
+        {
+          id: `mc-${Date.now()}`,
+          memberId: activeMember?.id || 'guest',
+          memberName: activeMember?.fullName.split(' ')[0] || 'Membre',
+          clubId,
+          mood,
+          energyLevel,
+          timestamp: new Date().toISOString(),
+        },
+        ...prev.moodCheckIns.slice(0, 60),
+      ],
+    }));
+  };
+
+  const handleAddBarter = (listing: Omit<SkillBarterListing, 'id' | 'createdAt' | 'status'>) => {
+    updateLab((prev) => ({
+      ...prev,
+      barterListings: [
+        {
+          ...listing,
+          id: `bar-${Date.now()}`,
+          status: 'active',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.barterListings,
+      ],
+    }));
+  };
+
+  const handleValidateSwapCode = (code: string) => {
+    updateLab((prev) => ({
+      ...prev,
+      validatedSwapCodes: prev.validatedSwapCodes.includes(code)
+        ? prev.validatedSwapCodes
+        : [...prev.validatedSwapCodes, code],
+    }));
+  };
+
+  const handleSaveShadowRun = (run: Omit<ShadowRun, 'id' | 'createdAt'>) => {
+    updateLab((prev) => ({
+      ...prev,
+      shadowRuns: [
+        {
+          ...run,
+          id: `sh-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.shadowRuns,
+      ],
+    }));
+  };
+
+  const handleToggleMoonshotVote = (ideaId: string) => {
+    updateLab((prev) => ({
+      ...prev,
+      moonshotIdeas: prev.moonshotIdeas.map((idea) =>
+        idea.id === ideaId
+          ? {
+              ...idea,
+              votedByMe: !idea.votedByMe,
+              votes: idea.votedByMe ? Math.max(0, idea.votes - 1) : idea.votes + 1,
+            }
+          : idea
+      ),
+    }));
+  };
+
+  const handleAddMoonshotIdea = (idea: Omit<MoonshotIdea, 'id' | 'votes' | 'votedByMe'>) => {
+    updateLab((prev) => ({
+      ...prev,
+      moonshotIdeas: [
+        {
+          ...idea,
+          id: `moon-${Date.now()}`,
+          votes: 1,
+          votedByMe: true,
+        },
+        ...prev.moonshotIdeas,
+      ],
+    }));
+  };
 
   const tabs: {
     id: InnovationTab;
@@ -108,10 +376,19 @@ export function InnovationHubView({
     icon: React.ComponentType<{ className?: string }>;
     highlight?: boolean;
   }[] = [
-    { id: 'ecowatts', label: 'Éco-Watts & Pactes', icon: Leaf, highlight: true },
-    { id: 'chemistry', label: 'Chimie & Récup.', icon: HeartPulse, highlight: true },
-    { id: 'capsule', label: 'Capsules & Mutants', icon: Dices, highlight: true },
-    { id: 'flash', label: 'Flash & Audio 3D', icon: Headphones, highlight: true },
+    { id: 'breath_bank', label: 'Souffle Collectif', icon: Wind, highlight: true },
+    { id: 'fair_price', label: 'Tarif Équitable', icon: Scale, highlight: true },
+    { id: 'symphony', label: 'Symphonie Club', icon: AudioWaveform, highlight: true },
+    { id: 'karma', label: 'Karma Fair-Play', icon: Heart, highlight: true },
+    { id: 'minute_market', label: 'Bourse du Temps', icon: Coins },
+    { id: 'biorhythm', label: 'Météo Biométrique', icon: CloudSun },
+    { id: 'barter', label: 'Troc A→B→C', icon: Repeat },
+    { id: 'shadow', label: 'Relais Fantôme', icon: Ghost },
+    { id: 'blueprints', label: 'Vote Moonshots (6)', icon: Rocket },
+    { id: 'ecowatts', label: 'Éco-Watts & Pactes', icon: Leaf },
+    { id: 'chemistry', label: 'Chimie & Récup.', icon: HeartPulse },
+    { id: 'capsule', label: 'Capsules & Mutants', icon: Dices },
+    { id: 'flash', label: 'Flash & Audio 3D', icon: Headphones },
     ...(isStaff
       ? ([
           { id: 'heatmap', label: 'Heatmap & Happy Hour', icon: Flame },
@@ -133,13 +410,13 @@ export function InnovationHubView({
       <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
         <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
           <Sparkles className="h-4 w-4" />
-          Labo Innovation PulseClub
+          Labo Innovation PulseClub · Édition Mondiale
         </p>
         <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold">
-          16 expériences uniques &amp; avant-gardistes
+          30 expériences inédites &amp; concepts futuristes
         </h2>
         <p className="mt-1 text-sm text-white/75 max-w-3xl">
-          Éco-Watts solidaires, pactes entre binômes, chimie de duo, carte corporelle de récupération, capsules temporelles, règles mutantes, alertes flash terrains, coach sonore 3D — plus matchmaking, heatmap, Happy Hour, radar de rétention, chrono HIIT/Boxe, plan des terrains, PR Wrapped et passeport multi-clubs.
+          Nouveautés mondiales : Bourse des Minutes Dormantes (enchère inversée), Météo Biométrique Collective, Troc triangulaire A→B→C, Relais Fantôme Asynchrone &amp; 6 concepts Moonshot votables — en plus des 16 outils Éco-Watts, Chimie Duo, Capsules, Audio 3D, Matchmaking, Heatmap, Radar, Chrono et Passeport.
         </p>
       </div>
 
@@ -166,6 +443,94 @@ export function InnovationHubView({
           );
         })}
       </div>
+
+      {tab === 'breath_bank' && (
+        <BreathBankPanel
+          logs={labV3.breathLogs}
+          goalSeconds={labV3.clubBreathGoalSeconds}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onLogBreath={handleLogBreath}
+        />
+      )}
+
+      {tab === 'fair_price' && (
+        <FairPricePanel
+          logs={labV3.mentorLogs}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onLogMentorSession={handleLogMentorSession}
+        />
+      )}
+
+      {tab === 'symphony' && (
+        <SoundSymphonyPanel
+          clubs={db.clubs}
+          signatures={labV3.savedSignatures}
+          onSaveSignature={handleSaveSignature}
+        />
+      )}
+
+      {tab === 'karma' && (
+        <KarmaFairPlayPanel
+          gifts={labV3.karmaGifts}
+          weeklyKarmaLeft={labV3.weeklyKarmaLeft}
+          members={db.members}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onSendKarma={handleSendKarma}
+        />
+      )}
+
+      {tab === 'minute_market' && (
+        <MinuteMarketPanel
+          offers={labState.minuteOffers}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          savedMinutesTotal={labState.savedMinutesTotal}
+          savedValueDzd={labState.savedValueDzd}
+          onPublishOffer={handlePublishOffer}
+          onClaimOffer={handleClaimOffer}
+          onTickDutchAuction={handleTickDutchAuction}
+        />
+      )}
+
+      {tab === 'biorhythm' && (
+        <BiorhythmWeatherPanel
+          clubs={db.clubs}
+          checkIns={labState.moodCheckIns}
+          activeMember={activeMember}
+          onLogMood={handleLogMood}
+        />
+      )}
+
+      {tab === 'barter' && (
+        <SkillBarterPanel
+          listings={labState.barterListings}
+          validatedSwapCodes={labState.validatedSwapCodes}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onAddListing={handleAddBarter}
+          onValidateSwapCode={handleValidateSwapCode}
+        />
+      )}
+
+      {tab === 'shadow' && (
+        <ShadowRelayPanel
+          runs={labState.shadowRuns}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onSaveShadowRun={handleSaveShadowRun}
+        />
+      )}
+
+      {tab === 'blueprints' && (
+        <WorldFirstBlueprintsPanel
+          ideas={labState.moonshotIdeas}
+          onToggleVote={handleToggleMoonshotVote}
+          onAddIdea={handleAddMoonshotIdea}
+        />
+      )}
 
       {tab === 'ecowatts' && (
         <EcoWattsPactPanel

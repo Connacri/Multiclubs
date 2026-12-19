@@ -857,6 +857,7 @@ export type AdminView =
   | 'training'
   | 'challenges'
   | 'innovation'
+  | 'tutorial'
   | 'settings';
 
 export type ClientView =
@@ -875,5 +876,6 @@ export type ClientView =
   | 'training'
   | 'challenges'
   | 'innovation'
+  | 'tutorial'
   | 'feedback'
   | 'notifications';

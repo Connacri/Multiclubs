@@ -49,6 +49,7 @@ import {
 } from '../../lib/firestoreSync';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { EmptyState, Modal, QrBadge, SafeImage } from './UiPrimitives';
+import { CatalogDetailPage } from './CatalogDetailPage';
 
 const CATEGORY_META: Record<
   CatalogCategory,
@@ -715,6 +716,132 @@ export function CatalogView({
     }
   };
 
+  if (viewingItem) {
+    const viewingMeta = CATEGORY_META[viewingItem.category] || CATEGORY_META.pack;
+    const related = mergedItems
+      .filter((it) => it.id !== viewingItem.id && (it.category === viewingItem.category || it.clubId === viewingItem.clubId))
+      .slice(0, 3);
+    return (
+      <>
+        <CatalogDetailPage
+          item={viewingItem}
+          relatedItems={related}
+          clubName={clubMap.get(viewingItem.clubId) || 'Réseau PulseClub'}
+          clubMap={clubMap}
+          categoryLabel={viewingMeta.label}
+          categoryIcon={viewingMeta.icon}
+          roleLabel={ROLE_LABELS[viewingItem.creatorRole]}
+          canEdit={canManageItem(viewingItem)}
+          activeCardBalance={activeCard?.balance || 0}
+          hasActiveCard={Boolean(activeCard && activeCard.status === 'active')}
+          onBack={() => setViewingItem(null)}
+          onSelectRelated={(rel) => {
+            setViewingItem(rel);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onOrder={(it, qty, method) => {
+            setCheckoutItem(it);
+            setCheckoutQty(qty);
+            setCheckoutMethod(method);
+            setCheckoutError(null);
+          }}
+          onEdit={(it) => {
+            setViewingItem(null);
+            openEditModal(it);
+          }}
+          onDelete={(it) => {
+            setViewingItem(null);
+            setDeletingItem(it);
+          }}
+          onNotify={onToast}
+        />
+
+        {/* Checkout Modal */}
+        <Modal
+          open={Boolean(checkoutItem)}
+          onClose={() => {
+            if (!checkoutSubmitting) setCheckoutItem(null);
+          }}
+          title="Finaliser la commande"
+          subtitle={checkoutItem ? `${checkoutItem.title} · Reçu QR instantané` : undefined}
+          maxWidth="max-w-lg"
+        >
+          {checkoutItem && (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-petrol-50/80 p-4 dark:bg-white/5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-petrol-900 dark:text-white truncate">{checkoutItem.title}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                    {checkoutQty} × {formatCurrency(checkoutItem.price, checkoutItem.currency)}
+                  </p>
+                </div>
+                <span className="font-mono text-lg font-extrabold text-petrol-900 dark:text-apricot-300 tabular-nums shrink-0">
+                  {formatCurrency(checkoutItem.price * checkoutQty, checkoutItem.currency)}
+                </span>
+              </div>
+              {checkoutError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+                  {checkoutError}
+                </div>
+              )}
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Mode de paiement :{' '}
+                <strong>{checkoutMethod === 'carte_prepayee' ? 'Carte prépayée PulseClub' : 'Espèces au comptoir'}</strong>
+              </p>
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={checkoutSubmitting}
+                  onClick={() => setCheckoutItem(null)}
+                  className="min-h-[44px] rounded-full border border-petrol-200 px-5 text-xs font-bold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={checkoutSubmitting}
+                  onClick={() => void handleConfirmOrder()}
+                  className="btn-amber min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-xs font-extrabold text-petrol-950 cursor-pointer"
+                >
+                  {checkoutSubmitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  <span>Confirmer la commande</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        {/* Receipt Modal */}
+        <Modal
+          open={Boolean(receiptOrder)}
+          onClose={() => setReceiptOrder(null)}
+          title="Commande confirmée"
+          subtitle={receiptOrder ? `Reçu ${receiptOrder.receiptNumber}` : undefined}
+          maxWidth="max-w-md"
+        >
+          {receiptOrder && (
+            <div className="space-y-4 text-center">
+              <div className="flex justify-center">
+                <QrBadge code={receiptOrder.receiptNumber} size={156} />
+              </div>
+              <p className="text-sm font-bold text-petrol-900 dark:text-white">{receiptOrder.itemTitle}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                {receiptOrder.quantity} × · Total {formatCurrency(receiptOrder.totalPrice, receiptOrder.currency)} · +{receiptOrder.pointsEarned} pts
+              </p>
+              <button
+                type="button"
+                onClick={() => setReceiptOrder(null)}
+                className="min-h-[44px] w-full rounded-full bg-petrol-800 text-xs font-bold text-white cursor-pointer"
+              >
+                Fermer le reçu
+              </button>
+            </div>
+          )}
+        </Modal>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-5 w-full min-w-0">
       {/* Header Banner */}
@@ -1031,12 +1158,20 @@ export function CatalogView({
                 key={item.id}
                 className="card-porcelain rounded-[24px] overflow-hidden flex flex-col min-w-0 transition-shadow hover:shadow-md"
               >
-                <div className="relative h-44 w-full bg-petrol-900/5 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewingItem(item);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="group relative h-44 w-full bg-petrol-900/5 dark:bg-slate-800 text-left overflow-hidden cursor-pointer block"
+                  aria-label={`Ouvrir la fiche complète de ${item.title}`}
+                >
                   {item.imageUrl ? (
                     <SafeImage
                       src={item.imageUrl}
                       alt={item.title}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-petrol-800 to-petrol-950 text-apricot-400">
@@ -1068,14 +1203,21 @@ export function CatalogView({
                       {item.isAvailable ? 'Disponible' : 'Indisponible'}
                     </span>
                   </div>
-                </div>
+                </button>
 
                 <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4 min-w-0">
                   <div className="space-y-2 min-w-0">
                     <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-display text-base sm:text-lg font-bold text-petrol-900 dark:text-white leading-snug line-clamp-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewingItem(item);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="text-left font-display text-base sm:text-lg font-bold text-petrol-900 hover:text-petrol-700 dark:text-white dark:hover:text-apricot-300 leading-snug line-clamp-2 cursor-pointer"
+                      >
                         {item.title}
-                      </h2>
+                      </button>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed">
                       {item.description}
@@ -1158,107 +1300,7 @@ export function CatalogView({
         </>
       )}
 
-      {/* Detail Modal */}
-      <Modal
-        open={Boolean(viewingItem)}
-        onClose={() => setViewingItem(null)}
-        title={viewingItem?.title || 'Détails de l’offre'}
-        subtitle={
-          viewingItem
-            ? `${CATEGORY_META[viewingItem.category]?.label || 'Offre'} · ${
-                clubMap.get(viewingItem.clubId) || 'Réseau PulseClub'
-              }`
-            : undefined
-        }
-        maxWidth="max-w-lg"
-      >
-        {viewingItem && (
-          <div className="space-y-4">
-            {viewingItem.imageUrl && (
-              <div className="h-52 w-full overflow-hidden rounded-2xl border border-petrol-900/10 dark:border-white/10">
-                <SafeImage
-                  src={viewingItem.imageUrl}
-                  alt={viewingItem.title}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-display text-2xl font-extrabold text-petrol-900 dark:text-apricot-300 font-mono">
-                {formatCurrency(viewingItem.price, viewingItem.currency)}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {typeof viewingItem.stock === 'number' && (
-                  <span className="rounded-full bg-petrol-50 px-3 py-1 text-xs font-semibold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
-                    Stock : {viewingItem.stock}
-                  </span>
-                )}
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${
-                    viewingItem.isAvailable
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
-                      : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'
-                  }`}
-                >
-                  {viewingItem.isAvailable ? 'Disponible' : 'Indisponible'}
-                </span>
-              </div>
-            </div>
-            <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-              {viewingItem.description}
-            </p>
-            <div className="rounded-2xl bg-petrol-50/70 p-3.5 text-xs text-petrol-800 dark:bg-white/5 dark:text-slate-300 space-y-1">
-              <p>
-                <strong>Créateur :</strong> {viewingItem.creatorName} ({ROLE_LABELS[viewingItem.creatorRole]})
-              </p>
-              <p>
-                <strong>Club rattaché :</strong> {clubMap.get(viewingItem.clubId) || 'Réseau PulseClub'}
-              </p>
-              <p>
-                <strong>Visibilité :</strong>{' '}
-                {viewingItem.isPublic ? 'Visible par tous les rôles' : 'Brouillon privé (créateur uniquement)'}
-              </p>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setViewingItem(null)}
-                className="min-h-[42px] rounded-full border border-petrol-200 px-5 text-xs font-bold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
-              >
-                Fermer
-              </button>
-              {viewingItem.isAvailable && (typeof viewingItem.stock !== 'number' || viewingItem.stock > 0) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = viewingItem;
-                    setViewingItem(null);
-                    openCheckoutModal(target);
-                  }}
-                  className="btn-amber min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 cursor-pointer"
-                >
-                  <ShoppingCart className="h-3.5 w-3.5" />
-                  <span>Commander / Réserver</span>
-                </button>
-              )}
-              {canManageItem(viewingItem) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = viewingItem;
-                    setViewingItem(null);
-                    openEditModal(target);
-                  }}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-petrol-800 px-5 text-xs font-bold text-white cursor-pointer"
-                >
-                  <Pencil className="h-3.5 w-3.5 text-apricot-400" />
-                  <span>Modifier</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
+      {/* Product detail is now rendered as full CatalogDetailPage above */}
 
       {/* Create / Edit Modal */}
       <Modal

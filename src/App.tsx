@@ -21,6 +21,7 @@ import {
   Dumbbell,
   Flag,
   Flame,
+  GraduationCap,
   LayoutDashboard,
   Lock,
   Megaphone,
@@ -169,6 +170,7 @@ import { CashRegisterView } from './components/admin/CashRegisterView';
 import { TrainingLogView } from './components/shared/TrainingLogView';
 import { ChallengesView } from './components/shared/ChallengesView';
 import { InnovationHubView } from './components/innovation/InnovationHubView';
+import { TutorialHubView } from './components/shared/TutorialHubView';
 import { CommandPalette } from './components/shared/CommandPalette';
 import { FullscreenQrModal } from './components/shared/FullscreenQrModal';
 import { IntuitiveAssistantBar } from './components/shared/IntuitiveAssistantBar';
@@ -206,6 +208,7 @@ const ADMIN_NAV: {
   { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
   { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
+  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
   { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
@@ -241,6 +244,7 @@ const CLUB_NAV: {
   { id: 'clubs', label: 'Mon club & Carte', icon: Building2 },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
@@ -263,6 +267,7 @@ const COACH_NAV: {
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
@@ -282,6 +287,7 @@ const EXTRA_NAV: {
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
@@ -3124,7 +3130,7 @@ export default function App() {
         {/* Main Column */}
         <div className="relative z-10 flex-1 flex flex-col min-w-0">
           {/* Clean Top Bar (Single Row) */}
-          <header className="sticky top-0 z-30 h-16 border-b border-petrol-900/8 bg-white/90 backdrop-blur-md dark:border-white/10 dark:bg-[#0F262F]/90 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0 max-w-full">
+          <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/8 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0 max-w-full">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {mode !== 'client' && (
                 <button
@@ -3167,10 +3173,28 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => {
+                  closeAdDetail();
+                  if (mode === 'client') {
+                    setClientView('tutorial');
+                  } else {
+                    setAdminView('tutorial');
+                  }
+                }}
+                aria-label="Tutoriel complet de toutes les fonctionnalités"
+                title="Tutoriel complet de toutes les fonctionnalités"
+                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-[#F5AA46]/60 bg-[#FFF0DF] text-[#14404E] hover:bg-[#FBE0BC] dark:border-[#F5AA46]/40 dark:bg-[#F5AA46]/15 dark:text-[#F5AA46] transition-colors cursor-pointer shrink-0"
+              >
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                <span className="hidden xl:inline text-[11px] font-bold">Tuto</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setFullscreenQrOpen(true)}
                 aria-label="Afficher le Pass QR plein écran"
                 title="Pass QR tourniquet plein écran"
-                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
+                className="hidden sm:flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
               >
                 <QrCode className="h-4 w-4 shrink-0" />
                 <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
@@ -3207,7 +3231,7 @@ export default function App() {
                 onClick={() => setPrivacyModalOpen(true)}
                 aria-label="Clauses de confidentialité"
                 title="Confidentialité & Loi 18-07"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                className="hidden md:flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <Lock className="h-4 w-4" />
               </button>
@@ -3217,7 +3241,7 @@ export default function App() {
                 onClick={() => handleUpdateSettings({ ghibliAtmosphere: !ghibliOn })}
                 aria-label={ghibliOn ? 'Désactiver l’arrière-plan animé' : 'Activer l’arrière-plan animé'}
                 title={ghibliOn ? 'Ambiance animée active' : 'Activer l’ambiance animée'}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                className={`hidden md:flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
                   ghibliOn
                     ? 'border-apricot-400/60 bg-apricot-100 text-petrol-900 dark:border-apricot-500/40 dark:bg-apricot-500/20 dark:text-apricot-300'
                     : 'border-petrol-200 text-petrol-600 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-300'
@@ -3260,7 +3284,7 @@ export default function App() {
                 value={mode}
                 onChange={(e) => handleRoleSwitch(e.target.value as AppRole)}
                 aria-label="Choisir le rôle utilisateur"
-                className="rounded-xl bg-petrol-800 px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[128px] sm:max-w-none"
+                className="hidden sm:block rounded-xl bg-petrol-800 px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[128px] sm:max-w-none"
               >
                 <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
                 <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
@@ -3272,7 +3296,7 @@ export default function App() {
           </header>
 
           {/* Main Content Viewport */}
-          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 md:pb-12 min-w-0 overflow-x-clip">
+          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-32 md:pb-12 min-w-0 overflow-x-clip">
             {adminView !== 'kiosk' && (
               <IntuitiveAssistantBar
                 db={db}
@@ -3617,6 +3641,19 @@ export default function App() {
                       onOpenAuthModal={() => setAccountModalOpen(true)}
                       onSwitchRole={handleRoleSwitch}
                       onToast={pushToast}
+                    />
+                  )}
+                  {adminView === 'tutorial' && (
+                    <TutorialHubView
+                      role={mode}
+                      onNavigateAdmin={(v) => {
+                        closeAdDetail();
+                        setAdminView(v);
+                      }}
+                      onNavigateClient={(v) => {
+                        closeAdDetail();
+                        setClientView(v);
+                      }}
                     />
                   )}
                   {adminView === 'settings' && (
