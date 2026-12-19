@@ -308,7 +308,7 @@ export function SettingsView({
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="st-org" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="st-org" className="field-label">
               Nom du réseau / club
             </label>
             <input
@@ -316,19 +316,20 @@ export function SettingsView({
               type="text"
               value={db.settings.organizationName}
               onChange={(e) => onUpdateSettings({ organizationName: e.target.value })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input"
             />
           </div>
           <div>
-            <label htmlFor="st-curr" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="st-curr" className="field-label">
               Devise d’affichage
             </label>
             <select
               id="st-curr"
               value={db.settings.currency}
               onChange={(e) => onUpdateSettings({ currency: e.target.value as CurrencyCode })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-select"
             >
+              <option value="DZD">Dinar algérien (DZD)</option>
               <option value="EUR">Euro (€)</option>
               <option value="MAD">Dirham marocain (MAD)</option>
               <option value="CHF">Franc suisse (CHF)</option>
@@ -336,20 +337,21 @@ export function SettingsView({
             </select>
           </div>
           <div>
-            <label htmlFor="st-low" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Seuil alerte solde faible carte
+            <label htmlFor="st-low" className="field-label">
+              Seuil alerte solde faible carte ({db.settings.currency})
             </label>
             <input
               id="st-low"
               type="number"
-              min={5}
+              min={100}
+              step={100}
               value={db.settings.lowBalanceThreshold}
-              onChange={(e) => onUpdateSettings({ lowBalanceThreshold: Number(e.target.value) || 20 })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              onChange={(e) => onUpdateSettings({ lowBalanceThreshold: Number(e.target.value) || 2500 })}
+              className="field-input font-mono tabular-nums"
             />
           </div>
           <div>
-            <label htmlFor="st-exp" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="st-exp" className="field-label">
               Jours d’alerte avant expiration
             </label>
             <input
@@ -359,24 +361,44 @@ export function SettingsView({
               max={60}
               value={db.settings.expiryAlertDays}
               onChange={(e) => onUpdateSettings({ expiryAlertDays: Number(e.target.value) || 10 })}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input font-mono tabular-nums"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-          <div>
-            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Apparence de l’interface</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Basculez entre le thème clair et sombre.</p>
+        <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Apparence de l’interface</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Basculez entre le thème clair et sombre.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ darkMode: !db.settings.darkMode })}
+              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
+            >
+              {db.settings.darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+              <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ darkMode: !db.settings.darkMode })}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
-          >
-            {db.settings.darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-            <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
-          </button>
+
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Compagnon 3D Kibo (Fennec)</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Afficher ou masquer la figurine interactive flottante.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ showCompanion: !(db.settings.showCompanion ?? true) })}
+              className={`min-h-[42px] rounded-xl px-4 text-xs font-semibold cursor-pointer shrink-0 ${
+                (db.settings.showCompanion ?? true)
+                  ? 'bg-teal-600 text-white'
+                  : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+              }`}
+            >
+              {(db.settings.showCompanion ?? true) ? 'Affiché' : 'Masqué'}
+            </button>
+          </div>
         </div>
       </section>
 

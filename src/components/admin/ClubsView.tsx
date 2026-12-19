@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, Clock, MapPin, Phone, Plus, Users } from 'lucide-react';
+import { Building2, Clock, Flag, MapPin, Phone, Plus, Users } from 'lucide-react';
 import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
@@ -20,6 +20,8 @@ export function ClubsView({
   const [capacity, setCapacity] = useState(120);
   const [managerName, setManagerName] = useState('');
   const [openingHours, setOpeningHours] = useState('07h00 – 22h00');
+  const [worksOnHolidays, setWorksOnHolidays] = useState(true);
+  const [holidayHours, setHolidayHours] = useState('09h00 – 14h00');
   const [disciplines, setDisciplines] = useState<Discipline[]>(['Musculation', 'CrossFit']);
 
   const toggleDisc = (d: Discipline) => {
@@ -33,12 +35,14 @@ export function ClubsView({
       name: name.trim(),
       city: city.trim(),
       address: address.trim() || 'Adresse principale',
-      phone: phone.trim() || '+33 4 00 00 00 00',
+      phone: phone.trim() || '+213 21 00 00 00',
       capacity: Math.max(20, capacity),
       disciplines: disciplines.length ? disciplines : ['Musculation'],
       openingHours: openingHours.trim() || '07h00 – 22h00',
       imageUrl: CLUB_IMAGES.centre,
       managerName: managerName.trim() || 'Responsable club',
+      worksOnHolidays,
+      holidayHours: worksOnHolidays ? holidayHours.trim() || '09h00 – 14h00' : 'Fermé',
     });
     setName('');
     setCity('');
@@ -112,6 +116,24 @@ export function ClubsView({
                     <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
                     <span>Direction : {club.managerName}</span>
                   </div>
+                  <div className="flex items-center gap-2">
+                    <Flag
+                      className={`h-4 w-4 shrink-0 ${
+                        club.worksOnHolidays !== false ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    />
+                    <span
+                      className={`text-xs font-medium ${
+                        club.worksOnHolidays !== false
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      {club.worksOnHolidays !== false
+                        ? `Jours fériés Algérie : ouvert (${club.holidayHours || '09h00 – 14h00'})`
+                        : 'Jours fériés Algérie : fermé'}
+                    </span>
+                  </div>
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {club.disciplines.join(' · ')}
@@ -139,9 +161,9 @@ export function ClubsView({
         subtitle="Intégrez une nouvelle salle à votre réseau multi-clubs"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="cl-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="cl-name" className="field-label">
                 Nom du club *
               </label>
               <input
@@ -150,13 +172,13 @@ export function ClubsView({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: PulseClub Est"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: PulseClub Bab Ezzouar"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="cl-city" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Ville / Quartier *
+              <label htmlFor="cl-city" className="field-label">
+                Ville / Quartier (Wilaya) *
               </label>
               <input
                 id="cl-city"
@@ -164,12 +186,12 @@ export function ClubsView({
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="Ex: Villeurbanne"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Oran (31) ou Hydra, Alger (16)"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="cl-addr" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="cl-addr" className="field-label">
                 Adresse
               </label>
               <input
@@ -177,23 +199,25 @@ export function ClubsView({
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Boulevard de la Soummam"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="cl-phone" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Téléphone
+              <label htmlFor="cl-phone" className="field-label">
+                Téléphone (Algérie)
               </label>
               <input
                 id="cl-phone"
-                type="text"
+                type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="+213 21 XX XX XX"
+                className="field-input font-mono"
               />
             </div>
             <div>
-              <label htmlFor="cl-cap" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="cl-cap" className="field-label">
                 Capacité max
               </label>
               <input
@@ -201,11 +225,11 @@ export function ClubsView({
                 type="number"
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value) || 100)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="cl-mgr" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="cl-mgr" className="field-label">
                 Responsable
               </label>
               <input
@@ -213,26 +237,53 @@ export function ClubsView({
                 type="text"
                 value={managerName}
                 onChange={(e) => setManagerName(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Sofiane Haddad"
+                className="field-input"
               />
             </div>
           </div>
 
-          <div>
-            <label htmlFor="cl-hours" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Horaires d’ouverture
-            </label>
-            <input
-              id="cl-hours"
-              type="text"
-              value={openingHours}
-              onChange={(e) => setOpeningHours(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-end">
+            <div>
+              <label htmlFor="cl-hours" className="field-label">
+                Horaires d’ouverture
+              </label>
+              <input
+                id="cl-hours"
+                type="text"
+                value={openingHours}
+                onChange={(e) => setOpeningHours(e.target.value)}
+                className="field-input"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setWorksOnHolidays((v) => !v)}
+                className={`w-full min-h-[46px] rounded-xl border px-3 text-xs font-semibold cursor-pointer ${
+                  worksOnHolidays
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                }`}
+              >
+                {worksOnHolidays ? 'Ouvert les jours fériés Algérie ✓' : 'Fermé les jours fériés Algérie'}
+              </button>
+              {worksOnHolidays && (
+                <input
+                  type="text"
+                  value={holidayHours}
+                  onChange={(e) => setHolidayHours(e.target.value)}
+                  placeholder="Ex: 09h00 – 14h00"
+                  aria-label="Horaires réduits jours fériés"
+                  className="field-input text-xs font-mono"
+                />
+              )}
+            </div>
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
+            <span className="field-label">
               Disciplines disponibles
             </span>
             <div className="flex flex-wrap gap-2">
@@ -241,10 +292,10 @@ export function ClubsView({
                   key={d}
                   type="button"
                   onClick={() => toggleDisc(d)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
+                  className={`min-h-[40px] rounded-xl border px-3.5 text-xs font-semibold cursor-pointer ${
                     disciplines.includes(d)
                       ? 'border-teal-600 bg-teal-600 text-white'
-                      : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                      : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
                   }`}
                 >
                   {d}
@@ -253,17 +304,17 @@ export function ClubsView({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
             >
               Créer le club
             </button>

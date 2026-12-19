@@ -11,14 +11,19 @@ import {
   Building2,
   CalendarClock,
   CalendarDays,
+  CloudSun,
   CreditCard,
+  Flag,
   LayoutDashboard,
   Menu,
+  MessageSquarePlus,
   Moon,
   Settings,
   Sun,
   Ticket,
+  Trophy,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react';
 import type {
@@ -30,9 +35,13 @@ import type {
   ClientView,
   Club,
   Discipline,
+  FeedbackItem,
+  Holiday,
+  InterestGroup,
   MembershipPlanType,
   PaymentMethod,
   PulseClubDatabase,
+  Tournament,
 } from './types/pulseclub';
 import { CLUB_IMAGES } from './data/seedData';
 import {
@@ -77,6 +86,14 @@ import {
   ScheduleOrganizerPanel,
   type SaveEventPayload,
 } from './components/panels/ScheduleOrganizerPanel';
+import { TournamentsView } from './components/admin/TournamentsView';
+import { GhibliBackdrop } from './components/shared/GhibliBackdrop';
+import { Companion3D } from './components/shared/Companion3D';
+import { HolidaysView } from './components/admin/HolidaysView';
+import { MobileDock } from './components/shared/MobileDock';
+import { FeedbackView } from './components/shared/FeedbackView';
+import { GroupsView } from './components/shared/GroupsView';
+import { recordMatchResult } from './utils/tournaments';
 
 type WorkspaceView = AdminView | 'organizer';
 
@@ -87,12 +104,16 @@ const ADMIN_NAV: {
 }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { id: 'organizer', label: 'Horaires & Coachs', icon: CalendarClock },
+  { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'schedule', label: 'Planning & Tournois', icon: CalendarDays },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'payments', label: 'Paiements & Cartes', icon: CreditCard },
   { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
+  { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
+  { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Paramètres & Offline', icon: Settings },
 ];
@@ -103,9 +124,13 @@ const CLUB_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Horaires du club', icon: CalendarClock },
+  { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
+  { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
+  { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
 
@@ -115,7 +140,11 @@ const COACH_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
+  { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
+  { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
+  { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
 ];
 
@@ -128,6 +157,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [celebrationTrigger, setCelebrationTrigger] = useState(0);
 
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -248,7 +278,7 @@ export default function App() {
           cashReceived: payload.cashReceived,
           changeGiven,
           date: nowIso,
-          operator: 'Claire Moreau',
+          operator: 'Amira Benali',
         },
         ...prev.payments,
       ],
@@ -337,7 +367,7 @@ export default function App() {
           cashReceived,
           changeGiven,
           date: nowIso,
-          operator: 'Claire Moreau',
+          operator: 'Amira Benali',
         },
         ...prev.payments,
       ],
@@ -420,7 +450,7 @@ export default function App() {
           method: payload.paymentMethod,
           prepaidCardId: payload.prepaidCardId,
           date: nowIso,
-          operator: 'Claire Moreau',
+          operator: 'Amira Benali',
         },
         ...prev.payments,
       ],
@@ -706,7 +736,7 @@ export default function App() {
                 method: 'cash',
                 prepaidCardId: cardId,
                 date: nowIso,
-                operator: 'Claire Moreau',
+                operator: 'Amira Benali',
               },
               ...prev.payments,
             ]
@@ -748,7 +778,7 @@ export default function App() {
           method: 'cash',
           prepaidCardId: card.id,
           date: nowIso,
-          operator: 'Claire Moreau',
+          operator: 'Amira Benali',
         },
         ...prev.payments,
       ],
@@ -805,6 +835,216 @@ export default function App() {
     pushToast('Annonce publiée aux adhérents.');
   };
 
+  const handleCreateTournament = (tournament: Tournament) => {
+    updateDb((prev) => ({
+      ...prev,
+      tournaments: [tournament, ...(prev.tournaments || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Tournoi créé · ${tournament.title}`,
+          message: `Tableau ${tournament.bracketSize} places (${tournament.standardRef}) généré automatiquement avec ${tournament.participants.length} inscrits.`,
+          category: 'tournoi',
+          severity: 'normal',
+          createdAt: new Date().toISOString(),
+          read: false,
+          actionView: 'tournaments',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Tournoi « ${tournament.title} » créé selon la norme ${tournament.standardRef}.`);
+  };
+
+  const handleRecordTournamentResult = (
+    tournamentId: string,
+    matchId: string,
+    scoreA: number,
+    scoreB: number,
+    detail?: string
+  ): { ok: boolean; error?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const existing = (db.tournaments || []).find((t) => t.id === tournamentId);
+    if (!existing) return { ok: false, error: 'Tournoi introuvable.' };
+
+    const res = recordMatchResult(existing, matchId, scoreA, scoreB, detail);
+    if (!res.ok || !res.tournament) return { ok: false, error: res.error };
+
+    const updated = res.tournament;
+    const crownedNow = !existing.championId && Boolean(updated.championId);
+    const champName = updated.participants.find((p) => p.id === updated.championId)?.name;
+
+    updateDb((prev) => ({
+      ...prev,
+      tournaments: (prev.tournaments || []).map((t) => (t.id === tournamentId ? updated : t)),
+      notifications:
+        crownedNow && champName
+          ? [
+              {
+                id: `nt-${Date.now()}`,
+                title: `Champion couronné · ${updated.title}`,
+                message: `Victoire finale de ${champName} ! Le podium officiel est disponible.`,
+                category: 'tournoi',
+                severity: 'normal',
+                createdAt: new Date().toISOString(),
+                read: false,
+                actionView: 'tournaments',
+              },
+              ...prev.notifications,
+            ]
+          : prev.notifications,
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(
+      crownedNow && champName
+        ? `Champion couronné : ${champName} !`
+        : 'Score enregistré — vainqueur qualifié au tour suivant.'
+    );
+    return { ok: true };
+  };
+
+  const handleDeleteTournament = (tournamentId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      tournaments: (prev.tournaments || []).filter((t) => t.id !== tournamentId),
+    }));
+    pushToast('Tournoi supprimé.', 'info');
+  };
+
+  const handleAddHoliday = (holiday: Omit<Holiday, 'id'>) => {
+    const newItem: Holiday = {
+      ...holiday,
+      id: `hol-${Date.now()}`,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      holidays: [newItem, ...(prev.holidays || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Jour férié ajouté · ${holiday.title}`,
+          message: `Date : ${holiday.date}${holiday.clubId ? '' : ' (tous les clubs)'}.`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: new Date().toISOString(),
+          read: false,
+          actionView: 'holidays',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(`Jour férié « ${holiday.title} » ajouté au calendrier.`);
+  };
+
+  const handleDeleteHoliday = (holidayId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      holidays: (prev.holidays || []).filter((h) => h.id !== holidayId),
+    }));
+    pushToast('Jour férié retiré.', 'info');
+  };
+
+  const handleUpdateClubHoliday = (
+    clubId: string,
+    worksOnHolidays: boolean,
+    holidayHours: string
+  ) => {
+    updateDb((prev) => ({
+      ...prev,
+      clubs: prev.clubs.map((c) =>
+        c.id === clubId ? { ...c, worksOnHolidays, holidayHours } : c
+      ),
+    }));
+    pushToast('Disponibilité du club mise à jour.');
+  };
+
+  const handleToggleCoachHoliday = (coachId: string, worksOnHolidays: boolean) => {
+    updateDb((prev) => ({
+      ...prev,
+      coaches: (prev.coaches || []).map((ch) =>
+        ch.id === coachId ? { ...ch, worksOnHolidays } : ch
+      ),
+    }));
+    pushToast('Disponibilité du coach mise à jour.');
+  };
+
+  const handleAddFeedback = (item: Omit<FeedbackItem, 'id' | 'createdAt' | 'status'>) => {
+    const entry: FeedbackItem = {
+      ...item,
+      id: `fb-${Date.now()}`,
+      status: 'nouveau',
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      feedbacks: [entry, ...(prev.feedbacks || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `${item.kind === 'signalement' ? 'Signalement' : 'Retour'} · ${item.authorName}`,
+          message: item.title,
+          category: 'info',
+          severity: item.kind === 'signalement' && item.priority === 'haute' ? 'urgent' : 'normal',
+          createdAt: new Date().toISOString(),
+          read: false,
+          actionView: 'feedback',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast('Merci ! Votre retour a bien été enregistré.');
+  };
+
+  const handleUpdateFeedback = (id: string, patch: Partial<FeedbackItem>) => {
+    updateDb((prev) => ({
+      ...prev,
+      feedbacks: (prev.feedbacks || []).map((f) => (f.id === id ? { ...f, ...patch } : f)),
+    }));
+    pushToast('Retour mis à jour.');
+  };
+
+  const handleCreateGroup = (group: Omit<InterestGroup, 'id' | 'createdAt'>) => {
+    const newGroup: InterestGroup = {
+      ...group,
+      id: `grp-${Date.now()}`,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      groups: [newGroup, ...(prev.groups || [])],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Groupe « ${group.name} » créé (${group.memberIds.length} membres).`);
+  };
+
+  const handleDeleteGroup = (groupId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      groups: (prev.groups || []).filter((g) => g.id !== groupId),
+    }));
+    pushToast('Groupe supprimé.', 'info');
+  };
+
+  const handleToggleJoinGroup = (groupId: string, memberId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      groups: (prev.groups || []).map((g) => {
+        if (g.id !== groupId) return g;
+        const already = g.memberIds.includes(memberId);
+        return {
+          ...g,
+          memberIds: already
+            ? g.memberIds.filter((id) => id !== memberId)
+            : g.memberIds.length < g.maxCapacity
+            ? [...g.memberIds, memberId]
+            : g.memberIds,
+        };
+      }),
+    }));
+    pushToast('Inscription au groupe mise à jour.');
+  };
+
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
     updateDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   };
@@ -852,17 +1092,33 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
+  const ghibliOn = db.settings.ghibliAtmosphere ?? true;
+  const companionOn = db.settings.showCompanion ?? true;
+
+  const companionTip =
+    mode === 'client' && clientView === 'tournaments'
+      ? 'Suivez les quarts, demis et finales en direct — les têtes de série sont protégées selon les fédérations internationales.'
+      : adminView === 'tournaments'
+      ? 'Norme internationale : prévoyez 20 à 60 min de repos entre deux tours et activez la petite finale (3e place) dès 4 équipes.'
+      : adminView === 'organizer'
+      ? 'Chaque déplacement vérifie les conflits salle et coach sur l’ensemble du réseau multi-clubs.'
+      : mode === 'coach'
+      ? 'Astuce Coach : votre charge horaire s’actualise automatiquement à chaque créneau publié.'
+      : 'Astuce PulseClub : cliquez-moi pour me faire sauter ou glissez pour admirer ma figurine 3D !';
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex bg-[#F6F7F9] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 transition-colors">
+      <div className="relative min-h-screen flex bg-[#F4F7F8] text-petrol-900 dark:bg-[#0B1C22] dark:text-slate-100 transition-colors overflow-x-clip">
+        <GhibliBackdrop enabled={ghibliOn} darkMode={db.settings.darkMode} />
+
         {/* Desktop Sidebar for Admin / Club / Coach */}
         {mode !== 'client' && (
-          <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 sticky top-0 h-screen">
-            <div className="flex items-center gap-2.5 px-5 h-16 border-b border-slate-100 dark:border-slate-800 shrink-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400 dark:bg-teal-600 dark:text-white">
-                <Activity className="h-4 w-4" />
+          <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/95 sticky top-0 h-screen">
+            <div className="flex items-center gap-2.5 px-5 h-16 border-b border-petrol-900/8 dark:border-white/8 shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shadow-sm">
+                <Activity className="h-4.5 w-4.5" />
               </div>
-              <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap">
+              <span className="font-display text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white whitespace-nowrap">
                 {db.settings.organizationName}
               </span>
             </div>
@@ -871,31 +1127,37 @@ export default function App() {
               {activeNav.map((item) => {
                 const Icon = item.icon;
                 const active = adminView === item.id;
+                const fbNewCount = item.id === 'feedback' ? (db.feedbacks || []).filter((f) => f.status === 'nouveau').length : 0;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setAdminView(item.id)}
-                    className={`relative w-full flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                    className={`relative w-full flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'text-teal-800 dark:text-teal-200'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
+                        ? 'text-white'
+                        : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="admin-sidebar-active"
                         transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                        className="absolute inset-0 rounded-xl bg-teal-50 dark:bg-teal-950/55"
+                        className="absolute inset-0 rounded-2xl bg-petrol-800 shadow-sm dark:bg-apricot-500/20"
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-2.5 truncate">
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-teal-600 dark:text-teal-400' : ''}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-400' : ''}`} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.id === 'notifications' && unreadCount > 0 && (
-                      <span className="relative z-10 font-mono text-xs tabular-nums font-semibold text-teal-700 dark:text-teal-300">
+                      <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
                         {unreadCount}
+                      </span>
+                    )}
+                    {item.id === 'feedback' && fbNewCount > 0 && (
+                      <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
+                        {fbNewCount}
                       </span>
                     )}
                   </button>
@@ -906,7 +1168,7 @@ export default function App() {
             <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 shrink-0">
               <SafeImage
                 src={CLUB_IMAGES.coachAvatar}
-                alt="Claire Moreau"
+                alt="Amira Benali"
                 className="h-9 w-9 rounded-full object-cover shrink-0"
               />
               <div className="min-w-0">
@@ -915,7 +1177,7 @@ export default function App() {
                     ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                     : mode === 'club'
                     ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
-                    : 'Claire Moreau'}
+                    : 'Amira Benali'}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {mode === 'coach'
@@ -993,10 +1255,10 @@ export default function App() {
         </AnimatePresence>
 
         {/* Main Column */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="relative z-10 flex-1 flex flex-col min-w-0">
           {/* Clean Top Bar (Single Row) */}
-          <header className="sticky top-0 z-30 h-16 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+          <header className="sticky top-0 z-30 h-16 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/85 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {mode !== 'client' && (
                 <button
                   type="button"
@@ -1008,22 +1270,37 @@ export default function App() {
                 </button>
               )}
               {mode === 'client' ? (
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400 dark:bg-teal-600 dark:text-white">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-teal-400 dark:bg-teal-600 dark:text-white shrink-0">
                     <Activity className="h-4 w-4" />
                   </div>
-                  <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap">
-                    {db.settings.organizationName}
+                  <span className="font-display text-base sm:text-lg font-bold tracking-tight truncate">
+                    <span className="sm:hidden">PulseClub</span>
+                    <span className="hidden sm:inline">{db.settings.organizationName}</span>
                   </span>
                 </div>
               ) : (
-                <span className="text-sm font-medium text-slate-500 dark:text-slate-400 truncate">
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
                   {roleLabel} / {activeNav.find((n) => n.id === adminView)?.label || ''}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleUpdateSettings({ ghibliAtmosphere: !ghibliOn })}
+                aria-label={ghibliOn ? 'Désactiver l’arrière-plan animé' : 'Activer l’arrière-plan animé'}
+                title={ghibliOn ? 'Ambiance animée active' : 'Activer l’ambiance animée'}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                  ghibliOn
+                    ? 'border-teal-300 bg-teal-50 text-teal-700 dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-300'
+                    : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400'
+                }`}
+              >
+                <CloudSun className="h-4 w-4" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
@@ -1037,7 +1314,7 @@ export default function App() {
                 value={mode}
                 onChange={(e) => handleRoleSwitch(e.target.value as AppRole)}
                 aria-label="Choisir le rôle utilisateur"
-                className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 transition-colors cursor-pointer focus:outline-none shrink-0"
+                className="rounded-lg bg-slate-900 px-2 sm:px-3 py-2 text-[11px] sm:text-xs font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[140px] sm:max-w-none"
               >
                 <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
                 <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
@@ -1048,7 +1325,7 @@ export default function App() {
           </header>
 
           {/* Main Content Viewport */}
-          <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-12">
             <AnimatePresence mode="wait">
               {mode !== 'client' ? (
                 <motion.div
@@ -1099,6 +1376,14 @@ export default function App() {
                       onConsumeExtra={handleConsumeExtra}
                     />
                   )}
+                  {adminView === 'tournaments' && (
+                    <TournamentsView
+                      db={db}
+                      onCreateTournament={handleCreateTournament}
+                      onRecordResult={handleRecordTournamentResult}
+                      onDeleteTournament={handleDeleteTournament}
+                    />
+                  )}
                   {adminView === 'schedule' && (
                     <ScheduleView
                       db={db}
@@ -1123,6 +1408,50 @@ export default function App() {
                   )}
                   {adminView === 'clubs' && (
                     <ClubsView db={db} onAddClub={handleAddClub} />
+                  )}
+                  {adminView === 'holidays' && (
+                    <HolidaysView
+                      db={db}
+                      role={mode}
+                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      onAddHoliday={handleAddHoliday}
+                      onDeleteHoliday={handleDeleteHoliday}
+                      onUpdateClubHoliday={handleUpdateClubHoliday}
+                      onToggleCoachHoliday={handleToggleCoachHoliday}
+                    />
+                  )}
+                  {adminView === 'groups' && (
+                    <GroupsView
+                      db={db}
+                      role={mode}
+                      authorName={
+                        mode === 'coach'
+                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                          : mode === 'club'
+                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                          : 'Administrateur'
+                      }
+                      onCreateGroup={handleCreateGroup}
+                      onDeleteGroup={handleDeleteGroup}
+                      onToggleJoinGroup={handleToggleJoinGroup}
+                    />
+                  )}
+                  {adminView === 'feedback' && (
+                    <FeedbackView
+                      db={db}
+                      role={mode}
+                      authorName={
+                        mode === 'coach'
+                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                          : mode === 'club'
+                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                          : 'Administrateur'
+                      }
+                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      onAddFeedback={handleAddFeedback}
+                      onUpdateFeedback={handleUpdateFeedback}
+                      onSuggestGroupFromFeedback={() => setAdminView('groups')}
+                    />
                   )}
                   {adminView === 'notifications' && (
                     <NotificationsView
@@ -1174,6 +1503,11 @@ export default function App() {
                     }
                     onToggleRegister={handleToggleRegister}
                     onRechargeSelf={handleRechargeCard}
+                    onAddFeedback={handleAddFeedback}
+                    onUpdateFeedback={handleUpdateFeedback}
+                    onCreateGroup={handleCreateGroup}
+                    onDeleteGroup={handleDeleteGroup}
+                    onToggleJoinGroup={handleToggleJoinGroup}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
@@ -1186,6 +1520,54 @@ export default function App() {
             </AnimatePresence>
           </main>
         </div>
+
+        {mode !== 'client' && (
+          <MobileDock
+            ariaLabel={`Navigation mobile ${mode}`}
+            activeId={adminView}
+            onSelect={(id) => {
+              if (id === '__menu__') {
+                setMobileMenuOpen(true);
+              } else {
+                setAdminView(id as WorkspaceView);
+              }
+            }}
+            onCenterAction={() =>
+              mode === 'admin' ? setAdminView('groups') : setAdminView('feedback')
+            }
+            centerActionLabel={mode === 'admin' ? 'Créer un groupe' : 'Nouveau feedback'}
+            items={
+              mode === 'admin'
+                ? [
+                    { id: 'dashboard', label: 'Accueil', icon: LayoutDashboard },
+                    { id: 'schedule', label: 'Planning', icon: CalendarDays },
+                    { id: 'feedback', label: 'Feedbacks', icon: MessageSquarePlus },
+                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                  ]
+                : mode === 'club'
+                ? [
+                    { id: 'organizer', label: 'Horaires', icon: CalendarClock },
+                    { id: 'groups', label: 'Groupes', icon: UsersRound },
+                    { id: 'holidays', label: 'Fériés', icon: Flag },
+                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                  ]
+                : [
+                    { id: 'organizer', label: 'Horaires', icon: CalendarClock },
+                    { id: 'groups', label: 'Groupes', icon: UsersRound },
+                    { id: 'tracking', label: 'Suivi', icon: Activity },
+                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                  ]
+            }
+          />
+        )}
+
+        <Companion3D
+          visible={companionOn}
+          tip={companionTip}
+          celebrationTrigger={celebrationTrigger}
+          darkMode={db.settings.darkMode}
+          onClose={() => handleUpdateSettings({ showCompanion: false })}
+        />
 
         <OfflineBanner />
         <ToastHost

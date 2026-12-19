@@ -5,12 +5,39 @@
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Petrol Teal & Warm Amber Theme Tokens (inspired by user reference) */
+  --color-petrol-950: #0b242c;
+  --color-petrol-900: #10323d;
+  --color-petrol-800: #14404e;
+  --color-petrol-700: #1a5263;
+  --color-petrol-600: #22667a;
+  --color-petrol-500: #2d7e95;
+  --color-petrol-100: #e3eff3;
+  --color-petrol-50: #f2f7f9;
+
+  --color-apricot-600: #dd8b28;
+  --color-apricot-500: #f5aa46;
+  --color-apricot-400: #f7b762;
+  --color-apricot-200: #fbe0bc;
+  --color-apricot-100: #fff0df;
+  --color-apricot-50: #fff8f0;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    background-color: #f4f7f8;
+    overflow-x: clip;
+  }
+
+  html.dark {
+    background-color: #0b1c22;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -20,6 +47,250 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+@layer components {
+  /* Theme surfaces */
+  .card-petrol {
+    background: linear-gradient(135deg, #14404e 0%, #195062 100%);
+    color: #ffffff;
+    box-shadow: 0 18px 40px -20px rgba(20, 64, 78, 0.48);
+  }
+
+  .card-peach {
+    background-color: #fff0df;
+    color: #14404e;
+    border: 1px solid rgba(245, 170, 70, 0.24);
+  }
+
+  .dark .card-peach {
+    background-color: rgba(245, 170, 70, 0.12);
+    color: #fef3e6;
+    border-color: rgba(245, 170, 70, 0.25);
+  }
+
+  .card-porcelain {
+    background-color: #ffffff;
+    border: 1px solid rgba(20, 64, 78, 0.08);
+    box-shadow: 0 10px 28px -18px rgba(20, 64, 78, 0.22);
+  }
+
+  .dark .card-porcelain {
+    background-color: #112831;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Ergonomic readable form controls (WCAG touch target >= 44px, legible 15px text) */
+  .field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #14404e;
+  }
+
+  .dark .field-label {
+    color: #e2edf1;
+  }
+
+  .field-input,
+  .field-select {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 0.875rem;
+    border: 1.5px solid #cbd9df;
+    background-color: #ffffff;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: #0f2e38;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .field-input::placeholder {
+    color: #8ba1ab;
+  }
+
+  .field-input:focus,
+  .field-select:focus {
+    outline: none;
+    border-color: #14404e;
+    box-shadow: 0 0 0 3px rgba(245, 170, 70, 0.32);
+  }
+
+  .field-input:disabled,
+  .field-select:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+
+  .dark .field-input,
+  .dark .field-select {
+    border-color: #2c4e5b;
+    background-color: #0e222a;
+    color: #f2f7f9;
+  }
+
+  .dark .field-input::placeholder {
+    color: #6b8894;
+  }
+
+  .dark .field-input:focus,
+  .dark .field-select:focus {
+    border-color: #f5aa46;
+    box-shadow: 0 0 0 3px rgba(245, 170, 70, 0.24);
+  }
+}
+
+/* Tactile animated buttons (compositor-only) */
+.btn-ghibli,
+.btn-amber,
+button[class*="bg-teal-600"],
+button[class*="bg-petrol-800"],
+button[class*="bg-slate-900"] {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+}
+
+.btn-ghibli:not(:disabled):hover,
+.btn-amber:not(:disabled):hover,
+button[class*="bg-teal-600"]:not(:disabled):hover,
+button[class*="bg-petrol-800"]:not(:disabled):hover,
+button[class*="bg-slate-900"]:not(:disabled):hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow: 0 10px 22px -10px rgba(20, 64, 78, 0.42);
+}
+
+.btn-ghibli:not(:disabled):active,
+.btn-amber:not(:disabled):active,
+button[class*="bg-teal-600"]:not(:disabled):active,
+button[class*="bg-petrol-800"]:not(:disabled):active,
+button[class*="bg-slate-900"]:not(:disabled):active {
+  transform: translate3d(0, 0.5px, 0) scale(0.975);
+}
+
+.btn-ghibli::after,
+.btn-amber::after,
+button[class*="bg-petrol-800"]::after,
+button[class*="bg-teal-600"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    transparent 76%
+  );
+  transform: translate3d(-130%, 0, 0);
+  pointer-events: none;
+}
+
+.btn-ghibli:not(:disabled):hover::after,
+.btn-amber:not(:disabled):hover::after,
+button[class*="bg-petrol-800"]:not(:disabled):hover::after,
+button[class*="bg-teal-600"]:not(:disabled):hover::after {
+  animation: ghibli-sheen 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ghibli-sheen {
+  0% {
+    transform: translate3d(-130%, 0, 0);
+  }
+  100% {
+    transform: translate3d(130%, 0, 0);
+  }
+}
+
+/* Soft ambient floating shapes (GPU transform + opacity only) */
+@keyframes ghibli-cloud-drift {
+  0% {
+    transform: translate3d(-18vw, 0, 0);
+  }
+  100% {
+    transform: translate3d(118vw, 0, 0);
+  }
+}
+
+@keyframes ghibli-petal-fall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(38px, 50vh, 0) rotate(130deg);
+    opacity: 0.5;
+  }
+  88% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(-16px, 108vh, 0) rotate(290deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ghibli-firefly-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.25;
+  }
+  40% {
+    transform: translate3d(16px, -22px, 0) scale(1.12);
+    opacity: 0.8;
+  }
+  75% {
+    transform: translate3d(-10px, -34px, 0) scale(1);
+    opacity: 0.5;
+  }
+}
+
+@keyframes ghibli-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-ghibli-cloud-slow {
+  animation: ghibli-cloud-drift 78s linear infinite;
+}
+
+.animate-ghibli-cloud-mid {
+  animation: ghibli-cloud-drift 58s linear infinite;
+}
+
+.animate-ghibli-petal {
+  animation: ghibli-petal-fall linear infinite;
+}
+
+.animate-ghibli-firefly {
+  animation: ghibli-firefly-float ease-in-out infinite;
+}
+
+.animate-ghibli-bob {
+  animation: ghibli-bob 3.6s ease-in-out infinite;
+}
+
+/* Hide scrollbars inside horizontal infinite calendar strip */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom subtle scrollbars */
@@ -33,16 +304,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.28);
+  background: rgba(20, 64, 78, 0.22);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(20, 64, 78, 0.4);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(245, 170, 70, 0.28);
 }
 
 .pb-safe {

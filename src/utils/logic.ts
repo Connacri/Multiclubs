@@ -12,15 +12,16 @@ import type {
 } from '../types/pulseclub';
 
 const CURRENCY_META: Record<CurrencyCode, { symbol: string; locale: string; suffix: boolean }> = {
+  DZD: { symbol: 'DZD', locale: 'fr-FR', suffix: true },
   EUR: { symbol: '€', locale: 'fr-FR', suffix: true },
   MAD: { symbol: 'MAD', locale: 'fr-FR', suffix: true },
   CHF: { symbol: 'CHF', locale: 'fr-CH', suffix: true },
   CAD: { symbol: '$ CA', locale: 'fr-CA', suffix: true },
 };
 
-export function formatCurrency(amount: number, currency: CurrencyCode = 'EUR'): string {
+export function formatCurrency(amount: number, currency: CurrencyCode = 'DZD'): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  const meta = CURRENCY_META[currency] || CURRENCY_META.EUR;
+  const meta = CURRENCY_META[currency] || CURRENCY_META.DZD;
   const formatted = new Intl.NumberFormat(meta.locale, {
     minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,

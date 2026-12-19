@@ -1,5 +1,14 @@
 import type { PulseClubDatabase } from '../types/pulseclub';
-import { createSeedDatabase, DEFAULT_COACHES } from '../data/seedData';
+import {
+  CLUB_IMAGES,
+  createDefaultAlgerianHolidays,
+  createDefaultFeedbacks,
+  createDefaultGroups,
+  createSeedDatabase,
+  createSeedTournaments,
+  DEFAULT_COACHES,
+  enrichMembersWithDemographics,
+} from '../data/seedData';
 import { validateImportedDatabase } from './logic';
 
 const DB_NAME = 'pulseclub-local-db';
@@ -9,15 +18,88 @@ const RECORD_KEY = 'main';
 const FALLBACK_KEY = 'pulseclub-snapshot-v1';
 
 function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
+  const ver = raw.version || 1;
+  if (ver < 5) {
+    const fresh = createSeedDatabase();
+    return {
+      ...fresh,
+      settings: {
+        ...fresh.settings,
+        darkMode: raw.settings.darkMode,
+        activeRole: raw.settings.activeRole || 'admin',
+        activeClubManagerId: raw.settings.activeClubManagerId || fresh.clubs[0].id,
+        activeCoachId: raw.settings.activeCoachId || DEFAULT_COACHES[0].id,
+        ghibliAtmosphere: raw.settings.ghibliAtmosphere ?? true,
+        showCompanion: raw.settings.showCompanion ?? true,
+      },
+    };
+  }
+
+  const defaultClubsById = Object.fromEntries(
+    createSeedDatabase().clubs.map((c) => [c.id, c])
+  );
+  const defaultCoachesById = Object.fromEntries(
+    DEFAULT_COACHES.map((c) => [c.id, c])
+  );
+
   return {
     ...raw,
-    version: Math.max(raw.version || 1, 2),
-    coaches: Array.isArray(raw.coaches) && raw.coaches.length > 0 ? raw.coaches : DEFAULT_COACHES,
+    version: Math.max(ver, 7),
+    members: enrichMembersWithDemographics(raw.members),
+    clubs: raw.clubs.map((c) => {
+      const def = defaultClubsById[c.id];
+      return {
+        ...c,
+        imageUrl:
+          c.id === 'club-centre' && c.imageUrl?.includes('ghibli_club_hero')
+            ? CLUB_IMAGES.centre
+            : c.id === 'club-marina' && c.imageUrl?.includes('ghibli_marina_pool')
+            ? CLUB_IMAGES.marina
+            : c.id === 'club-parc' && c.imageUrl?.includes('ghibli_parc_courts')
+            ? CLUB_IMAGES.parc
+            : c.imageUrl,
+        worksOnHolidays:
+          typeof c.worksOnHolidays === 'boolean'
+            ? c.worksOnHolidays
+            : def?.worksOnHolidays ?? true,
+        holidayHours:
+          c.holidayHours ?? def?.holidayHours ?? '09h00 – 14h00',
+      };
+    }),
+    coaches:
+      Array.isArray(raw.coaches) && raw.coaches.length > 0
+        ? raw.coaches.map((ch) => ({
+            ...ch,
+            worksOnHolidays:
+              typeof ch.worksOnHolidays === 'boolean'
+                ? ch.worksOnHolidays
+                : defaultCoachesById[ch.id]?.worksOnHolidays ?? false,
+          }))
+        : DEFAULT_COACHES,
+    tournaments:
+      Array.isArray(raw.tournaments) && raw.tournaments.length > 0
+        ? raw.tournaments
+        : createSeedTournaments(),
+    holidays:
+      Array.isArray(raw.holidays) && raw.holidays.length > 0
+        ? raw.holidays
+        : createDefaultAlgerianHolidays(),
+    feedbacks:
+      Array.isArray(raw.feedbacks) && raw.feedbacks.length > 0
+        ? raw.feedbacks
+        : createDefaultFeedbacks(),
+    groups:
+      Array.isArray(raw.groups) && raw.groups.length > 0
+        ? raw.groups
+        : createDefaultGroups(),
     settings: {
       ...raw.settings,
+      currency: raw.settings.currency || 'DZD',
       activeRole: raw.settings.activeRole || 'admin',
       activeClubManagerId: raw.settings.activeClubManagerId || raw.clubs[0]?.id || 'club-centre',
       activeCoachId: raw.settings.activeCoachId || DEFAULT_COACHES[0].id,
+      ghibliAtmosphere: raw.settings.ghibliAtmosphere ?? true,
+      showCompanion: raw.settings.showCompanion ?? true,
     },
   };
 }

@@ -4,10 +4,12 @@ import {
   Activity,
   Bell,
   CalendarDays,
-  CheckCircle2,
   CreditCard,
+  Flag,
   Home,
+  MessageSquarePlus,
   Trophy,
+  UsersRound,
 } from 'lucide-react';
 import {
   Line,
@@ -19,10 +21,12 @@ import {
 } from 'recharts';
 import type {
   ClientView,
-  Discipline,
+  FeedbackItem,
+  InterestGroup,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { CLUB_IMAGES } from '../../data/seedData';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   calculateAttendanceRate,
   formatCurrency,
@@ -37,6 +41,19 @@ import {
   SafeImage,
   StatusText,
 } from '../shared/UiPrimitives';
+import { TournamentsView } from '../admin/TournamentsView';
+import { AvailableSessionsTable } from '../shared/AvailableSessionsTable';
+import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
+import { AnimatedSessionTimeline } from '../shared/AnimatedSessionTimeline';
+import { TactileGoalCard } from '../shared/TactileGoalCard';
+import { MobileDock } from '../shared/MobileDock';
+import { FeedbackView } from '../shared/FeedbackView';
+import { GroupsView } from '../shared/GroupsView';
+import {
+  BentoScheduleWidget,
+  PetrolProgressHeroCard,
+} from '../shared/PetrolBentoWidgets';
+import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
 
 export function ClientPortal({
   db,
@@ -45,6 +62,11 @@ export function ClientPortal({
   onChangeClientMember,
   onToggleRegister,
   onRechargeSelf,
+  onAddFeedback,
+  onUpdateFeedback,
+  onCreateGroup,
+  onDeleteGroup,
+  onToggleJoinGroup,
   onMarkAllNotificationsRead,
 }: {
   db: PulseClubDatabase;
@@ -53,11 +75,15 @@ export function ClientPortal({
   onChangeClientMember: (memberId: string) => void;
   onToggleRegister: (eventId: string, memberId: string) => void;
   onRechargeSelf: (cardId: string, amount: number) => void;
+  onAddFeedback: (item: Omit<FeedbackItem, 'id' | 'createdAt' | 'status'>) => void;
+  onUpdateFeedback: (id: string, patch: Partial<FeedbackItem>) => void;
+  onCreateGroup: (group: Omit<InterestGroup, 'id' | 'createdAt'>) => void;
+  onDeleteGroup: (groupId: string) => void;
+  onToggleJoinGroup: (groupId: string, memberId: string) => void;
   onMarkAllNotificationsRead: () => void;
 }) {
-  const [discFilter, setDiscFilter] = useState<'all' | Discipline>('all');
-  const [clubFilter, setClubFilter] = useState('all');
-
+  const [selectedDay, setSelectedDay] = useState<string>('all');
+  const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
   const member =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const card = member
@@ -84,18 +110,18 @@ export function ClientPortal({
     [db.events, member]
   );
 
-  const filteredSchedule = useMemo(
+  const timelineEvents = useMemo(
     () =>
       db.events
-        .filter((ev) => {
-          if (ev.kind === 'tournoi') return false;
-          if (discFilter !== 'all' && ev.discipline !== discFilter) return false;
-          if (clubFilter !== 'all' && ev.clubId !== clubFilter) return false;
-          return true;
-        })
+        .filter((ev) => selectedDay === 'all' || ev.date === selectedDay)
         .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)),
-    [db.events, discFilter, clubFilter]
+    [db.events, selectedDay]
   );
+
+  const selectedHoliday =
+    selectedDay !== 'all'
+      ? getHolidayForDate(db.holidays, selectedDay, member?.clubId)
+      : undefined;
 
   const tournaments = useMemo(
     () => db.events.filter((ev) => ev.kind === 'tournoi').sort((a, b) => a.date.localeCompare(b.date)),
@@ -120,15 +146,17 @@ export function ClientPortal({
   const navItems: { id: ClientView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'home', label: 'Accueil', icon: Home },
     { id: 'schedule', label: 'Planning', icon: CalendarDays },
+    { id: 'groups', label: 'Groupes', icon: UsersRound },
     { id: 'tournaments', label: 'Tournois', icon: Trophy },
     { id: 'card', label: 'Ma Carte', icon: CreditCard },
     { id: 'progress', label: 'Suivi', icon: Activity },
+    { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
   ];
 
   if (!member) return null;
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="space-y-6 pb-24 md:pb-6">
       {/* Client Sub-toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="hidden md:flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
@@ -253,22 +281,22 @@ export function ClientPortal({
                     <QrBadge code={member.memberCode} size={84} />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                     <div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Présence</p>
-                      <p className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                      <p className="font-display text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-slate-100">
                         {attendanceRate}%
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Perf.</p>
-                      <p className="font-display text-xl font-bold tabular-nums text-teal-700 dark:text-teal-400">
+                      <p className="font-display text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap text-teal-700 dark:text-teal-400">
                         {member.performanceScore}
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">Prépayé</p>
-                      <p className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                      <p className="font-display text-lg sm:text-xl font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-slate-100">
                         {card ? formatCurrency(card.balance, currency) : '—'}
                       </p>
                     </div>
@@ -276,218 +304,281 @@ export function ClientPortal({
                 </div>
               </div>
 
-              {/* Next bookings */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-4">
-                  <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                    Mes prochaines séances &amp; tournois ({myEvents.length})
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => onChangeView('schedule')}
-                    className="self-start sm:self-auto text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 whitespace-nowrap cursor-pointer"
-                  >
-                    Explorer le planning
-                  </button>
+              {/* Petrol Progress Hero Card + 2x2 Illustrated Bento Grid (matching reference left screen) */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+                <div className="lg:col-span-5 space-y-5 min-w-0">
+                  <PetrolProgressHeroCard
+                    title={`Bravo ${member.fullName.split(' ')[0]}, objectif presque atteint`}
+                    subtitle={`${myEvents.length} séance${myEvents.length > 1 ? 's' : ''} réservée${myEvents.length > 1 ? 's' : ''} cette semaine · ${attendanceRate}% d’assiduité`}
+                    percent={
+                      member.sessionsGoalPerWeek > 0
+                        ? Math.min(100, (myEvents.length / member.sessionsGoalPerWeek) * 100)
+                        : 80
+                    }
+                    rightBadgeLabel="semaine"
+                    ctaLabel="Voir planning"
+                    onCta={() => onChangeView('schedule')}
+                  />
+
+                  <BentoScheduleWidget
+                    heading="Votre journée"
+                    items={[
+                      {
+                        id: 'bento-training',
+                        title: 'Séances & Places',
+                        meta: `${db.events.length} créneaux`,
+                        tone: 'white',
+                        onClick: () => onChangeView('schedule'),
+                      },
+                      {
+                        id: 'bento-groups',
+                        title: 'Groupes & Cercles',
+                        meta: `${(db.groups || []).length} groupes`,
+                        tone: 'peach',
+                        imageUrl: THEME_ASSETS.groups,
+                        onClick: () => onChangeView('groups'),
+                      },
+                      {
+                        id: 'bento-feedback',
+                        title: 'Donner un avis',
+                        meta: 'Signalement & idée',
+                        tone: 'peach',
+                        imageUrl: THEME_ASSETS.feedback,
+                        onClick: () => onChangeView('feedback'),
+                      },
+                      {
+                        id: 'bento-more',
+                        title: 'Voir plus',
+                        meta: `+${tournaments.length} tournois`,
+                        tone: 'petrol',
+                        onClick: () => onChangeView('tournaments'),
+                      },
+                    ]}
+                  />
                 </div>
-                {myEvents.length === 0 ? (
-                  <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
-                    Aucune réservation active. Choisissez un créneau selon vos disciplines préférées.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {myEvents.map((ev) => (
-                      <div key={ev.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDateShort(ev.date)} · {ev.startTime} – {ev.endTime} · {ev.discipline}
-                          </p>
-                          <p className="font-medium text-sm text-slate-900 dark:text-slate-100 mt-0.5">
-                            {ev.title}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onToggleRegister(ev.id, member.id)}
-                          className="self-start sm:self-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
-                        >
-                          Annuler
-                        </button>
-                      </div>
-                    ))}
+
+                <div className="lg:col-span-7 min-w-0">
+                  <TactileGoalCard
+                    kicker="Objectif hebdomadaire"
+                    bigPrimary={`${Math.min(myEvents.length, Math.max(member.sessionsGoalPerWeek, myEvents.length))}/${member.sessionsGoalPerWeek}`}
+                    bigUnit="séances"
+                    spentLabel="Réservées"
+                    spentValue={`${myEvents.length} séance${myEvents.length > 1 ? 's' : ''}`}
+                    leftLabel="Restant"
+                    leftValue={`${Math.max(0, member.sessionsGoalPerWeek - myEvents.length)} séance${Math.max(0, member.sessionsGoalPerWeek - myEvents.length) > 1 ? 's' : ''}`}
+                    goalLabel="Assiduité"
+                    goalValue={`${attendanceRate}%`}
+                    quotaLabel="Solde"
+                    quotaValue={card ? formatCurrency(card.balance, currency) : formatCurrency(0, currency)}
+                    feedbackText={
+                      myEvents.length >= member.sessionsGoalPerWeek
+                        ? 'Bravo ! Votre objectif de la semaine est atteint.'
+                        : `Encore ${member.sessionsGoalPerWeek - myEvents.length} séance(s) pour valider votre objectif hebdomadaire.`
+                    }
+                    progressRatio={member.sessionsGoalPerWeek > 0 ? Math.min(1, myEvents.length / member.sessionsGoalPerWeek) : 0}
+                    rewardTitle="Badge Régularité Alger"
+                    rewardText="Kibo vous félicite pour votre constance. Gardez le rythme !"
+                  />
+                </div>
+
+                {/* Next bookings */}
+                <div className="lg:col-span-12 rounded-3xl border border-petrol-900/8 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-petrol-900">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-4">
+                    <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                      Mes prochaines séances &amp; tournois ({myEvents.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => onChangeView('schedule')}
+                      className="self-start sm:self-auto text-xs font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400 whitespace-nowrap cursor-pointer"
+                    >
+                      Explorer le planning
+                    </button>
                   </div>
-                )}
+                  {myEvents.length === 0 ? (
+                    <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
+                      Aucune réservation active. Choisissez un créneau selon vos disciplines préférées.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {myEvents.map((ev) => (
+                        <div key={ev.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {formatDateShort(ev.date)} · {ev.startTime} – {ev.endTime} · {ev.discipline}
+                            </p>
+                            <p className="font-medium text-sm text-slate-900 dark:text-slate-100 mt-0.5">
+                              {ev.title}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onToggleRegister(ev.id, member.id)}
+                            className="self-start sm:self-center min-h-[40px] rounded-full border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
           {activeView === 'schedule' && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Choisir mes séances &amp; disciplines
-                </h1>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Réservez librement les créneaux qui vous conviennent dans nos clubs.
-                </p>
-              </div>
+            <div className="space-y-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
+                    Choisir mes séances &amp; disciplines
+                  </h1>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Calendrier interactif, jours fériés d’Algérie et places libres en direct.
+                  </p>
+                </div>
 
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={clubFilter}
-                  onChange={(e) => setClubFilter(e.target.value)}
-                  aria-label="Filtrer par salle"
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                >
-                  <option value="all">Toutes les salles</option>
-                  {db.clubs.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1 w-fit dark:border-slate-800 dark:bg-slate-900">
                   <button
                     type="button"
-                    onClick={() => setDiscFilter('all')}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                      discFilter === 'all'
-                        ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-                        : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    onClick={() => setScheduleMode('timeline')}
+                    className={`min-h-[38px] rounded-full px-4 text-xs font-semibold cursor-pointer transition-colors ${
+                      scheduleMode === 'timeline'
+                        ? 'bg-slate-900 text-white dark:bg-teal-600'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    Toutes
+                    Timeline
                   </button>
-                  {ALL_DISCIPLINES.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDiscFilter(d)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                        discFilter === d
-                          ? 'border-teal-600 bg-teal-600 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      {d}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setScheduleMode('table')}
+                    className={`min-h-[38px] rounded-full px-4 text-xs font-semibold cursor-pointer transition-colors ${
+                      scheduleMode === 'table'
+                        ? 'bg-slate-900 text-white dark:bg-teal-600'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Tableau des places
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {filteredSchedule.map((ev) => {
-                  const booked = ev.registeredMemberIds.includes(member.id);
-                  const full = ev.registeredMemberIds.length >= ev.capacity;
-                  return (
-                    <div
-                      key={ev.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4 dark:border-slate-800 dark:bg-slate-900"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            {ev.discipline} · {ev.level}
-                          </span>
-                          <span className="font-mono text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-400">
-                            {ev.startTime} – {ev.endTime}
-                          </span>
-                        </div>
-                        <h3 className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                          {ev.title}
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {formatDateShort(ev.date)} · {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · Coach {ev.coach}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                          {ev.capacity - ev.registeredMemberIds.length} place(s) libre(s)
-                        </span>
-                        <button
-                          type="button"
-                          disabled={!booked && full}
-                          onClick={() => onToggleRegister(ev.id, member.id)}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                            booked
-                              ? 'border border-teal-600 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/40'
-                              : 'bg-teal-600 text-white hover:bg-teal-700'
-                          }`}
-                        >
-                          {booked && <CheckCircle2 className="h-3.5 w-3.5" />}
-                          <span>{booked ? 'Réservé · Annuler' : full ? 'Complet' : 'Réserver'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <HorizontalPillCalendar
+                selectedDate={selectedDay}
+                onSelectDate={setSelectedDay}
+                events={db.events}
+                holidays={db.holidays}
+                includeAllOption
+                primaryCtaLabel="Rappel / Avis"
+                onPrimaryCta={() => onChangeView('feedback')}
+              />
+
+              {selectedHoliday && (
+                <div className="rounded-3xl border border-amber-300 bg-amber-50/90 p-4 dark:border-amber-600/60 dark:bg-amber-950/35 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-100">
+                  <Flag className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">
+                      {selectedHoliday.title} · {selectedHoliday.scope === 'national' ? 'Jour férié Algérie' : 'Fermeture club'}
+                    </p>
+                    <p className="mt-0.5">
+                      {db.clubs
+                        .map((c) => `${c.name.replace('PulseClub ', '')}: ${getClubHolidayStatus(c, selectedHoliday).label}`)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {scheduleMode === 'timeline' ? (
+                <AnimatedSessionTimeline
+                  events={timelineEvents}
+                  clubs={db.clubs}
+                  members={db.members}
+                  currency={currency}
+                  mode="client"
+                  activeMemberId={member.id}
+                  onAction={(ev) => onToggleRegister(ev.id, member.id)}
+                />
+              ) : (
+                <AvailableSessionsTable
+                  db={db}
+                  mode="client"
+                  activeMemberId={member.id}
+                  onAction={(ev) => onToggleRegister(ev.id, member.id)}
+                />
+              )}
             </div>
           )}
 
           {activeView === 'tournaments' && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Tournois &amp; challenges inter-clubs
-                </h1>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Inscrivez-vous seul ou en équipe aux compétitions organisées par nos salles.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                {tournaments.map((t) => {
-                  const booked = t.registeredMemberIds.includes(member.id);
-                  return (
-                    <div
-                      key={t.id}
-                      className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
-                    >
-                      <div className="relative h-44 w-full">
-                        <SafeImage
-                          src={t.imageUrl || CLUB_IMAGES.tournament}
-                          alt={t.title}
-                          className="h-full w-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
-                        <div className="absolute bottom-3 left-4 right-4 text-white">
-                          <p className="text-xs text-amber-300 font-medium">{t.discipline} · {t.tournamentFormat}</p>
-                          <h2 className="font-display text-lg font-bold">{t.title}</h2>
+            <div className="space-y-8">
+              <TournamentsView db={db} readOnly />
+
+              <div className="space-y-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
+                    Inscriptions ouvertes aux compétitions
+                  </h2>
+                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                    Réservez votre place seul ou en équipe dans nos prochaines épreuves.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  {tournaments.map((t) => {
+                    const booked = t.registeredMemberIds.includes(member.id);
+                    return (
+                      <div
+                        key={t.id}
+                        className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+                      >
+                        <div className="relative h-44 w-full">
+                          <SafeImage
+                            src={t.imageUrl || CLUB_IMAGES.tournament}
+                            alt={t.title}
+                            className="h-full w-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
+                          <div className="absolute bottom-3 left-4 right-4 text-white">
+                            <p className="text-xs text-amber-300 font-medium">{t.discipline} · {t.tournamentFormat}</p>
+                            <h3 className="font-display text-lg font-bold">{t.title}</h3>
+                          </div>
+                        </div>
+                        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                          <div className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+                            <p>{formatDateShort(t.date)} · {t.startTime} – {t.endTime}</p>
+                            <p>{clubMap[t.clubId]} · {t.room}</p>
+                            {t.prizePool && (
+                              <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                                Récompense : {t.prizePool}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <span className="font-mono text-xs tabular-nums text-slate-500">
+                              {t.registeredMemberIds.length}/{t.capacity} inscrits · {formatCurrency(t.extraPrice, currency)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onToggleRegister(t.id, member.id)}
+                              className={`btn-ghibli rounded-lg px-4 py-2 text-xs font-medium cursor-pointer ${
+                                booked
+                                  ? 'border border-teal-600 text-teal-700 dark:text-teal-400'
+                                  : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700'
+                              }`}
+                            >
+                              {booked ? 'Inscrit · Se retirer' : 'Participer'}
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                        <div className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
-                          <p>{formatDateShort(t.date)} · {t.startTime} – {t.endTime}</p>
-                          <p>{clubMap[t.clubId]} · {t.room}</p>
-                          {t.prizePool && (
-                            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                              Récompense : {t.prizePool}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                          <span className="font-mono text-xs tabular-nums text-slate-500">
-                            {t.registeredMemberIds.length}/{t.capacity} inscrits · {formatCurrency(t.extraPrice, currency)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onToggleRegister(t.id, member.id)}
-                            className={`rounded-lg px-4 py-2 text-xs font-medium cursor-pointer ${
-                              booked
-                                ? 'border border-teal-600 text-teal-700 dark:text-teal-400'
-                                : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700'
-                            }`}
-                          >
-                            {booked ? 'Inscrit · Se retirer' : 'Participer'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -523,13 +614,13 @@ export function ClientPortal({
                     <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                       Recharge rapide
                     </h3>
-                    <div className="grid grid-cols-3 gap-2.5">
-                      {[25, 50, 100].map((amt) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {[2000, 5000, 10000].map((amt) => (
                         <button
                           key={amt}
                           type="button"
                           onClick={() => onRechargeSelf(card.id, amt)}
-                          className="rounded-xl border border-slate-200 py-2.5 text-sm font-mono font-semibold text-slate-800 hover:border-teal-600 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          className="min-h-[46px] rounded-xl border border-slate-300 text-sm font-mono font-semibold text-slate-800 hover:border-teal-600 hover:text-teal-700 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
                         >
                           +{formatCurrency(amt, currency)}
                         </button>
@@ -631,34 +722,46 @@ export function ClientPortal({
               </div>
             </div>
           )}
+          {activeView === 'groups' && (
+            <GroupsView
+              db={db}
+              role="client"
+              activeMemberId={member.id}
+              authorName={member.fullName}
+              onCreateGroup={onCreateGroup}
+              onDeleteGroup={onDeleteGroup}
+              onToggleJoinGroup={onToggleJoinGroup}
+            />
+          )}
+
+          {activeView === 'feedback' && (
+            <FeedbackView
+              db={db}
+              role="client"
+              authorName={member.fullName}
+              authorId={member.id}
+              activeClubId={member.clubId}
+              onAddFeedback={onAddFeedback}
+              onUpdateFeedback={onUpdateFeedback}
+            />
+          )}
         </motion.div>
       </AnimatePresence>
 
-      {/* Mobile Bottom Thumb-Zone Tab Bar */}
-      <nav
-        aria-label="Navigation mobile client"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 pb-safe"
-      >
-        <div className="grid grid-cols-5 items-center h-16">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeView(item.id)}
-                className={`flex flex-col items-center justify-center min-h-[44px] gap-1 transition-colors cursor-pointer ${
-                  active ? 'text-teal-700 dark:text-teal-400' : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Floating White Dock with Raised Center Amber (+) Action matching reference image */}
+      <MobileDock
+        ariaLabel="Navigation mobile client"
+        items={[
+          { id: 'home', label: 'Accueil', icon: Home },
+          { id: 'schedule', label: 'Planning', icon: CalendarDays },
+          { id: 'groups', label: 'Groupes', icon: UsersRound },
+          { id: 'card', label: 'Ma Carte', icon: CreditCard },
+        ]}
+        activeId={activeView}
+        onSelect={(id) => onChangeView(id as ClientView)}
+        onCenterAction={() => onChangeView('feedback')}
+        centerActionLabel="Envoyer un feedback ou signalement"
+      />
     </div>
   );
 }

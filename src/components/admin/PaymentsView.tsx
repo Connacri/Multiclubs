@@ -32,8 +32,8 @@ export function PaymentsView({
   // Forms
   const [holderName, setHolderName] = useState('');
   const [linkMemberId, setLinkMemberId] = useState('');
-  const [initialAmount, setInitialAmount] = useState('100');
-  const [rechargeAmount, setRechargeAmount] = useState('50');
+  const [initialAmount, setInitialAmount] = useState('10000');
+  const [rechargeAmount, setRechargeAmount] = useState('5000');
 
   const currency = db.settings.currency;
   const clubMap = useMemo(
@@ -66,7 +66,7 @@ export function PaymentsView({
     onCreateCard(name, linked?.id, amount);
     setHolderName('');
     setLinkMemberId('');
-    setInitialAmount('100');
+    setInitialAmount('10000');
     setShowNewCardModal(false);
   };
 
@@ -242,7 +242,7 @@ export function PaymentsView({
                       type="button"
                       onClick={() => {
                         setRechargeCardId(card.id);
-                        setRechargeAmount('50');
+                        setRechargeAmount('5000');
                       }}
                       disabled={card.status === 'bloquee'}
                       className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-700 disabled:opacity-40 cursor-pointer"
@@ -326,7 +326,7 @@ export function PaymentsView({
       >
         <form onSubmit={handleIssueCard} className="space-y-4">
           <div>
-            <label htmlFor="card-member" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="card-member" className="field-label">
               Lier à un adhérent (optionnel)
             </label>
             <select
@@ -337,7 +337,7 @@ export function PaymentsView({
                 const m = db.members.find((x) => x.id === e.target.value);
                 if (m) setHolderName(m.fullName);
               }}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-select"
             >
               <option value="">Porteur libre / visiteur</option>
               {db.members.map((m) => (
@@ -348,7 +348,7 @@ export function PaymentsView({
             </select>
           </div>
           <div>
-            <label htmlFor="card-holder" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="card-holder" className="field-label">
               Nom du titulaire *
             </label>
             <input
@@ -356,36 +356,36 @@ export function PaymentsView({
               type="text"
               value={holderName}
               onChange={(e) => setHolderName(e.target.value)}
-              placeholder="Ex: Mehdi Bennani"
+              placeholder="Ex: Yacine Meziane"
               required
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input"
             />
           </div>
           <div>
-            <label htmlFor="card-bal" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="card-bal" className="field-label">
               Crédit initial encaissé en cash ({currency})
             </label>
             <input
               id="card-bal"
               type="number"
               min={0}
-              step="5"
+              step={100}
               value={initialAmount}
               onChange={(e) => setInitialAmount(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input font-mono tabular-nums"
             />
           </div>
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setShowNewCardModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
             >
               Créer la carte
             </button>
@@ -406,42 +406,48 @@ export function PaymentsView({
             <p className="text-sm text-slate-600 dark:text-slate-300">
               Solde actuel : <strong className="font-mono tabular-nums">{formatCurrency(targetRechargeCard.balance, currency)}</strong>
             </p>
-            <div className="grid grid-cols-4 gap-2">
-              {[25, 50, 100, 200].map((amt) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[2000, 5000, 10000, 20000].map((amt) => (
                 <button
                   key={amt}
                   type="button"
                   onClick={() => setRechargeAmount(String(amt))}
-                  className={`rounded-lg border py-2 text-xs font-mono font-medium cursor-pointer ${
+                  className={`min-h-[44px] rounded-xl border text-xs font-mono font-semibold cursor-pointer ${
                     rechargeAmount === String(amt)
                       ? 'border-teal-600 bg-teal-600 text-white'
-                      : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                      : 'border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
                   }`}
                 >
-                  +{amt}
+                  +{amt.toLocaleString('fr-FR')}
                 </button>
               ))}
             </div>
-            <input
-              type="number"
-              min={5}
-              step="5"
-              value={rechargeAmount}
-              onChange={(e) => setRechargeAmount(e.target.value)}
-              aria-label="Montant de recharge"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-            <div className="flex justify-end gap-2">
+            <div>
+              <label htmlFor="recharge-amt" className="field-label">
+                Montant personnalisé ({currency})
+              </label>
+              <input
+                id="recharge-amt"
+                type="number"
+                min={500}
+                step={100}
+                value={rechargeAmount}
+                onChange={(e) => setRechargeAmount(e.target.value)}
+                aria-label="Montant de recharge"
+                className="field-input font-mono font-semibold tabular-nums"
+              />
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setRechargeCardId(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
               >
                 Annuler
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+                className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
               >
                 Créditer (+{formatCurrency(Number(rechargeAmount) || 0, currency)})
               </button>

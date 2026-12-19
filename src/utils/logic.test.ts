@@ -27,7 +27,7 @@ test('computeMemberStatus detects active, expiring soon, expired, and suspended'
 test('validatePrepaidDebit enforces balance and active status', () => {
   const activeCard: PrepaidCard = {
     id: 'c1',
-    code: 'PC-2026-0001',
+    code: 'PC-DZ-0001',
     holderName: 'Karim Benali',
     balance: 120,
     totalRecharged: 200,
@@ -86,9 +86,11 @@ test('canRegisterForEvent blocks duplicates and full capacity', () => {
   assert.equal(canRegisterForEvent({ ...event, registeredMemberIds: ['m1', 'm3'] }, 'm2').ok, false);
 });
 
-test('formatCurrency formats EUR and MAD properly', () => {
+test('formatCurrency formats DZD, EUR and MAD properly', () => {
+  const dzd = formatCurrency(4500, 'DZD');
   const eur = formatCurrency(120, 'EUR');
   const mad = formatCurrency(450, 'MAD');
+  assert.ok(dzd.includes('DZD'));
   assert.ok(eur.includes('€'));
   assert.ok(mad.includes('MAD'));
 });
@@ -125,7 +127,7 @@ test('detectScheduleConflicts catches room overlap, cross-club coach overlap, an
       clubId: 'club-centre',
       discipline: 'CrossFit',
       kind: 'cours',
-      coach: 'Claire Moreau',
+      coach: 'Amira Benali',
       room: 'Zone Turf A',
       date: '2026-12-20',
       startTime: '08:00',
@@ -152,7 +154,7 @@ test('detectScheduleConflicts catches room overlap, cross-club coach overlap, an
   const coachClash = detectScheduleConflicts(events, {
     clubId: 'club-marina',
     room: 'Studio Lumière',
-    coach: 'Claire Moreau',
+    coach: 'Amira Benali',
     date: '2026-12-20',
     startTime: '08:30',
     endTime: '09:15',
@@ -165,7 +167,7 @@ test('detectScheduleConflicts catches room overlap, cross-club coach overlap, an
     id: 'ev-a',
     clubId: 'club-centre',
     room: 'Zone Turf A',
-    coach: 'Claire Moreau',
+    coach: 'Amira Benali',
     date: '2026-12-20',
     startTime: '08:15',
     endTime: '09:30',
@@ -176,7 +178,7 @@ test('detectScheduleConflicts catches room overlap, cross-club coach overlap, an
   const free = suggestFreeSlots(events, {
     clubId: 'club-centre',
     room: 'Zone Turf A',
-    coach: 'Claire Moreau',
+    coach: 'Amira Benali',
     date: '2026-12-20',
     durationMinutes: 60,
   });

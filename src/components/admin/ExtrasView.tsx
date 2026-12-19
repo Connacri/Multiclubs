@@ -29,14 +29,14 @@ export interface NewExtraPayload {
 }
 
 const DEFAULT_RATES: Record<Discipline, { seance: number; heure: number }> = {
-  Musculation: { seance: 12, heure: 10 },
-  CrossFit: { seance: 18, heure: 15 },
-  Natation: { seance: 14, heure: 12 },
-  Padel: { seance: 20, heure: 28 },
-  Tennis: { seance: 18, heure: 24 },
-  'Boxe & MMA': { seance: 16, heure: 14 },
-  'Yoga & Pilates': { seance: 15, heure: 13 },
-  'Basket-ball': { seance: 12, heure: 20 },
+  Musculation: { seance: 1200, heure: 1000 },
+  CrossFit: { seance: 1800, heure: 1500 },
+  Natation: { seance: 1400, heure: 1200 },
+  Padel: { seance: 2000, heure: 2800 },
+  Tennis: { seance: 1800, heure: 2400 },
+  'Boxe & MMA': { seance: 1600, heure: 1400 },
+  'Yoga & Pilates': { seance: 1500, heure: 1300 },
+  'Basket-ball': { seance: 1200, heure: 2000 },
 };
 
 export function ExtrasView({
@@ -288,7 +288,7 @@ export function ExtrasView({
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="ex-name" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ex-name" className="field-label">
                 Nom du visiteur *
               </label>
               <input
@@ -296,32 +296,32 @@ export function ExtrasView({
                 type="text"
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Ex: Romain Lefort"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Karim Boudiaf"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="ex-phone" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Téléphone *
+              <label htmlFor="ex-phone" className="field-label">
+                Téléphone (Algérie) *
               </label>
               <input
                 id="ex-phone"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="06 12 34 56 78"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: 0551 23 45 67"
+                className="field-input font-mono"
               />
             </div>
             <div>
-              <label htmlFor="ex-club" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ex-club" className="field-label">
                 Club
               </label>
               <select
                 id="ex-club"
                 value={clubId}
                 onChange={(e) => setClubId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {db.clubs.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -331,14 +331,14 @@ export function ExtrasView({
               </select>
             </div>
             <div>
-              <label htmlFor="ex-disc" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ex-disc" className="field-label">
                 Discipline
               </label>
               <select
                 id="ex-disc"
                 value={discipline}
                 onChange={(e) => handleDisciplineOrUnit(e.target.value as Discipline, unit)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {ALL_DISCIPLINES.map((d) => (
                   <option key={d} value={d}>
@@ -349,23 +349,23 @@ export function ExtrasView({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="ex-unit" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ex-unit" className="field-label">
                 Formule
               </label>
               <select
                 id="ex-unit"
                 value={unit}
                 onChange={(e) => handleDisciplineOrUnit(discipline, e.target.value as ExtraPassUnit)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 <option value="seance">À la séance</option>
                 <option value="heure">À l’heure</option>
               </select>
             </div>
             <div>
-              <label htmlFor="ex-qty" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ex-qty" className="field-label">
                 Quantité
               </label>
               <input
@@ -375,33 +375,33 @@ export function ExtrasView({
                 max={30}
                 value={quantity}
                 onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="ex-price" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Tarif / unité
+              <label htmlFor="ex-price" className="field-label">
+                Tarif / unité ({currency})
               </label>
               <input
                 id="ex-price"
                 type="number"
-                min={1}
-                step="0.5"
+                min={100}
+                step={50}
                 value={unitPrice}
                 onChange={(e) => setUnitPrice(Number(e.target.value) || 0)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setPaymentMethod('cash')}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium cursor-pointer ${
+              className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
                 paymentMethod === 'cash'
                   ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-                  : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                  : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300'
               }`}
             >
               Paiement Cash
@@ -409,10 +409,10 @@ export function ExtrasView({
             <button
               type="button"
               onClick={() => setPaymentMethod('carte_prepayee')}
-              className={`rounded-lg border px-3 py-2 text-sm font-medium cursor-pointer ${
+              className={`min-h-[46px] rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
                 paymentMethod === 'carte_prepayee'
                   ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-                  : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                  : 'border-slate-300 text-slate-700 dark:border-slate-700 dark:text-slate-300'
               }`}
             >
               Carte prépayée
@@ -424,7 +424,7 @@ export function ExtrasView({
               value={prepaidCardId}
               onChange={(e) => setPrepaidCardId(e.target.value)}
               aria-label="Carte prépayée à débiter"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-select font-mono"
             >
               {activeCards.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -435,7 +435,7 @@ export function ExtrasView({
           )}
 
           <div>
-            <label htmlFor="ex-notes" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="ex-notes" className="field-label">
               Note (optionnel)
             </label>
             <input
@@ -444,20 +444,20 @@ export function ExtrasView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Ex: Prêt de matériel, court réservé..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input"
             />
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <div>
               <span className="text-xs text-slate-500 dark:text-slate-400">Total à encaisser</span>
-              <p className="font-display text-xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
+              <p className="font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
                 {formatCurrency(previewTotal, currency)}
               </p>
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+              className="btn-ghibli min-h-[48px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 cursor-pointer"
             >
               Encaisser &amp; délivrer
             </button>

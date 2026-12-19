@@ -23,7 +23,12 @@ import {
 import type { AdminView, PulseClubDatabase } from '../../types/pulseclub';
 import { computeDashboardMetrics, formatCurrency, formatDateShort } from '../../utils/logic';
 import { CLUB_IMAGES } from '../../data/seedData';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
+import {
+  BentoScheduleWidget,
+  PetrolProgressHeroCard,
+} from '../shared/PetrolBentoWidgets';
 
 export function DashboardView({
   db,
@@ -54,7 +59,7 @@ export function DashboardView({
     {
       label: 'Revenus encaissés',
       value: formatCurrency(metrics.totalRevenue, currency),
-      detail: `${formatCurrency(metrics.cashRevenue, currency)} espèces · ${formatCurrency(metrics.prepaidRevenue, currency)} prépayé`,
+      detail: `${Math.round(metrics.cashRevenue).toLocaleString('fr-FR')} espèces · ${Math.round(metrics.prepaidRevenue).toLocaleString('fr-FR')} prépayé`,
       icon: TrendingUp,
       action: () => onNavigate('payments'),
     },
@@ -126,11 +131,80 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenNewMember}
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-amber inline-flex min-h-[42px] items-center gap-2 rounded-full bg-apricot-500 px-4 py-2 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <UserPlus className="h-4 w-4" />
             <span>Nouvel adhérent</span>
           </button>
+        </div>
+      </div>
+
+      {/* Signature Petrol Hero + 2x2 Illustrated Bento Grid matching reference image */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+          <PetrolProgressHeroCard
+            title="Pilotage réseau plus fluide et actif"
+            subtitle={`${metrics.activeMembers} adhérents actifs sur ${metrics.totalMembers} · ${(db.feedbacks || []).filter((f) => f.status === 'nouveau').length} nouveaux retours à traiter`}
+            percent={metrics.attendanceRate}
+            rightBadgeLabel="présence"
+            ctaLabel="Ouvrir planning"
+            onCta={() => onNavigate('schedule')}
+          />
+
+          <div className="card-peach rounded-[24px] p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-petrol-900 dark:text-white">
+                Vue analytique &amp; objectifs
+              </p>
+              <p className="text-xs text-petrol-700/80 dark:text-slate-300 mt-0.5">
+                {metrics.upcomingTournaments} tournois · {(db.groups || []).length} groupes actifs
+              </p>
+            </div>
+            <img
+              src={THEME_ASSETS.analytics}
+              alt="Statistiques PulseClub"
+              className="h-20 w-20 shrink-0 rounded-2xl object-cover shadow-xs"
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 min-w-0">
+          <BentoScheduleWidget
+            heading="Accès rapides du jour"
+            items={[
+              {
+                id: 'adm-groups',
+                title: 'Groupes & Âges',
+                meta: `${(db.groups || []).length} groupes créés`,
+                tone: 'peach',
+                imageUrl: THEME_ASSETS.groups,
+                onClick: () => onNavigate('groups'),
+              },
+              {
+                id: 'adm-feedback',
+                title: 'Feedbacks & Avis',
+                meta: `${(db.feedbacks || []).length} retours reçus`,
+                tone: 'peach',
+                imageUrl: THEME_ASSETS.feedback,
+                onClick: () => onNavigate('feedback'),
+              },
+              {
+                id: 'adm-tournaments',
+                title: 'Tournois & Brackets',
+                meta: `${(db.tournaments || []).length} tableaux actifs`,
+                tone: 'white',
+                imageUrl: THEME_ASSETS.tournament,
+                onClick: () => onNavigate('tournaments'),
+              },
+              {
+                id: 'adm-holidays',
+                title: 'Jours fériés DZ',
+                meta: `${(db.holidays || []).length} dates · voir plus`,
+                tone: 'petrol',
+                onClick: () => onNavigate('holidays'),
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -190,7 +264,7 @@ export function DashboardView({
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={metrics.monthlyTrend} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <AreaChart data={metrics.monthlyTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="pulseTealGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#0D9488" stopOpacity={0.28} />
@@ -199,7 +273,14 @@ export function DashboardView({
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                 <XAxis dataKey="month" stroke={axisColor} fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke={axisColor} fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis
+                  width={48}
+                  stroke={axisColor}
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`)}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: tooltipBg,
@@ -238,10 +319,17 @@ export function DashboardView({
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metrics.revenueByClub} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <BarChart data={metrics.revenueByClub} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                 <XAxis dataKey="name" stroke={axisColor} fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke={axisColor} fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis
+                  width={48}
+                  stroke={axisColor}
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`)}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: tooltipBg,

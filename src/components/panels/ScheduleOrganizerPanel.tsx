@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Flag,
   Pencil,
   Plus,
   Trash2,
@@ -19,14 +20,16 @@ import type {
 } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, DEFAULT_COACHES } from '../../data/seedData';
 import {
-  addDays,
   computeEventHours,
   detectScheduleConflicts,
   formatDateShort,
   suggestFreeSlots,
   validateTimeRange,
 } from '../../utils/logic';
+import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
 import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
+import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
+import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
 
 export interface SaveEventPayload {
   id?: string;
@@ -78,7 +81,6 @@ export function ScheduleOrganizerPanel({
   const activeCoach = coaches.find((c) => c.id === scopedCoachId) || coaches[0];
 
   const today = new Date().toISOString().slice(0, 10);
-  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [today]);
 
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [groupBy, setGroupBy] = useState<'jour' | 'salle'>('jour');
@@ -98,7 +100,7 @@ export function ScheduleOrganizerPanel({
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('11:00');
   const [capacity, setCapacity] = useState(14);
-  const [extraPrice, setExtraPrice] = useState(18);
+  const [extraPrice, setExtraPrice] = useState(1800);
   const [level, setLevel] = useState<ScheduleEvent['level']>('Tous niveaux');
   const [submitError, setSubmitError] = useState('');
 
@@ -194,7 +196,7 @@ export function ScheduleOrganizerPanel({
 
   const openCreateModal = (presetDate?: string) => {
     const defaultClub = scopeRole === 'club' && activeClub ? activeClub.id : activeCoach?.primaryClubId || db.clubs[0]?.id || '';
-    const defaultCoach = scopeRole === 'coach' && activeCoach ? activeCoach.name : coaches[0]?.name || 'Claire Moreau';
+    const defaultCoach = scopeRole === 'coach' && activeCoach ? activeCoach.name : coaches[0]?.name || 'Amira Benali';
     const defaultDisc =
       scopeRole === 'coach' && activeCoach?.specialties[0]
         ? activeCoach.specialties[0]
@@ -210,7 +212,7 @@ export function ScheduleOrganizerPanel({
     setStartTime('10:00');
     setEndTime('11:00');
     setCapacity(14);
-    setExtraPrice(18);
+    setExtraPrice(1800);
     setLevel('Tous niveaux');
     setSubmitError('');
     setModalOpen(true);
@@ -284,11 +286,14 @@ export function ScheduleOrganizerPanel({
     return Array.from(map.entries());
   }, [visibleEvents, groupBy, clubMap]);
 
-  const formatDayChip = (iso: string) => {
-    const d = new Date(`${iso}T12:00:00`);
-    const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(d).replace('.', '');
-    return { weekday, num: d.getDate() };
-  };
+  const selectedHoliday =
+    selectedDay !== 'all'
+      ? getHolidayForDate(
+          db.holidays,
+          selectedDay,
+          scopeRole === 'club' ? activeClub?.id : undefined
+        )
+      : undefined;
 
   const totalSeatsFilled = visibleEvents.reduce((s, e) => s + e.registeredMemberIds.length, 0);
 
@@ -404,40 +409,32 @@ export function ScheduleOrganizerPanel({
         </div>
       </div>
 
-      {/* Day & Group Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => setSelectedDay('all')}
-            className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-              selectedDay === 'all'
-                ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-                : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-            }`}
-          >
-            7 jours
-          </button>
-          {days.map((iso, idx) => {
-            const chip = formatDayChip(iso);
-            const active = selectedDay === iso;
-            return (
-              <button
-                key={iso}
-                type="button"
-                onClick={() => setSelectedDay(iso)}
-                className={`shrink-0 flex flex-col items-center rounded-xl border px-3 py-1.5 min-w-[60px] transition-colors cursor-pointer ${
-                  active
-                    ? 'border-teal-600 bg-teal-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                }`}
-              >
-                <span className="text-[11px] opacity-80">{idx === 0 ? 'Auj.' : chip.weekday}</span>
-                <span className="font-display text-sm font-bold tabular-nums">{chip.num}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* Animated Horizontal Pill Calendar with Algerian Holiday markers */}
+      <div className="space-y-4">
+        <HorizontalPillCalendar
+          selectedDate={selectedDay}
+          onSelectDate={setSelectedDay}
+          events={db.events}
+          holidays={db.holidays}
+          clubId={scopeRole === 'club' ? activeClub?.id : undefined}
+          includeAllOption
+        />
+
+        {selectedHoliday && (
+          <div className="rounded-3xl border border-amber-300 bg-amber-50/90 p-4 dark:border-amber-600/60 dark:bg-amber-950/35 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-100">
+            <Flag className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">
+                {selectedHoliday.title} · {selectedHoliday.scope === 'national' ? 'Jour férié Algérie' : 'Fermeture club'}
+              </p>
+              {activeClub && (
+                <p className="mt-0.5">
+                  {activeClub.name} : {getClubHolidayStatus(activeClub, selectedHoliday).label}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-slate-800 dark:bg-slate-900">
           <button
@@ -686,7 +683,7 @@ export function ScheduleOrganizerPanel({
           )}
 
           <div>
-            <label htmlFor="org-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="org-title" className="field-label">
               Titre du créneau *
             </label>
             <input
@@ -695,13 +692,13 @@ export function ScheduleOrganizerPanel({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex: CrossFit Endurance"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="field-input"
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="org-club" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="org-club" className="field-label">
                 Club
               </label>
               <select
@@ -713,7 +710,7 @@ export function ScheduleOrganizerPanel({
                   setClubId(nextClub);
                   setRoom(DEFAULT_ROOMS_BY_CLUB[nextClub]?.[0] || 'Studio Principal');
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-65 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {db.clubs.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -723,7 +720,7 @@ export function ScheduleOrganizerPanel({
               </select>
             </div>
             <div>
-              <label htmlFor="org-coach" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="org-coach" className="field-label">
                 Coach assigné
               </label>
               <select
@@ -731,24 +728,24 @@ export function ScheduleOrganizerPanel({
                 value={coachName}
                 disabled={scopeRole === 'coach'}
                 onChange={(e) => setCoachName(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-65 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {coaches.map((c) => (
                   <option key={c.id} value={c.name}>
-                    {c.name}
+                    {c.name} ({c.worksOnHolidays ? 'Travaille fériés' : 'Repos fériés'})
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label htmlFor="org-room" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="org-room" className="field-label">
                 Salle / Terrain
               </label>
               <select
                 id="org-room"
                 value={uniqueRooms.includes(room) ? room : uniqueRooms[0] || room}
                 onChange={(e) => setRoom(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {uniqueRooms.map((r) => (
                   <option key={r} value={r}>
@@ -758,14 +755,14 @@ export function ScheduleOrganizerPanel({
               </select>
             </div>
             <div>
-              <label htmlFor="org-disc" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="org-disc" className="field-label">
                 Discipline
               </label>
               <select
                 id="org-disc"
                 value={discipline}
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {ALL_DISCIPLINES.map((d) => (
                   <option key={d} value={d}>
@@ -776,64 +773,48 @@ export function ScheduleOrganizerPanel({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label htmlFor="org-date" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Date
-              </label>
-              <input
-                id="org-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="org-start" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Début
-              </label>
-              <input
-                id="org-start"
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="org-end" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Fin
-              </label>
-              <input
-                id="org-end"
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </div>
+          <DatePickerField
+            id="org-date"
+            label="Date du créneau"
+            value={date}
+            onChange={setDate}
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TimeSlotField
+              id="org-start"
+              label="Heure de début"
+              value={startTime}
+              onChange={setStartTime}
+              showQuickChips
+            />
+            <TimeSlotField
+              id="org-end"
+              label="Heure de fin"
+              value={endTime}
+              onChange={setEndTime}
+            />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="org-kind" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="org-kind" className="field-label">
                 Type
               </label>
               <select
                 id="org-kind"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as SessionKind)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
-                <option value="cours">Cours</option>
-                <option value="libre">Libre</option>
+                <option value="cours">Cours collectif</option>
+                <option value="libre">Séance libre</option>
                 <option value="tournoi">Tournoi</option>
               </select>
             </div>
             <div>
-              <label htmlFor="org-cap" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Places
+              <label htmlFor="org-cap" className="field-label">
+                Places max
               </label>
               <input
                 id="org-cap"
@@ -841,36 +822,37 @@ export function ScheduleOrganizerPanel({
                 min={2}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value) || 10)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="org-price" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Tarif extra
+              <label htmlFor="org-price" className="field-label">
+                Tarif extra ({db.settings.currency})
               </label>
               <input
                 id="org-price"
                 type="number"
                 min={0}
+                step={50}
                 value={extraPrice}
                 onChange={(e) => setExtraPrice(Number(e.target.value) || 0)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={!timeValidation.ok || liveConflicts.length > 0}
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {editingId ? 'Enregistrer le changement' : 'Publier l’horaire'}
             </button>

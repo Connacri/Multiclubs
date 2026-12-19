@@ -85,7 +85,7 @@ export function MembersView({
   const [planType, setPlanType] = useState<MembershipPlanType>('mensuel');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState(db.prepaidCards[0]?.id || '');
-  const [cashReceived, setCashReceived] = useState('50');
+  const [cashReceived, setCashReceived] = useState('4500');
   const [sessionsGoal, setSessionsGoal] = useState(3);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
@@ -152,7 +152,7 @@ export function MembersView({
 
     const res = onAddMember({
       fullName: fullName.trim(),
-      email: email.trim() || `${fullName.trim().toLowerCase().replace(/\s+/g, '.')}@pulseclub.fr`,
+      email: email.trim() || `${fullName.trim().toLowerCase().replace(/\s+/g, '.')}@pulseclub.dz`,
       phone: phone.trim(),
       emergencyContact: emergencyContact.trim() || 'Non renseigné',
       clubId,
@@ -399,7 +399,7 @@ export function MembersView({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="m-fullname" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="m-fullname" className="field-label">
                 Nom complet *
               </label>
               <input
@@ -407,25 +407,25 @@ export function MembersView({
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ex: Nadia Benjelloun"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Nadia Benali"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="m-phone" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Téléphone *
+              <label htmlFor="m-phone" className="field-label">
+                Téléphone (Algérie) *
               </label>
               <input
                 id="m-phone"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="Ex: 06 45 12 88 90"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: 0550 45 12 88"
+                className="field-input font-mono"
               />
             </div>
             <div>
-              <label htmlFor="m-email" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="m-email" className="field-label">
                 Email
               </label>
               <input
@@ -433,12 +433,12 @@ export function MembersView({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nadia@mail.fr"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="nadia@mail.dz"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="m-emergency" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="m-emergency" className="field-label">
                 Contact d’urgence
               </label>
               <input
@@ -446,22 +446,22 @@ export function MembersView({
                 type="text"
                 value={emergencyContact}
                 onChange={(e) => setEmergencyContact(e.target.value)}
-                placeholder="Nom · Téléphone"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Ex: Karim · 0661 12 34 56"
+                className="field-input"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="m-club" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="m-club" className="field-label">
                 Salle principale
               </label>
               <select
                 id="m-club"
                 value={clubId}
                 onChange={(e) => setClubId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {db.clubs.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -471,7 +471,7 @@ export function MembersView({
               </select>
             </div>
             <div>
-              <label htmlFor="m-goal" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="m-goal" className="field-label">
                 Objectif séances / semaine
               </label>
               <input
@@ -481,7 +481,7 @@ export function MembersView({
                 max={14}
                 value={sessionsGoal}
                 onChange={(e) => setSessionsGoal(Number(e.target.value) || 3)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums focus:border-teal-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
           </div>
@@ -587,35 +587,35 @@ export function MembersView({
             {paymentMethod === 'cash' ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="m-cash" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="m-cash" className="field-label">
                     Montant reçu ({currency})
                   </label>
                   <input
                     id="m-cash"
                     type="number"
-                    step="0.5"
+                    step={100}
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="field-input font-mono tabular-nums"
                   />
                 </div>
-                <div className="flex flex-col justify-end rounded-lg bg-slate-50 px-3.5 py-2 dark:bg-slate-800/60">
+                <div className="flex flex-col justify-end rounded-xl bg-slate-50 px-4 py-2.5 dark:bg-slate-800/60">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Monnaie à rendre</span>
-                  <span className="font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  <span className="font-mono text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
                     {cashPreview.ok ? formatCurrency(cashPreview.change, currency) : '—'}
                   </span>
                 </div>
               </div>
             ) : (
               <div>
-                <label htmlFor="m-card" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                <label htmlFor="m-card" className="field-label">
                   Sélectionner une carte prépayée active
                 </label>
                 <select
                   id="m-card"
                   value={prepaidCardId}
                   onChange={(e) => setPrepaidCardId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="field-select font-mono"
                 >
                   {activeCards.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -627,17 +627,17 @@ export function MembersView({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setShowNewModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 transition-colors cursor-pointer"
             >
               Valider l’adhésion ({formatCurrency(selectedPlanDef.price, currency)})
             </button>
@@ -746,8 +746,8 @@ export function MembersView({
                   type="number"
                   value={renewCash}
                   onChange={(e) => setRenewCash(e.target.value)}
-                  placeholder={`Montant reçu (défaut ${getPlanById(db.plans, renewPlan)?.price || 49})`}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  placeholder={`Montant reçu (défaut ${getPlanById(db.plans, renewPlan)?.price || 4500})`}
+                  className="field-input font-mono tabular-nums"
                 />
               )}
               <div className="flex items-center gap-2.5">

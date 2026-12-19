@@ -49,7 +49,7 @@ export function TrackingView({
   const [value, setValue] = useState('48');
   const [unit, setUnit] = useState('min');
   const [score, setScore] = useState(85);
-  const [coachName, setCoachName] = useState('Claire Moreau');
+  const [coachName, setCoachName] = useState('Amira Benali');
   const [comment, setComment] = useState('');
 
   const dark = db.settings.darkMode;

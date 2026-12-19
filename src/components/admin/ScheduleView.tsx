@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CalendarDays, Plus, Trophy, Users } from 'lucide-react';
+import { CalendarDays, Flag, Plus } from 'lucide-react';
 import type {
   Discipline,
   PulseClubDatabase,
@@ -9,13 +9,22 @@ import type {
 } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
 import {
-  addDays,
   detectScheduleConflicts,
   formatCurrency,
   formatDateShort,
   validateTimeRange,
 } from '../../utils/logic';
+import {
+  getClubHolidayStatus,
+  getCoachHolidayStatus,
+  getHolidayForDate,
+} from '../../utils/holidays';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
+import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
+import { AvailableSessionsTable } from '../shared/AvailableSessionsTable';
+import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
+import { AnimatedSessionTimeline } from '../shared/AnimatedSessionTimeline';
+import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
 
 export interface NewEventPayload {
   title: string;
@@ -44,15 +53,13 @@ export function ScheduleView({
   onToggleRegister: (eventId: string, memberId: string) => void;
 }) {
   const today = new Date().toISOString().slice(0, 10);
-  const days = useMemo(
-    () => Array.from({ length: 8 }, (_, idx) => addDays(today, idx)),
-    [today]
-  );
 
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [clubFilter, setClubFilter] = useState('all');
   const [disciplineFilter, setDisciplineFilter] = useState('all');
   const [kindFilter, setKindFilter] = useState<'all' | SessionKind>('all');
+  const [displayMode, setDisplayMode] = useState<'timeline' | 'cards'>('timeline');
+  const [showMonthModal, setShowMonthModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [manageEventId, setManageEventId] = useState<string | null>(null);
   const [selectedMemberToAdd, setSelectedMemberToAdd] = useState(db.members[0]?.id || '');
@@ -62,16 +69,16 @@ export function ScheduleView({
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
   const [discipline, setDiscipline] = useState<Discipline>('CrossFit');
   const [kind, setKind] = useState<SessionKind>('cours');
-  const [coach, setCoach] = useState('Claire Moreau');
+  const [coach, setCoach] = useState(db.coaches?.[0]?.name || 'Amira Benali');
   const [room, setRoom] = useState('Studio Principal');
   const [date, setDate] = useState(today);
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('19:00');
   const [capacity, setCapacity] = useState(14);
-  const [extraPrice, setExtraPrice] = useState(18);
+  const [extraPrice, setExtraPrice] = useState(1800);
   const [level, setLevel] = useState<ScheduleEvent['level']>('Tous niveaux');
   const [tournamentFormat, setTournamentFormat] = useState('Poules + Finale');
-  const [prizePool, setPrizePool] = useState('300 € en crédits prépayés');
+  const [prizePool, setPrizePool] = useState('30 000 DZD en crédits prépayés');
   const [formError, setFormError] = useState('');
 
   const currency = db.settings.currency;
@@ -93,12 +100,15 @@ export function ScheduleView({
   }, [db.events, selectedDay, clubFilter, disciplineFilter, kindFilter]);
 
   const managedEvent = db.events.find((e) => e.id === manageEventId) || null;
-
-  const formatDayLabel = (iso: string) => {
-    const d = new Date(`${iso}T12:00:00`);
-    const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(d);
-    return { weekday: weekday.replace('.', ''), day: d.getDate() };
-  };
+  const selectedHoliday =
+    selectedDay !== 'all'
+      ? getHolidayForDate(db.holidays, selectedDay, clubFilter === 'all' ? undefined : clubFilter)
+      : undefined;
+  const createDateHoliday = getHolidayForDate(db.holidays, date, clubId);
+  const createClub = db.clubs.find((c) => c.id === clubId);
+  const createCoachProfile = (db.coaches || []).find(
+    (c) => c.name.toLowerCase() === coach.trim().toLowerCase()
+  );
 
   const liveTimeCheck = useMemo(
     () => validateTimeRange(startTime, endTime),
@@ -180,43 +190,42 @@ export function ScheduleView({
         </button>
       </div>
 
-      {/* Day Scroller */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => setSelectedDay('all')}
-          className={`shrink-0 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-            selectedDay === 'all'
-              ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-          }`}
-        >
-          Toute la semaine
-        </button>
-        {days.map((iso, idx) => {
-          const { weekday, day } = formatDayLabel(iso);
-          const count = db.events.filter((ev) => ev.date === iso).length;
-          const active = selectedDay === iso;
-          return (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => setSelectedDay(iso)}
-              className={`shrink-0 flex flex-col items-center rounded-xl border px-3.5 py-2 min-w-[68px] transition-colors cursor-pointer ${
-                active
-                  ? 'border-teal-600 bg-teal-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-              }`}
-            >
-              <span className="text-[11px] opacity-80">{idx === 0 ? 'Auj.' : weekday}</span>
-              <span className="font-display text-base font-bold tabular-nums">{day}</span>
-              <span className={`text-[10px] ${active ? 'text-teal-100' : 'text-slate-400'}`}>
-                {count} créneau{count > 1 ? 'x' : ''}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Available Sessions & Seats Overview Table */}
+      <AvailableSessionsTable
+        db={db}
+        mode="admin"
+        onAction={(ev) => setManageEventId(ev.id)}
+      />
+
+      {/* Animated Horizontal Pill Calendar (Images 1, 2 & 4) */}
+      <HorizontalPillCalendar
+        selectedDate={selectedDay}
+        onSelectDate={setSelectedDay}
+        events={db.events}
+        holidays={db.holidays}
+        clubId={clubFilter}
+        includeAllOption
+        onOpenMonthPicker={() => setShowMonthModal(true)}
+      />
+
+      {/* Algerian Holiday Availability Notice when a holiday is selected */}
+      {selectedHoliday && (
+        <div className="rounded-3xl border border-amber-300 bg-amber-50/90 p-4 sm:p-5 dark:border-amber-600/60 dark:bg-amber-950/35 space-y-2.5">
+          <div className="flex items-start gap-2.5">
+            <Flag className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-display text-sm font-bold text-amber-950 dark:text-amber-100">
+                {selectedHoliday.title} · {selectedHoliday.scope === 'national' ? 'Jour férié Algérie' : 'Fermeture club'}
+              </p>
+              <p className="text-xs text-amber-800 dark:text-amber-200 mt-0.5">
+                {db.clubs
+                  .map((c) => `${c.name.replace('PulseClub ', '')}: ${getClubHolidayStatus(c, selectedHoliday).label}`)
+                  .join(' · ')}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -269,9 +278,34 @@ export function ScheduleView({
             </option>
           ))}
         </select>
+
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 ml-auto dark:bg-slate-800">
+          <button
+            type="button"
+            onClick={() => setDisplayMode('timeline')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
+              displayMode === 'timeline'
+                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Timeline
+          </button>
+          <button
+            type="button"
+            onClick={() => setDisplayMode('cards')}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium cursor-pointer ${
+              displayMode === 'cards'
+                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Cartes
+          </button>
+        </div>
       </div>
 
-      {/* Events List */}
+      {/* Events List: Timeline or Cards */}
       {filteredEvents.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
@@ -280,8 +314,22 @@ export function ScheduleView({
           actionLabel="Planifier un créneau"
           onAction={() => setShowCreateModal(true)}
         />
+      ) : displayMode === 'timeline' ? (
+        <AnimatedSessionTimeline
+          events={filteredEvents}
+          clubs={db.clubs}
+          members={db.members}
+          currency={currency}
+          mode="admin"
+          onAction={(ev) => setManageEventId(ev.id)}
+          onAddOpenSlot={() => {
+            if (selectedDay !== 'all') setDate(selectedDay);
+            setFormError('');
+            setShowCreateModal(true);
+          }}
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
           {filteredEvents.map((ev) => {
             const isTournament = ev.kind === 'tournoi';
             const fillPct = Math.min(100, Math.round((ev.registeredMemberIds.length / ev.capacity) * 100));
@@ -301,9 +349,8 @@ export function ScheduleView({
                       className="h-full w-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent" />
-                    <div className="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-white text-xs">
+                    <div className="bottom-2.5 left-4 right-4 flex items-center justify-between text-white text-xs absolute">
                       <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Trophy className="h-3.5 w-3.5 text-amber-300" />
                         Tournoi officiel
                       </span>
                       <span>{ev.tournamentFormat}</span>
@@ -341,7 +388,6 @@ export function ScheduleView({
                     <div>
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
                         <span className="inline-flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5" />
                           <span className="font-mono tabular-nums">
                             {ev.registeredMemberIds.length}/{ev.capacity} inscrits
                           </span>
@@ -461,16 +507,16 @@ export function ScheduleView({
               Chevauchement détecté : {liveConflicts[0].message}
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2.5">
             {(['cours', 'libre', 'tournoi'] as SessionKind[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
-                className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer ${
+                className={`min-h-[44px] rounded-xl border px-3 text-xs sm:text-sm font-semibold cursor-pointer ${
                   kind === k
                     ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
-                    : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                    : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'
                 }`}
               >
                 {k === 'cours' ? 'Cours collectif' : k === 'libre' ? 'Séance libre' : 'Tournoi'}
@@ -479,7 +525,7 @@ export function ScheduleView({
           </div>
 
           <div>
-            <label htmlFor="ev-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="ev-title" className="field-label">
               Titre *
             </label>
             <input
@@ -487,21 +533,21 @@ export function ScheduleView({
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === 'tournoi' ? 'Ex: Tournoi Padel Printemps' : 'Ex: Circuit Training Express'}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              placeholder={kind === 'tournoi' ? 'Ex: Tournoi Padel Alger' : 'Ex: Circuit Training Express'}
+              className="field-input"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="ev-club" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-club" className="field-label">
                 Club
               </label>
               <select
                 id="ev-club"
                 value={clubId}
                 onChange={(e) => setClubId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {db.clubs.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -511,14 +557,14 @@ export function ScheduleView({
               </select>
             </div>
             <div>
-              <label htmlFor="ev-disc" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-disc" className="field-label">
                 Discipline
               </label>
               <select
                 id="ev-disc"
                 value={discipline}
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 {ALL_DISCIPLINES.map((d) => (
                   <option key={d} value={d}>
@@ -527,46 +573,53 @@ export function ScheduleView({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="ev-date" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Date
-              </label>
-              <input
-                id="ev-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+          </div>
+
+          <DatePickerField
+            id="ev-date"
+            label="Date de la séance"
+            value={date}
+            onChange={setDate}
+          />
+
+          {createDateHoliday && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-600/60 dark:bg-amber-950/40 dark:text-amber-200 flex items-start gap-2">
+              <Flag className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
               <div>
-                <label htmlFor="ev-start" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Début
-                </label>
-                <input
-                  id="ev-start"
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label htmlFor="ev-end" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Fin
-                </label>
-                <input
-                  id="ev-end"
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
+                <p className="font-semibold">
+                  {createDateHoliday.title} ({createDateHoliday.scope === 'national' ? 'Férié Algérie' : 'Fermeture club'})
+                </p>
+                {createClub && (
+                  <p className="mt-0.5">
+                    Club : {getClubHolidayStatus(createClub, createDateHoliday).label}
+                    {createCoachProfile
+                      ? ` · Coach : ${getCoachHolidayStatus(createCoachProfile, createClub, createDateHoliday).label}`
+                      : ''}
+                  </p>
+                )}
               </div>
             </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <TimeSlotField
+              id="ev-start"
+              label="Heure de début"
+              value={startTime}
+              onChange={setStartTime}
+              showQuickChips
+            />
+            <TimeSlotField
+              id="ev-end"
+              label="Heure de fin"
+              value={endTime}
+              onChange={setEndTime}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="ev-coach" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-coach" className="field-label">
                 Coach / Arbitre
               </label>
               <input
@@ -574,11 +627,11 @@ export function ScheduleView({
                 type="text"
                 value={coach}
                 onChange={(e) => setCoach(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="ev-room" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-room" className="field-label">
                 Salle / Terrain
               </label>
               <input
@@ -586,12 +639,12 @@ export function ScheduleView({
                 type="text"
                 value={room}
                 onChange={(e) => setRoom(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input"
               />
             </div>
             <div>
-              <label htmlFor="ev-cap" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Capacité max
+              <label htmlFor="ev-cap" className="field-label">
+                Capacité max (places)
               </label>
               <input
                 id="ev-cap"
@@ -599,34 +652,35 @@ export function ScheduleView({
                 min={2}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value) || 10)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
             <div>
-              <label htmlFor="ev-price" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Tarif extra / entrée
+              <label htmlFor="ev-price" className="field-label">
+                Tarif extra / entrée ({currency})
               </label>
               <input
                 id="ev-price"
                 type="number"
                 min={0}
+                step={50}
                 value={extraPrice}
                 onChange={(e) => setExtraPrice(Number(e.target.value) || 0)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input font-mono tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="ev-level" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-level" className="field-label">
                 Niveau
               </label>
               <select
                 id="ev-level"
                 value={level}
                 onChange={(e) => setLevel(e.target.value as ScheduleEvent['level'])}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-select"
               >
                 <option value="Tous niveaux">Tous niveaux</option>
                 <option value="Débutant">Débutant</option>
@@ -636,7 +690,7 @@ export function ScheduleView({
             </div>
             {kind === 'tournoi' && (
               <div>
-                <label htmlFor="ev-format" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="ev-format" className="field-label">
                   Format tournoi
                 </label>
                 <input
@@ -644,7 +698,7 @@ export function ScheduleView({
                   type="text"
                   value={tournamentFormat}
                   onChange={(e) => setTournamentFormat(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="field-input"
                 />
               </div>
             )}
@@ -652,7 +706,7 @@ export function ScheduleView({
 
           {kind === 'tournoi' && (
             <div>
-              <label htmlFor="ev-prize" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ev-prize" className="field-label">
                 Récompenses / Dotation
               </label>
               <input
@@ -660,28 +714,48 @@ export function ScheduleView({
                 type="text"
                 value={prizePool}
                 onChange={(e) => setPrizePool(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="field-input"
               />
             </div>
           )}
 
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={!liveTimeCheck.ok || liveConflicts.length > 0}
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="btn-ghibli min-h-[46px] rounded-xl bg-teal-600 px-6 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Publier au planning
             </button>
           </div>
         </form>
+      </Modal>
+      {/* Monthly Holiday & Coaches Calendar Modal */}
+      <Modal
+        open={showMonthModal}
+        onClose={() => setShowMonthModal(false)}
+        title="Calendrier mensuel & jours fériés"
+        subtitle="Sélectionnez une date pour filtrer le planning"
+      >
+        <MonthlyScheduleCalendar
+          selectedDate={selectedDay === 'all' ? today : selectedDay}
+          onSelectDate={(iso) => {
+            setSelectedDay(iso);
+            setShowMonthModal(false);
+          }}
+          events={db.events}
+          holidays={db.holidays}
+          clubs={db.clubs}
+          coaches={db.coaches}
+          clubId={clubFilter}
+        />
       </Modal>
     </div>
   );

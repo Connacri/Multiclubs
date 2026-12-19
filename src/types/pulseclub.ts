@@ -1,4 +1,4 @@
-export type CurrencyCode = 'EUR' | 'MAD' | 'CHF' | 'CAD';
+export type CurrencyCode = 'DZD' | 'EUR' | 'MAD' | 'CHF' | 'CAD';
 
 export type Discipline =
   | 'Musculation'
@@ -34,6 +34,8 @@ export interface Club {
   imageUrl: string;
   managerName: string;
   rating: number;
+  worksOnHolidays?: boolean;
+  holidayHours?: string;
 }
 
 export interface PlanDefinition {
@@ -63,6 +65,9 @@ export interface Member {
   prepaidCardId?: string;
   performanceScore: number; // 0-100
   sessionsGoalPerWeek: number;
+  age?: number;
+  gender?: 'homme' | 'femme';
+  interests?: string[];
   notes?: string;
   createdAt: string;
 }
@@ -87,7 +92,7 @@ export interface ExtraPass {
 
 export interface PrepaidCard {
   id: string;
-  code: string; // PC-2026-XXXX
+  code: string; // PC-DZ-XXXX
   holderName: string;
   memberId?: string;
   balance: number;
@@ -183,6 +188,8 @@ export interface AppSettings {
   activeRole?: AppRole;
   activeClubManagerId?: string;
   activeCoachId?: string;
+  ghibliAtmosphere?: boolean;
+  showCompanion?: boolean;
   lastBackupAt?: string;
 }
 
@@ -195,12 +202,143 @@ export interface CoachProfile {
   specialties: Discipline[];
   weeklyHoursTarget: number;
   bio?: string;
+  worksOnHolidays?: boolean;
+}
+
+export type HolidayScope = 'national' | 'club';
+
+export interface Holiday {
+  id: string;
+  date: string; // ISO YYYY-MM-DD
+  title: string;
+  scope: HolidayScope;
+  clubId?: string; // undefined = tous les clubs
+  notes?: string;
+  createdBy?: string;
 }
 
 export interface ScheduleConflict {
   type: 'salle' | 'coach';
   event: ScheduleEvent;
   message: string;
+}
+
+export type TournamentFormat =
+  | 'elimination_directe'
+  | 'poules_elimination'
+  | 'championnat';
+
+export type TournamentStatus = 'inscription' | 'en_cours' | 'termine';
+
+export interface TournamentParticipant {
+  id: string;
+  name: string;
+  seed: number;
+  clubId?: string;
+  memberId?: string;
+}
+
+export interface TournamentMatch {
+  id: string;
+  roundIndex: number; // 0 = first knockout round
+  matchIndex: number; // position inside round
+  roundLabel: string;
+  isThirdPlace?: boolean;
+  slotA: TournamentParticipant | null;
+  slotB: TournamentParticipant | null;
+  isBye?: boolean;
+  scoreA: number | null;
+  scoreB: number | null;
+  detail?: string; // e.g., "6-4, 7-5" or "21-17" or "TKO R2"
+  winnerId: string | null;
+  loserId: string | null;
+  nextMatchId?: string;
+  nextSlot?: 'A' | 'B';
+  loserNextMatchId?: string;
+  loserNextSlot?: 'A' | 'B';
+  playedAt?: string;
+  status: 'en_attente' | 'pret' | 'termine';
+}
+
+export interface Tournament {
+  id: string;
+  title: string;
+  clubId: string;
+  discipline: Discipline;
+  format: TournamentFormat;
+  bracketSize: 4 | 8 | 16;
+  includeThirdPlace: boolean;
+  standardRef: string; // e.g. "ITF / ATP", "FIP", "FIBA 3x3"
+  scoringRule: string;
+  matchDurationLabel: string;
+  restMinutes: number;
+  prizePool: string;
+  entryFee: number;
+  startDate: string;
+  status: TournamentStatus;
+  participants: TournamentParticipant[];
+  matches: TournamentMatch[];
+  championId?: string | null;
+  runnerUpId?: string | null;
+  thirdPlaceId?: string | null;
+  imageUrl?: string;
+  createdAt: string;
+}
+
+export interface InternationalStandard {
+  discipline: Discipline;
+  body: string; // Governing federation name
+  code: string; // Short code e.g. "FIP", "ITF", "FIBA"
+  recommendedFormat: TournamentFormat;
+  formatLabel: string;
+  scoringRule: string;
+  matchDurationLabel: string;
+  minRestMinutes: number;
+  seedingRule: string;
+  tieBreakers: string[];
+  minBracketSize: 4 | 8 | 16;
+  notes: string;
+}
+
+export type MemberGender = 'homme' | 'femme';
+export type GroupGenderPolicy = 'mixte' | 'hommes' | 'femmes';
+export type FeedbackKind = 'feedback' | 'signalement' | 'recommandation' | 'suggestion';
+export type FeedbackStatus = 'nouveau' | 'en_cours' | 'resolu';
+
+export interface FeedbackItem {
+  id: string;
+  authorName: string;
+  authorRole: AppRole;
+  authorId?: string;
+  clubId?: string;
+  discipline?: Discipline;
+  kind: FeedbackKind;
+  priority: 'basse' | 'normale' | 'haute';
+  rating?: number; // 1-5
+  title: string;
+  message: string;
+  status: FeedbackStatus;
+  adminReply?: string;
+  createdAt: string; // ISO datetime
+}
+
+export interface InterestGroup {
+  id: string;
+  name: string;
+  description: string;
+  clubId: string;
+  disciplines: Discipline[];
+  interests: string[];
+  genderPolicy: GroupGenderPolicy;
+  minAge: number;
+  maxAge: number;
+  maxCapacity: number;
+  memberIds: string[];
+  level: 'Tous niveaux' | 'Débutant' | 'Intermédiaire' | 'Avancé';
+  scheduleNote: string;
+  imageUrl?: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface PulseClubDatabase {
@@ -213,6 +351,10 @@ export interface PulseClubDatabase {
   prepaidCards: PrepaidCard[];
   payments: Payment[];
   events: ScheduleEvent[];
+  tournaments?: Tournament[];
+  holidays?: Holiday[];
+  feedbacks?: FeedbackItem[];
+  groups?: InterestGroup[];
   attendance: AttendanceRecord[];
   performances: PerformanceEntry[];
   notifications: AppNotification[];
@@ -227,16 +369,22 @@ export type AdminView =
   | 'members'
   | 'extras'
   | 'schedule'
+  | 'tournaments'
+  | 'groups'
   | 'tracking'
   | 'payments'
   | 'clubs'
+  | 'holidays'
+  | 'feedback'
   | 'notifications'
   | 'settings';
 
 export type ClientView =
   | 'home'
   | 'schedule'
+  | 'groups'
   | 'card'
   | 'tournaments'
   | 'progress'
+  | 'feedback'
   | 'notifications';
