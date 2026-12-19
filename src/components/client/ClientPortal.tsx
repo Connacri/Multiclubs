@@ -8,6 +8,7 @@ import {
   CreditCard,
   Flag,
   Home,
+  MapPin,
   Megaphone,
   MessageSquarePlus,
   ShieldCheck,
@@ -61,6 +62,7 @@ import { EnrollmentView } from '../shared/EnrollmentView';
 import { BadgesView } from '../shared/BadgesView';
 import { AdsView, type CreateAdPayload, type UpdateAdPayload } from '../shared/AdsView';
 import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
+import { ClubsMapView } from '../shared/ClubsMapView';
 import { SeasonBanner } from '../shared/SeasonBanner';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import {
@@ -193,6 +195,7 @@ export function ClientPortal({
 
   const navItems: { id: ClientView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'home', label: 'Accueil', icon: Home },
+    { id: 'clubs_map', label: 'Carte Clubs', icon: MapPin },
     { id: 'schedule', label: 'Planning', icon: CalendarDays },
     { id: 'groups', label: 'Groupes', icon: UsersRound },
     { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
@@ -254,6 +257,7 @@ export function ClientPortal({
         {/* Mobile quick chips for Dossier & Badges (zero overflow) */}
         <div className="flex md:hidden items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
           {[
+            { id: 'clubs_map' as const, label: 'Carte Clubs', icon: MapPin },
             { id: 'enrollment' as const, label: 'Inscription & Assur.', icon: ShieldCheck },
             { id: 'badges' as const, label: 'Badges & Niveaux', icon: Award },
             { id: 'ads' as const, label: 'Publicités', icon: Megaphone },
@@ -537,6 +541,22 @@ export function ClientPortal({
                 onOpenAdsSpace={() => onChangeView('ads')}
               />
             </div>
+          )}
+
+          {activeView === 'clubs_map' && (
+            <ClubsMapView
+              db={db}
+              heading="Trouvez & choisissez votre club sur la carte"
+              subtitle="Recherchez votre quartier ou activez le GPS pour voir tous les clubs disponibles selon votre endroit et démarrer votre adhésion."
+              primaryActionLabel="Adhérer à ce club"
+              onSelectClubToJoin={(selectedClub) => {
+                onNotify?.(
+                  `Club sélectionné : ${selectedClub.name}. Complétez votre dossier d’inscription.`,
+                  'info'
+                );
+                onChangeView('enrollment');
+              }}
+            />
           )}
 
           {activeView === 'schedule' && (

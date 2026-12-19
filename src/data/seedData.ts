@@ -238,6 +238,8 @@ export function createSeedDatabase(): PulseClubDatabase {
       rating: 4.9,
       worksOnHolidays: true,
       holidayHours: '09h00 – 14h00',
+      lat: 36.7717,
+      lng: 3.0588,
     },
     {
       id: 'club-marina',
@@ -253,6 +255,8 @@ export function createSeedDatabase(): PulseClubDatabase {
       rating: 4.8,
       worksOnHolidays: false,
       holidayHours: 'Fermé',
+      lat: 36.7429,
+      lng: 3.0894,
     },
     {
       id: 'club-parc',
@@ -268,6 +272,8 @@ export function createSeedDatabase(): PulseClubDatabase {
       rating: 4.9,
       worksOnHolidays: true,
       holidayHours: '10h00 – 18h00',
+      lat: 36.7438,
+      lng: 3.0252,
     },
   ];
 

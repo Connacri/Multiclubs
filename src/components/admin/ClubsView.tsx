@@ -1,18 +1,45 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, Clock, Flag, MapPin, Phone, Plus, Upload, Users } from 'lucide-react';
+import {
+  Building2,
+  Clock,
+  Flag,
+  LayoutGrid,
+  Map as MapIcon,
+  MapPin,
+  Phone,
+  Plus,
+  Upload,
+  Users,
+} from 'lucide-react';
 import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { DEFAULT_MAP_CENTER, getClubCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
+import { ClubLocationPicker } from '../shared/ClubLocationPicker';
+import { ClubsMapView } from '../shared/ClubsMapView';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
+
+export interface PrefillClubCoords {
+  lat: number;
+  lng: number;
+  googlePlaceId?: string;
+}
 
 export function ClubsView({
   db,
   onAddClub,
+  onUpdateClubLocation,
+  prefillCoords,
+  onConsumePrefillCoords,
 }: {
   db: PulseClubDatabase;
   onAddClub: (club: Omit<Club, 'id' | 'rating'>) => void;
+  onUpdateClubLocation?: (clubId: string, lat: number, lng: number, googlePlaceId?: string) => void;
+  prefillCoords?: PrefillClubCoords | null;
+  onConsumePrefillCoords?: () => void;
 }) {
+  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [showModal, setShowModal] = useState(false);
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
@@ -25,6 +52,21 @@ export function ClubsView({
   const [holidayHours, setHolidayHours] = useState('09h00 – 14h00');
   const [disciplines, setDisciplines] = useState<Discipline[]>(['Musculation', 'CrossFit']);
   const [logoUrl, setLogoUrl] = useState<string>('');
+  const [coords, setCoords] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
+  const [googlePlaceId, setGooglePlaceId] = useState<string | undefined>(undefined);
+
+  // Relocate existing club modal
+  const [relocatingClub, setRelocatingClub] = useState<Club | null>(null);
+  const [relocatePoint, setRelocatePoint] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
+  const [relocatePlaceId, setRelocatePlaceId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!prefillCoords) return;
+    setCoords({ lat: prefillCoords.lat, lng: prefillCoords.lng });
+    setGooglePlaceId(prefillCoords.googlePlaceId);
+    setShowModal(true);
+    onConsumePrefillCoords?.();
+  }, [prefillCoords, onConsumePrefillCoords]);
 
   const handleLogoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -56,6 +98,9 @@ export function ClubsView({
       managerName: managerName.trim() || 'Responsable club',
       worksOnHolidays,
       holidayHours: worksOnHolidays ? holidayHours.trim() || '09h00 – 14h00' : 'Fermé',
+      lat: coords.lat,
+      lng: coords.lng,
+      googlePlaceId,
     });
     setName('');
     setCity('');
@@ -63,6 +108,8 @@ export function ClubsView({
     setPhone('');
     setManagerName('');
     setLogoUrl('');
+    setCoords(DEFAULT_MAP_CENTER);
+    setGooglePlaceId(undefined);
     setShowModal(false);
   };
 
@@ -74,112 +121,181 @@ export function ClubsView({
             Réseau multi-salles &amp; clubs
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {db.clubs.length} établissements actifs · Capacités, horaires et disciplines proposées.
+            {db.clubs.length} établissements actifs · Localisation GPS, capacités, horaires et disciplines.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowModal(true)}
-          className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Ajouter un club</span>
-        </button>
-      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {db.clubs.map((club, idx) => {
-          const memberCount = db.members.filter((m) => m.clubId === club.id).length;
-          const eventCount = db.events.filter((e) => e.clubId === club.id).length;
-          return (
-            <motion.article
-              key={club.id}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: idx * 0.05, ease: EASE_SMOOTH }}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-full border border-petrol-200 bg-white p-1 dark:border-white/15 dark:bg-petrol-900">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer ${
+                viewMode === 'grid'
+                  ? 'bg-petrol-800 text-white'
+                  : 'text-petrol-700 dark:text-slate-300'
+              }`}
             >
-              <div className="relative h-48 w-full">
-                <SafeImage
-                  src={club.imageUrl}
-                  alt={club.name}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3 text-white">
-                  <img
-                    src={getClubLogo(club)}
-                    alt={`Logo ${club.name}`}
-                    className="h-12 w-12 shrink-0 rounded-full border-2 border-white/90 bg-white object-cover shadow-md"
-                  />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-lg font-bold truncate">{club.name}</h2>
-                    <p className="text-xs text-slate-200 truncate">{club.city}</p>
-                  </div>
-                </div>
-              </div>
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Liste</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('map')}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer ${
+                viewMode === 'map'
+                  ? 'bg-petrol-800 text-white'
+                  : 'text-petrol-700 dark:text-slate-300'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              <span>Carte</span>
+            </button>
+          </div>
 
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-slate-400" />
-                    <span>{club.address}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Phone className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="font-mono text-xs">{club.phone}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span>{club.openingHours}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span>Direction : {club.managerName}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Flag
-                      className={`h-4 w-4 shrink-0 ${
-                        club.worksOnHolidays !== false ? 'text-emerald-600' : 'text-amber-600'
-                      }`}
-                    />
-                    <span
-                      className={`text-xs font-medium ${
-                        club.worksOnHolidays !== false
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {club.worksOnHolidays !== false
-                        ? `Jours fériés Algérie : ouvert (${club.holidayHours || '09h00 – 14h00'})`
-                        : 'Jours fériés Algérie : fermé'}
-                    </span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {club.disciplines.join(' · ')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                    <Users className="h-3.5 w-3.5 text-apricot-600" />
-                    {memberCount} adhérents / {club.capacity} cap.
-                  </span>
-                  <span className="font-mono tabular-nums">{eventCount} créneaux</span>
-                </div>
-              </div>
-            </motion.article>
-          );
-        })}
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="btn-amber inline-flex min-h-[44px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Ajouter un club</span>
+          </button>
+        </div>
       </div>
 
+      {viewMode === 'map' ? (
+        <ClubsMapView
+          db={db}
+          heading="Carte de tous les clubs enregistrés"
+          subtitle="Visualisez la position exacte de chaque salle du réseau ou ajustez leur repère GPS depuis la vue Liste."
+          primaryActionLabel="Modifier la position"
+          onSelectClubToJoin={(club) => {
+            setRelocatingClub(club);
+            setRelocatePoint(getClubCoords(club));
+            setRelocatePlaceId(club.googlePlaceId);
+          }}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {db.clubs.map((club, idx) => {
+            const memberCount = db.members.filter((m) => m.clubId === club.id).length;
+            const eventCount = db.events.filter((e) => e.clubId === club.id).length;
+            const c = getClubCoords(club);
+            return (
+              <motion.article
+                key={club.id}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.28, delay: idx * 0.05, ease: EASE_SMOOTH }}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+              >
+                <div className="relative h-48 w-full">
+                  <SafeImage
+                    src={club.imageUrl}
+                    alt={club.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3 text-white">
+                    <img
+                      src={getClubLogo(club)}
+                      alt={`Logo ${club.name}`}
+                      className="h-12 w-12 shrink-0 rounded-full border-2 border-white/90 bg-white object-cover shadow-md"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="font-display text-lg font-bold truncate">{club.name}</h2>
+                      <p className="text-xs text-slate-200 truncate">{club.city}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+                    <div className="flex items-start gap-2">
+                      <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-apricot-600" />
+                      <div className="min-w-0">
+                        <p>{club.address}</p>
+                        <p className="font-mono text-[11px] text-slate-400">
+                          {c.lat.toFixed(4)}, {c.lng.toFixed(4)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Phone className="h-4 w-4 shrink-0 text-slate-400" />
+                      <span className="font-mono text-xs">{club.phone}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 shrink-0 text-slate-400" />
+                      <span>{club.openingHours}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                      <span>Direction : {club.managerName}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Flag
+                        className={`h-4 w-4 shrink-0 ${
+                          club.worksOnHolidays !== false ? 'text-emerald-600' : 'text-amber-600'
+                        }`}
+                      />
+                      <span
+                        className={`text-xs font-medium ${
+                          club.worksOnHolidays !== false
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {club.worksOnHolidays !== false
+                          ? `Jours fériés Algérie : ouvert (${club.holidayHours || '09h00 – 14h00'})`
+                          : 'Jours fériés Algérie : fermé'}
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {club.disciplines.join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                        <Users className="h-3.5 w-3.5 text-apricot-600" />
+                        {memberCount} adhérents / {club.capacity} cap.
+                      </span>
+                      <span className="font-mono tabular-nums">{eventCount} créneaux</span>
+                    </div>
+
+                    {onUpdateClubLocation && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRelocatingClub(club);
+                          setRelocatePoint(c);
+                          setRelocatePlaceId(club.googlePlaceId);
+                        }}
+                        className="w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-petrol-50/70 px-3 text-xs font-bold text-petrol-900 hover:border-apricot-500 cursor-pointer dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                      >
+                        <MapPin className="h-3.5 w-3.5 text-apricot-600" />
+                        <span>Localiser sur la carte</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </motion.article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Register New Club Modal (with Mandatory Interactive Map Location Picker) */}
       <Modal
         open={showModal}
         onClose={() => setShowModal(false)}
         title="Ajouter un nouvel établissement"
-        subtitle="Intégrez une nouvelle salle à votre réseau multi-clubs"
+        subtitle="Renseignez les informations et placez exactement le club sur la carte"
+        maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Custom Club Logo Upload */}
@@ -200,7 +316,7 @@ export function ClubsView({
                 Logo officiel du club (circulaire)
               </p>
               <p className="text-[11px] text-petrol-600 dark:text-slate-300">
-                Affiché sur le portail, les attestations et les listes imprimables.
+                Affiché sur la carte interactive, le portail, les attestations et les listes.
               </p>
             </div>
             <label className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-white border border-petrol-200 px-3.5 text-xs font-bold text-petrol-900 hover:bg-petrol-50 cursor-pointer dark:bg-petrol-900 dark:text-white dark:border-white/15">
@@ -297,6 +413,26 @@ export function ClubsView({
             </div>
           </div>
 
+          {/* Interactive Google Maps Location Picker */}
+          <div className="rounded-2xl border border-petrol-900/10 bg-petrol-50/40 p-3.5 sm:p-4 space-y-2 dark:border-white/10 dark:bg-white/5">
+            <label className="field-label flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5 text-apricot-600" />
+              <span>Localisation exacte du club sur la carte *</span>
+            </label>
+            <ClubLocationPicker
+              value={coords}
+              onChange={(pt, meta) => {
+                setCoords(pt);
+                if (meta?.address && !address.trim()) {
+                  setAddress(meta.address);
+                }
+                if (meta?.placeId) {
+                  setGooglePlaceId(meta.placeId);
+                }
+              }}
+            />
+          </div>
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-end">
             <div>
               <label htmlFor="cl-hours" className="field-label">
@@ -337,9 +473,7 @@ export function ClubsView({
           </div>
 
           <div>
-            <span className="field-label">
-              Disciplines disponibles
-            </span>
+            <span className="field-label">Disciplines disponibles</span>
             <div className="flex flex-wrap gap-2">
               {ALL_DISCIPLINES.map((d) => (
                 <button
@@ -370,10 +504,58 @@ export function ClubsView({
               type="submit"
               className="btn-amber min-h-[46px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
             >
-              Créer le club
+              Enregistrer le club
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Update Existing Club Location Modal */}
+      <Modal
+        open={Boolean(relocatingClub)}
+        onClose={() => setRelocatingClub(null)}
+        title={`Localiser ${relocatingClub?.name || ''}`}
+        subtitle="Déplacez le repère sur la carte ou recherchez la nouvelle adresse"
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-4">
+          <ClubLocationPicker
+            value={relocatePoint}
+            heightClass="h-[320px]"
+            onChange={(pt, meta) => {
+              setRelocatePoint(pt);
+              if (meta?.placeId) {
+                setRelocatePlaceId(meta.placeId);
+              }
+            }}
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRelocatingClub(null)}
+              className="min-h-[42px] rounded-full border border-petrol-200 px-4 text-xs font-bold text-petrol-800 cursor-pointer dark:border-white/15 dark:text-slate-200"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (relocatingClub && onUpdateClubLocation) {
+                  onUpdateClubLocation(
+                    relocatingClub.id,
+                    relocatePoint.lat,
+                    relocatePoint.lng,
+                    relocatePlaceId
+                  );
+                }
+                setRelocatingClub(null);
+              }}
+              className="btn-amber min-h-[42px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 cursor-pointer"
+            >
+              Enregistrer la position
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

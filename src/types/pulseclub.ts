@@ -37,6 +37,9 @@ export interface Club {
   rating: number;
   worksOnHolidays?: boolean;
   holidayHours?: string;
+  lat?: number;
+  lng?: number;
+  googlePlaceId?: string;
 }
 
 export interface PlanDefinition {
@@ -531,6 +534,7 @@ export type AdminView =
   | 'tracking'
   | 'payments'
   | 'clubs'
+  | 'map_discovery'
   | 'holidays'
   | 'feedback'
   | 'notifications'
@@ -539,6 +543,7 @@ export type AdminView =
 export type ClientView =
   | 'home'
   | 'schedule'
+  | 'clubs_map'
   | 'groups'
   | 'enrollment'
   | 'badges'
