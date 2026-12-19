@@ -189,6 +189,17 @@ import {
   createEmptyZoneLevels,
   rollMutantRule,
 } from './utils/futureLab';
+import {
+  applyCalmModeClass,
+  computeKiboPillars,
+  isCalmModeEnabled,
+} from './utils/psychology';
+import {
+  GUERRILLA_SPOTS,
+  loadJoyLabState,
+  playJoyChime,
+  saveJoyLabState,
+} from './utils/joyLab';
 
 type WorkspaceView = AdminView | 'organizer';
 
@@ -383,6 +394,7 @@ export default function App() {
   useEffect(() => {
     const isDark = Boolean(db?.settings.darkMode);
     document.documentElement.classList.toggle('dark', isDark);
+    applyCalmModeClass(isCalmModeEnabled());
   }, [db?.settings.darkMode]);
 
   const [selectedAdId, setSelectedAdId] = useState<string | null>(null);
@@ -397,6 +409,32 @@ export default function App() {
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
+
+  // Wire physical QR Guerrilla sticker deep links (?guerrilla=<spotId>)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const spotId = params.get('guerrilla');
+    if (!spotId) return;
+    const spot = GUERRILLA_SPOTS.find((s) => s.id === spotId);
+    params.delete('guerrilla');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    if (!spot) return;
+    const state = loadJoyLabState();
+    if (!state.unlockedSpotIds.includes(spot.id)) {
+      saveJoyLabState({
+        ...state,
+        unlockedSpotIds: [...state.unlockedSpotIds, spot.id],
+      });
+      playJoyChime('unlock');
+      pushToast(`QR Guerrilla débloqué : ${spot.challengeTitle} · ${spot.secretReward}`, 'success');
+    } else {
+      playJoyChime('sparkle');
+      pushToast(`Sticker déjà débloqué : ${spot.challengeTitle}`, 'info');
+    }
+  }, [pushToast]);
 
   // Resolve shareable deep-link (?ad=ADS-2026-XXX) once database is hydrated
   useEffect(() => {
@@ -2901,7 +2939,7 @@ export default function App() {
 
   if (!db || !authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
+      <div className="min-h-dvh flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
         <div className="text-center space-y-2">
           <div className="h-8 w-8 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
           <p className="text-sm text-petrol-700 dark:text-slate-300">
@@ -3026,7 +3064,7 @@ export default function App() {
       libraries={['marker', 'places']}
     >
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen flex flex-col bg-[#F4F7F8] text-petrol-900 dark:bg-[#0B1C22] dark:text-slate-100 transition-colors overflow-x-clip">
+        <div className="min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-900 dark:bg-[#0B1C22] dark:text-slate-100 transition-colors overflow-x-clip">
           {mapsQuotaExceeded && (
             <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
               <span>
@@ -3048,7 +3086,7 @@ export default function App() {
 
         {/* Desktop Sidebar for Admin / Club / Coach */}
         {mode !== 'client' && (
-          <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/95 sticky top-0 h-screen">
+          <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-e border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/95 sticky top-0 h-dvh">
             <div className="flex items-center gap-2.5 px-5 h-16 border-b border-petrol-900/8 dark:border-white/8 shrink-0">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shadow-sm">
                 <Activity className="h-4.5 w-4.5" />
@@ -3075,7 +3113,7 @@ export default function App() {
                 className="w-full flex items-center justify-between rounded-xl border border-petrol-200/80 bg-petrol-50/70 px-3 py-1.5 text-[11px] font-bold text-petrol-800 hover:bg-petrol-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 cursor-pointer"
               >
                 <span>{essentialNavOnly ? 'Vue : Essentiel' : 'Vue : Tout afficher'}</span>
-                <span className="text-[10px] text-apricot-600 dark:text-apricot-300">
+                <span className="text-[11px] text-apricot-600 dark:text-apricot-300">
                   {essentialNavOnly ? 'Groupée' : 'Liste'}
                 </span>
               </button>
@@ -3091,11 +3129,12 @@ export default function App() {
                     <button
                       key={item.id}
                       type="button"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => {
                         closeAdDetail();
                         setAdminView(item.id);
                       }}
-                      className={`relative w-full flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                      className={`relative w-full flex min-h-[40px] items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
                         active
                           ? 'text-white'
                           : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
@@ -3164,7 +3203,7 @@ export default function App() {
                         onClick={() =>
                           setOpenNavGroups((prev) => ({ ...prev, [g.key]: !isOpen }))
                         }
-                        className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-petrol-500 hover:text-petrol-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-petrol-500 hover:text-petrol-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
                       >
                         <span>{g.label}</span>
                         <ChevronDown
@@ -4108,7 +4147,7 @@ export default function App() {
                       <span className="font-medium text-petrol-900 dark:text-white truncate">
                         {task.label}
                       </span>
-                      <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                         {task.status === 'echec' ? 'À réessayer' : 'En file'}
                       </span>
                     </li>
@@ -4143,6 +4182,12 @@ export default function App() {
           tip={companionTip}
           celebrationTrigger={celebrationTrigger}
           darkMode={db.settings.darkMode}
+          pillars={computeKiboPillars(
+            db,
+            mode === 'client'
+              ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
+              : undefined
+          )}
           onClose={() => handleUpdateSettings({ showCompanion: false })}
         />
 

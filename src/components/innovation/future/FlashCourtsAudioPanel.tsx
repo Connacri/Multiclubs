@@ -110,7 +110,7 @@ export function FlashCourtsAudioPanel({
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#F5AA46] px-2.5 py-0.5 text-[10px] font-extrabold text-[#14404E]">
+                      <span className="rounded-full bg-[#F5AA46] px-2.5 py-0.5 text-[11px] font-extrabold text-[#14404E]">
                         -{slot.discountPercent}% FLASH
                       </span>
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">

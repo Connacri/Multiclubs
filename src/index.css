@@ -42,10 +42,32 @@
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2.5px solid #dd8b28;
+    outline-offset: 2px;
+  }
+
+  .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: #f7b762;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (pointer: coarse) {
+    button,
+    [role="button"],
+    select {
+      min-height: 44px;
+    }
   }
 }
 
@@ -159,13 +181,22 @@ button[class*="bg-slate-900"] {
     color 180ms ease;
 }
 
-.btn-ghibli:not(:disabled):hover,
-.btn-amber:not(:disabled):hover,
-button[class*="bg-teal-600"]:not(:disabled):hover,
-button[class*="bg-petrol-800"]:not(:disabled):hover,
-button[class*="bg-slate-900"]:not(:disabled):hover {
-  transform: translate3d(0, -1.5px, 0);
-  box-shadow: 0 10px 22px -10px rgba(20, 64, 78, 0.42);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghibli:not(:disabled):hover,
+  .btn-amber:not(:disabled):hover,
+  button[class*="bg-teal-600"]:not(:disabled):hover,
+  button[class*="bg-petrol-800"]:not(:disabled):hover,
+  button[class*="bg-slate-900"]:not(:disabled):hover {
+    transform: translate3d(0, -1.5px, 0);
+    box-shadow: 0 10px 22px -10px rgba(20, 64, 78, 0.42);
+  }
+
+  .btn-ghibli:not(:disabled):hover::after,
+  .btn-amber:not(:disabled):hover::after,
+  button[class*="bg-petrol-800"]:not(:disabled):hover::after,
+  button[class*="bg-teal-600"]:not(:disabled):hover::after {
+    animation: ghibli-sheen 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
 }
 
 .btn-ghibli:not(:disabled):active,
@@ -191,13 +222,6 @@ button[class*="bg-teal-600"]::after {
   );
   transform: translate3d(-130%, 0, 0);
   pointer-events: none;
-}
-
-.btn-ghibli:not(:disabled):hover::after,
-.btn-amber:not(:disabled):hover::after,
-button[class*="bg-petrol-800"]:not(:disabled):hover::after,
-button[class*="bg-teal-600"]:not(:disabled):hover::after {
-  animation: ghibli-sheen 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes ghibli-sheen {
@@ -318,6 +342,41 @@ button[class*="bg-teal-600"]:not(:disabled):hover::after {
 
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (prefers-contrast: more) {
+  .card-porcelain,
+  .card-peach,
+  .field-input,
+  .field-select {
+    border-color: currentColor;
+  }
+}
+
+/* Neuro-inclusive Mode Interface Douce (Calm Mode) */
+html.calm-mode .animate-ghibli-cloud-slow,
+html.calm-mode .animate-ghibli-cloud-mid,
+html.calm-mode .animate-ghibli-petal,
+html.calm-mode .animate-ghibli-firefly,
+html.calm-mode .animate-ghibli-bob {
+  animation: none !important;
+  opacity: 0.18 !important;
+}
+
+html.calm-mode .btn-ghibli::after,
+html.calm-mode .btn-amber::after,
+html.calm-mode button[class*="bg-petrol-800"]::after,
+html.calm-mode button[class*="bg-teal-600"]::after {
+  display: none !important;
+}
+
+html.calm-mode .card-porcelain,
+html.calm-mode .card-petrol {
+  box-shadow: 0 2px 10px -4px rgba(20, 64, 78, 0.12) !important;
 }
 
 @media print {

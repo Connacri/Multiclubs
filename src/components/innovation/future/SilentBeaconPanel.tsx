@@ -115,7 +115,7 @@ export function SilentBeaconPanel({
               >
                 <Icon className={`h-4 w-4 mb-1.5 ${active ? 'text-[#F5AA46]' : ''}`} />
                 <p className="text-xs font-extrabold">{MODE_META[m].label}</p>
-                <p className={`text-[10px] mt-0.5 ${active ? 'text-white/75' : 'text-slate-500 dark:text-slate-400'}`}>
+                <p className={`text-[11px] mt-0.5 ${active ? 'text-white/75' : 'text-slate-500 dark:text-slate-400'}`}>
                   {MODE_META[m].desc}
                 </p>
               </button>

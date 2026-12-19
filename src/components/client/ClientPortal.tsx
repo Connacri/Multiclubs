@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -88,6 +88,18 @@ import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
 import { DynamicQrPass } from '../shared/DynamicQrPass';
 import { LoyaltyPanel } from '../shared/LoyaltyPanel';
 import { FamilyPanel } from '../shared/FamilyPanel';
+import { WellbeingStrip } from '../shared/WellbeingStrip';
+import { ZeigarnikFreshStartCard } from '../joy/ZeigarnikFreshStartCard';
+import { MomentumWheelModal } from '../joy/MomentumWheelModal';
+import {
+  JOY_STATE_EVENT,
+  getIsoWeekKey,
+  loadJoyLabState,
+  playJoyChime,
+  saveJoyLabState,
+  type JoyLabState,
+  type MomentumPrize,
+} from '../../utils/joyLab';
 import { TrainingLogView } from '../shared/TrainingLogView';
 import { ChallengesView } from '../shared/ChallengesView';
 import { InnovationHubView } from '../innovation/InnovationHubView';
@@ -249,6 +261,27 @@ export function ClientPortal({
   const [pushPerm, setPushPerm] = useState<NotificationPermission | 'unsupported'>(() =>
     getNotificationPermissionState()
   );
+  const [joyState, setJoyState] = useState<JoyLabState>(() => loadJoyLabState());
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const [pendingJoyTarget, setPendingJoyTarget] = useState<{
+    tab: 'joy_lab';
+    section: 'guerrilla' | 'jukebox';
+  } | null>(null);
+  useEffect(() => {
+    const sync = (evt: Event) => {
+      const detail = (evt as CustomEvent<JoyLabState>).detail;
+      setJoyState(detail || loadJoyLabState());
+    };
+    window.addEventListener(JOY_STATE_EVENT, sync);
+    return () => window.removeEventListener(JOY_STATE_EVENT, sync);
+  }, []);
+  const updateJoyState = (updater: (prev: JoyLabState) => JoyLabState) => {
+    setJoyState((prev) => {
+      const next = updater(prev);
+      saveJoyLabState(next);
+      return next;
+    });
+  };
   const member =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const card = member
@@ -308,124 +341,183 @@ export function ClientPortal({
     [db.performances, member]
   );
 
-  const navItems: { id: ClientView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'home', label: 'Accueil', icon: Home },
-    { id: 'clubs_map', label: 'Carte Clubs', icon: MapPin },
-    { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
-    { id: 'schedule', label: 'Planning', icon: CalendarDays },
-    { id: 'groups', label: 'Groupes', icon: UsersRound },
-    { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
-    { id: 'badges', label: 'Badges', icon: Award },
-    { id: 'tournaments', label: 'Tournois', icon: Trophy },
-    { id: 'ads', label: 'Publicités', icon: Megaphone },
-    { id: 'card', label: 'Ma Carte', icon: CreditCard },
-    { id: 'training', label: 'Entraînement', icon: Dumbbell },
-    { id: 'challenges', label: 'Défis', icon: Flame },
-    { id: 'innovation', label: 'Labo', icon: Sparkles },
-    { id: 'tutorial', label: 'Tuto', icon: GraduationCap },
-    { id: 'progress', label: 'Suivi', icon: Activity },
-    { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
-    { id: 'profile', label: 'Profil', icon: UserCog },
+  type ClientHubId = 'today' | 'activities' | 'community' | 'space';
+  const hubs: {
+    id: ClientHubId;
+    label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+    defaultView: ClientView;
+    items: { id: ClientView; label: string; icon: React.ComponentType<{ className?: string }> }[];
+  }[] = [
+    {
+      id: 'today',
+      label: 'Aujourd’hui',
+      mobileLabel: 'Accueil',
+      icon: Home,
+      defaultView: 'home',
+      items: [{ id: 'home', label: 'Accueil', icon: Home }],
+    },
+    {
+      id: 'activities',
+      label: 'Activités',
+      mobileLabel: 'Activités',
+      icon: CalendarDays,
+      defaultView: 'schedule',
+      items: [
+        { id: 'schedule', label: 'Planning', icon: CalendarDays },
+        { id: 'clubs_map', label: 'Carte Clubs', icon: MapPin },
+        { id: 'tournaments', label: 'Tournois', icon: Trophy },
+        { id: 'challenges', label: 'Défis', icon: Flame },
+        { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
+      ],
+    },
+    {
+      id: 'community',
+      label: 'Communauté',
+      mobileLabel: 'Social',
+      icon: UsersRound,
+      defaultView: 'groups',
+      items: [
+        { id: 'groups', label: 'Groupes', icon: UsersRound },
+        { id: 'innovation', label: 'Labo', icon: Sparkles },
+        { id: 'badges', label: 'Badges', icon: Award },
+        { id: 'ads', label: 'Annonces', icon: Megaphone },
+        { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
+      ],
+    },
+    {
+      id: 'space',
+      label: 'Mon Espace',
+      mobileLabel: 'Espace',
+      icon: UserCog,
+      defaultView: 'card',
+      items: [
+        { id: 'card', label: 'Ma Carte', icon: CreditCard },
+        { id: 'training', label: 'Carnet', icon: Dumbbell },
+        { id: 'progress', label: 'Suivi', icon: Activity },
+        { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
+        { id: 'profile', label: 'Profil', icon: UserCog },
+        { id: 'tutorial', label: 'Aide & Tuto', icon: GraduationCap },
+      ],
+    },
   ];
+
+  const activeHub =
+    hubs.find((hub) => hub.items.some((item) => item.id === activeView)) || hubs[0];
 
   if (!member) return null;
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6 w-full min-w-0">
-      {/* Client Sub-toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between min-w-0">
-        <div className="hidden md:flex items-center gap-1 rounded-2xl border border-petrol-900/8 bg-white p-1 dark:border-white/10 dark:bg-petrol-900 overflow-x-auto no-scrollbar max-w-full">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeView(item.id)}
-                className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'text-white'
-                    : 'text-petrol-700/85 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="client-tab-pill"
-                    transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                    className="absolute inset-0 rounded-xl bg-petrol-800 dark:bg-apricot-500/25"
-                  />
-                )}
-                <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-apricot-400' : ''}`} />
-                <span className="relative z-10">{item.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => onChangeView('notifications')}
-            className={`relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeView === 'notifications'
-                ? 'bg-petrol-800 text-white'
-                : 'text-petrol-700/85 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
-            }`}
+    <div className="space-y-4 sm:space-y-5 pb-28 md:pb-8 w-full min-w-0">
+      {/* Calm 4-hub navigation with progressive disclosure */}
+      <div className="flex flex-col gap-3 min-w-0">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between min-w-0">
+          <nav
+            aria-label="Navigation principale adhérent"
+            className="hidden md:flex items-center gap-1 rounded-2xl border border-petrol-900/10 bg-white p-1 shadow-xs dark:border-white/10 dark:bg-petrol-900"
           >
-            <Bell className="h-3.5 w-3.5" />
-            <span>Alertes</span>
-          </button>
+            {hubs.map((hub) => {
+              const Icon = hub.icon;
+              const isHubActive = activeView !== 'notifications' && activeHub.id === hub.id;
+              return (
+                <button
+                  key={hub.id}
+                  type="button"
+                  aria-current={isHubActive ? 'true' : undefined}
+                  onClick={() => onChangeView(hub.defaultView)}
+                  className={`relative inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isHubActive
+                      ? 'text-white'
+                      : 'text-petrol-700 hover:text-petrol-950 dark:text-slate-200 dark:hover:text-white'
+                  }`}
+                >
+                  {isHubActive && (
+                    <motion.span
+                      layoutId="client-hub-pill"
+                      transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+                      className="absolute inset-0 rounded-xl bg-petrol-800 dark:bg-apricot-500/25"
+                    />
+                  )}
+                  <Icon className={`relative z-10 h-4 w-4 shrink-0 ${isHubActive ? 'text-apricot-400' : ''}`} />
+                  <span className="relative z-10">{hub.label}</span>
+                </button>
+              );
+            })}
+            <span className="mx-1 h-5 w-px bg-petrol-900/10 dark:bg-white/10" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => onChangeView('notifications')}
+              aria-current={activeView === 'notifications' ? 'page' : undefined}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeView === 'notifications'
+                  ? 'bg-petrol-800 text-white'
+                  : 'text-petrol-700 hover:text-petrol-950 dark:text-slate-200 dark:hover:text-white'
+              }`}
+            >
+              <Bell className={`h-4 w-4 shrink-0 ${activeView === 'notifications' ? 'text-apricot-400' : ''}`} />
+              <span>Alertes</span>
+            </button>
+          </nav>
+
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <select
+              value={member.id}
+              onChange={(e) => onChangeClientMember(e.target.value)}
+              aria-label="Choisir le profil adhérent affiché"
+              className="min-w-0 min-h-[44px] flex-1 sm:flex-none rounded-xl border border-petrol-900/15 bg-white px-3.5 py-2 text-sm font-medium text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
+            >
+              {db.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.fullName}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => onChangeView('notifications')}
+              aria-label="Voir les alertes"
+              aria-current={activeView === 'notifications' ? 'page' : undefined}
+              className={`md:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                activeView === 'notifications'
+                  ? 'border-petrol-800 bg-petrol-800 text-apricot-400'
+                  : 'border-petrol-900/12 bg-white text-petrol-800 dark:border-white/12 dark:bg-petrol-900 dark:text-slate-200'
+              }`}
+            >
+              <Bell className="h-5 w-5" />
+            </button>
+            <PWAInstallButton compact />
+          </div>
         </div>
 
-        {/* Mobile quick chips for Dossier & Badges (zero overflow) */}
-        <div className="flex md:hidden items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
-          {[
-            { id: 'clubs_map' as const, label: 'Carte Clubs', icon: MapPin },
-            { id: 'catalog' as const, label: 'Catalogue', icon: ShoppingBag },
-            { id: 'enrollment' as const, label: 'Inscription & Assur.', icon: ShieldCheck },
-            { id: 'badges' as const, label: 'Badges & Niveaux', icon: Award },
-            { id: 'ads' as const, label: 'Publicités', icon: Megaphone },
-            { id: 'tournaments' as const, label: 'Tournois', icon: Trophy },
-            { id: 'training' as const, label: 'Carnet', icon: Dumbbell },
-            { id: 'challenges' as const, label: 'Défis', icon: Flame },
-            { id: 'innovation' as const, label: 'Labo Innovation', icon: Sparkles },
-            { id: 'tutorial' as const, label: 'Tutoriel', icon: GraduationCap },
-            { id: 'progress' as const, label: 'Suivi', icon: Activity },
-            { id: 'profile' as const, label: 'Profil & Rôles', icon: UserCog },
-          ].map((chip) => {
-            const Icon = chip.icon;
-            const active = activeView === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                onClick={() => onChangeView(chip.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-petrol-800 text-white'
-                    : 'bg-white text-petrol-800 border border-petrol-900/10 dark:bg-petrol-900 dark:text-slate-200 dark:border-white/10'
-                }`}
-              >
-                <Icon className={`h-3.5 w-3.5 ${active ? 'text-apricot-400' : 'text-apricot-600'}`} />
-                <span>{chip.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center justify-between gap-2">
-          <select
-            value={member.id}
-            onChange={(e) => onChangeClientMember(e.target.value)}
-            aria-label="Choisir le profil adhérent affiché"
-            className="min-w-0 flex-1 sm:flex-none rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        {/* Contextual sub-navigation showing only the active hub's 5–6 related views */}
+        {activeView !== 'notifications' && activeHub.items.length > 1 && (
+          <nav
+            aria-label={`Sections ${activeHub.label}`}
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
           >
-            {db.members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.fullName}
-              </option>
-            ))}
-          </select>
-          <PWAInstallButton compact />
-        </div>
+            {activeHub.items.map((item) => {
+              const Icon = item.icon;
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeView(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-petrol-800 text-white shadow-xs dark:bg-apricot-500 dark:text-petrol-950'
+                      : 'border border-petrol-900/10 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/10 dark:bg-petrol-900 dark:text-slate-200 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-400 dark:text-petrol-950' : 'text-apricot-600 dark:text-apricot-400'}`} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </div>
 
       <AnimatePresence mode="wait">
@@ -526,6 +618,32 @@ export function ClientPortal({
                   </div>
                 </div>
               </div>
+
+              {/* Behavioral Wellbeing Strip: Dividende Sérénité, Pause Dignité, Peak-End 5s & Calm Mode */}
+              <WellbeingStrip db={db} member={member} onNotify={onNotify} />
+
+              {/* Fresh Start Intention Board & Zeigarnik Curiosity Loop */}
+              <ZeigarnikFreshStartCard
+                memberVisits={
+                  db.attendance.filter((a) => a.memberId === member.id && a.status === 'present')
+                    .length
+                }
+                joyState={joyState}
+                onSelectIntention={(id) => {
+                  playJoyChime('sparkle');
+                  updateJoyState((prev) => ({
+                    ...prev,
+                    freshStartWeekKey: getIsoWeekKey(new Date()),
+                    freshStartIntentionId: id,
+                  }));
+                  onNotify?.('Intention enregistrée — belle semaine en douceur.', 'success');
+                }}
+                onOpenWheel={() => setWheelOpen(true)}
+                onOpenJoySection={(section) => {
+                  setPendingJoyTarget({ tab: 'joy_lab', section });
+                  onChangeView('innovation');
+                }}
+              />
 
               {/* Season / Event Theme Banner */}
               <SeasonBanner
@@ -1190,6 +1308,8 @@ export function ClientPortal({
               onActivateMutantRule={onActivateMutantRule}
               onRefreshFlashSlots={onRefreshFlashSlots}
               onClaimFlashSlot={onClaimFlashSlot}
+              initialTab={pendingJoyTarget?.tab}
+              initialJoySection={pendingJoyTarget?.section}
             />
           )}
 
@@ -1213,19 +1333,21 @@ export function ClientPortal({
         </motion.div>
       </AnimatePresence>
 
-      {/* Floating White Dock with Raised Center Amber (+) Action matching reference image */}
+      {/* Floating thumb-zone dock aligned with the 4 member hubs + quick action */}
       <MobileDock
         ariaLabel="Navigation mobile client"
-        items={[
-          { id: 'home', label: 'Accueil', icon: Home },
-          { id: 'clubs_map', label: 'Carte', icon: MapPin },
-          { id: 'schedule', label: 'Planning', icon: CalendarDays },
-          { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
-        ]}
-        activeId={activeView}
-        onSelect={(id) => onChangeView(id as ClientView)}
-        onCenterAction={() => onChangeView('feedback')}
-        centerActionLabel="Envoyer un feedback ou signalement"
+        items={hubs.map((hub) => ({
+          id: hub.id,
+          label: hub.mobileLabel,
+          icon: hub.icon,
+        }))}
+        activeId={activeView === 'notifications' ? '' : activeHub.id}
+        onSelect={(hubId) => {
+          const target = hubs.find((h) => h.id === hubId);
+          if (target) onChangeView(target.defaultView);
+        }}
+        onCenterAction={() => onChangeView('card')}
+        centerActionLabel="Ouvrir ma carte et mon QR pass"
       />
 
       {/* Quick Month / Date Jump Modal for Infinite Calendar */}
@@ -1259,6 +1381,22 @@ export function ClientPortal({
           </button>
         </div>
       </Modal>
+
+      <MomentumWheelModal
+        open={wheelOpen}
+        onClose={() => setWheelOpen(false)}
+        canSpinToday={joyState.lastSpinDate !== new Date().toISOString().slice(0, 10)}
+        lastPrize={joyState.lastPrize}
+        onPrizeWon={(prize: MomentumPrize) => {
+          updateJoyState((prev) => ({
+            ...prev,
+            lastSpinDate: new Date().toISOString().slice(0, 10),
+            lastPrize: prize,
+            spinCount: prev.spinCount + 1,
+          }));
+          onNotify?.(`Bravo ! Cadeau du jour : ${prize.label}`, 'success');
+        }}
+      />
     </div>
   );
 }

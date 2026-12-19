@@ -16,12 +16,12 @@ import { buildKnockoutBracket, recordMatchResult } from '../utils/tournaments';
 import { THEME_ASSETS } from './themeAssets';
 
 export const CLUB_IMAGES = {
-  centre: '/src/assets/images/ghibli_dz_centre_1797672533374.jpg',
-  marina: '/src/assets/images/ghibli_dz_marina_1797672532116.jpg',
-  parc: '/src/assets/images/ghibli_dz_parc_1797672532693.jpg',
-  tournament: '/src/assets/images/ghibli_dz_tournoi_1797672534368.jpg',
-  mascot: '/src/assets/images/ghibli_mascot_card_1797671922562.jpg',
-  coachAvatar: '/src/assets/images/ghibli_dz_coach_1797672534489.jpg',
+  centre: THEME_ASSETS.clubCentre,
+  marina: THEME_ASSETS.clubMarina,
+  parc: THEME_ASSETS.clubParc,
+  tournament: THEME_ASSETS.clubTournament,
+  mascot: THEME_ASSETS.clubMascot,
+  coachAvatar: THEME_ASSETS.clubCoachAvatar,
 };
 
 export const ALL_DISCIPLINES: Discipline[] = [

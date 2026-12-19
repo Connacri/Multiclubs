@@ -50,7 +50,7 @@ export function LanguageSwitcher({ compact = false }: LanguageSwitcherProps) {
               onClick={() => setLocale(loc.code)}
               title={loc.nativeLabel}
               aria-label={loc.nativeLabel}
-              className={`flex flex-col items-center justify-center min-h-[42px] rounded-xl text-[10px] font-bold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center min-h-[42px] rounded-xl text-[11px] font-bold transition cursor-pointer ${
                 active
                   ? 'bg-petrol-800 text-white shadow-sm dark:bg-apricot-500 dark:text-petrol-950'
                   : 'text-slate-700 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-white/10'

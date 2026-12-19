@@ -114,8 +114,8 @@ export function GraceStreakPanel({
                 className={`rounded-2xl p-2.5 text-center flex flex-col items-center justify-center gap-1 ${cls}`}
                 title={day.reason || day.status}
               >
-                <span className="text-[10px] font-extrabold tabular-nums">{day.dayLabel}</span>
-                <span className="text-[10px] font-bold">
+                <span className="text-[11px] font-extrabold tabular-nums">{day.dayLabel}</span>
+                <span className="text-[11px] font-bold">
                   {day.status === 'trained' ? '✓' : day.status === 'grace' ? '★' : '·'}
                 </span>
               </div>

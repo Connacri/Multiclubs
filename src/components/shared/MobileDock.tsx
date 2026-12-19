@@ -50,10 +50,10 @@ export function MobileDock({
         aria-label={item.label}
         aria-current={active ? 'page' : undefined}
         title={item.label}
-        className={`relative flex min-h-[50px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-colors cursor-pointer select-none ${
+        className={`relative flex min-h-[52px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-colors cursor-pointer select-none ${
           active
             ? 'text-petrol-900 dark:text-apricot-300'
-            : 'text-slate-400 hover:text-petrol-800 dark:text-slate-400 dark:hover:text-white'
+            : 'text-slate-600 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
         }`}
       >
         {active && (
@@ -79,7 +79,7 @@ export function MobileDock({
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-              className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-apricot-500 px-1 text-[9px] font-extrabold text-petrol-950 ring-2 ring-white dark:ring-[#0E252E] tabular-nums"
+              className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-apricot-500 px-1 text-[11px] font-extrabold text-petrol-950 ring-2 ring-white dark:ring-[#0E252E] tabular-nums"
             >
               {item.badgeCount > 9 ? '9+' : item.badgeCount}
             </motion.span>
@@ -87,8 +87,8 @@ export function MobileDock({
         </motion.span>
 
         <span
-          className={`relative z-10 text-[10px] leading-none tracking-tight whitespace-nowrap max-w-[64px] truncate transition-all ${
-            active ? 'font-extrabold opacity-100' : 'font-semibold opacity-75'
+          className={`relative z-10 text-[11px] leading-none tracking-tight whitespace-nowrap max-w-[72px] truncate transition-opacity ${
+            active ? 'font-bold opacity-100' : 'font-semibold opacity-90'
           }`}
         >
           {item.label}
@@ -108,7 +108,7 @@ export function MobileDock({
   return (
     <nav
       aria-label={ariaLabel}
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
     >
       <motion.div
         initial={{ y: 28, opacity: 0 }}

@@ -96,7 +96,7 @@ export function RetentionRadarPanel({
                 <span className="font-display text-base font-bold text-[#14404E] truncate">
                   {row.member.fullName}
                 </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
                   {row.clubName}
                 </span>
               </div>

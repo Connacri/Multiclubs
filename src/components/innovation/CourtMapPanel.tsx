@@ -142,7 +142,7 @@ export function CourtMapPanel({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                     {space.category}
                   </span>
                   {state === 'mine' && <CheckCircle2 className="h-4 w-4 text-[#F5AA46]" />}

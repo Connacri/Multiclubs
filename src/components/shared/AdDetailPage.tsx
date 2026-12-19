@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -260,13 +261,12 @@ export function AdDetailPage({
       {/* Main Dedicated Hero Showcase */}
       <article className="card-porcelain overflow-hidden rounded-[30px] border border-petrol-900/10 dark:border-white/10">
         <div className="relative h-56 sm:h-72 md:h-80 w-full bg-petrol-950">
-          {ad.imageUrl && (
-            <img
-              src={ad.imageUrl}
-              alt={ad.title}
-              className="h-full w-full object-cover"
-            />
-          )}
+          <img
+            src={ad.imageUrl || THEME_ASSETS.catalogDefault}
+            alt={ad.title}
+            referrerPolicy="no-referrer"
+            className="h-full w-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-petrol-950/90 via-petrol-950/35 to-petrol-950/15" />
 
           <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
@@ -635,13 +635,12 @@ export function AdDetailPage({
                 className="card-porcelain rounded-[24px] overflow-hidden text-left flex flex-col hover:ring-2 hover:ring-apricot-400 transition-all cursor-pointer min-w-0"
               >
                 <div className="h-28 w-full bg-[#FFF0DF] overflow-hidden">
-                  {other.imageUrl && (
-                    <img
-                      src={other.imageUrl}
-                      alt={other.title}
-                      className="h-full w-full object-cover"
-                    />
-                  )}
+                  <img
+                    src={other.imageUrl || THEME_ASSETS.catalogDefault}
+                    alt={other.title}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
                 </div>
                 <div className="p-3.5 space-y-1 min-w-0">
                   <p className="text-[11px] font-bold text-apricot-600 truncate">

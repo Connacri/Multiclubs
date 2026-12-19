@@ -144,7 +144,7 @@ export function TrustVaultPanel({
                   <span className="font-bold text-sm text-[#14404E] dark:text-white">
                     {item.itemName}
                   </span>
-                  <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                  <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
                     {item.category}
                   </span>
                 </div>

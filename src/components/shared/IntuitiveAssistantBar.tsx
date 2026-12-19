@@ -140,7 +140,7 @@ export function IntuitiveAssistantBar({
             <Sparkles className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-petrol-600 dark:text-apricot-300">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-petrol-600 dark:text-apricot-300">
               {isClient ? 'À faire maintenant · Espace adhérent' : 'À faire maintenant · Équipe'}
             </p>
             <p className="truncate text-xs sm:text-sm font-semibold text-petrol-950 dark:text-white">
@@ -181,7 +181,7 @@ export function IntuitiveAssistantBar({
           >
             <Search className="h-3.5 w-3.5" />
             <span>Recherche</span>
-            <span className="hidden sm:inline font-mono text-[10px] opacity-60">Ctrl+K</span>
+            <span className="hidden sm:inline font-mono text-[11px] opacity-60">Ctrl+K</span>
           </button>
 
           <button
@@ -341,7 +341,7 @@ export function IntuitiveAssistantBar({
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                         kind === 'expiring'
                           ? 'bg-rose-100 text-rose-800'
                           : 'bg-amber-100 text-amber-800'

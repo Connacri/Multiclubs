@@ -87,11 +87,11 @@ export function SkillBarterPanel({
               <p className="text-xl font-extrabold text-[#F5AA46] tabular-nums">
                 {triangularLoops.length}
               </p>
-              <p className="text-[10px] uppercase tracking-wider text-white/75">Boucles A→B→C</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/75">Boucles A→B→C</p>
             </div>
             <div className="rounded-2xl bg-white/10 px-4 py-2.5 text-center">
               <p className="text-xl font-extrabold tabular-nums">{directMatches.length}</p>
-              <p className="text-[10px] uppercase tracking-wider text-white/75">Matchs directs</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/75">Matchs directs</p>
             </div>
           </div>
         </div>

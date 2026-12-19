@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   Building2,
   CheckCircle2,
@@ -865,7 +866,7 @@ export function CatalogView({
                 {cloudLoaded ? '· Cloud synchronisé' : '· Mode local'}
               </p>
               {realtimeActive && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   Temps réel
                 </span>
@@ -1011,7 +1012,7 @@ export function CatalogView({
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold whitespace-nowrap ${sm.badge}`}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${sm.badge}`}
                       >
                         {sm.label}
                       </span>
@@ -1074,6 +1075,7 @@ export function CatalogView({
               <input
                 id="cat-search"
                 type="search"
+                inputMode="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Titre, description, créateur, club…"
@@ -1186,17 +1188,11 @@ export function CatalogView({
                   className="group relative h-44 w-full bg-petrol-900/5 dark:bg-slate-800 text-left overflow-hidden cursor-pointer block"
                   aria-label={`Ouvrir la fiche complète de ${item.title}`}
                 >
-                  {item.imageUrl ? (
-                    <SafeImage
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-petrol-800 to-petrol-950 text-apricot-400">
-                      <CatIcon className="h-12 w-12 opacity-90" />
-                    </div>
-                  )}
+                  <SafeImage
+                    src={item.imageUrl || THEME_ASSETS.catalogDefault}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
                   <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm ${meta.badgeClass}`}
@@ -1400,6 +1396,7 @@ export function CatalogView({
               <input
                 id="cat-price"
                 type="number"
+                inputMode="decimal"
                 min={0}
                 step="any"
                 required
@@ -1432,6 +1429,7 @@ export function CatalogView({
               <input
                 id="cat-stock"
                 type="number"
+                inputMode="numeric"
                 min={0}
                 value={stock}
                 onChange={(e) => setStock(e.target.value)}
@@ -1464,6 +1462,8 @@ export function CatalogView({
             <input
               id="cat-img"
               type="text"
+              inputMode="url"
+              autoComplete="url"
               maxLength={500}
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}

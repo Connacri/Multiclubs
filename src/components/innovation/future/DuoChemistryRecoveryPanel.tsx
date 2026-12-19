@@ -78,7 +78,7 @@ export function DuoChemistryRecoveryPanel({
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[#14404E] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                  <span className="rounded-full bg-[#14404E] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
                     {pair.discipline}
                   </span>
                   <span className="font-mono text-sm font-extrabold text-[#F5AA46]">
@@ -285,7 +285,7 @@ export function DuoChemistryRecoveryPanel({
                 <p className="text-xs text-white/80 mt-0.5">{rec.advice}</p>
               </div>
               <div className="rounded-2xl bg-[#F5AA46] px-4 py-2.5 text-[#14404E] text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider">Préparation</p>
+                <p className="text-[11px] font-bold uppercase tracking-wider">Préparation</p>
                 <p className="font-mono text-2xl font-extrabold">{rec.readiness}%</p>
               </div>
             </div>
@@ -323,7 +323,7 @@ export function DuoChemistryRecoveryPanel({
                 <div className="grid gap-2 sm:grid-cols-3">
                   {matchingEvents.map((ev) => (
                     <div key={ev.id} className="rounded-2xl bg-white/10 p-3 space-y-0.5">
-                      <p className="text-[10px] uppercase font-bold text-[#F5AA46]">
+                      <p className="text-[11px] uppercase font-bold text-[#F5AA46]">
                         {ev.discipline} · {ev.startTime}
                       </p>
                       <p className="text-xs font-bold truncate">{ev.title}</p>

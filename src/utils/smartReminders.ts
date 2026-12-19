@@ -1,5 +1,6 @@
 import type { AppNotification, PulseClubDatabase } from '../types/pulseclub';
 import { formatCurrency } from './logic';
+import { getMemberLifeState } from './psychology';
 
 function daysBetweenIso(fromIso: string, toIso: string): number {
   const a = new Date(`${fromIso.slice(0, 10)}T00:00:00`).getTime();
@@ -32,26 +33,75 @@ export function generateSmartReminders(
     ? db.members.filter((m) => m.id === targetMemberId)
     : db.members;
 
-  // 1. Subscriptions expiring in <= 3 days
+  // 1. Subscriptions expiring in <= 3 days (tone adapted to LifeState)
   for (const m of membersToScan) {
+    const lifeState = getMemberLifeState(m.id);
+    if (lifeState === 'dignity_pause') {
+      const pauseId = `smart-pause-${m.id}`;
+      if (!existingIds.has(pauseId)) {
+        created.push({
+          id: pauseId,
+          title: `Pause Dignité active — prenez soin de vous`,
+          message: `Aucune relance ni pression pendant votre pause, ${m.fullName.split(' ')[0]}. La porte reste grande ouverte dès que vous le souhaiterez.`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+          targetMemberId: m.id,
+          actionView: 'home',
+        });
+      }
+      continue;
+    }
+
     const daysLeft = daysBetweenIso(today, m.endDate);
     if (daysLeft >= 0 && daysLeft <= 3) {
       const id = `smart-exp-${m.id}-${m.endDate}`;
       if (!existingIds.has(id)) {
+        const gentle = lifeState === 'busy' || lifeState === 'recovery';
         created.push({
           id,
-          title:
-            daysLeft === 0
-              ? `Abonnement expirant aujourd’hui — ${m.fullName}`
-              : `Rappel J-${daysLeft} : renouvellement bientôt dû`,
-          message: `L’abonnement de ${m.fullName} arrive à échéance le ${m.endDate}. Pensez à renouveler pour conserver l’accès multi-clubs.`,
+          title: gentle
+            ? `Échéance douce le ${m.endDate} — aucune urgence`
+            : daysLeft === 0
+            ? `Abonnement expirant aujourd’hui — ${m.fullName}`
+            : `Rappel J-${daysLeft} : renouvellement bientôt dû`,
+          message: gentle
+            ? `Quand le moment sera calme pour vous, ${m.fullName.split(' ')[0]}, vous pourrez prolonger votre accès en un geste.`
+            : `L’abonnement de ${m.fullName} arrive à échéance le ${m.endDate}. Pensez à renouveler pour conserver l’accès multi-clubs.`,
           category: 'abonnement',
-          severity: daysLeft <= 1 ? 'urgent' : 'warning',
+          severity: gentle ? 'normal' : daysLeft <= 1 ? 'urgent' : 'warning',
           createdAt: nowIso,
           read: false,
           targetMemberId: m.id,
           actionView: 'members',
         });
+      }
+    }
+
+    // Gentle comeback bridge after 14+ days without check-in
+    const presentDates = db.attendance
+      .filter((a) => a.memberId === m.id && a.status === 'present')
+      .map((a) => a.date)
+      .sort();
+    if (presentDates.length > 0) {
+      const lastVisit = presentDates[presentDates.length - 1];
+      const gap = daysBetweenIso(lastVisit, today);
+      if (gap >= 14) {
+        const comebackId = `smart-comeback-${m.id}-${lastVisit}`;
+        if (!existingIds.has(comebackId)) {
+          created.push({
+            id: comebackId,
+            title: `15 min suffisent pour reprendre en douceur`,
+            message: `Pas besoin de rattraper le temps passé, ${m.fullName.split(' ')[0]}. Une séance calme de respiration ou mobilité est déjà une victoire.`,
+            category: 'info',
+            severity: 'normal',
+            createdAt: nowIso,
+            read: false,
+            targetMemberId: m.id,
+            actionView: 'schedule',
+          });
+        }
       }
     }
   }

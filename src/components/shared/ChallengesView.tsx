@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Award, CheckCircle2, Flame, Medal, Sparkles, Trophy, Users } from 'lucide-react';
 import type { Member, PulseClubDatabase } from '../../types/pulseclub';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface ChallengesViewProps {
   db: PulseClubDatabase;
@@ -128,22 +129,29 @@ export function ChallengesView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
+        <img
+          src={THEME_ASSETS.challengesHero}
+          alt="Podium et trophées PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/35" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#F5AA46]">
               Défis Inter-Clubs
             </p>
             <h2 className="mt-1 text-2xl font-bold">
               Challenges &amp; classement mensuel
             </h2>
-            <p className="mt-1 text-sm text-white/75">
+            <p className="mt-1 text-sm text-white/85">
               Relevez les défis du mois pour gagner des points fidélité et hisser votre club en tête.
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 px-5 py-3 text-center">
+          <div className="rounded-2xl bg-white/12 px-5 py-3 text-center backdrop-blur-sm border border-white/15">
             <div className="text-2xl font-extrabold text-[#F5AA46]">{myPoints} pts</div>
-            <div className="text-[11px] uppercase tracking-wider text-white/75">
+            <div className="text-[11px] uppercase tracking-wider text-white/80">
               Solde fidélité
             </div>
           </div>
@@ -264,7 +272,7 @@ export function ChallengesView({
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-extrabold text-[#14404E]">{club.score}</div>
-                  <div className="text-[10px] uppercase text-slate-400">score</div>
+                  <div className="text-[11px] uppercase text-slate-400">score</div>
                 </div>
               </div>
             ))}

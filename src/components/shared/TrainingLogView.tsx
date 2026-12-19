@@ -20,6 +20,7 @@ import type {
   TrainingPlanItem,
 } from '../../types/pulseclub';
 import { formatDateShort } from '../../utils/logic';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 const DISCIPLINES: Discipline[] = [
   'Musculation',
@@ -157,22 +158,29 @@ export function TrainingLogView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
+        <img
+          src={THEME_ASSETS.trainingLog}
+          alt="Carnet d’entraînement PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#F5AA46]">
               Suivi Coach ↔ Adhérent
             </p>
             <h2 className="mt-1 text-2xl font-bold">
               Carnet d’entraînement &amp; records personnels
             </h2>
-            <p className="mt-1 text-sm text-white/75">
+            <p className="mt-1 text-sm text-white/85">
               Plan de séances, suivi des charges, records (PR) et échanges directs avec le coach.
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 px-4 py-3 text-center">
+          <div className="rounded-2xl bg-white/12 px-4 py-3 text-center backdrop-blur-sm border border-white/15">
             <div className="text-2xl font-extrabold text-[#F5AA46]">{completionRate}%</div>
-            <div className="text-[11px] uppercase tracking-wider text-white/75">
+            <div className="text-[11px] uppercase tracking-wider text-white/80">
               {completedCount}/{memberPlans.length} séance(s)
             </div>
           </div>
@@ -498,7 +506,7 @@ export function TrainingLogView({
                     </div>
                     <p>{note.message}</p>
                   </div>
-                  <span className="mt-0.5 px-1 text-[10px] text-slate-400">
+                  <span className="mt-0.5 px-1 text-[11px] text-slate-400">
                     {formatDateShort(note.createdAt.slice(0, 10))}
                   </span>
                 </div>

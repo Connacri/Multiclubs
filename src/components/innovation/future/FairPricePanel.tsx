@@ -58,7 +58,7 @@ export function FairPricePanel({
             <p className="text-xl font-extrabold text-[#F5AA46] tabular-nums">
               {totalSaved.toLocaleString('fr-FR')} DZD
             </p>
-            <p className="text-[10px] uppercase tracking-wider text-white/75">
+            <p className="text-[11px] uppercase tracking-wider text-white/75">
               Économisés solidairement
             </p>
           </div>

@@ -70,7 +70,7 @@ export function PassportPanel({
                 </p>
               </div>
               <div
-                className={`flex h-12 w-12 items-center justify-center rounded-full border-2 font-extrabold text-[10px] uppercase tracking-wider -rotate-12 ${
+                className={`flex h-12 w-12 items-center justify-center rounded-full border-2 font-extrabold text-[11px] uppercase tracking-wider -rotate-12 ${
                   stamp.visited
                     ? 'border-emerald-600 bg-emerald-100 text-emerald-800'
                     : 'border-slate-300 bg-slate-100 text-slate-400'

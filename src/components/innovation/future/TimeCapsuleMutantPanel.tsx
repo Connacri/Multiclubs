@@ -164,25 +164,25 @@ export function TimeCapsuleMutantPanel({
                       </p>
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
-                          <p className="text-[10px] text-slate-500">Score Perf.</p>
+                          <p className="text-[11px] text-slate-500">Score Perf.</p>
                           <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
                             {cap.snapshotScore} → {me?.performanceScore ?? cap.snapshotScore}
                           </p>
-                          <p className="text-[10px] font-bold text-emerald-600">
+                          <p className="text-[11px] font-bold text-emerald-600">
                             {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta}
                           </p>
                         </div>
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
-                          <p className="text-[10px] text-slate-500">Séances</p>
+                          <p className="text-[11px] text-slate-500">Séances</p>
                           <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
                             {cap.snapshotSessions} → {currentSessions}
                           </p>
-                          <p className="text-[10px] font-bold text-emerald-600">
+                          <p className="text-[11px] font-bold text-emerald-600">
                             {sessDelta >= 0 ? `+${sessDelta}` : sessDelta}
                           </p>
                         </div>
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
-                          <p className="text-[10px] text-slate-500">Records</p>
+                          <p className="text-[11px] text-slate-500">Records</p>
                           <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
                             {cap.snapshotPrCount} → {currentPrCount}
                           </p>

@@ -655,7 +655,7 @@ export function AdsView({
                           {ad.targetAudience.map((aud) => (
                             <span
                               key={aud}
-                              className="rounded-full bg-petrol-50 px-2 py-0.5 text-[10px] font-bold text-petrol-700 dark:bg-white/10 dark:text-slate-300"
+                              className="rounded-full bg-petrol-50 px-2 py-0.5 text-[11px] font-bold text-petrol-700 dark:bg-white/10 dark:text-slate-300"
                             >
                               {AD_AUDIENCE_META[aud]?.shortLabel || aud}
                             </span>

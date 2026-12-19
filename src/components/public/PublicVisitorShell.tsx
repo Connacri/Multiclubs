@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { THEME_ASSETS } from '../../data/themeAssets';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -197,23 +198,17 @@ export function PublicVisitorShell({
             compact ? 'h-44 w-full' : 'h-48 sm:h-auto sm:w-56'
           }`}
         >
-          {ad.imageUrl ? (
-            <SafeImage
-              src={ad.imageUrl}
-              alt={ad.title}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-petrol-800 to-petrol-950 text-apricot-400">
-              <Megaphone className="h-10 w-10" />
-            </div>
-          )}
-          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-petrol-950/80 px-2.5 py-1 text-[10px] font-bold text-apricot-300 backdrop-blur-sm">
+          <SafeImage
+            src={ad.imageUrl || THEME_ASSETS.catalogDefault}
+            alt={ad.title}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-petrol-950/80 px-2.5 py-1 text-[11px] font-bold text-apricot-300 backdrop-blur-sm">
             <Sparkles className="h-3 w-3" />
             <span>Sponsorisé</span>
           </span>
           {ad.promoCode && (
-            <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-apricot-500 px-2.5 py-1 text-[10px] font-extrabold text-petrol-950 shadow-sm">
+            <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-apricot-500 px-2.5 py-1 text-[11px] font-extrabold text-petrol-950 shadow-sm">
               <Tag className="h-3 w-3" />
               <span className="font-mono">{ad.promoCode}</span>
             </span>
@@ -272,7 +267,7 @@ export function PublicVisitorShell({
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#F4F7F8] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100">
+    <div className="relative min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100">
       <GhibliBackdrop enabled={ghibliOn} darkMode={Boolean(db.settings.darkMode)} />
 
       {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
@@ -290,7 +285,7 @@ export function PublicVisitorShell({
               <span className="block font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white leading-none truncate">
                 PulseClub
               </span>
-              <span className="hidden sm:block text-[10px] font-semibold text-petrol-600 dark:text-apricot-300 mt-0.5 truncate">
+              <span className="hidden sm:block text-[11px] font-semibold text-petrol-600 dark:text-apricot-300 mt-0.5 truncate">
                 Espace visiteur public
               </span>
             </div>
@@ -373,7 +368,7 @@ export function PublicVisitorShell({
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Réseau sportif multi-clubs</span>
                   </span>
-                  <h1 className="font-display text-2xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-white leading-tight [text-wrap:balance]">
+                  <h1 className="font-display text-[clamp(1.625rem,1.2rem+2vw,2.75rem)] font-extrabold text-white leading-tight [text-wrap:balance]">
                     Découvrez nos clubs, séances publiques, tournois et offres partenaires
                   </h1>
                   <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-2xl">
@@ -784,11 +779,13 @@ export function PublicVisitorShell({
                   const club = clubMap.get(t.clubId);
                   return (
                     <article key={t.id} className="card-porcelain rounded-3xl overflow-hidden flex flex-col">
-                      {t.imageUrl && (
-                        <div className="h-44 bg-petrol-900 overflow-hidden">
-                          <SafeImage src={t.imageUrl} alt={t.title} className="h-full w-full object-cover" />
-                        </div>
-                      )}
+                      <div className="h-44 bg-petrol-900 overflow-hidden">
+                        <SafeImage
+                          src={t.imageUrl || THEME_ASSETS.tournament}
+                          alt={t.title}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
                       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -864,7 +861,7 @@ export function PublicVisitorShell({
                 key={item.id}
                 type="button"
                 onClick={() => openTab(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10px] font-bold transition cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-bold transition cursor-pointer ${
                   active ? 'text-white' : 'text-petrol-800/75 dark:text-slate-300'
                 }`}
               >
@@ -883,7 +880,7 @@ export function PublicVisitorShell({
           <button
             type="button"
             onClick={onRequestAuth}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10px] font-extrabold bg-apricot-500 text-petrol-950 shadow-sm cursor-pointer active:scale-95 transition"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-extrabold bg-apricot-500 text-petrol-950 shadow-sm cursor-pointer active:scale-95 transition"
           >
             <LogIn className="h-4 w-4" />
             <span>Connexion</span>

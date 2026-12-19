@@ -1,4 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useFirebase } from '../../contexts/FirebaseContext';
+import {
+  castClubVoteInCloud,
+  claimMinuteOfferInCloud,
+  createFrictionInCloud,
+  createMinuteOfferInCloud,
+  createMoonshotInCloud,
+  createSkillBarterInCloud,
+  createTrustItemInCloud,
+  logMoodCheckInToCloud,
+  publishSocialBeaconToCloud,
+  sendKarmaGiftToCloud,
+  sendSilentPingToCloud,
+  subscribeClubVotes,
+  subscribePublicFrictions,
+  subscribePublicKarmaGifts,
+  subscribePublicMinuteOffers,
+  subscribePublicMoodCheckIns,
+  subscribePublicMoonshots,
+  subscribePublicSkillBarter,
+  subscribePublicSocialBeacons,
+  subscribePublicTrustItems,
+  updateFrictionStatusInCloud,
+  updateTrustItemStatusInCloud,
+  upvoteFrictionInCloud,
+  voteMoonshotInCloud,
+  type CloudFrictionPin,
+  type CloudKarmaGift,
+  type CloudMinuteOffer,
+  type CloudMoodCheckIn,
+  type CloudMoonshotIdea,
+  type CloudSkillBarterListing,
+  type CloudSocialBeacon,
+  type CloudTrustLoanItem,
+} from '../../lib/firestoreSync';
+import { JoyLabView } from '../joy/JoyLabView';
+import { THEME_ASSETS } from '../../data/themeAssets';
+import {
+  JOY_STATE_EVENT,
+  getIsoWeekKey,
+  loadJoyLabState,
+  saveJoyLabState,
+  type JoyLabState,
+  type MomentumPrize,
+} from '../../utils/joyLab';
 import {
   AudioWaveform,
   CloudSun,
@@ -73,6 +118,7 @@ import {
   type MinuteOffer,
   type MoodVibe,
   type MoonshotIdea,
+  type MoodCheckIn,
   type ShadowRun,
   type SkillBarterListing,
   type WorldFirstLabState,
@@ -132,7 +178,8 @@ type InnovationTab =
   | 'chrono'
   | 'courts'
   | 'wrapped'
-  | 'passport';
+  | 'passport'
+  | 'joy_lab';
 
 interface InnovationHubViewProps {
   db: PulseClubDatabase;
@@ -158,6 +205,8 @@ interface InnovationHubViewProps {
   onActivateMutantRule?: (ruleId: string) => void;
   onRefreshFlashSlots?: () => void;
   onClaimFlashSlot?: (slotId: string) => void;
+  initialTab?: InnovationTab;
+  initialJoySection?: 'overview' | 'guerrilla' | 'jukebox';
 }
 
 export function InnovationHubView({
@@ -184,9 +233,14 @@ export function InnovationHubView({
   onActivateMutantRule,
   onRefreshFlashSlots,
   onClaimFlashSlot,
+  initialTab,
+  initialJoySection,
 }: InnovationHubViewProps) {
   const isStaff = role === 'admin' || role === 'club' || role === 'coach';
-  const [tab, setTab] = useState<InnovationTab>('gear_life');
+  const [tab, setTab] = useState<InnovationTab>(initialTab || 'gear_life');
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const [labState, setLabState] = useState<WorldFirstLabState>(() =>
     loadWorldFirstLabState(db.members, db.clubs)
   );
@@ -199,6 +253,215 @@ export function InnovationHubView({
   const [labV5, setLabV5] = useState<FutureLabV5State>(() =>
     loadFutureLabV5State(db.members, db.clubs)
   );
+
+  const { user, authReady } = useFirebase();
+  const [cloudBeacons, setCloudBeacons] = useState<CloudSocialBeacon[]>([]);
+  const [cloudKarma, setCloudKarma] = useState<CloudKarmaGift[]>([]);
+  const [cloudMoonshots, setCloudMoonshots] = useState<CloudMoonshotIdea[]>([]);
+  const [cloudFrictions, setCloudFrictions] = useState<CloudFrictionPin[]>([]);
+  const [cloudTrustItems, setCloudTrustItems] = useState<CloudTrustLoanItem[]>([]);
+  const [cloudMinuteOffers, setCloudMinuteOffers] = useState<CloudMinuteOffer[]>([]);
+  const [cloudBarters, setCloudBarters] = useState<CloudSkillBarterListing[]>([]);
+  const [cloudMoods, setCloudMoods] = useState<CloudMoodCheckIn[]>([]);
+  const [votedCloudMoonshotIds, setVotedCloudMoonshotIds] = useState<string[]>([]);
+  const [clubVotes, setClubVotes] = useState<Record<string, number>>({});
+  const [joyState, setJoyState] = useState<JoyLabState>(() => loadJoyLabState());
+
+  useEffect(() => {
+    const sync = (evt: Event) => {
+      const detail = (evt as CustomEvent<JoyLabState>).detail;
+      setJoyState(detail || loadJoyLabState());
+    };
+    window.addEventListener(JOY_STATE_EVENT, sync);
+    return () => window.removeEventListener(JOY_STATE_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    const unsubBeacons = subscribePublicSocialBeacons(setCloudBeacons, 40);
+    const unsubKarma = subscribePublicKarmaGifts(setCloudKarma, 40);
+    const unsubMoonshots = subscribePublicMoonshots(setCloudMoonshots, 40);
+    const unsubFrictions = subscribePublicFrictions(setCloudFrictions, 40);
+    const unsubTrust = subscribePublicTrustItems(setCloudTrustItems, 40);
+    const unsubMinutes = subscribePublicMinuteOffers(setCloudMinuteOffers, 40);
+    const unsubBarters = subscribePublicSkillBarter(setCloudBarters, 40);
+    const unsubMoods = subscribePublicMoodCheckIns(setCloudMoods, 40);
+    const unsubVotes = subscribeClubVotes(setClubVotes);
+    return () => {
+      unsubBeacons();
+      unsubKarma();
+      unsubMoonshots();
+      unsubFrictions();
+      unsubTrust();
+      unsubMinutes();
+      unsubBarters();
+      unsubMoods();
+      unsubVotes();
+    };
+  }, [authReady]);
+
+  const updateJoyState = (updater: (prev: JoyLabState) => JoyLabState) => {
+    setJoyState((prev) => {
+      const next = updater(prev);
+      saveJoyLabState(next);
+      return next;
+    });
+  };
+
+  const mergedClubVotes: Record<string, number> = { ...clubVotes };
+  for (const [k, v] of Object.entries(joyState.localVotesDelta || {})) {
+    mergedClubVotes[k] = (mergedClubVotes[k] || 0) + v;
+  }
+
+  const mergedTrustItems: TrustLoanItem[] = [
+    ...cloudTrustItems.map((it) => ({
+      id: it.id,
+      itemName: it.itemName,
+      category: it.category,
+      ownerName: it.ownerName,
+      clubId: it.clubId,
+      lockerCode: it.lockerCode,
+      status: it.status,
+      borrowerName: it.borrowerName,
+      createdAt: it.createdAt,
+    })),
+    ...labV4.trustItems.filter((lt) => !cloudTrustItems.some((ct) => ct.id === lt.id)),
+  ];
+
+  const mergedMinuteOffers: MinuteOffer[] = [
+    ...cloudMinuteOffers.map((o) => ({
+      id: o.id,
+      sellerMemberId: o.sellerMemberId,
+      sellerName: o.sellerName,
+      clubId: o.clubId,
+      discipline: o.discipline,
+      minutes: o.minutes,
+      baseValueDzd: o.baseValueDzd,
+      decayPct: o.decayPct,
+      expiresInHours: o.expiresInHours,
+      reason: o.reason,
+      status: o.status,
+      claimedByName: o.claimedByName,
+      createdAt: o.createdAt,
+    })),
+    ...labState.minuteOffers.filter((lo) => !cloudMinuteOffers.some((co) => co.id === lo.id)),
+  ];
+
+  const mergedBarterListings: SkillBarterListing[] = [
+    ...cloudBarters.map((b) => ({
+      id: b.id,
+      memberId: b.memberId,
+      memberName: b.memberName,
+      clubId: b.clubId,
+      offerDiscipline: b.offerDiscipline,
+      offerSkill: b.offerSkill,
+      wantDiscipline: b.wantDiscipline,
+      durationMinutes: b.durationMinutes,
+      status: b.status,
+      createdAt: b.createdAt,
+    })),
+    ...labState.barterListings.filter((lb) => !cloudBarters.some((cb) => cb.id === lb.id)),
+  ];
+
+  const mergedMoodCheckIns: MoodCheckIn[] = [
+    ...cloudMoods.map((m) => ({
+      id: m.id,
+      memberId: m.memberId,
+      memberName: m.memberName,
+      clubId: m.clubId,
+      mood: m.mood,
+      energyLevel: m.energyLevel,
+      timestamp: m.timestamp,
+    })),
+    ...labState.moodCheckIns.filter((lm) => !cloudMoods.some((cm) => cm.id === lm.id)),
+  ];
+
+  const handleJoyVote = (kind: 'jukebox' | 'season', optionId: string) => {
+    const field = kind === 'jukebox' ? 'localJukeboxVoteId' : 'localSeasonVoteId';
+    if (joyState[field] === optionId) return;
+    updateJoyState((prev) => ({ ...prev, [field]: optionId }));
+    if (user && user.emailVerified) {
+      void castClubVoteInCloud(kind, optionId).catch(() => {
+        updateJoyState((prev) => ({
+          ...prev,
+          localVotesDelta: {
+            ...(prev.localVotesDelta || {}),
+            [optionId]: ((prev.localVotesDelta || {})[optionId] || 0) + 1,
+          },
+        }));
+      });
+      return;
+    }
+    updateJoyState((prev) => ({
+      ...prev,
+      localVotesDelta: {
+        ...(prev.localVotesDelta || {}),
+        [optionId]: ((prev.localVotesDelta || {})[optionId] || 0) + 1,
+      },
+    }));
+  };
+
+  const mergedBeacons: SocialBeacon[] = [
+    ...cloudBeacons.map((b) => ({
+      id: b.id,
+      memberName: b.memberName,
+      clubId: b.clubId,
+      zone: b.zone,
+      mode: b.mode,
+      durationMin: b.durationMin,
+      pings: b.pings,
+      createdAt: b.createdAt,
+    })),
+    ...labV4.beacons.filter((lb) => !cloudBeacons.some((cb) => cb.id === lb.id)),
+  ];
+
+  const mergedKarmaGifts: KarmaTokenGift[] = [
+    ...cloudKarma.map((g) => ({
+      id: g.id,
+      fromName: g.fromName,
+      toMemberId: g.toMemberId,
+      toName: g.toName,
+      clubId: g.clubId,
+      reason: g.reason,
+      note: g.note,
+      createdAt: g.createdAt,
+    })),
+    ...labV3.karmaGifts.filter((lg) => !cloudKarma.some((cg) => cg.id === lg.id)),
+  ];
+
+  const mergedFrictions: FrictionPin[] = [
+    ...cloudFrictions.map((p) => ({
+      id: p.id,
+      zone: p.zone,
+      note: p.note,
+      clubId: p.clubId,
+      status: p.status,
+      upvotes: p.upvotes,
+      createdAt: p.createdAt,
+    })),
+    ...labV5.frictions.filter((lf) => !cloudFrictions.some((cf) => cf.id === lf.id)),
+  ];
+
+  const mergedMoonshots: MoonshotIdea[] = [
+    ...cloudMoonshots.map((m) => ({
+      id: m.id,
+      title: m.title,
+      tagline: m.tagline,
+      category: m.category,
+      horizon: m.horizon,
+      votes: m.votes,
+      votedByMe: votedCloudMoonshotIds.includes(m.id),
+      worldFirstReason: m.worldFirstReason,
+    })),
+    ...labState.moonshotIdeas.filter((lm) => !cloudMoonshots.some((cm) => cm.id === lm.id)),
+  ];
+
+  const collectiveGoal = 50;
+  const totalKarmaCount = mergedKarmaGifts.length;
+  const totalBeaconPings = mergedBeacons.reduce((sum, b) => sum + Math.max(0, b.pings), 0);
+  const collectiveGestures = totalKarmaCount + totalBeaconPings;
+  const collectiveProgressPct = Math.min(100, Math.round((collectiveGestures / collectiveGoal) * 100));
+  const collectiveRemaining = Math.max(0, collectiveGoal - collectiveGestures);
 
   const updateLab = (updater: (prev: WorldFirstLabState) => WorldFirstLabState) => {
     setLabState((prev) => {
@@ -261,6 +524,25 @@ export function InnovationHubView({
   };
 
   const handleAddFrictionPin = (payload: Pick<FrictionPin, 'zone' | 'note' | 'clubId'>) => {
+    if (user && user.emailVerified) {
+      void createFrictionInCloud(user, payload).catch((err) => {
+        console.warn('Fallback local friction pin:', err);
+        updateLabV5((prev) => ({
+          ...prev,
+          frictions: [
+            {
+              ...payload,
+              id: `fr-${Date.now()}`,
+              status: 'signale',
+              upvotes: 1,
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.frictions,
+          ],
+        }));
+      });
+      return;
+    }
     updateLabV5((prev) => ({
       ...prev,
       frictions: [
@@ -277,6 +559,13 @@ export function InnovationHubView({
   };
 
   const handleUpvoteFrictionPin = (pinId: string) => {
+    const isCloudDoc = cloudFrictions.some((p) => p.id === pinId);
+    if (isCloudDoc && user && user.emailVerified) {
+      void upvoteFrictionInCloud(pinId).catch((err) => {
+        console.warn('Fallback local friction upvote:', err);
+      });
+      return;
+    }
     updateLabV5((prev) => ({
       ...prev,
       frictions: prev.frictions.map((f) => (f.id === pinId ? { ...f, upvotes: f.upvotes + 1 } : f)),
@@ -284,6 +573,15 @@ export function InnovationHubView({
   };
 
   const handleCycleFrictionStatus = (pinId: string) => {
+    const cloudDoc = cloudFrictions.find((p) => p.id === pinId);
+    if (cloudDoc && user && user.emailVerified && role === 'admin') {
+      const nextStatus: CloudFrictionPin['status'] =
+        cloudDoc.status === 'signale' ? 'en_cours' : 'corrige';
+      void updateFrictionStatusInCloud(pinId, nextStatus).catch((err) => {
+        console.warn('Fallback local friction status:', err);
+      });
+      return;
+    }
     updateLabV5((prev) => ({
       ...prev,
       frictions: prev.frictions.map((f) =>
@@ -312,6 +610,19 @@ export function InnovationHubView({
   };
 
   const handlePublishBeacon = (payload: Omit<SocialBeacon, 'id' | 'pings' | 'createdAt'>) => {
+    if (user && user.emailVerified) {
+      void publishSocialBeaconToCloud(user, payload).catch((err) => {
+        console.warn('Fallback local beacon:', err);
+        updateLabV4((prev) => ({
+          ...prev,
+          beacons: [
+            { ...payload, id: `bc-${Date.now()}`, pings: 0, createdAt: new Date().toISOString() },
+            ...prev.beacons,
+          ],
+        }));
+      });
+      return;
+    }
     updateLabV4((prev) => ({
       ...prev,
       beacons: [
@@ -322,6 +633,13 @@ export function InnovationHubView({
   };
 
   const handleSendSilentPing = (beaconId: string) => {
+    const isCloudDoc = cloudBeacons.some((b) => b.id === beaconId);
+    if (isCloudDoc && user && user.emailVerified) {
+      void sendSilentPingToCloud(beaconId).catch((err) => {
+        console.warn('Fallback local ping:', err);
+      });
+      return;
+    }
     updateLabV4((prev) => ({
       ...prev,
       beacons: prev.beacons.map((b) => (b.id === beaconId ? { ...b, pings: b.pings + 1 } : b)),
@@ -331,13 +649,32 @@ export function InnovationHubView({
   const handleAddTrustItem = (
     payload: Pick<TrustLoanItem, 'itemName' | 'category' | 'clubId' | 'ownerName'>
   ) => {
+    const lockerCode = makeLockerCode();
+    if (user && user.emailVerified) {
+      void createTrustItemInCloud(user, { ...payload, lockerCode }).catch(() => {
+        updateLabV4((prev) => ({
+          ...prev,
+          trustItems: [
+            {
+              ...payload,
+              id: `ti-${Date.now()}`,
+              lockerCode,
+              status: 'disponible',
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.trustItems,
+          ],
+        }));
+      });
+      return;
+    }
     updateLabV4((prev) => ({
       ...prev,
       trustItems: [
         {
           ...payload,
           id: `ti-${Date.now()}`,
-          lockerCode: makeLockerCode(),
+          lockerCode,
           status: 'disponible',
           createdAt: new Date().toISOString(),
         },
@@ -348,6 +685,10 @@ export function InnovationHubView({
 
   const handleBorrowTrustItem = (itemId: string) => {
     const borrower = activeMember?.fullName || 'Membre PulseClub';
+    if (cloudTrustItems.some((it) => it.id === itemId) && user && user.emailVerified) {
+      void updateTrustItemStatusInCloud(itemId, { status: 'emprunte', borrowerName: borrower }).catch(() => {});
+      return;
+    }
     updateLabV4((prev) => ({
       ...prev,
       trustItems: prev.trustItems.map((it) =>
@@ -357,11 +698,17 @@ export function InnovationHubView({
   };
 
   const handleReturnTrustItem = (itemId: string) => {
+    const nextCode = makeLockerCode();
+    if (cloudTrustItems.some((it) => it.id === itemId) && user && user.emailVerified) {
+      updateLabV4((prev) => ({ ...prev, trustScore: Math.min(100, prev.trustScore + 1) }));
+      void updateTrustItemStatusInCloud(itemId, { status: 'rendu', lockerCode: nextCode }).catch(() => {});
+      return;
+    }
     updateLabV4((prev) => ({
       ...prev,
       trustScore: Math.min(100, prev.trustScore + 1),
       trustItems: prev.trustItems.map((it) =>
-        it.id === itemId ? { ...it, status: 'rendu', lockerCode: makeLockerCode() } : it
+        it.id === itemId ? { ...it, status: 'rendu', lockerCode: nextCode } : it
       ),
     }));
   };
@@ -430,6 +777,28 @@ export function InnovationHubView({
   };
 
   const handleSendKarma = (gift: Omit<KarmaTokenGift, 'id' | 'createdAt'>) => {
+    if (labV3.weeklyKarmaLeft <= 0) return;
+    if (user && user.emailVerified) {
+      updateLabV3((prev) => ({
+        ...prev,
+        weeklyKarmaLeft: Math.max(0, prev.weeklyKarmaLeft - 1),
+      }));
+      void sendKarmaGiftToCloud(user, gift).catch((err) => {
+        console.warn('Fallback local karma:', err);
+        updateLabV3((prev) => ({
+          ...prev,
+          karmaGifts: [
+            {
+              ...gift,
+              id: `kg-${Date.now()}`,
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.karmaGifts,
+          ],
+        }));
+      });
+      return;
+    }
     updateLabV3((prev) => {
       if (prev.weeklyKarmaLeft <= 0) return prev;
       return {
@@ -448,6 +817,23 @@ export function InnovationHubView({
   };
 
   const handlePublishOffer = (offer: Omit<MinuteOffer, 'id' | 'createdAt' | 'status'>) => {
+    if (user && user.emailVerified) {
+      void createMinuteOfferInCloud(user, offer).catch(() => {
+        updateLab((prev) => ({
+          ...prev,
+          minuteOffers: [
+            {
+              ...offer,
+              id: `min-${Date.now()}`,
+              status: 'open',
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.minuteOffers,
+          ],
+        }));
+      });
+      return;
+    }
     updateLab((prev) => ({
       ...prev,
       minuteOffers: [
@@ -464,6 +850,17 @@ export function InnovationHubView({
 
   const handleClaimOffer = (offerId: string) => {
     const claimerName = activeMember ? activeMember.fullName : 'Membre';
+    const cloudTarget = cloudMinuteOffers.find((o) => o.id === offerId);
+    if (cloudTarget && cloudTarget.status === 'open' && user && user.emailVerified) {
+      const savedPrice = Math.round(cloudTarget.baseValueDzd * (1 - cloudTarget.decayPct / 100));
+      updateLab((prev) => ({
+        ...prev,
+        savedMinutesTotal: prev.savedMinutesTotal + cloudTarget.minutes,
+        savedValueDzd: prev.savedValueDzd + savedPrice,
+      }));
+      void claimMinuteOfferInCloud(offerId, claimerName).catch(() => {});
+      return;
+    }
     updateLab((prev) => {
       const target = prev.minuteOffers.find((o) => o.id === offerId);
       if (!target || target.status !== 'open') return prev;
@@ -495,13 +892,35 @@ export function InnovationHubView({
   };
 
   const handleLogMood = (clubId: string, mood: MoodVibe, energyLevel: number) => {
+    const memberId = activeMember?.id || 'guest';
+    const memberName = activeMember?.fullName.split(' ')[0] || 'Membre';
+    if (user && user.emailVerified) {
+      void logMoodCheckInToCloud(user, { memberId, memberName, clubId, mood, energyLevel }).catch(() => {
+        updateLab((prev) => ({
+          ...prev,
+          moodCheckIns: [
+            {
+              id: `mc-${Date.now()}`,
+              memberId,
+              memberName,
+              clubId,
+              mood,
+              energyLevel,
+              timestamp: new Date().toISOString(),
+            },
+            ...prev.moodCheckIns.slice(0, 60),
+          ],
+        }));
+      });
+      return;
+    }
     updateLab((prev) => ({
       ...prev,
       moodCheckIns: [
         {
           id: `mc-${Date.now()}`,
-          memberId: activeMember?.id || 'guest',
-          memberName: activeMember?.fullName.split(' ')[0] || 'Membre',
+          memberId,
+          memberName,
           clubId,
           mood,
           energyLevel,
@@ -513,6 +932,23 @@ export function InnovationHubView({
   };
 
   const handleAddBarter = (listing: Omit<SkillBarterListing, 'id' | 'createdAt' | 'status'>) => {
+    if (user && user.emailVerified) {
+      void createSkillBarterInCloud(user, listing).catch(() => {
+        updateLab((prev) => ({
+          ...prev,
+          barterListings: [
+            {
+              ...listing,
+              id: `bar-${Date.now()}`,
+              status: 'active',
+              createdAt: new Date().toISOString(),
+            },
+            ...prev.barterListings,
+          ],
+        }));
+      });
+      return;
+    }
     updateLab((prev) => ({
       ...prev,
       barterListings: [
@@ -551,6 +987,16 @@ export function InnovationHubView({
   };
 
   const handleToggleMoonshotVote = (ideaId: string) => {
+    const isCloudDoc = cloudMoonshots.some((m) => m.id === ideaId);
+    if (isCloudDoc && user && user.emailVerified) {
+      if (votedCloudMoonshotIds.includes(ideaId)) return;
+      setVotedCloudMoonshotIds((prev) => [...prev, ideaId]);
+      void voteMoonshotInCloud(ideaId).catch((err) => {
+        console.warn('Fallback local moonshot vote:', err);
+        setVotedCloudMoonshotIds((prev) => prev.filter((id) => id !== ideaId));
+      });
+      return;
+    }
     updateLab((prev) => ({
       ...prev,
       moonshotIdeas: prev.moonshotIdeas.map((idea) =>
@@ -566,6 +1012,28 @@ export function InnovationHubView({
   };
 
   const handleAddMoonshotIdea = (idea: Omit<MoonshotIdea, 'id' | 'votes' | 'votedByMe'>) => {
+    if (user && user.emailVerified) {
+      void createMoonshotInCloud(user, idea)
+        .then((id) => {
+          setVotedCloudMoonshotIds((prev) => [...prev, id]);
+        })
+        .catch((err) => {
+          console.warn('Fallback local moonshot idea:', err);
+          updateLab((prev) => ({
+            ...prev,
+            moonshotIdeas: [
+              {
+                ...idea,
+                id: `moon-${Date.now()}`,
+                votes: 1,
+                votedByMe: true,
+              },
+              ...prev.moonshotIdeas,
+            ],
+          }));
+        });
+      return;
+    }
     updateLab((prev) => ({
       ...prev,
       moonshotIdeas: [
@@ -580,87 +1048,196 @@ export function InnovationHubView({
     }));
   };
 
-  const tabs: {
-    id: InnovationTab;
+  type InnovationThemeId = 'energy' | 'social' | 'equity' | 'play';
+  const themes: {
+    id: InnovationThemeId;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    highlight?: boolean;
+    tabs: {
+      id: InnovationTab;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      highlight?: boolean;
+    }[];
   }[] = [
-    { id: 'gear_life', label: 'Vie du Matériel', icon: Recycle, highlight: true },
-    { id: 'sensory_reset', label: 'Sas Sensoriel', icon: MoonStar, highlight: true },
-    { id: 'friction_radar', label: 'Radar Frictions', icon: MapPin, highlight: true },
-    { id: 'grace_streak', label: 'Série avec Grâce', icon: HeartHandshake, highlight: true },
-    { id: 'silent_beacon', label: 'Silence Social', icon: Radio },
-    { id: 'trust_vault', label: 'Coffre Confiance', icon: ShieldCheck },
-    { id: 'golden_window', label: 'Fenêtre d’Or', icon: Sun },
-    { id: 'legacy_chain', label: 'Transmission', icon: GitBranch },
-    { id: 'breath_bank', label: 'Souffle Collectif', icon: Wind },
-    { id: 'fair_price', label: 'Tarif Équitable', icon: Scale },
-    { id: 'symphony', label: 'Symphonie Club', icon: AudioWaveform },
-    { id: 'karma', label: 'Karma Fair-Play', icon: Heart },
-    { id: 'minute_market', label: 'Bourse du Temps', icon: Coins },
-    { id: 'biorhythm', label: 'Météo Biométrique', icon: CloudSun },
-    { id: 'barter', label: 'Troc A→B→C', icon: Repeat },
-    { id: 'shadow', label: 'Relais Fantôme', icon: Ghost },
-    { id: 'blueprints', label: 'Vote Moonshots (6)', icon: Rocket },
-    { id: 'ecowatts', label: 'Éco-Watts & Pactes', icon: Leaf },
-    { id: 'chemistry', label: 'Chimie & Récup.', icon: HeartPulse },
-    { id: 'capsule', label: 'Capsules & Mutants', icon: Dices },
-    { id: 'flash', label: 'Flash & Audio 3D', icon: Headphones },
-    ...(isStaff
-      ? ([
-          { id: 'heatmap', label: 'Heatmap & Happy Hour', icon: Flame },
-          { id: 'retention', label: 'Radar Rétention', icon: ShieldAlert },
-        ] as const)
-      : []),
-    { id: 'matchmaking', label: 'Matchmaking', icon: Swords },
-    { id: 'courts', label: 'Plan des terrains', icon: MapPin },
-    { id: 'chrono', label: 'Chrono Live', icon: Timer },
-    { id: 'wrapped', label: 'PR Wrapped', icon: Trophy },
-    { id: 'passport', label: 'Passeport Clubs', icon: Stamp },
-    ...(!isStaff
-      ? ([{ id: 'heatmap', label: 'Heatmap & Happy Hour', icon: Flame }] as const)
-      : []),
+    {
+      id: 'energy',
+      label: 'Énergie & Récup.',
+      icon: HeartPulse,
+      tabs: [
+        { id: 'sensory_reset', label: 'Sas Sensoriel', icon: MoonStar, highlight: true },
+        { id: 'grace_streak', label: 'Série avec Grâce', icon: HeartHandshake, highlight: true },
+        { id: 'breath_bank', label: 'Souffle Collectif', icon: Wind },
+        { id: 'golden_window', label: 'Fenêtre d’Or', icon: Sun },
+        { id: 'biorhythm', label: 'Météo Biométrique', icon: CloudSun },
+        { id: 'symphony', label: 'Symphonie Club', icon: AudioWaveform },
+        { id: 'chemistry', label: 'Chimie & Récup.', icon: HeartPulse },
+        { id: 'flash', label: 'Flash & Audio 3D', icon: Headphones },
+      ],
+    },
+    {
+      id: 'social',
+      label: 'Social & Entraide',
+      icon: Heart,
+      tabs: [
+        { id: 'silent_beacon', label: 'Silence Social', icon: Radio },
+        { id: 'karma', label: 'Karma Fair-Play', icon: Heart },
+        { id: 'legacy_chain', label: 'Transmission', icon: GitBranch },
+        { id: 'matchmaking', label: 'Matchmaking', icon: Swords },
+        { id: 'shadow', label: 'Relais Fantôme', icon: Ghost },
+        { id: 'trust_vault', label: 'Coffre Confiance', icon: ShieldCheck },
+      ],
+    },
+    {
+      id: 'equity',
+      label: 'Équité & Impact',
+      icon: Scale,
+      tabs: [
+        { id: 'gear_life', label: 'Vie du Matériel', icon: Recycle, highlight: true },
+        { id: 'friction_radar', label: 'Radar Frictions', icon: MapPin, highlight: true },
+        { id: 'fair_price', label: 'Tarif Équitable', icon: Scale },
+        { id: 'minute_market', label: 'Bourse du Temps', icon: Coins },
+        { id: 'barter', label: 'Troc A→B→C', icon: Repeat },
+        { id: 'ecowatts', label: 'Éco-Watts & Pactes', icon: Leaf },
+        { id: 'blueprints', label: 'Vote Moonshots (6)', icon: Rocket },
+      ],
+    },
+    {
+      id: 'play',
+      label: isStaff ? 'Jeu & Pilotage' : 'Jeu & Parcours',
+      icon: Trophy,
+      tabs: [
+        { id: 'joy_lab', label: 'Joie & Science (6)', icon: Sparkles, highlight: true },
+        { id: 'chrono', label: 'Chrono Live', icon: Timer },
+        { id: 'courts', label: 'Plan des terrains', icon: MapPin },
+        { id: 'capsule', label: 'Capsules & Mutants', icon: Dices },
+        { id: 'wrapped', label: 'PR Wrapped', icon: Trophy },
+        { id: 'passport', label: 'Passeport Clubs', icon: Stamp },
+        { id: 'heatmap', label: 'Heatmap & Happy Hour', icon: Flame },
+        ...(isStaff
+          ? ([{ id: 'retention', label: 'Radar Rétention', icon: ShieldAlert }] as const)
+          : []),
+      ],
+    },
   ];
 
+  const activeTheme =
+    themes.find((th) => th.tabs.some((t) => t.id === tab)) || themes[0];
+
   return (
-    <div className="space-y-6">
-      <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg">
-        <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+    <div className="space-y-5">
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-lg">
+        <img
+          src={THEME_ASSETS.analytics}
+          alt="Labo Innovation PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
+        <p className="relative inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
           <Sparkles className="h-4 w-4" />
-          Labo Innovation PulseClub · Édition Mondiale
+          Labo Innovation PulseClub
         </p>
-        <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold">
-          38 expériences inédites &amp; concepts futuristes
+        <h2 className="relative mt-1 font-display text-2xl sm:text-3xl font-extrabold">
+          4 univers pour explorer à votre rythme
         </h2>
-        <p className="mt-1 text-sm text-white/75 max-w-3xl">
-          Nouveautés v5 : Vie du Matériel &amp; Re-Sport, Sas Sensoriel Post-Séance, Radar des Frictions Terrain et Série avec Jours de Grâce — en plus de toutes les expériences v4, v3, v2 et v1.
+        <p className="relative mt-1 text-sm text-white/85 max-w-2xl">
+          Choisissez d’abord une thématique (Énergie, Social, Équité ou Jeu) pour afficher uniquement les expériences utiles du moment.
         </p>
+
+        {/* Score de Bienveillance Collective (Réciprocité club) */}
+        <div className="relative mt-4 rounded-2xl border border-white/15 bg-white/10 p-3.5 sm:p-4 backdrop-blur-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <HeartHandshake className="h-4 w-4 text-[#F5AA46] shrink-0" />
+              <span className="text-xs sm:text-sm font-extrabold text-white">
+                Score de Bienveillance Collective
+              </span>
+            </div>
+            <span className="text-xs font-bold tabular-nums text-[#F5AA46]">
+              {collectiveGestures} / {collectiveGoal} gestes
+            </span>
+          </div>
+          <div
+            className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-white/15"
+            role="progressbar"
+            aria-valuenow={collectiveGestures}
+            aria-valuemin={0}
+            aria-valuemax={collectiveGoal}
+            aria-label="Progression de bienveillance collective du club"
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#F5AA46] to-[#FAD08A] transition-all duration-500"
+              style={{ width: `${collectiveProgressPct}%` }}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-white/80">
+            <span className="tabular-nums">
+              {totalKarmaCount} Karma · {totalBeaconPings} pings silencieux
+            </span>
+            <span className="font-semibold text-white">
+              {collectiveRemaining > 0
+                ? `Plus que ${collectiveRemaining} gestes pour débloquer la pause café offerte au club`
+                : 'Palier atteint : pause café & séance ouverte débloquées pour tout le club !'}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-        {tabs.map((t) => {
+      {/* 4 calm primary themes */}
+      <nav aria-label="Thématiques du Labo Innovation" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {themes.map((th) => {
+          const Icon = th.icon;
+          const active = activeTheme.id === th.id;
+          return (
+            <button
+              key={th.id}
+              type="button"
+              aria-current={active ? 'true' : undefined}
+              onClick={() => setTab(th.tabs[0].id)}
+              className={`flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-start text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                active
+                  ? 'border-[#14404E] bg-[#14404E] text-white shadow-sm dark:border-[#F5AA46] dark:bg-[#F5AA46]/20'
+                  : 'border-slate-200 bg-white text-[#14404E] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#F5AA46]' : 'text-[#DD8B28]'}`} />
+                <span className="truncate">{th.label}</span>
+              </span>
+              <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${active ? 'text-[#F5AA46]' : 'text-slate-400'}`}>
+                {th.tabs.length}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Contextual sub-modules for the selected theme only */}
+      <nav aria-label={`Modules ${activeTheme.label}`} className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        {activeTheme.tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
+              aria-current={active ? 'page' : undefined}
               onClick={() => setTab(t.id)}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-[#14404E] text-white shadow-sm'
+                  ? 'bg-[#14404E] text-white shadow-sm dark:bg-[#F5AA46] dark:text-[#0B242C]'
                   : t.highlight
                   ? 'border border-[#F5AA46]/60 bg-[#F5AA46]/15 text-[#14404E] hover:bg-[#F5AA46]/25 dark:text-[#F5AA46]'
                   : 'border border-slate-200 bg-white text-[#14404E] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#F5AA46]' : ''}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#F5AA46] dark:text-[#0B242C]' : ''}`} />
               <span>{t.label}</span>
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {tab === 'gear_life' && (
         <GearLifePanel
@@ -683,7 +1260,7 @@ export function InnovationHubView({
 
       {tab === 'friction_radar' && (
         <FrictionRadarPanel
-          frictions={labV5.frictions}
+          frictions={mergedFrictions}
           clubs={db.clubs}
           canManage={isStaff}
           onAddPin={handleAddFrictionPin}
@@ -703,7 +1280,7 @@ export function InnovationHubView({
 
       {tab === 'silent_beacon' && (
         <SilentBeaconPanel
-          beacons={labV4.beacons}
+          beacons={mergedBeacons}
           clubs={db.clubs}
           activeMember={activeMember}
           onPublishBeacon={handlePublishBeacon}
@@ -713,7 +1290,7 @@ export function InnovationHubView({
 
       {tab === 'trust_vault' && (
         <TrustVaultPanel
-          items={labV4.trustItems}
+          items={mergedTrustItems}
           trustScore={labV4.trustScore}
           clubs={db.clubs}
           activeMember={activeMember}
@@ -770,7 +1347,7 @@ export function InnovationHubView({
 
       {tab === 'karma' && (
         <KarmaFairPlayPanel
-          gifts={labV3.karmaGifts}
+          gifts={mergedKarmaGifts}
           weeklyKarmaLeft={labV3.weeklyKarmaLeft}
           members={db.members}
           clubs={db.clubs}
@@ -781,7 +1358,7 @@ export function InnovationHubView({
 
       {tab === 'minute_market' && (
         <MinuteMarketPanel
-          offers={labState.minuteOffers}
+          offers={mergedMinuteOffers}
           clubs={db.clubs}
           activeMember={activeMember}
           savedMinutesTotal={labState.savedMinutesTotal}
@@ -795,7 +1372,7 @@ export function InnovationHubView({
       {tab === 'biorhythm' && (
         <BiorhythmWeatherPanel
           clubs={db.clubs}
-          checkIns={labState.moodCheckIns}
+          checkIns={mergedMoodCheckIns}
           activeMember={activeMember}
           onLogMood={handleLogMood}
         />
@@ -803,7 +1380,7 @@ export function InnovationHubView({
 
       {tab === 'barter' && (
         <SkillBarterPanel
-          listings={labState.barterListings}
+          listings={mergedBarterListings}
           validatedSwapCodes={labState.validatedSwapCodes}
           clubs={db.clubs}
           activeMember={activeMember}
@@ -823,7 +1400,7 @@ export function InnovationHubView({
 
       {tab === 'blueprints' && (
         <WorldFirstBlueprintsPanel
-          ideas={labState.moonshotIdeas}
+          ideas={mergedMoonshots}
           onToggleVote={handleToggleMoonshotVote}
           onAddIdea={handleAddMoonshotIdea}
         />
@@ -916,6 +1493,45 @@ export function InnovationHubView({
           db={db}
           activeMember={activeMember}
           onClaimTier={onClaimPassportTier}
+        />
+      )}
+
+      {tab === 'joy_lab' && (
+        <JoyLabView
+          db={db}
+          activeMember={activeMember}
+          club={db.clubs.find((c) => c.id === activeMember?.clubId) || db.clubs[0]}
+          karmaAndPings={collectiveGestures}
+          isStaff={isStaff}
+          joyState={joyState}
+          jukeboxVotes={mergedClubVotes}
+          seasonVotes={mergedClubVotes}
+          initialSection={initialJoySection}
+          onSelectIntention={(id) =>
+            updateJoyState((prev) => ({
+              ...prev,
+              freshStartWeekKey: getIsoWeekKey(new Date()),
+              freshStartIntentionId: id,
+            }))
+          }
+          onPrizeWon={(prize: MomentumPrize) =>
+            updateJoyState((prev) => ({
+              ...prev,
+              lastSpinDate: new Date().toISOString().slice(0, 10),
+              lastPrize: prize,
+              spinCount: prev.spinCount + 1,
+            }))
+          }
+          onUnlockSpot={(spotId) =>
+            updateJoyState((prev) => ({
+              ...prev,
+              unlockedSpotIds: prev.unlockedSpotIds.includes(spotId)
+                ? prev.unlockedSpotIds
+                : [...prev.unlockedSpotIds, spotId],
+            }))
+          }
+          onVoteJukebox={(trackId) => handleJoyVote('jukebox', trackId)}
+          onVoteSeason={(themeId) => handleJoyVote('season', themeId)}
         />
       )}
     </div>

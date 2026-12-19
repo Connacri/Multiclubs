@@ -372,7 +372,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
                     PulseClub
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-apricot-300 border border-white/15">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-apricot-300 border border-white/15">
                   <Sparkles className="h-3 w-3" />
                   <span>{ticket.kindLabel}</span>
                 </span>
@@ -437,7 +437,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
                 Accédez au site PulseClub pour voir tous les détails et réserver votre place.
               </p>
               {ticket.code && (
-                <p className="font-mono text-[10px] font-bold text-slate-400 pt-0.5 truncate">
+                <p className="font-mono text-[11px] font-bold text-slate-400 pt-0.5 truncate">
                   {ticket.code}
                 </p>
               )}

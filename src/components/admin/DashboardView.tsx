@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Calendar,
   CreditCard,
+  HeartHandshake,
   Trophy,
   TrendingUp,
   UserPlus,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { AdminView, PulseClubDatabase, SeasonEventTheme } from '../../types/pulseclub';
 import { computeDashboardMetrics, formatCurrency, formatDateShort } from '../../utils/logic';
+import { computeCoachBriefing } from '../../utils/psychology';
 import { CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { getClubLogo } from '../../utils/seasons';
@@ -152,6 +154,53 @@ export function DashboardView({
           </button>
         </div>
       </div>
+
+      {/* Anonymized 15-second Coach Briefing */}
+      {(() => {
+        const briefing = computeCoachBriefing(db);
+        return (
+          <section
+            aria-label="Briefing coach 15 secondes"
+            className="card-porcelain rounded-3xl p-4 sm:p-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div className="space-y-1 min-w-0">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-apricot-600 dark:text-apricot-400">
+                <HeartHandshake className="size-4 shrink-0" />
+                <span>Briefing Coach · 15 secondes</span>
+              </p>
+              <p className="text-sm font-medium text-petrol-900 dark:text-slate-100">
+                {briefing.energyHeadline}
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+              <div className="rounded-2xl bg-petrol-50 px-3 py-2 text-center dark:bg-white/5">
+                <p className="font-display text-base sm:text-lg font-bold text-petrol-900 dark:text-white tabular-nums">
+                  {briefing.firstVisitCount}
+                </p>
+                <p className="text-[11px] font-semibold text-petrol-600 dark:text-slate-300">
+                  1re visite
+                </p>
+              </div>
+              <div className="rounded-2xl bg-apricot-50 px-3 py-2 text-center dark:bg-apricot-500/15">
+                <p className="font-display text-base sm:text-lg font-bold text-petrol-900 dark:text-apricot-200 tabular-nums">
+                  {briefing.returningSoftlyCount}
+                </p>
+                <p className="text-[11px] font-semibold text-petrol-700 dark:text-apricot-300">
+                  Retours doux
+                </p>
+              </div>
+              <div className="rounded-2xl bg-indigo-50 px-3 py-2 text-center dark:bg-indigo-500/15">
+                <p className="font-display text-base sm:text-lg font-bold text-indigo-900 dark:text-indigo-200 tabular-nums">
+                  {briefing.dignityPauseCount + briefing.busyOrRecoveryCount}
+                </p>
+                <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                  Rythme doux
+                </p>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Seasonal & Event Theme Banner */}
       {onChangeSeasonTheme && (

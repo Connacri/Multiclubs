@@ -521,13 +521,13 @@ export function ClubsMapView({
                             {club.name}
                           </h3>
                           {isNearest && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200 whitespace-nowrap">
                               <Sparkles className="h-2.5 w-2.5" />
                               Le plus proche
                             </span>
                           )}
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
                               liveStatus.state === 'open'
                                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
                                 : liveStatus.state === 'closing_soon'
@@ -538,7 +538,7 @@ export function ClubsMapView({
                             {liveStatus.label}
                           </span>
                           {!hasExactPin && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 whitespace-nowrap">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 whitespace-nowrap">
                               Position approx.
                             </span>
                           )}
@@ -611,7 +611,7 @@ export function ClubsMapView({
                       >
                         {occupancy.label} · {occupancy.percent}%
                       </span>
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                         {occupancy.recommendation}
                       </span>
                     </div>

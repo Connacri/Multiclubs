@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { DailyClosing, PulseClubDatabase } from '../../types/pulseclub';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface CashRegisterViewProps {
   db: PulseClubDatabase;
@@ -134,14 +135,21 @@ export function CashRegisterView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg print:bg-white print:text-[#14404E] print:shadow-none">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-6 text-white shadow-lg print:bg-white print:text-[#14404E] print:shadow-none">
+        <img
+          src={THEME_ASSETS.analytics}
+          alt="Caisse journalière PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 print:hidden"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45 print:hidden" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#F5AA46]">
               Comptabilité &amp; Z de caisse
             </p>
             <h2 className="mt-1 text-2xl font-bold">Caisse journalière multi-clubs</h2>
-            <p className="mt-1 text-sm text-white/75 print:text-slate-500">
+            <p className="mt-1 text-sm text-white/80 print:text-slate-500">
               Ventilation espèces / carte prépayée, export CSV comptable et clôture archivée.
             </p>
           </div>

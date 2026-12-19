@@ -98,7 +98,7 @@ export function PetrolProgressHeroCard({
               {clamped}%
             </span>
             {rightBadgeLabel && (
-              <span className="mt-0.5 text-[9px] font-medium uppercase tracking-wide text-white/70">
+              <span className="mt-0.5 text-[11px] font-medium uppercase tracking-wide text-white/70">
                 {rightBadgeLabel}
               </span>
             )}

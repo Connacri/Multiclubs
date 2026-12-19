@@ -57,6 +57,7 @@ import {
 } from 'lucide-react';
 import type { AdminView, AppRole, ClientView } from '../../types/pulseclub';
 import { Modal } from './UiPrimitives';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 type TutorialCategory =
   | 'all'
@@ -999,8 +1000,15 @@ export function TutorialHubView({
   return (
     <div className="space-y-6">
       {/* Hero header */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#14404E] via-[#184D5D] to-[#22667A] p-6 text-white shadow-lg">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#14404E] via-[#184D5D] to-[#22667A] p-6 text-white shadow-lg">
+        <img
+          src={THEME_ASSETS.tutorialHub}
+          alt="Académie et guide PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/40" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
               <GraduationCap className="h-4 w-4" />
@@ -1137,10 +1145,10 @@ export function TutorialHubView({
                 </div>
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
                       {CATEGORY_LABELS[t.category]}
                     </span>
-                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {t.durationMin} min · {doneList.length}/{t.steps.length} étapes
                     </span>
                   </div>
@@ -1223,7 +1231,7 @@ export function TutorialHubView({
                       {t.roles.map((r) => (
                         <span
                           key={r}
-                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300"
+                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300"
                         >
                           {ROLE_LABELS[r]}
                         </span>

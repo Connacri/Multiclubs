@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -37,8 +37,10 @@ export function ToastHost({
 }) {
   return (
     <div
-      className="fixed bottom-20 inset-x-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] inset-x-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
       aria-live="polite"
+      role="region"
+      aria-label="Notifications"
     >
       <AnimatePresence>
         {toasts.map((toast) => (
@@ -66,7 +68,7 @@ export function ToastHost({
               type="button"
               onClick={() => onDismiss(toast.id)}
               aria-label="Fermer la notification"
-              className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+              className="-m-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-black/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -92,17 +94,26 @@ export function Modal({
   maxWidth?: string;
   children: React.ReactNode;
 }) {
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus({ preventScroll: true });
+    }, 20);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -141,6 +152,7 @@ export function Modal({
                 )}
               </div>
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer la fenêtre"
@@ -170,17 +182,26 @@ export function SlideOver({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus({ preventScroll: true });
+    }, 20);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -220,12 +241,13 @@ export function SlideOver({
                 )}
               </div>
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer le panneau"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 active:scale-95 transition-colors cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
             <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 pb-safe flex-1">{children}</div>
@@ -273,17 +295,19 @@ export function SafeImage({
   src,
   alt,
   className = '',
+  eager = false,
 }: {
   src?: string;
   alt: string;
   className?: string;
+  eager?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-petrol-50/50 to-slate-200 dark:from-slate-800 dark:via-petrol-900/30 dark:to-slate-900 text-slate-400 dark:text-slate-500 ${className}`}
+        className={`flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 ${className}`}
         role="img"
         aria-label={alt}
       >
@@ -296,6 +320,9 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={eager ? 'high' : undefined}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
@@ -352,7 +379,7 @@ export function QrBadge({
           className="block rounded-md object-contain"
         />
       ) : (
-        <span className="font-mono text-[10px] text-petrol-700 text-center px-1 break-all">
+        <span className="font-mono text-[11px] text-petrol-700 text-center px-1 break-all">
           QR…
         </span>
       )}
@@ -364,9 +391,13 @@ export function OfflineBanner() {
   const isOnline = useOnlineStatus();
   if (isOnline) return null;
   return (
-    <div className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg">
-      <WifiOff className="h-3.5 w-3.5 shrink-0" />
-      <span>Mode hors-ligne actif — données locales utilisées</span>
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] inset-x-3 md:inset-x-auto md:bottom-4 md:start-4 z-50 flex items-center gap-2 rounded-2xl bg-amber-700 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
+    >
+      <WifiOff className="h-4 w-4 shrink-0" />
+      <span>Mode hors-ligne actif — données locales enregistrées en sécurité</span>
     </div>
   );
 }

@@ -27,6 +27,7 @@ import type {
 import { formatCurrency } from '../../utils/logic';
 import { EASE_SMOOTH, SafeImage } from './UiPrimitives';
 import { ShareTicketModal, type ShareTicketPayload } from './ShareTicketModal';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface CatalogDetailPageProps {
   item: CatalogItem;
@@ -151,18 +152,11 @@ export function CatalogDetailPage({
         {/* Left: Visual hero */}
         <div className="lg:col-span-6 flex flex-col">
           <div className="relative overflow-hidden rounded-[28px] border border-petrol-900/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#112831] aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[420px]">
-            {item.imageUrl ? (
-              <SafeImage
-                src={item.imageUrl}
-                alt={item.title}
-                className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#14404E] to-[#0B242C] text-apricot-400 p-8 text-center">
-                <CatIcon className="h-16 w-16 opacity-90" />
-                <p className="font-display text-lg font-bold text-white/90">{categoryLabel}</p>
-              </div>
-            )}
+            <SafeImage
+              src={item.imageUrl || THEME_ASSETS.catalogDefault}
+              alt={item.title}
+              className="h-full w-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+            />
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
             <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-2 text-white">
@@ -396,17 +390,11 @@ export function CatalogDetailPage({
                 className="group text-left rounded-[22px] border border-petrol-900/10 bg-white overflow-hidden shadow-sm hover:shadow-md transition dark:border-white/10 dark:bg-[#112831] cursor-pointer flex flex-col"
               >
                 <div className="h-36 w-full overflow-hidden bg-petrol-900/5">
-                  {rel.imageUrl ? (
-                    <SafeImage
-                      src={rel.imageUrl}
-                      alt={rel.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-petrol-800 text-apricot-400">
-                      <CatIcon className="h-8 w-8" />
-                    </div>
-                  )}
+                  <SafeImage
+                    src={rel.imageUrl || THEME_ASSETS.catalogDefault}
+                    alt={rel.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
                 </div>
                 <div className="p-4 flex flex-col gap-1 flex-1">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -430,7 +418,7 @@ export function CatalogDetailPage({
         <div className="lg:hidden fixed bottom-[84px] left-3 right-3 z-30 pointer-events-none">
           <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-petrol-900/10 bg-white/95 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(11,36,44,0.3)] backdrop-blur-xl dark:border-white/12 dark:bg-[#0D232B]/95">
             <div className="min-w-0">
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-none">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-none">
                 {qty} × article
               </p>
               <p className="font-mono text-base font-extrabold text-petrol-900 dark:text-apricot-300 tabular-nums truncate">

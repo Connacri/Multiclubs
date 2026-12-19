@@ -833,11 +833,11 @@ export function ProfileManagerView({
                           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${roleInfo.badgeClass}`}>
                             {roleInfo.label}
                           </span>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusInfo.cls}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusInfo.cls}`}>
                             {statusInfo.label}
                           </span>
                           {!entry.isPublic && (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
                               Privé
                             </span>
                           )}
@@ -886,7 +886,7 @@ export function ProfileManagerView({
                         {entry.disciplines.slice(0, 4).map((d) => (
                           <span
                             key={d}
-                            className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[10px] font-semibold text-petrol-700 dark:bg-white/5 dark:text-slate-300"
+                            className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[11px] font-semibold text-petrol-700 dark:bg-white/5 dark:text-slate-300"
                           >
                             {d}
                           </span>
@@ -896,7 +896,7 @@ export function ProfileManagerView({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
-                    <span className="inline-flex items-center gap-1 text-[10px] text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
                       {entry.ownerUid === user.uid ? 'Votre fiche' : 'Firestore'}
                     </span>

@@ -288,10 +288,10 @@ function AttestationModal({
               <div className="flex items-end gap-5">
                 <div className="flex flex-col items-center justify-center rounded-full border-2 border-dashed border-[#14404E]/45 h-24 w-24 text-center -rotate-6">
                   <Award className="h-5 w-5 text-[#DD8B28]" />
-                  <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#14404E] mt-0.5 leading-tight px-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#14404E] mt-0.5 leading-tight px-2">
                     Cachet Officiel
                   </span>
-                  <span className="text-[9px] font-mono text-[#14404E]/80">{club.city}</span>
+                  <span className="text-[11px] font-mono text-[#14404E]/80">{club.city}</span>
                 </div>
 
                 <div className="text-right min-w-[140px]">
@@ -698,6 +698,7 @@ export function EnrollmentView({
                   <label className="field-label">Nom complet *</label>
                   <input
                     type="text"
+                    autoComplete="name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ex. Yacine Mansouri"
@@ -708,6 +709,8 @@ export function EnrollmentView({
                   <label className="field-label">Email *</label>
                   <input
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="yacine@mail.dz"
@@ -718,6 +721,8 @@ export function EnrollmentView({
                   <label className="field-label">Téléphone *</label>
                   <input
                     type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+213 550 00 00 00"
@@ -750,6 +755,7 @@ export function EnrollmentView({
                   <label className="field-label">Contact d’urgence</label>
                   <input
                     type="text"
+                    autoComplete="off"
                     value={emergencyContact}
                     onChange={(e) => setEmergencyContact(e.target.value)}
                     placeholder="Nom & téléphone"

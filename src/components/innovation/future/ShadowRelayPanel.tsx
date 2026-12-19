@@ -177,7 +177,7 @@ export function ShadowRelayPanel({
                     {run.memberName}
                   </span>
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
                       active ? 'bg-white/15 text-[#F5AA46]' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                     }`}
                   >

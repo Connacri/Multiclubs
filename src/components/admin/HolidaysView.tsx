@@ -23,6 +23,7 @@ import {
 import { EASE_SMOOTH, Modal } from '../shared/UiPrimitives';
 import { DatePickerField } from '../shared/FormWidgets';
 import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface HolidaysViewProps {
   db: PulseClubDatabase;
@@ -97,26 +98,35 @@ export function HolidaysView({
   return (
     <div className="space-y-6 pb-24 md:pb-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Jours fériés d’Algérie &amp; disponibilités
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Calendrier officiel algérien, fermetures personnalisées et statut d’ouverture des clubs et coachs.
-          </p>
-        </div>
+      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+        <img
+          src={THEME_ASSETS.holiday}
+          alt="Jours fériés et calendrier PulseClub"
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/90 via-[#14404E]/80 to-[#14404E]/35" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Jours fériés d’Algérie &amp; disponibilités
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              Calendrier officiel algérien, fermetures personnalisées et statut d’ouverture des clubs et coachs.
+            </p>
+          </div>
 
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="btn-ghibli inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Ajouter un jour férié</span>
-          </button>
-        )}
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="btn-ghibli inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Ajouter un jour férié</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Quick overview metrics */}

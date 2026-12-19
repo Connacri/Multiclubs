@@ -151,7 +151,7 @@ export function EcoWattsPactPanel({
               className="rounded-2xl bg-white/10 p-3.5 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#F5AA46]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5AA46]">
                   #{idx + 1} Club solidaire
                 </p>
                 <p className="truncate text-sm font-bold">{item.club.name.replace('PulseClub ', '')}</p>
@@ -267,7 +267,7 @@ export function EcoWattsPactPanel({
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold shrink-0 ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${
                         pact.status === 'reussi'
                           ? 'bg-emerald-100 text-emerald-800'
                           : pact.status === 'actif'

@@ -1302,6 +1302,383 @@
         }
       },
       "required": ["uid"]
+    },
+    "SocialBeacon": {
+      "title": "SocialBeacon",
+      "description": "Real-time club ambiance and silent social presence beacon.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["zen_focus", "need_spotter", "open_duo", "mentor_ready"]
+        },
+        "durationMin": {
+          "type": "number",
+          "enum": [30, 60, 90]
+        },
+        "pings": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "memberName",
+        "clubId",
+        "zone",
+        "mode",
+        "durationMin",
+        "pings",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KarmaGift": {
+      "title": "KarmaGift",
+      "description": "Peer-to-peer Fair-Play Karma appreciation token.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toMemberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "Prêt matériel",
+            "Encouragement",
+            "Fair-Play exemplaire",
+            "Rangement salle"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "fromName",
+        "toMemberId",
+        "toName",
+        "clubId",
+        "reason",
+        "note",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "MoonshotIdea": {
+      "title": "MoonshotIdea",
+      "description": "Shared club Moonshot innovation idea with atomic community vote counter.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Physique", "Social", "Énergie", "Santé", "IA & Capteurs"]
+        },
+        "horizon": {
+          "type": "string",
+          "enum": ["6 mois", "12 mois", "Vision 2030"]
+        },
+        "worldFirstReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "votes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "title",
+        "tagline",
+        "category",
+        "horizon",
+        "worldFirstReason",
+        "votes",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FrictionPin": {
+      "title": "FrictionPin",
+      "description": "Club micro-friction signal with atomic upvote counter and staff resolution status.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "zone": {
+          "type": "string",
+          "enum": [
+            "Tourniquet",
+            "Vestiaires",
+            "Douches",
+            "Rack Haltères",
+            "Ventilation",
+            "Courts Padel",
+            "Fontaine eau",
+            "Parking"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["signale", "en_cours", "corrige"]
+        },
+        "upvotes": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "clubId",
+        "zone",
+        "note",
+        "status",
+        "upvotes",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClubVote": {
+      "title": "ClubVote",
+      "description": "Aggregate live vote counter for Jukebox soundtracks and seasonal identity co-creation.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["jukebox", "season"]
+        },
+        "optionId": {
+          "type": "string",
+          "enum": [
+            "jb-sunset",
+            "jb-electro",
+            "jb-calm",
+            "jb-rai-funk",
+            "st-oranger",
+            "st-marine",
+            "st-olivier"
+          ]
+        },
+        "votes": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["kind", "optionId", "votes", "isPublic", "createdAt", "updatedAt"]
+    },
+    "TrustLoanItem": {
+      "title": "TrustLoanItem",
+      "description": "Shared club equipment item available for trust-based borrowing and returning.",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clubId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["Raquette / Balles", "Force / Grip", "Récupération", "Accessoire"] },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lockerCode": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["disponible", "emprunte", "rendu"] },
+        "borrowerName": { "type": "string", "maxLength": 80 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "clubId", "itemName", "category", "ownerName", "lockerCode", "status", "borrowerName", "isPublic", "createdAt", "updatedAt"]
+    },
+    "MinuteOffer": {
+      "title": "MinuteOffer",
+      "description": "Last-minute club session minute offer shared peer-to-peer.",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerMemberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "clubId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "discipline": { "type": "string", "enum": ["Musculation", "CrossFit", "Natation", "Padel", "Tennis", "Boxe & MMA", "Yoga & Pilates", "Basket-ball"] },
+        "minutes": { "type": "number", "minimum": 10, "maximum": 300 },
+        "baseValueDzd": { "type": "number", "minimum": 0, "maximum": 50000 },
+        "decayPct": { "type": "number", "minimum": 0, "maximum": 65 },
+        "expiresInHours": { "type": "number", "minimum": 1, "maximum": 72 },
+        "reason": { "type": "string", "enum": ["Voyage", "Examens", "Récupération", "Imprévu"] },
+        "status": { "type": "string", "enum": ["open", "claimed"] },
+        "claimedByName": { "type": "string", "maxLength": 80 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "sellerMemberId", "sellerName", "clubId", "discipline", "minutes", "baseValueDzd", "decayPct", "expiresInHours", "reason", "status", "claimedByName", "isPublic", "createdAt", "updatedAt"]
+    },
+    "SkillBarterListing": {
+      "title": "SkillBarterListing",
+      "description": "Peer-to-peer skill exchange listing between club members.",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "clubId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "offerDiscipline": { "type": "string", "enum": ["Musculation", "CrossFit", "Natation", "Padel", "Tennis", "Boxe & MMA", "Yoga & Pilates", "Basket-ball"] },
+        "offerSkill": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "wantDiscipline": { "type": "string", "enum": ["Musculation", "CrossFit", "Natation", "Padel", "Tennis", "Boxe & MMA", "Yoga & Pilates", "Basket-ball"] },
+        "durationMinutes": { "type": "number", "minimum": 15, "maximum": 180 },
+        "status": { "type": "string", "enum": ["active", "matched"] },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "memberId", "memberName", "clubId", "offerDiscipline", "offerSkill", "wantDiscipline", "durationMinutes", "status", "isPublic", "createdAt"]
+    },
+    "MoodCheckIn": {
+      "title": "MoodCheckIn",
+      "description": "Collective club mood and energy check-in for biorhythm weather.",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "clubId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mood": { "type": "string", "enum": ["fire", "calm", "tired", "curious", "team"] },
+        "energyLevel": { "type": "number", "minimum": 1, "maximum": 10 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "memberId", "memberName", "clubId", "mood", "energyLevel", "isPublic", "createdAt"]
     }
   },
   "firestore": {
@@ -1376,6 +1753,42 @@
     "/enrollments/{enrollmentId}": {
       "schema": { "$ref": "#/entities/EnrollmentApplication" },
       "description": "Strictly private membership and insurance enrollment records."
+    },
+    "/social_beacons/{beaconId}": {
+      "schema": { "$ref": "#/entities/SocialBeacon" },
+      "description": "Public real-time silent social presence beacons with atomic ping counter."
+    },
+    "/karma_gifts/{giftId}": {
+      "schema": { "$ref": "#/entities/KarmaGift" },
+      "description": "Peer-to-peer Fair-Play Karma gifts shared across clubs."
+    },
+    "/moonshot_votes/{ideaId}": {
+      "schema": { "$ref": "#/entities/MoonshotIdea" },
+      "description": "Public Moonshot innovation ideas with atomic community votes."
+    },
+    "/friction_pins/{pinId}": {
+      "schema": { "$ref": "#/entities/FrictionPin" },
+      "description": "Public club micro-friction pins with atomic upvotes and admin status cycling."
+    },
+    "/club_votes/{voteId}": {
+      "schema": { "$ref": "#/entities/ClubVote" },
+      "description": "Aggregate live counters for Jukebox tracks and seasonal identity co-creation."
+    },
+    "/trust_items/{itemId}": {
+      "schema": { "$ref": "#/entities/TrustLoanItem" },
+      "description": "Shared club equipment items for trust-based borrowing."
+    },
+    "/minute_offers/{offerId}": {
+      "schema": { "$ref": "#/entities/MinuteOffer" },
+      "description": "Peer-to-peer last-minute session offers."
+    },
+    "/skill_barter/{listingId}": {
+      "schema": { "$ref": "#/entities/SkillBarterListing" },
+      "description": "Club member skill barter listings."
+    },
+    "/mood_checkins/{checkInId}": {
+      "schema": { "$ref": "#/entities/MoodCheckIn" },
+      "description": "Club mood and energy check-ins for collective biorhythm weather."
     }
   }
 }

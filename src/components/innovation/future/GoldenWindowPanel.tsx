@@ -137,7 +137,7 @@ export function GoldenWindowPanel({ profile, clubs, onChangeProfile }: GoldenWin
       <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl bg-[#14404E] p-4 text-white">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-white/70">
               Fenêtre optimale
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-[#F5AA46] tabular-nums">
@@ -145,7 +145,7 @@ export function GoldenWindowPanel({ profile, clubs, onChangeProfile }: GoldenWin
             </p>
           </div>
           <div className="rounded-2xl bg-emerald-500/10 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Score bio-affluence
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
@@ -153,7 +153,7 @@ export function GoldenWindowPanel({ profile, clubs, onChangeProfile }: GoldenWin
             </p>
           </div>
           <div className="rounded-2xl bg-sky-500/10 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
               Créneau mobilité
             </p>
             <p className="mt-1 font-display text-xl font-extrabold text-sky-700 dark:text-sky-300 tabular-nums">
@@ -196,7 +196,7 @@ export function GoldenWindowPanel({ profile, clubs, onChangeProfile }: GoldenWin
                       title={`${pt.label} · ${pt.crowd}%`}
                     />
                   </div>
-                  <span className={`text-[9px] font-bold tabular-nums ${isGolden ? 'text-[#14404E] dark:text-[#F5AA46]' : 'text-slate-400'}`}>
+                  <span className={`text-[11px] font-bold tabular-nums ${isGolden ? 'text-[#14404E] dark:text-[#F5AA46]' : 'text-slate-400'}`}>
                     {pt.hour}
                   </span>
                 </div>

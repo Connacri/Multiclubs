@@ -15,6 +15,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { QrBadge } from './UiPrimitives';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface RewardDef {
   id: string;
@@ -143,15 +144,22 @@ export function LoyaltyPanel({
     <div className="space-y-5">
       {/* Points Summary & Referral Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 card-petrol rounded-[24px] p-5 space-y-3 text-white">
-          <div className="flex items-center justify-between">
+        <div className="relative overflow-hidden lg:col-span-5 card-petrol rounded-[24px] p-5 space-y-3 text-white">
+          <img
+            src={THEME_ASSETS.loyaltyRewards}
+            alt="Cadeaux et récompenses fidélité PulseClub"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/35" />
+          <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-300">
               <Sparkles className="h-4 w-4" />
               Solde Fidélité
             </span>
             <Gift className="h-5 w-5 text-apricot-400" />
           </div>
-          <p className="font-display text-4xl font-extrabold font-mono tabular-nums">
+          <p className="relative font-display text-4xl font-extrabold font-mono tabular-nums">
             {stats.balance} <span className="text-base font-bold text-apricot-300">pts</span>
           </p>
           {stats.streakCount > 0 && (

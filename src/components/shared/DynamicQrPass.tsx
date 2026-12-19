@@ -35,7 +35,7 @@ export function DynamicQrPass({
       </div>
 
       <div className="w-full space-y-1 text-center">
-        <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+        <div className="flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
           <ShieldCheck className="h-3 w-3 shrink-0" />
           <span>Pass dynamique</span>
         </div>
@@ -49,7 +49,7 @@ export function DynamicQrPass({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-white/80">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-white/80">
           <span>{secondsLeft}s</span>
           <button
             type="button"
@@ -63,7 +63,7 @@ export function DynamicQrPass({
         </div>
 
         {holderName && !compact && (
-          <p className="text-[10px] text-white/60 truncate max-w-[140px] mx-auto">
+          <p className="text-[11px] text-white/60 truncate max-w-[140px] mx-auto">
             Anti-partage · {code}
           </p>
         )}

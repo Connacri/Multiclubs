@@ -48,16 +48,16 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
     members: enrichMembersWithDemographics(raw.members),
     clubs: raw.clubs.map((c) => {
       const def = defaultClubsById[c.id];
+      const legacyImg = !c.imageUrl || c.imageUrl.includes('ghibli_club_hero') || c.imageUrl.includes('ghibli_marina_pool') || c.imageUrl.includes('ghibli_parc_courts') || c.imageUrl.startsWith('/src/assets/images/');
       return {
         ...c,
-        imageUrl:
-          c.id === 'club-centre' && c.imageUrl?.includes('ghibli_club_hero')
-            ? CLUB_IMAGES.centre
-            : c.id === 'club-marina' && c.imageUrl?.includes('ghibli_marina_pool')
+        imageUrl: legacyImg
+          ? c.id === 'club-marina'
             ? CLUB_IMAGES.marina
-            : c.id === 'club-parc' && c.imageUrl?.includes('ghibli_parc_courts')
+            : c.id === 'club-parc'
             ? CLUB_IMAGES.parc
-            : c.imageUrl,
+            : CLUB_IMAGES.centre
+          : c.imageUrl,
         worksOnHolidays:
           typeof c.worksOnHolidays === 'boolean'
             ? c.worksOnHolidays
@@ -70,6 +70,10 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
       Array.isArray(raw.coaches) && raw.coaches.length > 0
         ? raw.coaches.map((ch) => ({
             ...ch,
+            avatarUrl:
+              ch.avatarUrl?.startsWith('/src/assets/images/')
+                ? CLUB_IMAGES.coachAvatar
+                : ch.avatarUrl,
             worksOnHolidays:
               typeof ch.worksOnHolidays === 'boolean'
                 ? ch.worksOnHolidays
@@ -78,7 +82,13 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
         : DEFAULT_COACHES,
     tournaments:
       Array.isArray(raw.tournaments) && raw.tournaments.length > 0
-        ? raw.tournaments
+        ? raw.tournaments.map((t) => ({
+            ...t,
+            imageUrl:
+              t.imageUrl?.startsWith('/src/assets/images/')
+                ? CLUB_IMAGES.tournament
+                : t.imageUrl,
+          }))
         : createSeedTournaments(),
     holidays:
       Array.isArray(raw.holidays) && raw.holidays.length > 0

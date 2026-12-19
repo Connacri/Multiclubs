@@ -250,7 +250,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                         alt={member.fullName}
                         className="h-12 w-12 rounded-full object-cover ring-2 ring-petrol-100 dark:ring-white/15"
                       />
-                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[9px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
+                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[11px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
                         N{rank.level}
                       </span>
                     </div>
@@ -322,7 +322,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                         alt={coach.name}
                         className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400/70"
                       />
-                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[9px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
+                      <span className={`absolute -bottom-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 font-display text-[11px] font-extrabold ring-2 ring-white dark:ring-petrol-900 ${tier.bg} ${tier.text}`}>
                         N{rank.level}
                       </span>
                     </div>
@@ -379,7 +379,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                       className="h-12 w-12 shrink-0 rounded-full border border-petrol-200 bg-white object-cover shadow-xs"
                     />
                     <div className="min-w-0">
-                      <span className={`inline-block rounded-lg px-2 py-0.5 text-[10px] font-bold ${tier.bg} ${tier.text}`}>
+                      <span className={`inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${tier.bg} ${tier.text}`}>
                         Niveau {rank.level} · {rank.levelTitle}
                       </span>
                       <h3 className="mt-1 font-display text-base font-bold text-petrol-900 dark:text-white truncate">
@@ -407,7 +407,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
                           <BadgeIcon iconKey={b.iconKey} className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate">{b.title}</span>
                         </span>
-                        <span className="font-mono text-[10px] shrink-0">{b.progressLabel}</span>
+                        <span className="font-mono text-[11px] shrink-0">{b.progressLabel}</span>
                       </div>
                     );
                   })}

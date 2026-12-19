@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   query,
@@ -1856,5 +1857,926 @@ export async function deleteAdFromCloud(adId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `ads/${safeId}`);
   }
 }
+
+/* ============================================================================
+ * LIVE SOCIAL LOOPS — Silence Social (/social_beacons) & Karma (/karma_gifts)
+ * ========================================================================== */
+
+export interface CloudSocialBeacon {
+  id: string;
+  creatorUid: string;
+  memberName: string;
+  clubId: string;
+  zone: string;
+  mode: 'zen_focus' | 'need_spotter' | 'open_duo' | 'mentor_ready';
+  durationMin: 30 | 60 | 90;
+  pings: number;
+  createdAt: string;
+}
+
+export interface CloudKarmaGift {
+  id: string;
+  fromUid: string;
+  fromName: string;
+  toMemberId: string;
+  toName: string;
+  clubId: string;
+  reason: 'Prêt matériel' | 'Encouragement' | 'Fair-Play exemplaire' | 'Rangement salle';
+  note: string;
+  createdAt: string;
+}
+
+export interface CloudMoonshotIdea {
+  id: string;
+  creatorUid: string;
+  title: string;
+  tagline: string;
+  category: 'Physique' | 'Social' | 'Énergie' | 'Santé' | 'IA & Capteurs';
+  horizon: '6 mois' | '12 mois' | 'Vision 2030';
+  worldFirstReason: string;
+  votes: number;
+  createdAt: string;
+}
+
+export type CloudFrictionZone =
+  | 'Tourniquet'
+  | 'Vestiaires'
+  | 'Douches'
+  | 'Rack Haltères'
+  | 'Ventilation'
+  | 'Courts Padel'
+  | 'Fontaine eau'
+  | 'Parking';
+
+export interface CloudFrictionPin {
+  id: string;
+  creatorUid: string;
+  clubId: string;
+  zone: CloudFrictionZone;
+  note: string;
+  status: 'signale' | 'en_cours' | 'corrige';
+  upvotes: number;
+  createdAt: string;
+}
+
+function toIsoSafe(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value && typeof (value as { toDate?: () => Date }).toDate === 'function') {
+    return (value as { toDate: () => Date }).toDate().toISOString();
+  }
+  return new Date().toISOString();
+}
+
+export function subscribePublicSocialBeacons(
+  onData: (beacons: CloudSocialBeacon[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'social_beacons'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudSocialBeacon[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const rawDur = Number(data.durationMin);
+          const durationMin: 30 | 60 | 90 =
+            rawDur === 30 || rawDur === 90 ? rawDur : 60;
+          const mode: CloudSocialBeacon['mode'] =
+            data.mode === 'zen_focus' ||
+            data.mode === 'need_spotter' ||
+            data.mode === 'open_duo' ||
+            data.mode === 'mentor_ready'
+              ? data.mode
+              : 'open_duo';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            memberName: clampString(data.memberName || 'Membre', 80),
+            clubId: String(data.clubId || ''),
+            zone: clampString(data.zone || 'Salle principale', 80),
+            mode,
+            durationMin,
+            pings: Math.max(0, Number(data.pings) || 0),
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('social_beacons listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function publishSocialBeaconToCloud(
+  user: User,
+  payload: {
+    memberName: string;
+    clubId: string;
+    zone: string;
+    mode: 'zen_focus' | 'need_spotter' | 'open_duo' | 'mentor_ready';
+    durationMin: 30 | 60 | 90;
+  }
+): Promise<string> {
+  const safeId = `bc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'social_beacons', safeId), {
+      creatorUid: user.uid,
+      memberName: clampString(payload.memberName || user.displayName || 'Membre', 80),
+      clubId: sanitizeId(payload.clubId),
+      zone: clampString(payload.zone || 'Salle principale', 80),
+      mode: payload.mode,
+      durationMin: payload.durationMin,
+      pings: 0,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `social_beacons/${safeId}`);
+  }
+}
+
+export async function sendSilentPingToCloud(beaconId: string): Promise<void> {
+  const safeId = sanitizeId(beaconId);
+  try {
+    await updateDoc(doc(firestoreDb, 'social_beacons', safeId), {
+      pings: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `social_beacons/${safeId}`);
+  }
+}
+
+export function subscribePublicKarmaGifts(
+  onData: (gifts: CloudKarmaGift[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'karma_gifts'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudKarmaGift[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const reason: CloudKarmaGift['reason'] =
+            data.reason === 'Prêt matériel' ||
+            data.reason === 'Encouragement' ||
+            data.reason === 'Fair-Play exemplaire' ||
+            data.reason === 'Rangement salle'
+              ? data.reason
+              : 'Encouragement';
+          return {
+            id: d.id,
+            fromUid: String(data.fromUid || ''),
+            fromName: clampString(data.fromName || 'Membre', 80),
+            toMemberId: String(data.toMemberId || ''),
+            toName: clampString(data.toName || 'Membre', 80),
+            clubId: String(data.clubId || ''),
+            reason,
+            note: clampString(data.note || '', 240),
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('karma_gifts listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function sendKarmaGiftToCloud(
+  user: User,
+  payload: {
+    fromName: string;
+    toMemberId: string;
+    toName: string;
+    clubId: string;
+    reason: 'Prêt matériel' | 'Encouragement' | 'Fair-Play exemplaire' | 'Rangement salle';
+    note: string;
+  }
+): Promise<string> {
+  const safeId = `kg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'karma_gifts', safeId), {
+      fromUid: user.uid,
+      fromName: clampString(payload.fromName || user.displayName || 'Membre', 80),
+      toMemberId: sanitizeId(payload.toMemberId),
+      toName: clampString(payload.toName || 'Membre', 80),
+      clubId: sanitizeId(payload.clubId),
+      reason: payload.reason,
+      note: clampString(payload.note || '', 240),
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `karma_gifts/${safeId}`);
+  }
+}
+
+export function subscribePublicMoonshots(
+  onData: (ideas: CloudMoonshotIdea[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'moonshot_votes'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudMoonshotIdea[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const category: CloudMoonshotIdea['category'] =
+            data.category === 'Physique' ||
+            data.category === 'Social' ||
+            data.category === 'Énergie' ||
+            data.category === 'Santé' ||
+            data.category === 'IA & Capteurs'
+              ? data.category
+              : 'Social';
+          const horizon: CloudMoonshotIdea['horizon'] =
+            data.horizon === '6 mois' ||
+            data.horizon === '12 mois' ||
+            data.horizon === 'Vision 2030'
+              ? data.horizon
+              : '12 mois';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            title: clampString(data.title || 'Idée Moonshot', 120),
+            tagline: clampString(data.tagline || '', 240),
+            category,
+            horizon,
+            worldFirstReason: clampString(data.worldFirstReason || '', 300),
+            votes: Math.max(0, Number(data.votes) || 0),
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.votes - a.votes || b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('moonshot_votes listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function createMoonshotInCloud(
+  user: User,
+  payload: {
+    title: string;
+    tagline: string;
+    category: CloudMoonshotIdea['category'];
+    horizon: CloudMoonshotIdea['horizon'];
+    worldFirstReason: string;
+  }
+): Promise<string> {
+  const safeId = `moon-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'moonshot_votes', safeId), {
+      creatorUid: user.uid,
+      title: clampString(payload.title || 'Nouvelle idée', 120),
+      tagline: clampString(payload.tagline || 'Proposition membre', 240),
+      category: payload.category,
+      horizon: payload.horizon,
+      worldFirstReason: clampString(payload.worldFirstReason || '', 300),
+      votes: 1,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `moonshot_votes/${safeId}`);
+  }
+}
+
+export async function voteMoonshotInCloud(ideaId: string): Promise<void> {
+  const safeId = sanitizeId(ideaId);
+  try {
+    await updateDoc(doc(firestoreDb, 'moonshot_votes', safeId), {
+      votes: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `moonshot_votes/${safeId}`);
+  }
+}
+
+export function subscribePublicFrictions(
+  onData: (pins: CloudFrictionPin[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'friction_pins'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const validZones: CloudFrictionZone[] = [
+        'Tourniquet',
+        'Vestiaires',
+        'Douches',
+        'Rack Haltères',
+        'Ventilation',
+        'Courts Padel',
+        'Fontaine eau',
+        'Parking',
+      ];
+      const items: CloudFrictionPin[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const zone: CloudFrictionZone = validZones.includes(data.zone as CloudFrictionZone)
+            ? (data.zone as CloudFrictionZone)
+            : 'Vestiaires';
+          const status: CloudFrictionPin['status'] =
+            data.status === 'en_cours' || data.status === 'corrige' ? data.status : 'signale';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            clubId: String(data.clubId || ''),
+            zone,
+            note: clampString(data.note || '', 240),
+            status,
+            upvotes: Math.max(0, Number(data.upvotes) || 0),
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('friction_pins listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function createFrictionInCloud(
+  user: User,
+  payload: {
+    clubId: string;
+    zone: CloudFrictionZone;
+    note: string;
+  }
+): Promise<string> {
+  const safeId = `fr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'friction_pins', safeId), {
+      creatorUid: user.uid,
+      clubId: sanitizeId(payload.clubId),
+      zone: payload.zone,
+      note: clampString(payload.note || 'Point d’attention signalé', 240),
+      status: 'signale',
+      upvotes: 1,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `friction_pins/${safeId}`);
+  }
+}
+
+export async function upvoteFrictionInCloud(pinId: string): Promise<void> {
+  const safeId = sanitizeId(pinId);
+  try {
+    await updateDoc(doc(firestoreDb, 'friction_pins', safeId), {
+      upvotes: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `friction_pins/${safeId}`);
+  }
+}
+
+export async function updateFrictionStatusInCloud(
+  pinId: string,
+  status: CloudFrictionPin['status']
+): Promise<void> {
+  const safeId = sanitizeId(pinId);
+  try {
+    await updateDoc(doc(firestoreDb, 'friction_pins', safeId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `friction_pins/${safeId}`);
+  }
+}
+
+export interface CloudClubVote {
+  id: string;
+  kind: 'jukebox' | 'season';
+  optionId: string;
+  votes: number;
+}
+
+const VALID_CLUB_VOTE_OPTIONS = new Set([
+  'jb-sunset',
+  'jb-electro',
+  'jb-calm',
+  'jb-rai-funk',
+  'st-oranger',
+  'st-marine',
+  'st-olivier',
+]);
+
+export function subscribeClubVotes(
+  onData: (map: Record<string, number>) => void
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'club_votes'),
+    where('isPublic', '==', true),
+    limit(20)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const next: Record<string, number> = {};
+      for (const d of snap.docs) {
+        const data = d.data();
+        const opt = String(data.optionId || d.id);
+        if (VALID_CLUB_VOTE_OPTIONS.has(opt)) {
+          next[opt] = Math.max(0, Number(data.votes) || 0);
+        }
+      }
+      onData(next);
+    },
+    (error) => {
+      console.warn('club_votes listener paused:', error?.message || error);
+      onData({});
+    }
+  );
+}
+
+export async function castClubVoteInCloud(
+  kind: 'jukebox' | 'season',
+  optionId: string
+): Promise<void> {
+  if (!VALID_CLUB_VOTE_OPTIONS.has(optionId)) return;
+  const ref = doc(firestoreDb, 'club_votes', optionId);
+  try {
+    await updateDoc(ref, {
+      votes: increment(1),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    try {
+      await setDoc(ref, {
+        kind,
+        optionId,
+        votes: 1,
+        isPublic: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `club_votes/${optionId}`);
+    }
+  }
+}
+
+export interface CloudTrustLoanItem {
+  id: string;
+  creatorUid: string;
+  clubId: string;
+  itemName: string;
+  category: 'Raquette / Balles' | 'Force / Grip' | 'Récupération' | 'Accessoire';
+  ownerName: string;
+  lockerCode: string;
+  status: 'disponible' | 'emprunte' | 'rendu';
+  borrowerName?: string;
+  createdAt: string;
+}
+
+export function subscribePublicTrustItems(
+  onData: (items: CloudTrustLoanItem[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'trust_items'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudTrustLoanItem[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const category: CloudTrustLoanItem['category'] =
+            data.category === 'Raquette / Balles' ||
+            data.category === 'Force / Grip' ||
+            data.category === 'Récupération' ||
+            data.category === 'Accessoire'
+              ? data.category
+              : 'Accessoire';
+          const status: CloudTrustLoanItem['status'] =
+            data.status === 'emprunte' || data.status === 'rendu' ? data.status : 'disponible';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            clubId: String(data.clubId || ''),
+            itemName: clampString(data.itemName || 'Équipement', 80),
+            category,
+            ownerName: clampString(data.ownerName || 'Membre', 80),
+            lockerCode: clampString(data.lockerCode || '0000', 20),
+            status,
+            borrowerName: data.borrowerName ? clampString(data.borrowerName, 80) : undefined,
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('trust_items listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function createTrustItemInCloud(
+  user: User,
+  payload: {
+    clubId: string;
+    itemName: string;
+    category: CloudTrustLoanItem['category'];
+    ownerName: string;
+    lockerCode: string;
+  }
+): Promise<string> {
+  const safeId = `ti-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'trust_items', safeId), {
+      creatorUid: user.uid,
+      clubId: sanitizeId(payload.clubId),
+      itemName: clampString(payload.itemName || 'Équipement', 80),
+      category: payload.category,
+      ownerName: clampString(payload.ownerName || user.displayName || 'Membre', 80),
+      lockerCode: clampString(payload.lockerCode || '1234', 20),
+      status: 'disponible',
+      borrowerName: '',
+      isPublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `trust_items/${safeId}`);
+  }
+}
+
+export async function updateTrustItemStatusInCloud(
+  itemId: string,
+  patch: {
+    status: 'emprunte' | 'rendu';
+    borrowerName?: string;
+    lockerCode?: string;
+  }
+): Promise<void> {
+  const safeId = sanitizeId(itemId);
+  const data: Record<string, unknown> = {
+    status: patch.status,
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.borrowerName !== undefined) {
+    data.borrowerName = clampString(patch.borrowerName, 80);
+  }
+  if (patch.lockerCode !== undefined) {
+    data.lockerCode = clampString(patch.lockerCode, 20);
+  }
+  try {
+    await updateDoc(doc(firestoreDb, 'trust_items', safeId), data);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `trust_items/${safeId}`);
+  }
+}
+
+const VALID_DISCIPLINES = new Set<string>([
+  'Musculation',
+  'CrossFit',
+  'Natation',
+  'Padel',
+  'Tennis',
+  'Boxe & MMA',
+  'Yoga & Pilates',
+  'Basket-ball',
+]);
+
+export interface CloudMinuteOffer {
+  id: string;
+  creatorUid: string;
+  sellerMemberId: string;
+  sellerName: string;
+  clubId: string;
+  discipline:
+    | 'Musculation'
+    | 'CrossFit'
+    | 'Natation'
+    | 'Padel'
+    | 'Tennis'
+    | 'Boxe & MMA'
+    | 'Yoga & Pilates'
+    | 'Basket-ball';
+  minutes: number;
+  baseValueDzd: number;
+  decayPct: number;
+  expiresInHours: number;
+  reason: 'Voyage' | 'Examens' | 'Récupération' | 'Imprévu';
+  status: 'open' | 'claimed';
+  claimedByName?: string;
+  createdAt: string;
+}
+
+export function subscribePublicMinuteOffers(
+  onData: (offers: CloudMinuteOffer[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'minute_offers'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudMinuteOffer[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const disc = VALID_DISCIPLINES.has(String(data.discipline))
+            ? (String(data.discipline) as CloudMinuteOffer['discipline'])
+            : 'Padel';
+          const reason: CloudMinuteOffer['reason'] =
+            data.reason === 'Voyage' ||
+            data.reason === 'Examens' ||
+            data.reason === 'Récupération' ||
+            data.reason === 'Imprévu'
+              ? data.reason
+              : 'Imprévu';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            sellerMemberId: String(data.sellerMemberId || ''),
+            sellerName: clampString(data.sellerName || 'Membre', 80),
+            clubId: String(data.clubId || ''),
+            discipline: disc,
+            minutes: Math.min(300, Math.max(10, Number(data.minutes) || 60)),
+            baseValueDzd: Math.min(50000, Math.max(0, Number(data.baseValueDzd) || 0)),
+            decayPct: Math.min(65, Math.max(0, Number(data.decayPct) || 0)),
+            expiresInHours: Math.min(72, Math.max(1, Number(data.expiresInHours) || 6)),
+            reason,
+            status: (data.status === 'claimed' ? 'claimed' : 'open') as CloudMinuteOffer['status'],
+            claimedByName: data.claimedByName ? clampString(data.claimedByName, 80) : undefined,
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('minute_offers listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function createMinuteOfferInCloud(
+  user: User,
+  payload: Omit<CloudMinuteOffer, 'id' | 'creatorUid' | 'status' | 'claimedByName' | 'createdAt'>
+): Promise<string> {
+  const safeId = `min-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'minute_offers', safeId), {
+      creatorUid: user.uid,
+      sellerMemberId: sanitizeId(payload.sellerMemberId || user.uid),
+      sellerName: clampString(payload.sellerName || user.displayName || 'Membre', 80),
+      clubId: sanitizeId(payload.clubId),
+      discipline: payload.discipline,
+      minutes: Math.min(300, Math.max(10, Math.round(payload.minutes))),
+      baseValueDzd: Math.min(50000, Math.max(0, Math.round(payload.baseValueDzd))),
+      decayPct: Math.min(65, Math.max(0, Math.round(payload.decayPct))),
+      expiresInHours: Math.min(72, Math.max(1, Math.round(payload.expiresInHours))),
+      reason: payload.reason,
+      status: 'open',
+      claimedByName: '',
+      isPublic: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `minute_offers/${safeId}`);
+  }
+}
+
+export async function claimMinuteOfferInCloud(
+  offerId: string,
+  claimedByName: string
+): Promise<void> {
+  const safeId = sanitizeId(offerId);
+  try {
+    await updateDoc(doc(firestoreDb, 'minute_offers', safeId), {
+      status: 'claimed',
+      claimedByName: clampString(claimedByName || 'Membre', 80),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `minute_offers/${safeId}`);
+  }
+}
+
+export interface CloudSkillBarterListing {
+  id: string;
+  creatorUid: string;
+  memberId: string;
+  memberName: string;
+  clubId: string;
+  offerDiscipline: CloudMinuteOffer['discipline'];
+  offerSkill: string;
+  wantDiscipline: CloudMinuteOffer['discipline'];
+  durationMinutes: number;
+  status: 'active' | 'matched';
+  createdAt: string;
+}
+
+export function subscribePublicSkillBarter(
+  onData: (listings: CloudSkillBarterListing[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'skill_barter'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudSkillBarterListing[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const offerDisc = VALID_DISCIPLINES.has(String(data.offerDiscipline))
+            ? (String(data.offerDiscipline) as CloudMinuteOffer['discipline'])
+            : 'Musculation';
+          const wantDisc = VALID_DISCIPLINES.has(String(data.wantDiscipline))
+            ? (String(data.wantDiscipline) as CloudMinuteOffer['discipline'])
+            : 'Padel';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            memberId: String(data.memberId || ''),
+            memberName: clampString(data.memberName || 'Membre', 80),
+            clubId: String(data.clubId || ''),
+            offerDiscipline: offerDisc,
+            offerSkill: clampString(data.offerSkill || 'Conseil technique', 120),
+            wantDiscipline: wantDisc,
+            durationMinutes: Math.min(180, Math.max(15, Number(data.durationMinutes) || 30)),
+            status: (data.status === 'matched' ? 'matched' : 'active') as CloudSkillBarterListing['status'],
+            createdAt: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onData(items);
+    },
+    (error) => {
+      console.warn('skill_barter listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function createSkillBarterInCloud(
+  user: User,
+  payload: Omit<CloudSkillBarterListing, 'id' | 'creatorUid' | 'status' | 'createdAt'>
+): Promise<string> {
+  const safeId = `bar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'skill_barter', safeId), {
+      creatorUid: user.uid,
+      memberId: sanitizeId(payload.memberId || user.uid),
+      memberName: clampString(payload.memberName || user.displayName || 'Membre', 80),
+      clubId: sanitizeId(payload.clubId),
+      offerDiscipline: payload.offerDiscipline,
+      offerSkill: clampString(payload.offerSkill || 'Échange technique', 120),
+      wantDiscipline: payload.wantDiscipline,
+      durationMinutes: Math.min(180, Math.max(15, Math.round(payload.durationMinutes))),
+      status: 'active',
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `skill_barter/${safeId}`);
+  }
+}
+
+export interface CloudMoodCheckIn {
+  id: string;
+  creatorUid: string;
+  memberId: string;
+  memberName: string;
+  clubId: string;
+  mood: 'fire' | 'calm' | 'tired' | 'curious' | 'team';
+  energyLevel: number;
+  timestamp: string;
+}
+
+export function subscribePublicMoodCheckIns(
+  onData: (items: CloudMoodCheckIn[]) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'mood_checkins'),
+    where('isPublic', '==', true),
+    limit(Math.min(Math.max(1, maxCount), 60))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: CloudMoodCheckIn[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const mood: CloudMoodCheckIn['mood'] =
+            data.mood === 'fire' ||
+            data.mood === 'calm' ||
+            data.mood === 'tired' ||
+            data.mood === 'curious' ||
+            data.mood === 'team'
+              ? data.mood
+              : 'calm';
+          return {
+            id: d.id,
+            creatorUid: String(data.creatorUid || ''),
+            memberId: String(data.memberId || ''),
+            memberName: clampString(data.memberName || 'Membre', 80),
+            clubId: String(data.clubId || ''),
+            mood,
+            energyLevel: Math.min(10, Math.max(1, Number(data.energyLevel) || 6)),
+            timestamp: toIsoSafe(data.createdAt),
+          };
+        })
+        .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+      onData(items);
+    },
+    (error) => {
+      console.warn('mood_checkins listener paused:', error?.message || error);
+      onData([]);
+    }
+  );
+}
+
+export async function logMoodCheckInToCloud(
+  user: User,
+  payload: {
+    memberId: string;
+    memberName: string;
+    clubId: string;
+    mood: CloudMoodCheckIn['mood'];
+    energyLevel: number;
+  }
+): Promise<string> {
+  const safeId = `mc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(firestoreDb, 'mood_checkins', safeId), {
+      creatorUid: user.uid,
+      memberId: sanitizeId(payload.memberId || user.uid),
+      memberName: clampString(payload.memberName || user.displayName || 'Membre', 80),
+      clubId: sanitizeId(payload.clubId),
+      mood: payload.mood,
+      energyLevel: Math.min(10, Math.max(1, Math.round(payload.energyLevel))),
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `mood_checkins/${safeId}`);
+  }
+}
+
+
 
 

@@ -4,6 +4,7 @@ import { Minimize2, RotateCw, Sparkles, X } from 'lucide-react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { THEME_ASSETS } from '../../data/themeAssets';
+import type { KiboPillarSummary } from '../../utils/psychology';
 import { EASE_SMOOTH } from './UiPrimitives';
 
 interface Companion3DProps {
@@ -12,6 +13,7 @@ interface Companion3DProps {
   visible: boolean;
   celebrationTrigger?: number;
   darkMode?: boolean;
+  pillars?: KiboPillarSummary;
   onClose?: () => void;
 }
 
@@ -524,6 +526,7 @@ export function Companion3D({
   visible,
   celebrationTrigger = 0,
   darkMode = false,
+  pillars,
   onClose,
 }: Companion3DProps) {
   const [expanded, setExpanded] = useState(false);
@@ -597,11 +600,47 @@ export function Companion3D({
               />
             </div>
 
+            {/* 4-pillar non-guilt emotional mirror */}
+            {pillars && (
+              <div className="px-3.5 py-2.5 border-t border-petrol-900/8 dark:border-white/10 bg-petrol-50/70 dark:bg-white/5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-petrol-900 dark:text-slate-100">
+                    {pillars.moodLabel}
+                  </span>
+                  <span className="text-[11px] font-semibold text-apricot-600 dark:text-apricot-300">
+                    Zéro culpabilité
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                  {pillars.pillars.map((p) => (
+                    <div key={p.id} className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-petrol-700 dark:text-slate-300">
+                        <span>{p.label}</span>
+                        <span className="tabular-nums">{p.value}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-petrol-900/10 dark:bg-white/10">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            pillars.mood === 'pause_douce'
+                              ? 'bg-indigo-400'
+                              : pillars.mood === 'rayonnant'
+                              ? 'bg-apricot-500'
+                              : 'bg-petrol-600 dark:bg-apricot-400'
+                          }`}
+                          style={{ width: `${p.value}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Contextual norm/advice bubble */}
             <div className="px-3.5 py-2.5 border-t border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900">
               <p className="text-[11.5px] leading-relaxed text-slate-700 dark:text-slate-300 flex items-start gap-2">
                 <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                <span>{tip}</span>
+                <span>{pillars ? pillars.message : tip}</span>
               </p>
             </div>
           </motion.div>

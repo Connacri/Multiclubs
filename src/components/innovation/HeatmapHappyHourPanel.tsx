@@ -68,7 +68,7 @@ export function HeatmapHappyHourPanel({
 
         <div className="overflow-x-auto pb-1">
           <div className="min-w-[640px]">
-            <div className="grid grid-cols-[44px_repeat(15,minmax(0,1fr))] gap-1 text-[10px] font-bold text-slate-400 mb-1.5">
+            <div className="grid grid-cols-[44px_repeat(15,minmax(0,1fr))] gap-1 text-[11px] font-bold text-slate-400 mb-1.5">
               <div />
               {heatmap.hours.map((h) => (
                 <div key={h} className="text-center">
@@ -98,7 +98,7 @@ export function HeatmapHappyHourPanel({
                       <div
                         key={`${dIdx}-${h}`}
                         title={`${dayLabel} ${h}h : ${pct}% d'affluence${isHappy ? ' (Happy Hour)' : ''}`}
-                        className={`flex h-7 items-center justify-center rounded-md text-[10px] font-bold transition ${colorClass} ${
+                        className={`flex h-7 items-center justify-center rounded-md text-[11px] font-bold transition ${colorClass} ${
                           isHappy ? 'ring-1 ring-emerald-500/70' : ''
                         }`}
                       >

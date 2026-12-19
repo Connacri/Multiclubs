@@ -888,7 +888,7 @@ function BracketMatchCard({
           <span className="truncate flex items-center gap-1.5 min-w-0">
             {match.slotA ? (
               <>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                <span className="font-mono text-[11px] text-slate-400 shrink-0">
                   #{match.slotA.seed}
                 </span>
                 <span className="truncate">{match.slotA.name}</span>
@@ -913,7 +913,7 @@ function BracketMatchCard({
           <span className="truncate flex items-center gap-1.5 min-w-0">
             {match.slotB ? (
               <>
-                <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                <span className="font-mono text-[11px] text-slate-400 shrink-0">
                   #{match.slotB.seed}
                 </span>
                 <span className="truncate">{match.slotB.name}</span>

@@ -121,7 +121,7 @@ export function AnimatedSessionTimeline({
                 <p className="font-mono text-xs sm:text-sm font-bold tabular-nums text-petrol-900 dark:text-slate-100 leading-none">
                   {ev.startTime}
                 </p>
-                <p className="font-mono text-[10px] tabular-nums text-petrol-600/70 dark:text-slate-400 mt-1">
+                <p className="font-mono text-[11px] tabular-nums text-petrol-600/70 dark:text-slate-400 mt-1">
                   {ev.endTime}
                 </p>
               </div>
@@ -193,7 +193,7 @@ export function AnimatedSessionTimeline({
                               <span
                                 key={`${ev.id}-av-${i}`}
                                 title={n}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-petrol-800 text-[10px] font-bold text-white ring-2 ring-[#fff0df] dark:bg-apricot-500 dark:text-petrol-950 dark:ring-petrol-900"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-petrol-800 text-[11px] font-bold text-white ring-2 ring-[#fff0df] dark:bg-apricot-500 dark:text-petrol-950 dark:ring-petrol-900"
                               >
                                 {getInitials(n)}
                               </span>
@@ -204,7 +204,7 @@ export function AnimatedSessionTimeline({
                             </span>
                           )}
                           {extraCount > 0 && (
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-apricot-500 text-[10px] font-bold text-petrol-950 ring-2 ring-white">
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-apricot-500 text-[11px] font-bold text-petrol-950 ring-2 ring-white">
                               +{extraCount}
                             </span>
                           )}

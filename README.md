@@ -65,16 +65,6 @@ L’application est conçue pour un réseau multi-sites : les informations peuve
 
 ---
 
-**PulseClub** est une plateforme web de gestion et d’animation d’un réseau de clubs sportifs. Elle regroupe dans une seule application la gestion des établissements, des adhérents, des abonnements, des séances, des présences, des paiements, des tournois, des activités communautaires et des services proposés aux membres.
-
-L’application est conçue pour un réseau multi-sites : les informations peuvent être consultées à l’échelle du réseau ou dans le périmètre d’un club selon le rôle et les droits accordés.
-
-> Dépôt : [Connacri/Multiclubs](https://github.com/Connacri/Multiclubs)  
-> Application : [PulseClub sur GitHub Pages](https://connacri.github.io/Multiclubs/)  
-> Branche de référence : `main`
-
----
-
 ## Sommaire
 
 - [Objectifs](#-objectifs)

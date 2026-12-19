@@ -271,7 +271,7 @@ export function ClubsView({
               >
                 <div className="relative h-48 w-full">
                   <SafeImage
-                    src={club.imageUrl}
+                    src={club.imageUrl || CLUB_IMAGES.centre}
                     alt={club.name}
                     className="h-full w-full object-cover"
                   />
@@ -300,7 +300,7 @@ export function ClubsView({
                             {c.lat.toFixed(4)}, {c.lng.toFixed(4)}
                           </p>
                           {!hasExactPin && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
                               À localiser
                             </span>
                           )}

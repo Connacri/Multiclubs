@@ -481,6 +481,194 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidSocialBeacon(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'memberName', 'clubId', 'zone', 'mode',
+          'durationMin', 'pings', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'memberName', 'clubId', 'zone', 'mode',
+          'durationMin', 'pings', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+        isValidId(data.clubId) &&
+        data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 80 &&
+        data.mode in ['zen_focus', 'need_spotter', 'open_duo', 'mentor_ready'] &&
+        data.durationMin in [30, 60, 90] &&
+        data.pings is number && data.pings >= 0 && data.pings <= 500 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKarmaGift(data) {
+      return data.keys().hasAll([
+          'fromUid', 'fromName', 'toMemberId', 'toName', 'clubId',
+          'reason', 'note', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fromUid', 'fromName', 'toMemberId', 'toName', 'clubId',
+          'reason', 'note', 'isPublic', 'createdAt'
+        ]) &&
+        isValidId(data.fromUid) &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        isValidId(data.toMemberId) &&
+        data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80 &&
+        isValidId(data.clubId) &&
+        data.reason in ['Prêt matériel', 'Encouragement', 'Fair-Play exemplaire', 'Rangement salle'] &&
+        data.note is string && data.note.size() <= 240 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMoonshotIdea(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'title', 'tagline', 'category', 'horizon',
+          'worldFirstReason', 'votes', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'title', 'tagline', 'category', 'horizon',
+          'worldFirstReason', 'votes', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 240 &&
+        data.category in ['Physique', 'Social', 'Énergie', 'Santé', 'IA & Capteurs'] &&
+        data.horizon in ['6 mois', '12 mois', 'Vision 2030'] &&
+        data.worldFirstReason is string && data.worldFirstReason.size() <= 300 &&
+        data.votes is number && data.votes >= 0 && data.votes <= 100000 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFrictionPin(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'clubId', 'zone', 'note', 'status',
+          'upvotes', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'clubId', 'zone', 'note', 'status',
+          'upvotes', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        isValidId(data.clubId) &&
+        data.zone in [
+          'Tourniquet', 'Vestiaires', 'Douches', 'Rack Haltères',
+          'Ventilation', 'Courts Padel', 'Fontaine eau', 'Parking'
+        ] &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 240 &&
+        data.status in ['signale', 'en_cours', 'corrige'] &&
+        data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 10000 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClubVote(data) {
+      return data.keys().hasAll(['kind', 'optionId', 'votes', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['kind', 'optionId', 'votes', 'isPublic', 'createdAt', 'updatedAt']) &&
+        data.kind in ['jukebox', 'season'] &&
+        data.optionId in [
+          'jb-sunset', 'jb-electro', 'jb-calm', 'jb-rai-funk',
+          'st-oranger', 'st-marine', 'st-olivier'
+        ] &&
+        data.votes is number && data.votes >= 1 && data.votes <= 1000000 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrustLoanItem(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'clubId', 'itemName', 'category', 'ownerName',
+          'lockerCode', 'status', 'borrowerName', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'clubId', 'itemName', 'category', 'ownerName',
+          'lockerCode', 'status', 'borrowerName', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        isValidId(data.clubId) &&
+        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80 &&
+        data.category in ['Raquette / Balles', 'Force / Grip', 'Récupération', 'Accessoire'] &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+        data.lockerCode is string && data.lockerCode.size() >= 1 && data.lockerCode.size() <= 20 &&
+        data.status in ['disponible', 'emprunte', 'rendu'] &&
+        data.borrowerName is string && data.borrowerName.size() <= 80 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMinuteOffer(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'sellerMemberId', 'sellerName', 'clubId', 'discipline',
+          'minutes', 'baseValueDzd', 'decayPct', 'expiresInHours', 'reason',
+          'status', 'claimedByName', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'sellerMemberId', 'sellerName', 'clubId', 'discipline',
+          'minutes', 'baseValueDzd', 'decayPct', 'expiresInHours', 'reason',
+          'status', 'claimedByName', 'isPublic', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        isValidId(data.sellerMemberId) &&
+        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
+        isValidId(data.clubId) &&
+        data.discipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
+        data.minutes is number && data.minutes >= 10 && data.minutes <= 300 &&
+        data.baseValueDzd is number && data.baseValueDzd >= 0 && data.baseValueDzd <= 50000 &&
+        data.decayPct is number && data.decayPct >= 0 && data.decayPct <= 65 &&
+        data.expiresInHours is number && data.expiresInHours >= 1 && data.expiresInHours <= 72 &&
+        data.reason in ['Voyage', 'Examens', 'Récupération', 'Imprévu'] &&
+        data.status in ['open', 'claimed'] &&
+        data.claimedByName is string && data.claimedByName.size() <= 80 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSkillBarterListing(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'memberId', 'memberName', 'clubId', 'offerDiscipline',
+          'offerSkill', 'wantDiscipline', 'durationMinutes', 'status', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'memberId', 'memberName', 'clubId', 'offerDiscipline',
+          'offerSkill', 'wantDiscipline', 'durationMinutes', 'status', 'isPublic', 'createdAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        isValidId(data.memberId) &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+        isValidId(data.clubId) &&
+        data.offerDiscipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
+        data.offerSkill is string && data.offerSkill.size() >= 1 && data.offerSkill.size() <= 120 &&
+        data.wantDiscipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
+        data.durationMinutes is number && data.durationMinutes >= 15 && data.durationMinutes <= 180 &&
+        data.status in ['active', 'matched'] &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMoodCheckIn(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'memberId', 'memberName', 'clubId', 'mood', 'energyLevel', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorUid', 'memberId', 'memberName', 'clubId', 'mood', 'energyLevel', 'isPublic', 'createdAt'
+        ]) &&
+        isValidId(data.creatorUid) &&
+        isValidId(data.memberId) &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+        isValidId(data.clubId) &&
+        data.mood in ['fire', 'calm', 'tired', 'curious', 'team'] &&
+        data.energyLevel is number && data.energyLevel >= 1 && data.energyLevel <= 10 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // /admins/{userId} — Read own marker only; zero client writes
     // ===============================================================
@@ -1097,6 +1285,295 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // ===============================================================
+    // /social_beacons/{beaconId} — Live silent social beacons
+    // ===============================================================
+    match /social_beacons/{beaconId} {
+      allow get: if isValidId(beaconId) && (
+        existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid)
+      );
+      allow list: if existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(beaconId) &&
+        isValidSocialBeacon(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().pings == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(beaconId) &&
+        isValidSocialBeacon(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().isPublic == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pings', 'updatedAt']) &&
+            incoming().pings == existing().pings + 1 &&
+            incoming().pings <= 500
+          ) ||
+          (
+            existing().creatorUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['zone', 'mode', 'durationMin', 'isPublic', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(beaconId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
+      );
+    }
+
+    // ===============================================================
+    // /karma_gifts/{giftId} — Peer-to-peer Fair-Play Karma gifts
+    // ===============================================================
+    match /karma_gifts/{giftId} {
+      allow get: if isValidId(giftId) && (
+        existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().fromUid == request.auth.uid)
+      );
+      allow list: if existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().fromUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(giftId) &&
+        isValidKarmaGift(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(giftId) &&
+        isValidKarmaGift(incoming()) &&
+        isAdmin() &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(giftId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().fromUid == request.auth.uid)
+      );
+    }
+
+    // ===============================================================
+    // /moonshot_votes/{ideaId} — Community Moonshot ideas & votes
+    // ===============================================================
+    match /moonshot_votes/{ideaId} {
+      allow get: if isValidId(ideaId) && (
+        existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid)
+      );
+      allow list: if existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(ideaId) &&
+        isValidMoonshotIdea(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().votes == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(ideaId) &&
+        isValidMoonshotIdea(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().isPublic == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'updatedAt']) &&
+            incoming().votes == existing().votes + 1 &&
+            incoming().votes <= 100000
+          )
+        );
+      allow delete: if isValidId(ideaId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
+      );
+    }
+
+    // ===============================================================
+    // /friction_pins/{pinId} — Club micro-friction radar pins
+    // ===============================================================
+    match /friction_pins/{pinId} {
+      allow get: if isValidId(pinId) && (
+        existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid)
+      );
+      allow list: if existing().isPublic == true ||
+        isAdmin() ||
+        (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(pinId) &&
+        isValidFrictionPin(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().status == 'signale' &&
+        incoming().upvotes == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(pinId) &&
+        isValidFrictionPin(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().isPublic == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt']) &&
+            incoming().upvotes == existing().upvotes + 1 &&
+            incoming().upvotes <= 10000
+          )
+        );
+      allow delete: if isValidId(pinId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
+      );
+    }
+
+    // ===============================================================
+    // /club_votes/{voteId} — Jukebox & seasonal identity co-creation
+    // ===============================================================
+    match /club_votes/{voteId} {
+      allow get: if isValidId(voteId) && (existing().isPublic == true || isAdmin());
+      allow list: if existing().isPublic == true || isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(voteId) &&
+        isValidClubVote(incoming()) &&
+        voteId == incoming().optionId &&
+        incoming().isPublic == true &&
+        incoming().votes == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(voteId) &&
+        isValidClubVote(incoming()) &&
+        existing().isPublic == true &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'updatedAt']) &&
+        incoming().votes == existing().votes + 1 &&
+        incoming().votes <= 1000000;
+      allow delete: if isValidId(voteId) && isAdmin();
+    }
+
+    // ===============================================================
+    // /trust_items/{itemId} — Coffre Confiance peer-to-peer gear loans
+    // ===============================================================
+    match /trust_items/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidTrustLoanItem(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().status == 'disponible' &&
+        incoming().borrowerName == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(itemId) &&
+        isValidTrustLoanItem(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().isPublic == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'borrowerName', 'lockerCode', 'updatedAt']) &&
+            incoming().status in ['emprunte', 'rendu']
+          )
+        );
+      allow delete: if isValidId(itemId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
+    }
+
+    // ===============================================================
+    // /minute_offers/{offerId} — Bourse du Temps last-minute offers
+    // ===============================================================
+    match /minute_offers/{offerId} {
+      allow get: if isValidId(offerId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(offerId) &&
+        isValidMinuteOffer(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().claimedByName == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(offerId) &&
+        isValidMinuteOffer(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().isPublic == true &&
+            existing().status == 'open' &&
+            incoming().status == 'claimed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(offerId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
+    }
+
+    // ===============================================================
+    // /skill_barter/{listingId} — Troc Compétences listings
+    // ===============================================================
+    match /skill_barter/{listingId} {
+      allow get: if isValidId(listingId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidSkillBarterListing(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidSkillBarterListing(incoming()) &&
+        incoming().creatorUid == existing().creatorUid &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || existing().creatorUid == request.auth.uid);
+      allow delete: if isValidId(listingId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
+    }
+
+    // ===============================================================
+    // /mood_checkins/{checkInId} — Météo Biométrique collective check-ins
+    // ===============================================================
+    match /mood_checkins/{checkInId} {
+      allow get: if isValidId(checkInId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
+      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(checkInId) &&
+        isValidMoodCheckIn(incoming()) &&
+        incoming().creatorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        clubExists(incoming().clubId);
+      allow update: if false;
+      allow delete: if isValidId(checkInId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
     }
   }
 }

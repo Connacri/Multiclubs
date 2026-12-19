@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Plus, QrCode, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Plus, QrCode, ShieldCheck, Trash2 } from 'lucide-react';
 import type { CurrencyCode, FamilyMember, PrepaidCard } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
 import { Modal, QrBadge } from './UiPrimitives';
+import { THEME_ASSETS } from '../../data/themeAssets';
 
 interface FamilyPanelProps {
   familyMembers: FamilyMember[];
@@ -66,10 +67,13 @@ export function FamilyPanel({
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#14404E]/10 text-[#14404E]">
-            <Users className="h-5 w-5" />
-          </div>
+        <div className="flex items-center gap-3.5">
+          <img
+            src={THEME_ASSETS.familyClub}
+            alt="Famille au club PulseClub"
+            referrerPolicy="no-referrer"
+            className="h-16 w-20 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-[#14404E]/10"
+          />
           <div>
             <h3 className="font-bold text-[#14404E]">Abonnement famille &amp; solde partagé</h3>
             <p className="text-xs text-slate-500">

@@ -6,8 +6,8 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  // GitHub Pages serves this project from /Multiclubs/, not from the domain root.
-  const base = '/Multiclubs/';
+  // Defaults to /Multiclubs/ for GitHub Pages; override with VITE_BASE_PATH=/ for root hosting.
+  const base = process.env.VITE_BASE_PATH || '/Multiclubs/';
   return {
     base,
     plugins: [

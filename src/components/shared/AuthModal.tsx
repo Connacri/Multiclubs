@@ -373,6 +373,7 @@ export function AuthModal({
                 <input
                   id="auth-signin-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   className="field-input"
                   placeholder="vous@exemple.com"
@@ -450,6 +451,7 @@ export function AuthModal({
                 <input
                   id="auth-signup-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
                   className="field-input"
                   placeholder="vous@exemple.com"
@@ -549,6 +551,7 @@ export function AuthModal({
                     <input
                       id="auth-forgot-email"
                       type="email"
+                      inputMode="email"
                       autoComplete="email"
                       className="field-input"
                       placeholder="vous@exemple.com"

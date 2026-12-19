@@ -87,17 +87,17 @@ export function MinuteMarketPanel({
           <div className="grid grid-cols-3 gap-2.5 shrink-0">
             <div className="rounded-2xl bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
               <p className="text-lg font-extrabold tabular-nums text-[#F5AA46]">{openCount}</p>
-              <p className="text-[10px] uppercase tracking-wider text-white/75">Offres live</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/75">Offres live</p>
             </div>
             <div className="rounded-2xl bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
               <p className="text-lg font-extrabold tabular-nums">{savedMinutesTotal}</p>
-              <p className="text-[10px] uppercase tracking-wider text-white/75">Min. sauvées</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/75">Min. sauvées</p>
             </div>
             <div className="rounded-2xl bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
               <p className="text-lg font-extrabold tabular-nums">
                 {savedValueDzd.toLocaleString('fr-FR')}
               </p>
-              <p className="text-[10px] uppercase tracking-wider text-white/75">DZD sauvés</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/75">DZD sauvés</p>
             </div>
           </div>
         </div>
@@ -246,7 +246,7 @@ export function MinuteMarketPanel({
                         <span className="text-xs line-through text-slate-400 tabular-nums">
                           {offer.baseValueDzd} DZD
                         </span>
-                        <span className="inline-flex items-center gap-0.5 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300 tabular-nums">
+                        <span className="inline-flex items-center gap-0.5 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 tabular-nums">
                           <ArrowDownRight className="h-3 w-3" />-{offer.decayPct}%
                         </span>
                       </div>

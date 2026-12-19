@@ -97,10 +97,51 @@ export function KioskView({
       .reverse();
   }, [db.attendance, club]);
 
+  const playArrivalChime = useCallback((kind: 'ok' | 'warning' | 'error') => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        if (kind === 'ok') navigator.vibrate([40]);
+        else if (kind === 'warning') navigator.vibrate([40, 50, 40]);
+        else navigator.vibrate([90]);
+      }
+    } catch {
+      // Haptics unavailable on this device
+    }
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const notes =
+        kind === 'ok' ? [523.25, 659.25] : kind === 'warning' ? [440, 392] : [260, 210];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = kind === 'ok' ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.11 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.24);
+      });
+      window.setTimeout(() => {
+        void ctx.close().catch(() => {});
+      }, 600);
+    } catch {
+      // Audio context blocked or unavailable
+    }
+  }, []);
+
   const handleLookup = (raw: string) => {
     const parsed = parsePassInput(raw);
     if (!parsed.valid) {
       setMatchedMember(null);
+      playArrivalChime('error');
       setScanStatus({
         kind: 'error',
         message: parsed.expired
@@ -120,6 +161,7 @@ export function KioskView({
 
     if (!member) {
       setMatchedMember(null);
+      playArrivalChime('error');
       setScanStatus({
         kind: 'error',
         message: `Aucun adhérent trouvé pour « ${q} ».`,
@@ -129,13 +171,34 @@ export function KioskView({
 
     setMatchedMember(member);
     if (member.status === 'actif' || member.status === 'expire_bientot') {
+      const visits = db.attendance.filter(
+        (a) => a.memberId === member.id && a.status === 'present'
+      );
+      const visitCount = visits.length;
+      const firstName = member.fullName.split(' ')[0] || member.fullName;
+      const lastVisitDate = visits.reduce<string | null>((latest, v) => {
+        if (!v.date) return latest;
+        return !latest || v.date > latest ? v.date : latest;
+      }, null);
+      const daysSinceLast = lastVisitDate
+        ? Math.floor((Date.now() - new Date(lastVisitDate).getTime()) / (1000 * 60 * 60 * 24))
+        : 0;
+      const greeting =
+        visitCount === 0
+          ? `Bienvenue ${firstName} pour votre 1re séance !`
+          : daysSinceLast >= 14
+            ? `Ravi de vous revoir ${firstName} — reprise en douceur !`
+            : `Bonjour ${firstName} · ${visitCount + 1}ᵉ séance ici`;
+
+      playArrivalChime('ok');
       setScanStatus({
         kind: 'ok',
         message: parsed.isDynamic
-          ? 'Pass dynamique authentifié ✓ Accès autorisé.'
-          : 'Adhérent identifié ✓ Prêt pour le badgeage.',
+          ? `${greeting} (Pass dynamique ✓)`
+          : `${greeting} (Prêt pour le badgeage ✓)`,
       });
     } else {
+      playArrivalChime('warning');
       setScanStatus({
         kind: 'warning',
         message: `Attention : abonnement ${member.status === 'suspendu' ? 'suspendu' : 'expiré'}.`,
@@ -228,7 +291,7 @@ export function KioskView({
                 Mode Kiosque Accueil (Tablette)
               </p>
               {!isOnline && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
                   <WifiOff className="h-3 w-3" />
                   Hors-ligne (file auto)
                 </span>
