@@ -1,0 +1,464 @@
+import React, { useRef, useState } from 'react';
+import {
+  Bell,
+  CheckCheck,
+  Database,
+  Download,
+  Moon,
+  RotateCcw,
+  Send,
+  Sun,
+  Upload,
+} from 'lucide-react';
+import type {
+  AppNotification,
+  AppSettings,
+  CurrencyCode,
+  PulseClubDatabase,
+} from '../../types/pulseclub';
+import { formatDateTime, validateImportedDatabase } from '../../utils/logic';
+import { downloadTextFile } from '../../utils/localDb';
+import { Modal, PWAInstallButton } from '../shared/UiPrimitives';
+
+export function NotificationsView({
+  notifications,
+  onMarkAllRead,
+  onMarkRead,
+  onSendAnnouncement,
+}: {
+  notifications: AppNotification[];
+  onMarkAllRead: () => void;
+  onMarkRead: (id: string) => void;
+  onSendAnnouncement: (title: string, message: string, category: AppNotification['category']) => void;
+}) {
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [showCompose, setShowCompose] = useState(false);
+  const [title, setTitle] = useState('');
+  const [message, setMessage] = useState('');
+  const [category, setCategory] = useState<AppNotification['category']>('info');
+
+  const items = notifications
+    .filter((n) => (filter === 'unread' ? !n.read : true))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !message.trim()) return;
+    onSendAnnouncement(title.trim(), message.trim(), category);
+    setTitle('');
+    setMessage('');
+    setShowCompose(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Centre de notifications
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {unreadCount} non lue(s) · Échéances, soldes faibles, absences et annonces clubs.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onMarkAllRead}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+          >
+            <CheckCheck className="h-4 w-4" />
+            Tout marquer lu
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCompose(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-medium text-white hover:bg-teal-700 cursor-pointer"
+          >
+            <Send className="h-4 w-4" />
+            Envoyer une annonce
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-slate-800 dark:bg-slate-900">
+        <button
+          type="button"
+          onClick={() => setFilter('all')}
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+            filter === 'all' ? 'bg-slate-900 text-white dark:bg-teal-600' : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          Toutes ({notifications.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setFilter('unread')}
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+            filter === 'unread' ? 'bg-slate-900 text-white dark:bg-teal-600' : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          Non lues ({unreadCount})
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800">
+        {items.length === 0 ? (
+          <div className="py-12 text-center text-sm text-slate-500">
+            <Bell className="h-6 w-6 mx-auto mb-2 opacity-40" />
+            Aucune notification dans ce filtre.
+          </div>
+        ) : (
+          items.map((n) => (
+            <div
+              key={n.id}
+              className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                n.read ? 'opacity-75' : 'bg-teal-50/30 dark:bg-teal-950/15'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                  <span className="capitalize">{n.category}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono">{formatDateTime(n.createdAt)}</span>
+                  {n.severity !== 'normal' && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={`font-medium ${
+                          n.severity === 'urgent' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        {n.severity === 'urgent' ? 'Urgent' : 'Attention'}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <p className="font-medium text-sm text-slate-900 dark:text-slate-100">{n.title}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{n.message}</p>
+              </div>
+              {!n.read && (
+                <button
+                  type="button"
+                  onClick={() => onMarkRead(n.id)}
+                  className="shrink-0 self-start sm:self-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                >
+                  Marquer lu
+                </button>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      <Modal
+        open={showCompose}
+        onClose={() => setShowCompose(false)}
+        title="Diffuser une annonce aux adhérents"
+        subtitle="Publiée dans le centre de notifications Admin et l’application Client"
+      >
+        <form onSubmit={handleSend} className="space-y-4">
+          <div>
+            <label htmlFor="nt-cat" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Catégorie
+            </label>
+            <select
+              id="nt-cat"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as AppNotification['category'])}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="info">Information générale</option>
+              <option value="tournoi">Tournoi / Événement</option>
+              <option value="abonnement">Offre / Abonnement</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="nt-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Objet *
+            </label>
+            <input
+              id="nt-title"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Horaires exceptionnels ce week-end"
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label htmlFor="nt-msg" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Message *
+            </label>
+            <textarea
+              id="nt-msg"
+              rows={3}
+              required
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="Rédigez votre message clair et concis..."
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCompose(false)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer"
+            >
+              Diffuser
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+export function SettingsView({
+  db,
+  onUpdateSettings,
+  onImportDatabase,
+  onResetDatabase,
+  onNotify,
+}: {
+  db: PulseClubDatabase;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onImportDatabase: (next: PulseClubDatabase) => void;
+  onResetDatabase: () => void;
+  onNotify: (text: string, tone?: 'success' | 'error' | 'info') => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const handleExportBackup = () => {
+    const payload = JSON.stringify(
+      { ...db, settings: { ...db.settings, lastBackupAt: new Date().toISOString() } },
+      null,
+      2
+    );
+    downloadTextFile(
+      `pulseclub-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      payload,
+      'application/json'
+    );
+    onUpdateSettings({ lastBackupAt: new Date().toISOString() });
+    onNotify('Sauvegarde locale JSON exportée.', 'success');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!validateImportedDatabase(parsed)) {
+        onNotify('Fichier de sauvegarde invalide.', 'error');
+        return;
+      }
+      onImportDatabase(parsed);
+      onNotify('Base de données restaurée avec succès.', 'success');
+    } catch {
+      onNotify('Impossible de lire le fichier JSON.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          Paramètres &amp; mode hors-ligne
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Base de données locale IndexedDB, installation bureau Windows / mobile et préférences.
+        </p>
+      </div>
+
+      {/* Desktop Windows & Mobile PWA */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+              Application Windows Desktop &amp; Mobile
+            </h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Installez PulseClub en tant qu’application autonome avec cache hors-ligne et stockage local persistant (IndexedDB).
+            </p>
+          </div>
+          <PWAInstallButton />
+        </div>
+      </section>
+
+      {/* General & Currency */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-5">
+        <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+          Préférences générales
+        </h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="st-org" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Nom du réseau / club
+            </label>
+            <input
+              id="st-org"
+              type="text"
+              value={db.settings.organizationName}
+              onChange={(e) => onUpdateSettings({ organizationName: e.target.value })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label htmlFor="st-curr" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Devise d’affichage
+            </label>
+            <select
+              id="st-curr"
+              value={db.settings.currency}
+              onChange={(e) => onUpdateSettings({ currency: e.target.value as CurrencyCode })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="EUR">Euro (€)</option>
+              <option value="MAD">Dirham marocain (MAD)</option>
+              <option value="CHF">Franc suisse (CHF)</option>
+              <option value="CAD">Dollar canadien ($ CA)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="st-low" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Seuil alerte solde faible carte
+            </label>
+            <input
+              id="st-low"
+              type="number"
+              min={5}
+              value={db.settings.lowBalanceThreshold}
+              onChange={(e) => onUpdateSettings({ lowBalanceThreshold: Number(e.target.value) || 20 })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+          <div>
+            <label htmlFor="st-exp" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Jours d’alerte avant expiration
+            </label>
+            <input
+              id="st-exp"
+              type="number"
+              min={1}
+              max={60}
+              value={db.settings.expiryAlertDays}
+              onChange={(e) => onUpdateSettings({ expiryAlertDays: Number(e.target.value) || 10 })}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div>
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Apparence de l’interface</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Basculez entre le thème clair et sombre.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ darkMode: !db.settings.darkMode })}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
+          >
+            {db.settings.darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Local Database Backup */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 space-y-4">
+        <div className="flex items-center gap-2">
+          <Database className="h-4 w-4 text-teal-600" />
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+            Base de données locale (IndexedDB)
+          </h2>
+        </div>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Toutes les fiches adhérents, extras, paiements et plannings sont enregistrés localement dans votre navigateur. Exportez régulièrement une sauvegarde JSON pour vos archives Windows.
+          {db.settings.lastBackupAt && (
+            <span className="block mt-1 font-mono text-xs text-slate-400">
+              Dernier export : {formatDateTime(db.settings.lastBackupAt)}
+            </span>
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-700 cursor-pointer"
+          >
+            <Download className="h-4 w-4" />
+            Exporter la sauvegarde (.json)
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+          >
+            <Upload className="h-4 w-4" />
+            Importer (.json)
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json"
+            className="hidden"
+            onChange={handleImportFile}
+          />
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Réinitialiser démo
+          </button>
+        </div>
+      </section>
+
+      <Modal
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="Réinitialiser les données locales ?"
+        subtitle="Cette action restaure les clubs, adhérents et paiements de démonstration."
+        maxWidth="max-w-md"
+      >
+        <div className="flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => setConfirmReset(false)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onResetDatabase();
+              setConfirmReset(false);
+            }}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 cursor-pointer"
+          >
+            Confirmer la réinitialisation
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

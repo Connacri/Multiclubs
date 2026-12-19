@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "PulseClub — Gestion Multi-Clubs",
+  "description": "Système complet de gestion des abonnements, extras, présences, performances, planning, tournois et paiements cash/cartes prépayées pour clubs de sport multidisciplinaires. Fonctionne hors-ligne sur Windows, Web et Mobile.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

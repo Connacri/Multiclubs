@@ -1,0 +1,688 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { CalendarDays, Plus, Trophy, Users } from 'lucide-react';
+import type {
+  Discipline,
+  PulseClubDatabase,
+  ScheduleEvent,
+  SessionKind,
+} from '../../types/pulseclub';
+import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import {
+  addDays,
+  detectScheduleConflicts,
+  formatCurrency,
+  formatDateShort,
+  validateTimeRange,
+} from '../../utils/logic';
+import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
+
+export interface NewEventPayload {
+  title: string;
+  clubId: string;
+  discipline: Discipline;
+  kind: SessionKind;
+  coach: string;
+  room: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  extraPrice: number;
+  level: ScheduleEvent['level'];
+  tournamentFormat?: string;
+  prizePool?: string;
+}
+
+export function ScheduleView({
+  db,
+  onCreateEvent,
+  onToggleRegister,
+}: {
+  db: PulseClubDatabase;
+  onCreateEvent: (payload: NewEventPayload) => { ok: boolean; error?: string };
+  onToggleRegister: (eventId: string, memberId: string) => void;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const days = useMemo(
+    () => Array.from({ length: 8 }, (_, idx) => addDays(today, idx)),
+    [today]
+  );
+
+  const [selectedDay, setSelectedDay] = useState<string>('all');
+  const [clubFilter, setClubFilter] = useState('all');
+  const [disciplineFilter, setDisciplineFilter] = useState('all');
+  const [kindFilter, setKindFilter] = useState<'all' | SessionKind>('all');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [manageEventId, setManageEventId] = useState<string | null>(null);
+  const [selectedMemberToAdd, setSelectedMemberToAdd] = useState(db.members[0]?.id || '');
+
+  // Create form
+  const [title, setTitle] = useState('');
+  const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
+  const [discipline, setDiscipline] = useState<Discipline>('CrossFit');
+  const [kind, setKind] = useState<SessionKind>('cours');
+  const [coach, setCoach] = useState('Claire Moreau');
+  const [room, setRoom] = useState('Studio Principal');
+  const [date, setDate] = useState(today);
+  const [startTime, setStartTime] = useState('18:00');
+  const [endTime, setEndTime] = useState('19:00');
+  const [capacity, setCapacity] = useState(14);
+  const [extraPrice, setExtraPrice] = useState(18);
+  const [level, setLevel] = useState<ScheduleEvent['level']>('Tous niveaux');
+  const [tournamentFormat, setTournamentFormat] = useState('Poules + Finale');
+  const [prizePool, setPrizePool] = useState('300 € en crédits prépayés');
+  const [formError, setFormError] = useState('');
+
+  const currency = db.settings.currency;
+  const clubMap = useMemo(
+    () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
+    [db.clubs]
+  );
+
+  const filteredEvents = useMemo(() => {
+    return db.events
+      .filter((ev) => {
+        if (selectedDay !== 'all' && ev.date !== selectedDay) return false;
+        if (clubFilter !== 'all' && ev.clubId !== clubFilter) return false;
+        if (disciplineFilter !== 'all' && ev.discipline !== disciplineFilter) return false;
+        if (kindFilter !== 'all' && ev.kind !== kindFilter) return false;
+        return true;
+      })
+      .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+  }, [db.events, selectedDay, clubFilter, disciplineFilter, kindFilter]);
+
+  const managedEvent = db.events.find((e) => e.id === manageEventId) || null;
+
+  const formatDayLabel = (iso: string) => {
+    const d = new Date(`${iso}T12:00:00`);
+    const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' }).format(d);
+    return { weekday: weekday.replace('.', ''), day: d.getDate() };
+  };
+
+  const liveTimeCheck = useMemo(
+    () => validateTimeRange(startTime, endTime),
+    [startTime, endTime]
+  );
+
+  const liveConflicts = useMemo(() => {
+    if (!showCreateModal || !liveTimeCheck.ok || !room.trim() || !coach.trim()) return [];
+    return detectScheduleConflicts(db.events, {
+      clubId,
+      room,
+      coach,
+      date,
+      startTime,
+      endTime,
+    });
+  }, [showCreateModal, liveTimeCheck.ok, db.events, clubId, room, coach, date, startTime, endTime]);
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (!title.trim() || !coach.trim()) {
+      setFormError('Le titre et le coach sont obligatoires.');
+      return;
+    }
+    if (!liveTimeCheck.ok) {
+      setFormError(liveTimeCheck.error || 'Plage horaire invalide.');
+      return;
+    }
+    if (liveConflicts.length > 0) {
+      setFormError(liveConflicts[0].message);
+      return;
+    }
+    const res = onCreateEvent({
+      title: title.trim(),
+      clubId,
+      discipline,
+      kind,
+      coach: coach.trim(),
+      room: room.trim() || 'Salle 1',
+      date,
+      startTime,
+      endTime,
+      capacity: Math.max(2, capacity),
+      extraPrice: Math.max(0, extraPrice),
+      level,
+      tournamentFormat: kind === 'tournoi' ? tournamentFormat.trim() : undefined,
+      prizePool: kind === 'tournoi' ? prizePool.trim() : undefined,
+    });
+    if (!res.ok) {
+      setFormError(res.error || 'Chevauchement détecté.');
+      return;
+    }
+    setTitle('');
+    setShowCreateModal(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            Calendrier, emploi du temps &amp; tournois
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Planifiez les cours, séances libres et compétitions inter-salles.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setFormError('');
+            setShowCreateModal(true);
+          }}
+          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 transition-colors cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Créer un créneau / tournoi</span>
+        </button>
+      </div>
+
+      {/* Day Scroller */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setSelectedDay('all')}
+          className={`shrink-0 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
+            selectedDay === 'all'
+              ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+          }`}
+        >
+          Toute la semaine
+        </button>
+        {days.map((iso, idx) => {
+          const { weekday, day } = formatDayLabel(iso);
+          const count = db.events.filter((ev) => ev.date === iso).length;
+          const active = selectedDay === iso;
+          return (
+            <button
+              key={iso}
+              type="button"
+              onClick={() => setSelectedDay(iso)}
+              className={`shrink-0 flex flex-col items-center rounded-xl border px-3.5 py-2 min-w-[68px] transition-colors cursor-pointer ${
+                active
+                  ? 'border-teal-600 bg-teal-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+              }`}
+            >
+              <span className="text-[11px] opacity-80">{idx === 0 ? 'Auj.' : weekday}</span>
+              <span className="font-display text-base font-bold tabular-nums">{day}</span>
+              <span className={`text-[10px] ${active ? 'text-teal-100' : 'text-slate-400'}`}>
+                {count} créneau{count > 1 ? 'x' : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+          {[
+            { id: 'all' as const, label: 'Tout' },
+            { id: 'cours' as const, label: 'Cours' },
+            { id: 'libre' as const, label: 'Libre' },
+            { id: 'tournoi' as const, label: 'Tournois' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setKindFilter(tab.id)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                kindFilter === tab.id
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <select
+          value={clubFilter}
+          onChange={(e) => setClubFilter(e.target.value)}
+          aria-label="Filtrer planning par club"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        >
+          <option value="all">Tous les clubs</option>
+          {db.clubs.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={disciplineFilter}
+          onChange={(e) => setDisciplineFilter(e.target.value)}
+          aria-label="Filtrer planning par discipline"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        >
+          <option value="all">Toutes disciplines</option>
+          {ALL_DISCIPLINES.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Events List */}
+      {filteredEvents.length === 0 ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="Aucun créneau sur cette sélection"
+          description="Ajustez les filtres ou planifiez un nouveau cours ou tournoi."
+          actionLabel="Planifier un créneau"
+          onAction={() => setShowCreateModal(true)}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {filteredEvents.map((ev) => {
+            const isTournament = ev.kind === 'tournoi';
+            const fillPct = Math.min(100, Math.round((ev.registeredMemberIds.length / ev.capacity) * 100));
+            return (
+              <motion.div
+                key={ev.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: EASE_SMOOTH }}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+              >
+                {isTournament && (
+                  <div className="relative h-32 w-full">
+                    <SafeImage
+                      src={ev.imageUrl || CLUB_IMAGES.tournament}
+                      alt={ev.title}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent" />
+                    <div className="absolute bottom-2.5 left-4 right-4 flex items-center justify-between text-white text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                        Tournoi officiel
+                      </span>
+                      <span>{ev.tournamentFormat}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Séance libre' : 'Cours collectif'} · {ev.discipline} · {ev.level}
+                        </p>
+                        <h3 className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                          {ev.title}
+                        </h3>
+                      </div>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                        {ev.startTime} – {ev.endTime}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                      {formatDateShort(ev.date)} · {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room} · Coach {ev.coach}
+                    </p>
+                    {ev.prizePool && (
+                      <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
+                        Dotation : {ev.prizePool}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Users className="h-3.5 w-3.5" />
+                          <span className="font-mono tabular-nums">
+                            {ev.registeredMemberIds.length}/{ev.capacity} inscrits
+                          </span>
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          Extra : {formatCurrency(ev.extraPrice, currency)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${isTournament ? 'bg-amber-500' : 'bg-teal-600'}`}
+                          style={{ width: `${fillPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setManageEventId(ev.id)}
+                        className="rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        Gérer les inscrits
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Manage Participants Modal */}
+      <Modal
+        open={Boolean(managedEvent)}
+        onClose={() => setManageEventId(null)}
+        title={managedEvent?.title || ''}
+        subtitle={
+          managedEvent
+            ? `${formatDateShort(managedEvent.date)} · ${managedEvent.startTime} – ${managedEvent.endTime} · ${managedEvent.registeredMemberIds.length}/${managedEvent.capacity} places`
+            : ''
+        }
+      >
+        {managedEvent && (
+          <div className="space-y-5">
+            <div className="flex gap-2">
+              <select
+                value={selectedMemberToAdd}
+                onChange={(e) => setSelectedMemberToAdd(e.target.value)}
+                aria-label="Choisir un adhérent à inscrire"
+                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {db.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} ({m.memberCode})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => onToggleRegister(managedEvent.id, selectedMemberToAdd)}
+                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 cursor-pointer whitespace-nowrap"
+              >
+                {managedEvent.registeredMemberIds.includes(selectedMemberToAdd) ? 'Retirer' : 'Inscrire'}
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {managedEvent.registeredMemberIds.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">
+                  Aucun participant inscrit pour l’instant.
+                </p>
+              ) : (
+                managedEvent.registeredMemberIds.map((mid) => {
+                  const member = db.members.find((m) => m.id === mid);
+                  if (!member) return null;
+                  return (
+                    <div key={mid} className="flex items-center justify-between py-2.5 text-sm">
+                      <div>
+                        <p className="font-medium text-slate-900 dark:text-slate-100">{member.fullName}</p>
+                        <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                          {member.memberCode} · {member.phone}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onToggleRegister(managedEvent.id, mid)}
+                        className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 cursor-pointer"
+                      >
+                        Désinscrire
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Create Event Modal */}
+      <Modal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Planifier un créneau ou tournoi"
+        subtitle="Visible immédiatement dans l’emploi du temps client"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          {formError && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
+              {formError}
+            </div>
+          )}
+          {!formError && liveConflicts.length > 0 && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
+              Chevauchement détecté : {liveConflicts[0].message}
+            </div>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            {(['cours', 'libre', 'tournoi'] as SessionKind[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKind(k)}
+                className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer ${
+                  kind === k
+                    ? 'border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600'
+                    : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {k === 'cours' ? 'Cours collectif' : k === 'libre' ? 'Séance libre' : 'Tournoi'}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <label htmlFor="ev-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Titre *
+            </label>
+            <input
+              id="ev-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={kind === 'tournoi' ? 'Ex: Tournoi Padel Printemps' : 'Ex: Circuit Training Express'}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="ev-club" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Club
+              </label>
+              <select
+                id="ev-club"
+                value={clubId}
+                onChange={(e) => setClubId(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {db.clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ev-disc" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Discipline
+              </label>
+              <select
+                id="ev-disc"
+                value={discipline}
+                onChange={(e) => setDiscipline(e.target.value as Discipline)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {ALL_DISCIPLINES.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ev-date" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Date
+              </label>
+              <input
+                id="ev-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="ev-start" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Début
+                </label>
+                <input
+                  id="ev-start"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label htmlFor="ev-end" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Fin
+                </label>
+                <input
+                  id="ev-end"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="ev-coach" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Coach / Arbitre
+              </label>
+              <input
+                id="ev-coach"
+                type="text"
+                value={coach}
+                onChange={(e) => setCoach(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label htmlFor="ev-room" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Salle / Terrain
+              </label>
+              <input
+                id="ev-room"
+                type="text"
+                value={room}
+                onChange={(e) => setRoom(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label htmlFor="ev-cap" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Capacité max
+              </label>
+              <input
+                id="ev-cap"
+                type="number"
+                min={2}
+                value={capacity}
+                onChange={(e) => setCapacity(Number(e.target.value) || 10)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label htmlFor="ev-price" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Tarif extra / entrée
+              </label>
+              <input
+                id="ev-price"
+                type="number"
+                min={0}
+                value={extraPrice}
+                onChange={(e) => setExtraPrice(Number(e.target.value) || 0)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="ev-level" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Niveau
+              </label>
+              <select
+                id="ev-level"
+                value={level}
+                onChange={(e) => setLevel(e.target.value as ScheduleEvent['level'])}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="Tous niveaux">Tous niveaux</option>
+                <option value="Débutant">Débutant</option>
+                <option value="Intermédiaire">Intermédiaire</option>
+                <option value="Avancé">Avancé</option>
+              </select>
+            </div>
+            {kind === 'tournoi' && (
+              <div>
+                <label htmlFor="ev-format" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Format tournoi
+                </label>
+                <input
+                  id="ev-format"
+                  type="text"
+                  value={tournamentFormat}
+                  onChange={(e) => setTournamentFormat(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+            )}
+          </div>
+
+          {kind === 'tournoi' && (
+            <div>
+              <label htmlFor="ev-prize" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Récompenses / Dotation
+              </label>
+              <input
+                id="ev-prize"
+                type="text"
+                value={prizePool}
+                onChange={(e) => setPrizePool(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={!liveTimeCheck.ok || liveConflicts.length > 0}
+              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Publier au planning
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
