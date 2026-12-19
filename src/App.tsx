@@ -3,36 +3,46 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Activity,
   Award,
+  Banknote,
   Bell,
   Building2,
   CalendarClock,
   CalendarDays,
+  ChevronDown,
   Cloud,
   CloudSun,
   Compass,
   CreditCard,
+  Dumbbell,
   Flag,
+  Flame,
   LayoutDashboard,
   Lock,
-  LogIn,
-  LogOut,
   Megaphone,
   Menu,
   MessageSquarePlus,
   Moon,
   Printer,
+  QrCode,
+  RefreshCw,
+  Search,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Sun,
   Ticket,
   Trophy,
+  UserCog,
   Users,
   UsersRound,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -43,18 +53,33 @@ import type {
   AppRole,
   AppSettings,
   AttendanceStatus,
+  BodyZoneId,
+  CatalogItem,
+  CatalogOrderStatus,
   ClientView,
   Club,
+  CoachNote,
+  CourtReservation,
+  DailyClosing,
   Discipline,
+  DisciplinePact,
+  EcoWattsLog,
   EnrollmentApplication,
+  FamilyMember,
   FeedbackItem,
+  HappyHourConfig,
   Holiday,
   InterestGroup,
+  LoyaltyRewardRecord,
+  MatchProposal,
   MembershipPlanType,
   PaymentMethod,
+  PersonalRecord,
   PulseClubDatabase,
   SeasonEventTheme,
+  TimeCapsule,
   Tournament,
+  TrainingPlanItem,
 } from './types/pulseclub';
 import { CLUB_IMAGES } from './data/seedData';
 import {
@@ -122,13 +147,39 @@ import { useFirebase } from './contexts/FirebaseContext';
 import { isQuotaExceededError } from './lib/firebase';
 import {
   deleteClubFromCloud,
+  deleteScheduleEventFromCloud,
+  deleteTournamentFromCloud,
   saveAdToCloud,
   saveClubToCloud,
   saveEnrollmentMetadataToCloud,
   saveFeedbackToCloud,
   saveGroupToCloud,
-  seedClubsCatalogOnce,
+  saveScheduleEventToCloud,
+  saveTournamentToCloud,
+  subscribePublicClubs,
+  subscribePublicScheduleEvents,
+  subscribePublicTournaments,
+  updateCatalogOrderStatusCloud,
 } from './lib/firestoreSync';
+import { AuthModal } from './components/shared/AuthModal';
+import { ProfileManagerView } from './components/shared/ProfileManagerView';
+import { CatalogView, type CatalogOrderPayload } from './components/shared/CatalogView';
+import { KioskView } from './components/admin/KioskView';
+import { CashRegisterView } from './components/admin/CashRegisterView';
+import { TrainingLogView } from './components/shared/TrainingLogView';
+import { ChallengesView } from './components/shared/ChallengesView';
+import { InnovationHubView } from './components/innovation/InnovationHubView';
+import { CommandPalette } from './components/shared/CommandPalette';
+import { FullscreenQrModal } from './components/shared/FullscreenQrModal';
+import { IntuitiveAssistantBar } from './components/shared/IntuitiveAssistantBar';
+import { computeMemberLoyaltyBalance } from './components/shared/LoyaltyPanel';
+import { generateSmartReminders, sendBrowserNotification } from './utils/smartReminders';
+import { createSyncTask, flushSyncQueue } from './utils/offlineQueue';
+import {
+  buildFlashCourtSlots,
+  createEmptyZoneLevels,
+  rollMutantRule,
+} from './utils/futureLab';
 
 type WorkspaceView = AdminView | 'organizer';
 
@@ -146,15 +197,22 @@ const ADMIN_NAV: {
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'schedule', label: 'Planning & Tournois', icon: CalendarDays },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'payments', label: 'Paiements & Cartes', icon: CreditCard },
+  { id: 'cash_register', label: 'Caisse & Z du jour', icon: Banknote },
+  { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
+  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
+  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
   { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
+  { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
   { id: 'settings', label: 'Paramètres & Offline', icon: Settings },
 ];
 
@@ -164,19 +222,26 @@ const CLUB_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Horaires du club', icon: CalendarClock },
+  { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
+  { id: 'cash_register', label: 'Caisse & Z du jour', icon: Banknote },
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
+  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
+  { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
+  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'clubs', label: 'Mon club & Carte', icon: Building2 },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
 const COACH_NAV: {
@@ -185,6 +250,10 @@ const COACH_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
+  { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
+  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
+  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
@@ -194,6 +263,7 @@ const COACH_NAV: {
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
 const EXTRA_NAV: {
@@ -201,20 +271,23 @@ const EXTRA_NAV: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'schedule', label: 'Planning & Places', icon: CalendarDays },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
+  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
+  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'tournaments', label: 'Tournois', icon: Trophy },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
 ];
 
 export default function App() {
-  const { user, isAdmin, signingIn, authError, signInWithGoogle, signOutUser } = useFirebase();
+  const { user, isAdmin } = useFirebase();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [syncingSeed, setSyncingSeed] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('admin');
   const [adminView, setAdminView] = useState<WorkspaceView>('dashboard');
@@ -223,6 +296,26 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [fullscreenQrOpen, setFullscreenQrOpen] = useState(false);
+  const [essentialNavOnly, setEssentialNavOnly] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('pulseclub_essential_nav_v1') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
+    pilotage: true,
+    planning: true,
+    boutique: true,
+    suivi: false,
+  });
+  const [syncingQueue, setSyncingQueue] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [celebrationTrigger, setCelebrationTrigger] = useState(0);
 
@@ -309,6 +402,207 @@ export default function App() {
       return next;
     });
   }, []);
+
+  const dbHydrated = Boolean(db);
+  // Real-time Firestore listener for public clubs (read-only, bounded limit)
+  useEffect(() => {
+    if (!dbHydrated) return;
+    const unsub = subscribePublicClubs(
+      (remoteClubs) => {
+        if (!remoteClubs.length) return;
+        setDb((prev) => {
+          if (!prev) return prev;
+          const localById = new Map(prev.clubs.map((c) => [c.id, c]));
+          const mergedMap = new Map<string, Club>(localById);
+          remoteClubs.forEach((rc) => {
+            const existing = localById.get(rc.id);
+            mergedMap.set(
+              rc.id,
+              existing
+                ? {
+                    ...existing,
+                    ...rc,
+                    logoUrl: existing.logoUrl || rc.logoUrl,
+                    imageUrl: existing.imageUrl || rc.imageUrl,
+                  }
+                : rc
+            );
+          });
+          return { ...prev, clubs: Array.from(mergedMap.values()) };
+        });
+      },
+      () => {
+        // Offline / quota fallback keeps local clubs functional
+      },
+      50
+    );
+    return () => unsub();
+  }, [dbHydrated]);
+
+  // Real-time Firestore listener for public schedule events (read-only, bounded limit)
+  useEffect(() => {
+    if (!dbHydrated) return;
+    const unsub = subscribePublicScheduleEvents(
+      (remoteEvents) => {
+        if (!remoteEvents.length) return;
+        setDb((prev) => {
+          if (!prev) return prev;
+          const localById = new Map(prev.events.map((e) => [e.id, e]));
+          const mergedMap = new Map(localById);
+          remoteEvents.forEach((re) => {
+            const existing = localById.get(re.id);
+            mergedMap.set(
+              re.id,
+              existing
+                ? {
+                    ...existing,
+                    ...re,
+                    registeredMemberIds: existing.registeredMemberIds,
+                    imageUrl: existing.imageUrl || re.imageUrl,
+                  }
+                : re
+            );
+          });
+          return { ...prev, events: Array.from(mergedMap.values()) };
+        });
+      },
+      () => {
+        // Offline / quota fallback keeps local schedule functional
+      },
+      60
+    );
+    return () => unsub();
+  }, [dbHydrated]);
+
+  // Real-time Firestore listener for public tournaments (read-only, bounded limit)
+  useEffect(() => {
+    if (!dbHydrated) return;
+    const unsub = subscribePublicTournaments(
+      (remoteTournaments) => {
+        if (!remoteTournaments.length) return;
+        setDb((prev) => {
+          if (!prev) return prev;
+          const localById = new Map((prev.tournaments || []).map((t) => [t.id, t]));
+          const mergedMap = new Map(localById);
+          remoteTournaments.forEach((rt) => {
+            const existing = localById.get(rt.id);
+            mergedMap.set(
+              rt.id,
+              existing
+                ? {
+                    ...existing,
+                    ...rt,
+                    includeThirdPlace: existing.includeThirdPlace,
+                    standardRef: existing.standardRef,
+                    scoringRule: existing.scoringRule,
+                    matchDurationLabel: existing.matchDurationLabel,
+                    restMinutes: existing.restMinutes,
+                    participants: existing.participants,
+                    matches: existing.matches,
+                    imageUrl: existing.imageUrl || rt.imageUrl,
+                    createdAt: existing.createdAt,
+                  }
+                : rt
+            );
+          });
+          return { ...prev, tournaments: Array.from(mergedMap.values()) };
+        });
+      },
+      () => {
+        // Offline / quota fallback keeps local tournaments functional
+      },
+      30
+    );
+    return () => unsub();
+  }, [dbHydrated]);
+
+  // Resilient offline sync queue monitoring
+  const runSyncFlush = useCallback(async () => {
+    if (!db || syncingQueue) return;
+    const queue = db.syncQueue || [];
+    if (!queue.length) return;
+    setSyncingQueue(true);
+    try {
+      const canWriteCloud = Boolean(user && user.emailVerified);
+      const { syncedCount, remaining } = await flushSyncQueue(queue, canWriteCloud);
+      updateDb((prev) => ({ ...prev, syncQueue: remaining }));
+      if (syncedCount > 0) {
+        pushToast(`${syncedCount} action(s) hors-ligne synchronisée(s) !`, 'success');
+      }
+    } finally {
+      setSyncingQueue(false);
+    }
+  }, [db, syncingQueue, user, updateDb, pushToast]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      pushToast('Connexion rétablie — synchronisation en cours…', 'info');
+      void runSyncFlush();
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      pushToast('Mode hors-ligne actif — vos actions sont mises en file d’attente.', 'info');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [pushToast, runSyncFlush]);
+
+  // Global Ctrl+K / Cmd+K shortcut for CommandPalette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleQuickRenewMember = (memberId: string, days = 30) => {
+    if (!db) return;
+    const target = db.members.find((m) => m.id === memberId);
+    if (!target) return;
+    const baseDate =
+      target.endDate && target.endDate > new Date().toISOString().slice(0, 10)
+        ? target.endDate
+        : new Date().toISOString().slice(0, 10);
+    const nextEnd = addDays(baseDate, days);
+    updateDb((prev) => ({
+      ...prev,
+      members: prev.members.map((m) =>
+        m.id === memberId
+          ? {
+              ...m,
+              endDate: nextEnd,
+              status: computeMemberStatus(nextEnd, prev.settings.expiryAlertDays, m.status === 'suspendu'),
+            }
+          : m
+      ),
+    }));
+    pushToast(`${target.fullName} prolongé(e) de +${days} jours (jusqu’au ${nextEnd}).`, 'success');
+  };
+
+  // One-time automatic smart reminders scan after local DB loads
+  const smartRemindersScannedRef = useRef(false);
+  useEffect(() => {
+    if (!db || smartRemindersScannedRef.current) return;
+    smartRemindersScannedRef.current = true;
+    const fresh = generateSmartReminders(db);
+    if (fresh.length > 0) {
+      updateDb((prev) => {
+        const ids = new Set(prev.notifications.map((n) => n.id));
+        const toAdd = fresh.filter((n) => !ids.has(n.id));
+        if (toAdd.length === 0) return prev;
+        return { ...prev, notifications: [...toAdd, ...prev.notifications] };
+      });
+    }
+  }, [db, updateDb]);
 
   const handleAddMember = (payload: NewMemberPayload): { ok: boolean; error?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
@@ -621,14 +915,22 @@ export default function App() {
         ],
       }));
       pushToast(`Créneau « ${payload.title} » déplacé sans conflit.`);
+      if (user && user.emailVerified && isAdmin) {
+        void saveScheduleEventToCloud(user, { ...payload, id: payload.id }, false).catch((err) => {
+          if (isQuotaExceededError(err)) {
+            pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+          }
+        });
+      }
     } else {
       const { id: _unusedId, ...eventFields } = payload;
+      const newEventId = `ev-${Date.now()}`;
       updateDb((prev) => ({
         ...prev,
         events: [
           {
             ...eventFields,
-            id: `ev-${Date.now()}`,
+            id: newEventId,
             registeredMemberIds: [],
             imageUrl: payload.kind === 'tournoi' ? CLUB_IMAGES.tournament : undefined,
           },
@@ -652,6 +954,13 @@ export default function App() {
             : prev.notifications,
       }));
       pushToast(`${payload.title} ajouté au calendrier.`);
+      if (user && user.emailVerified && isAdmin) {
+        void saveScheduleEventToCloud(user, { ...eventFields, id: newEventId }, true).catch((err) => {
+          if (isQuotaExceededError(err)) {
+            pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+          }
+        });
+      }
     }
     return { ok: true };
   };
@@ -682,6 +991,11 @@ export default function App() {
           ]
         : prev.notifications,
     }));
+    if (user && user.emailVerified && isAdmin) {
+      void deleteScheduleEventFromCloud(eventId).catch(() => {
+        pushToast('Suppression Cloud du créneau impossible.', 'error');
+      });
+    }
     pushToast('Créneau supprimé du planning.', 'info');
   };
 
@@ -692,26 +1006,99 @@ export default function App() {
     if (!ev || !member) return;
 
     const already = ev.registeredMemberIds.includes(memberId);
+    const waitlist = db.waitlistByEvent?.[eventId] || [];
+    const onWaitlist = waitlist.includes(memberId);
+
     if (!already) {
       const check = canRegisterForEvent(ev, memberId);
       if (!check.ok) {
-        pushToast(check.reason || 'Inscription impossible.', 'error');
+        // Event is full -> toggle automatic waitlist
+        updateDb((prev) => {
+          const prevWl = prev.waitlistByEvent?.[eventId] || [];
+          const nextWl = onWaitlist
+            ? prevWl.filter((id) => id !== memberId)
+            : [...prevWl, memberId];
+          return {
+            ...prev,
+            waitlistByEvent: { ...(prev.waitlistByEvent || {}), [eventId]: nextWl },
+            notifications: onWaitlist
+              ? prev.notifications
+              : [
+                  {
+                    id: `nt-wl-${Date.now()}`,
+                    title: `Liste d’attente · ${ev.title}`,
+                    message: `${member.fullName} est en position #${nextWl.length}. Promotion automatique dès qu’une place se libère.`,
+                    category: 'info',
+                    severity: 'normal',
+                    createdAt: new Date().toISOString(),
+                    read: false,
+                    actionView: 'schedule',
+                  },
+                  ...prev.notifications,
+                ],
+          };
+        });
+        pushToast(
+          onWaitlist
+            ? `${member.fullName} retiré(e) de la liste d’attente.`
+            : `Séance complète — ${member.fullName} ajouté(e) en liste d’attente (#${waitlist.length + 1}).`,
+          'info'
+        );
         return;
       }
     }
 
-    updateDb((prev) => ({
-      ...prev,
-      events: prev.events.map((item) => {
-        if (item.id !== eventId) return item;
-        return {
-          ...item,
-          registeredMemberIds: already
+    // If cancelling and someone is waiting -> auto-promote first waiting member
+    const promotedId = already && waitlist.length > 0 ? waitlist[0] : null;
+    const promotedMember = promotedId
+      ? db.members.find((m) => m.id === promotedId)
+      : undefined;
+
+    updateDb((prev) => {
+      const currentWl = prev.waitlistByEvent?.[eventId] || [];
+      const nextWl = promotedId ? currentWl.slice(1) : currentWl;
+      return {
+        ...prev,
+        events: prev.events.map((item) => {
+          if (item.id !== eventId) return item;
+          let nextIds = already
             ? item.registeredMemberIds.filter((id) => id !== memberId)
-            : [...item.registeredMemberIds, memberId],
-        };
-      }),
-    }));
+            : [...item.registeredMemberIds, memberId];
+          if (promotedId && !nextIds.includes(promotedId)) {
+            nextIds = [...nextIds, promotedId];
+          }
+          return { ...item, registeredMemberIds: nextIds };
+        }),
+        waitlistByEvent: { ...(prev.waitlistByEvent || {}), [eventId]: nextWl },
+        notifications: promotedMember
+          ? [
+              {
+                id: `nt-promo-${Date.now()}`,
+                title: `Place libérée · ${ev.title}`,
+                message: `${promotedMember.fullName} a été promu(e) automatiquement depuis la liste d’attente !`,
+                category: 'info',
+                severity: 'urgent',
+                createdAt: new Date().toISOString(),
+                read: false,
+                actionView: 'schedule',
+              },
+              ...prev.notifications,
+            ]
+          : prev.notifications,
+      };
+    });
+
+    if (promotedMember) {
+      sendBrowserNotification(
+        `Place libérée · ${ev.title}`,
+        `${promotedMember.fullName} est inscrit(e) automatiquement.`
+      );
+      pushToast(
+        `${member.fullName} désinscrit(e) — ${promotedMember.fullName} promu(e) depuis la liste d’attente !`,
+        'success'
+      );
+      return;
+    }
 
     pushToast(
       already
@@ -934,10 +1321,12 @@ export default function App() {
       ...prev,
       clubs: prev.clubs.map((c) => (c.id === clubId ? updatedClub : c)),
     }));
-    if (user && isAdmin) {
+    if (user && user.emailVerified && (isAdmin || mode === 'club')) {
       void saveClubToCloud(user, updatedClub, false).catch((err) => {
         if (isQuotaExceededError(err)) {
           pushToast('Quota Cloud Firestore atteint pour aujourd’hui.', 'error');
+        } else {
+          pushToast('Modification enregistrée localement (synchronisation Cloud réservée au propriétaire/admin).', 'info');
         }
       });
     }
@@ -970,6 +1359,243 @@ export default function App() {
     googlePlaceId?: string
   ) => {
     handleUpdateClub(clubId, { lat, lng, googlePlaceId });
+  };
+
+  const handleSaveCatalogItem = (item: CatalogItem) => {
+    updateDb((prev) => {
+      const current = prev.catalog || [];
+      const exists = current.some((x) => x.id === item.id);
+      return {
+        ...prev,
+        catalog: exists
+          ? current.map((x) => (x.id === item.id ? item : x))
+          : [item, ...current],
+      };
+    });
+  };
+
+  const handleDeleteCatalogItem = (itemId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      catalog: (prev.catalog || []).filter((x) => x.id !== itemId),
+    }));
+  };
+
+  const handleCompleteCatalogOrder = (
+    payload: CatalogOrderPayload
+  ): { ok: boolean; error?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const nowIso = new Date().toISOString();
+    let usedCardId: string | undefined;
+
+    if (payload.paymentMethod === 'carte_prepayee') {
+      const targetMember =
+        db.members.find((m) => m.id === (payload.memberId || db.settings.activeClientMemberId)) ||
+        db.members[0];
+      const card = targetMember
+        ? db.prepaidCards.find(
+            (c) => c.id === targetMember.prepaidCardId || c.memberId === targetMember.id
+          )
+        : undefined;
+      const debit = validatePrepaidDebit(card, payload.totalPrice);
+      if (!debit.ok || !card) {
+        return { ok: false, error: debit.reason || 'Carte prépayée invalide ou solde insuffisant.' };
+      }
+      usedCardId = card.id;
+    }
+
+    updateDb((prev) => {
+      const currentCatalog = prev.catalog || [];
+      const existsInCatalog = currentCatalog.some((x) => x.id === payload.item.id);
+      const updatedItem: CatalogItem = {
+        ...payload.item,
+        stock: typeof payload.newStock === 'number' ? payload.newStock : payload.item.stock,
+        isAvailable: payload.newAvailable,
+        updatedAt: nowIso,
+      };
+      return {
+        ...prev,
+        catalog: existsInCatalog
+          ? currentCatalog.map((x) => (x.id === payload.item.id ? updatedItem : x))
+          : [updatedItem, ...currentCatalog],
+        catalogOrders: [payload.order, ...(prev.catalogOrders || [])],
+        prepaidCards: usedCardId
+          ? prev.prepaidCards.map((c) =>
+              c.id === usedCardId
+                ? {
+                    ...c,
+                    balance: Math.max(0, Math.round((c.balance - payload.totalPrice) * 100) / 100),
+                    lastUsedAt: nowIso,
+                  }
+                : c
+            )
+          : prev.prepaidCards,
+        payments: [
+          {
+            id: `pay-${Date.now()}`,
+            receiptNumber: payload.receiptNumber,
+            clubId: payload.item.clubId,
+            payerName: payload.order.buyerName,
+            memberId: payload.memberId,
+            category: 'extra',
+            description: `Catalogue : ${payload.item.title} ×${payload.quantity}`,
+            amount: payload.totalPrice,
+            method: payload.paymentMethod,
+            prepaidCardId: usedCardId,
+            date: nowIso,
+            operator: payload.paymentMethod === 'carte_prepayee' ? 'Commande App' : 'À encaisser',
+          },
+          ...prev.payments,
+        ],
+        notifications: [
+          {
+            id: `nt-ord-${Date.now()}`,
+            title: `Commande ${payload.receiptNumber} · ${payload.item.title}`,
+            message: `${payload.order.buyerName} (+${payload.pointsEarned} pts fidélité) — ${formatCurrency(
+              payload.totalPrice,
+              payload.item.currency
+            )}.`,
+            category: 'info',
+            severity: 'normal',
+            createdAt: nowIso,
+            read: false,
+            targetMemberId: payload.memberId,
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
+
+    setCelebrationTrigger((c) => c + 1);
+    return { ok: true };
+  };
+
+  const handleApplyReferral = (
+    memberId: string,
+    code: string
+  ): { ok: boolean; message: string } => {
+    if (!db) return { ok: false, message: 'Base locale indisponible.' };
+    if (db.referredBy?.[memberId]) {
+      return { ok: false, message: 'Vous avez déjà utilisé un code de parrainage.' };
+    }
+    const normalized = code.trim().toUpperCase();
+    const cleanedCode = normalized.replace(/^PARRAIN-/, '');
+    const self = db.members.find((m) => m.id === memberId);
+    if (!self) return { ok: false, message: 'Profil adhérent introuvable.' };
+    if (self.memberCode.toUpperCase() === cleanedCode) {
+      return { ok: false, message: 'Vous ne pouvez pas utiliser votre propre code de parrainage.' };
+    }
+    const referrer = db.members.find((m) => m.memberCode.toUpperCase() === cleanedCode);
+    if (!referrer) {
+      return { ok: false, message: `Aucun membre trouvé pour le code « ${normalized} ».` };
+    }
+
+    updateDb((prev) => ({
+      ...prev,
+      referredBy: {
+        ...(prev.referredBy || {}),
+        [memberId]: referrer.fullName,
+      },
+      loyaltyPoints: {
+        ...(prev.loyaltyPoints || {}),
+        [memberId]: (prev.loyaltyPoints?.[memberId] || 0) + 150,
+        [referrer.id]: (prev.loyaltyPoints?.[referrer.id] || 0) + 150,
+      },
+      notifications: [
+        {
+          id: `nt-ref-${Date.now()}`,
+          title: `Bonus parrainage (+150 pts) !`,
+          message: `${self.fullName} et ${referrer.fullName} ont chacun reçu +150 points fidélité.`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: new Date().toISOString(),
+          read: false,
+          targetMemberId: memberId,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    return {
+      ok: true,
+      message: `Bravo ! +150 pts crédités pour vous et votre parrain ${referrer.fullName}.`,
+    };
+  };
+
+  const handleRedeemReward = (
+    memberId: string,
+    title: string,
+    pointsCost: number
+  ): LoyaltyRewardRecord | null => {
+    if (!db) return null;
+    const balance = computeMemberLoyaltyBalance(db, memberId).balance;
+    if (balance < pointsCost) return null;
+    const record: LoyaltyRewardRecord = {
+      id: `rew-${Date.now()}`,
+      memberId,
+      title,
+      pointsCost,
+      code: generateCode('FID', 1000 + Math.floor(Math.random() * 8999)),
+      redeemedAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      redeemedRewards: [record, ...(prev.redeemedRewards || [])],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    return record;
+  };
+
+  const handleKioskCheckIn = (memberId: string, clubId: string, note?: string) => {
+    if (!db) return;
+    const member = db.members.find((m) => m.id === memberId);
+    if (!member) return;
+    const now = new Date();
+    updateDb((prev) => ({
+      ...prev,
+      attendance: [
+        {
+          id: `att-kiosk-${Date.now()}`,
+          memberId,
+          clubId,
+          discipline: member.disciplines[0] || 'Musculation',
+          date: now.toISOString().slice(0, 10),
+          checkInTime: now.toTimeString().slice(0, 5),
+          status: 'present',
+          note: note || 'Check-in kiosque',
+        },
+        ...prev.attendance,
+      ],
+      syncQueue: !isOnline
+        ? [
+            createSyncTask('kiosk_checkin', `Check-in ${member.fullName}`, {
+              memberId,
+              clubId,
+            }),
+            ...(prev.syncQueue || []),
+          ]
+        : prev.syncQueue,
+    }));
+    setCelebrationTrigger((c) => c + 1);
+  };
+
+  const handleScanSmartReminders = (memberId?: string): number => {
+    if (!db) return 0;
+    const fresh = generateSmartReminders(db, memberId);
+    if (fresh.length === 0) {
+      pushToast('Aucun nouveau rappel urgent détecté sur les 3 prochains jours.', 'info');
+      return 0;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      notifications: [...fresh, ...prev.notifications],
+    }));
+    const urgent = fresh.find((n) => n.severity === 'urgent') || fresh[0];
+    if (urgent) {
+      sendBrowserNotification(urgent.title, urgent.message);
+    }
+    pushToast(`${fresh.length} nouveau(x) rappel(s) intelligent(s) ajouté(s) !`, 'success');
+    return fresh.length;
   };
 
   const handleSendAnnouncement = (
@@ -1013,6 +1639,11 @@ export default function App() {
         ...prev.notifications,
       ],
     }));
+    if (user && isAdmin && user.emailVerified && isOnline) {
+      void saveTournamentToCloud(user, tournament, true).catch(() => {
+        pushToast('Tournoi sauvegardé en local (synchro Cloud indisponible).', 'info');
+      });
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(`Tournoi « ${tournament.title} » créé selon la norme ${tournament.standardRef}.`);
   };
@@ -1055,6 +1686,11 @@ export default function App() {
             ]
           : prev.notifications,
     }));
+    if (user && isAdmin && user.emailVerified && isOnline) {
+      void saveTournamentToCloud(user, updated, false).catch(() => {
+        // Local state stays updated
+      });
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(
       crownedNow && champName
@@ -1069,7 +1705,615 @@ export default function App() {
       ...prev,
       tournaments: (prev.tournaments || []).filter((t) => t.id !== tournamentId),
     }));
+    if (user && isAdmin && user.emailVerified && isOnline) {
+      void deleteTournamentFromCloud(tournamentId).catch(() => {
+        pushToast('Suppression Cloud du tournoi impossible.', 'error');
+      });
+    }
     pushToast('Tournoi supprimé.', 'info');
+  };
+
+  const handleUpdateCatalogOrderStatus = (orderId: string, status: CatalogOrderStatus) => {
+    updateDb((prev) => ({
+      ...prev,
+      catalogOrders: (prev.catalogOrders || []).map((o) =>
+        o.id === orderId ? { ...o, status } : o
+      ),
+      syncQueue: !isOnline
+        ? [
+            createSyncTask('catalog_order_status', `Statut commande ${orderId}`, {
+              orderId,
+              status,
+            }),
+            ...(prev.syncQueue || []),
+          ]
+        : prev.syncQueue,
+    }));
+    if (isOnline && user && user.emailVerified && !orderId.startsWith('ord-local')) {
+      void updateCatalogOrderStatusCloud(orderId, status).catch(() => {
+        // Kept locally even if Cloud receipt isn't owned or offline
+      });
+    }
+  };
+
+  const handleAddTrainingPlan = (
+    item: Omit<TrainingPlanItem, 'id' | 'createdAt' | 'completed'>
+  ) => {
+    const newItem: TrainingPlanItem = {
+      ...item,
+      id: `tp-${Date.now()}`,
+      completed: false,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      trainingPlans: [newItem, ...(prev.trainingPlans || [])],
+    }));
+    pushToast('Exercice ajouté au programme.', 'success');
+  };
+
+  const handleToggleTrainingPlan = (id: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      trainingPlans: (prev.trainingPlans || []).map((tp) =>
+        tp.id === id ? { ...tp, completed: !tp.completed } : tp
+      ),
+    }));
+  };
+
+  const handleDeleteTrainingPlan = (id: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      trainingPlans: (prev.trainingPlans || []).filter((tp) => tp.id !== id),
+    }));
+    pushToast('Exercice retiré du programme.', 'info');
+  };
+
+  const handleAddPr = (pr: Omit<PersonalRecord, 'id'>) => {
+    const entry: PersonalRecord = { ...pr, id: `pr-${Date.now()}` };
+    updateDb((prev) => ({
+      ...prev,
+      personalRecords: [entry, ...(prev.personalRecords || [])],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Nouveau record enregistré : ${pr.exercise} (${pr.value} ${pr.unit}) !`, 'success');
+  };
+
+  const handleDeletePr = (id: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      personalRecords: (prev.personalRecords || []).filter((pr) => pr.id !== id),
+    }));
+    pushToast('Record supprimé.', 'info');
+  };
+
+  const handleAddCoachNote = (note: Omit<CoachNote, 'id' | 'createdAt'>) => {
+    const entry: CoachNote = {
+      ...note,
+      id: `cn-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      coachNotes: [...(prev.coachNotes || []), entry],
+    }));
+    pushToast('Note partagée dans le fil coach ↔ adhérent.', 'success');
+  };
+
+  const handleClaimChallenge = (challengeId: string, title: string, pointsReward: number) => {
+    if (!db) return;
+    const memberId = db.settings.activeClientMemberId || db.members[0]?.id || 'guest';
+    updateDb((prev) => {
+      const existing = prev.claimedChallenges?.[memberId] || [];
+      if (existing.includes(challengeId)) return prev;
+      return {
+        ...prev,
+        claimedChallenges: {
+          ...(prev.claimedChallenges || {}),
+          [memberId]: [...existing, challengeId],
+        },
+        loyaltyPoints: {
+          ...(prev.loyaltyPoints || {}),
+          [memberId]: (prev.loyaltyPoints?.[memberId] || 0) + pointsReward,
+        },
+      };
+    });
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Défi « ${title} » validé : +${pointsReward} pts fidélité !`, 'success');
+  };
+
+  const handleCreateMatchProposal = (
+    proposal: Omit<MatchProposal, 'id' | 'createdAt' | 'status'>
+  ) => {
+    const entry: MatchProposal = {
+      ...proposal,
+      id: `match-${Date.now()}`,
+      status: 'propose',
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      matchRequests: [entry, ...(prev.matchRequests || [])],
+    }));
+    pushToast(
+      `Invitation ${proposal.discipline} envoyée à ${proposal.partnerName} (${proposal.date} · ${proposal.timeSlot}).`,
+      'success'
+    );
+  };
+
+  const handleConfirmMatchProposal = (id: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      matchRequests: (prev.matchRequests || []).map((m) =>
+        m.id === id ? { ...m, status: 'confirme' } : m
+      ),
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast('Match confirmé ! Bonne partie sur le terrain.', 'success');
+  };
+
+  const handleUpdateHappyHour = (cfg: HappyHourConfig) => {
+    updateDb((prev) => ({
+      ...prev,
+      happyHourConfig: cfg,
+    }));
+    pushToast(
+      cfg.enabled
+        ? `Happy Hour activé (-${cfg.discountPercent}% · ×${cfg.pointsMultiplier} pts).`
+        : 'Happy Hour mis en pause.',
+      'info'
+    );
+  };
+
+  const handleGrantBonusPoints = (memberId: string, points: number) => {
+    if (!db) return;
+    const target = db.members.find((m) => m.id === memberId);
+    updateDb((prev) => ({
+      ...prev,
+      loyaltyPoints: {
+        ...(prev.loyaltyPoints || {}),
+        [memberId]: (prev.loyaltyPoints?.[memberId] || 0) + points,
+      },
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(
+      `+${points} pts fidélité crédités${target ? ` à ${target.fullName}` : ''} !`,
+      'success'
+    );
+  };
+
+  const handleCompleteChronoSession = (title: string, durationMinutes: number) => {
+    if (!db) return;
+    const member =
+      db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    if (!member) return;
+    const now = new Date();
+    const entry: TrainingPlanItem = {
+      id: `tp-${Date.now()}`,
+      memberId: member.id,
+      clubId: member.clubId,
+      title,
+      discipline: member.disciplines[0] || 'Musculation',
+      setsReps: `${durationMinutes} min chrono`,
+      coachName: 'Chrono Coach Live',
+      dayLabel: now.toISOString().slice(0, 10),
+      completed: true,
+      createdAt: now.toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      trainingPlans: [entry, ...(prev.trainingPlans || [])],
+      attendance: [
+        {
+          id: `att-chrono-${Date.now()}`,
+          memberId: member.id,
+          clubId: member.clubId,
+          discipline: member.disciplines[0] || 'Musculation',
+          date: now.toISOString().slice(0, 10),
+          checkInTime: now.toTimeString().slice(0, 5),
+          status: 'present',
+        },
+        ...prev.attendance,
+      ],
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Séance « ${title} » enregistrée dans le carnet (${durationMinutes} min) !`, 'success');
+  };
+
+  const handleToggleCourtReservation = (
+    payload: Omit<CourtReservation, 'id' | 'createdAt'>
+  ) => {
+    if (!db) return;
+    const existing = (db.courtReservations || []).find(
+      (r) =>
+        r.clubId === payload.clubId &&
+        r.spaceId === payload.spaceId &&
+        r.date === payload.date &&
+        r.hourSlot === payload.hourSlot &&
+        r.memberId === payload.memberId
+    );
+    if (existing) {
+      updateDb((prev) => ({
+        ...prev,
+        courtReservations: (prev.courtReservations || []).filter((r) => r.id !== existing.id),
+      }));
+      pushToast(`Créneau libéré : ${payload.spaceName} (${payload.hourSlot}).`, 'info');
+      return;
+    }
+    const entry: CourtReservation = {
+      ...payload,
+      id: `crt-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      courtReservations: [entry, ...(prev.courtReservations || [])],
+    }));
+    pushToast(
+      `Terrain réservé : ${payload.spaceName} le ${payload.date} à ${payload.hourSlot}.`,
+      'success'
+    );
+  };
+
+  const handleClaimPassportTier = (tierId: string, title: string, rewardPts: number) => {
+    if (!db) return;
+    const memberId = db.settings.activeClientMemberId || db.members[0]?.id || 'guest';
+    const already = db.passportClaims?.[memberId] || [];
+    if (already.includes(tierId)) return;
+    updateDb((prev) => ({
+      ...prev,
+      passportClaims: {
+        ...(prev.passportClaims || {}),
+        [memberId]: [...(prev.passportClaims?.[memberId] || []), tierId],
+      },
+      loyaltyPoints: {
+        ...(prev.loyaltyPoints || {}),
+        [memberId]: (prev.loyaltyPoints?.[memberId] || 0) + rewardPts,
+      },
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Palier « ${title} » débloqué : +${rewardPts} pts fidélité !`, 'success');
+  };
+
+  const handleLogEcoWatts = (
+    source: EcoWattsLog['source'],
+    watts: number,
+    note: string
+  ) => {
+    if (!db) return;
+    const member =
+      db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    if (!member) return;
+    const entry: EcoWattsLog = {
+      id: `ew-${Date.now()}`,
+      memberId: member.id,
+      clubId: member.clubId,
+      source,
+      watts,
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      ecoWattsLogs: [entry, ...(prev.ecoWattsLogs || [])],
+      loyaltyPoints: {
+        ...(prev.loyaltyPoints || {}),
+        [member.id]: (prev.loyaltyPoints?.[member.id] || 0) + Math.round(watts / 3),
+      },
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`+${watts} Éco-Watts ajoutés à la cagnotte solidaire !`, 'success');
+  };
+
+  const handleCreatePact = (
+    partnerMemberId: string,
+    stakePoints: number,
+    targetSessions: number
+  ) => {
+    if (!db) return;
+    const creator =
+      db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    const partner = db.members.find((m) => m.id === partnerMemberId);
+    if (!creator || !partner) return;
+    const entry: DisciplinePact = {
+      id: `pact-${Date.now()}`,
+      creatorMemberId: creator.id,
+      creatorName: creator.fullName,
+      partnerMemberId: partner.id,
+      partnerName: partner.fullName,
+      stakePoints,
+      targetSessions,
+      creatorSessions: 0,
+      partnerSessions: 0,
+      status: 'actif',
+      expiresAt: addDays(new Date().toISOString().slice(0, 10), 7),
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      disciplinePacts: [entry, ...(prev.disciplinePacts || [])],
+    }));
+    pushToast(
+      `Pacte scellé entre ${creator.fullName.split(' ')[0]} et ${partner.fullName.split(' ')[0]} (${stakePoints} pts chacun) !`,
+      'success'
+    );
+  };
+
+  const handleProgressPact = (pactId: string, side: 'creator' | 'partner') => {
+    updateDb((prev) => ({
+      ...prev,
+      disciplinePacts: (prev.disciplinePacts || []).map((p) =>
+        p.id === pactId
+          ? {
+              ...p,
+              creatorSessions:
+                side === 'creator'
+                  ? Math.min(p.targetSessions, p.creatorSessions + 1)
+                  : p.creatorSessions,
+              partnerSessions:
+                side === 'partner'
+                  ? Math.min(p.targetSessions, p.partnerSessions + 1)
+                  : p.partnerSessions,
+            }
+          : p
+      ),
+    }));
+    pushToast('Séance validée sur le pacte de discipline.', 'info');
+  };
+
+  const handleResolvePact = (pactId: string) => {
+    if (!db) return;
+    const target = (db.disciplinePacts || []).find((p) => p.id === pactId);
+    if (!target || target.status !== 'actif') return;
+    const creatorOk = target.creatorSessions >= target.targetSessions;
+    const partnerOk = target.partnerSessions >= target.targetSessions;
+    let status: DisciplinePact['status'] = 'reussi';
+    const nextBonus: Record<string, number> = {};
+    if (creatorOk && partnerOk) {
+      status = 'reussi';
+      nextBonus[target.creatorMemberId] = target.stakePoints * 2;
+      nextBonus[target.partnerMemberId] = target.stakePoints * 2;
+    } else if (creatorOk) {
+      status = 'createur_gagne';
+      nextBonus[target.creatorMemberId] = target.stakePoints * 2;
+    } else if (partnerOk) {
+      status = 'partenaire_gagne';
+      nextBonus[target.partnerMemberId] = target.stakePoints * 2;
+    } else {
+      status =
+        target.creatorSessions >= target.partnerSessions ? 'createur_gagne' : 'partenaire_gagne';
+      const winnerId =
+        status === 'createur_gagne' ? target.creatorMemberId : target.partnerMemberId;
+      nextBonus[winnerId] = target.stakePoints;
+    }
+    updateDb((prev) => {
+      const lp = { ...(prev.loyaltyPoints || {}) };
+      Object.entries(nextBonus).forEach(([mid, pts]) => {
+        lp[mid] = (lp[mid] || 0) + pts;
+      });
+      return {
+        ...prev,
+        loyaltyPoints: lp,
+        disciplinePacts: (prev.disciplinePacts || []).map((p) =>
+          p.id === pactId ? { ...p, status } : p
+        ),
+      };
+    });
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(
+      status === 'reussi'
+        ? 'Bravo ! Pacte réussi : cagnotte doublée pour les deux partenaires !'
+        : 'Pacte clôturé et points transférés automatiquement.',
+      'success'
+    );
+  };
+
+  const handleUpdateBodyZone = (zone: BodyZoneId, level: 0 | 1 | 2) => {
+    if (!db) return;
+    const memberId = db.settings.activeClientMemberId || db.members[0]?.id || 'guest';
+    updateDb((prev) => {
+      const existing = prev.bodyRecovery?.[memberId];
+      const nextZones = {
+        ...(existing?.zoneLevels || createEmptyZoneLevels()),
+        [zone]: level,
+      };
+      return {
+        ...prev,
+        bodyRecovery: {
+          ...(prev.bodyRecovery || {}),
+          [memberId]: {
+            memberId,
+            updatedAt: new Date().toISOString(),
+            zoneLevels: nextZones,
+          },
+        },
+      };
+    });
+  };
+
+  const handleResetBodyRecovery = () => {
+    if (!db) return;
+    const memberId = db.settings.activeClientMemberId || db.members[0]?.id || 'guest';
+    updateDb((prev) => ({
+      ...prev,
+      bodyRecovery: {
+        ...(prev.bodyRecovery || {}),
+        [memberId]: {
+          memberId,
+          updatedAt: new Date().toISOString(),
+          zoneLevels: createEmptyZoneLevels(),
+        },
+      },
+    }));
+    pushToast('Carte corporelle remise au vert.', 'info');
+  };
+
+  const handleSealCapsule = (message: string, targetGoal: string, lockDays: 90 | 180) => {
+    if (!db) return;
+    const member =
+      db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    if (!member) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const entry: TimeCapsule = {
+      id: `cap-${Date.now()}`,
+      memberId: member.id,
+      memberName: member.fullName,
+      message,
+      targetGoal,
+      lockDays,
+      createdAt: new Date().toISOString(),
+      unlockAt: addDays(today, lockDays),
+      snapshotScore: member.performanceScore,
+      snapshotPrCount: (db.personalRecords || []).filter((p) => p.memberId === member.id).length,
+      snapshotSessions: db.attendance.filter((a) => a.memberId === member.id && a.status === 'present').length,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      timeCapsules: [entry, ...(prev.timeCapsules || [])],
+    }));
+    pushToast(`Capsule scellée pour ${lockDays} jours !`, 'success');
+  };
+
+  const handleOpenCapsule = (capsuleId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      timeCapsules: (prev.timeCapsules || []).map((c) =>
+        c.id === capsuleId ? { ...c, openedAt: new Date().toISOString() } : c
+      ),
+    }));
+    setCelebrationTrigger((c) => c + 1);
+    pushToast('Capsule ouverte — découvrez votre duel Avant / Après !', 'success');
+  };
+
+  const handleRollMutantRule = () => {
+    const rule = rollMutantRule();
+    updateDb((prev) => ({
+      ...prev,
+      mutantRules: [rule, ...(prev.mutantRules || [])].slice(0, 8),
+    }));
+    pushToast(`Nouvelle règle tirée : « ${rule.name} » !`, 'success');
+  };
+
+  const handleActivateMutantRule = (ruleId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      mutantRules: (prev.mutantRules || []).map((r) => ({
+        ...r,
+        active: r.id === ruleId,
+      })),
+    }));
+    pushToast('Règle mutante activée pour les soirées du club.', 'success');
+  };
+
+  const handleRefreshFlashSlots = () => {
+    if (!db) return;
+    const generated = buildFlashCourtSlots(db);
+    updateDb((prev) => ({
+      ...prev,
+      flashCourtSlots: generated,
+    }));
+    pushToast(`${generated.length} créneaux Flash libérés à proximité !`, 'info');
+  };
+
+  const handleClaimFlashSlot = (slotId: string) => {
+    if (!db) return;
+    const member =
+      db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    if (!member) return;
+    const target = (db.flashCourtSlots || []).find((s) => s.id === slotId);
+    if (!target) return;
+    const release = target.claimedByMemberId === member.id;
+    updateDb((prev) => ({
+      ...prev,
+      flashCourtSlots: (prev.flashCourtSlots || []).map((s) =>
+        s.id === slotId
+          ? {
+              ...s,
+              claimedByMemberId: release ? undefined : member.id,
+              claimedByName: release ? undefined : member.fullName,
+            }
+          : s
+      ),
+    }));
+    if (!release) setCelebrationTrigger((c) => c + 1);
+    pushToast(
+      release
+        ? `Créneau Flash libéré (${target.spaceName}).`
+        : `Créneau Flash réservé : ${target.spaceName} à -${target.discountPercent}% !`,
+      release ? 'info' : 'success'
+    );
+  };
+
+  const handleAddFamilyMember = (data: {
+    fullName: string;
+    relation: FamilyMember['relation'];
+    birthYear?: number;
+  }) => {
+    const code = `FAM-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const entry: FamilyMember = {
+      id: `fm-${Date.now()}`,
+      fullName: data.fullName,
+      relation: data.relation,
+      birthYear: data.birthYear,
+      code,
+      spentThisMonth: 0,
+      active: true,
+      addedAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      familyMembers: [...(prev.familyMembers || []), entry],
+    }));
+    pushToast(`${data.fullName} rattaché(e) avec le code ${code}.`, 'success');
+  };
+
+  const handleRemoveFamilyMember = (id: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      familyMembers: (prev.familyMembers || []).filter((f) => f.id !== id),
+    }));
+    pushToast('Membre retiré du compte famille.', 'info');
+  };
+
+  const handleUpdateFamilyCap = (cap: number) => {
+    updateDb((prev) => ({ ...prev, familyMonthlyCap: cap }));
+    pushToast('Plafond mensuel famille mis à jour.', 'success');
+  };
+
+  const handleSaveDailyClosing = (closing: Omit<DailyClosing, 'id' | 'createdAt'>) => {
+    const entry: DailyClosing = {
+      ...closing,
+      id: `cl-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      dailyClosings: [entry, ...(prev.dailyClosings || [])],
+      notifications: [
+        {
+          id: `nt-cl-${Date.now()}`,
+          title: `Clôture Z validée · ${closing.date}`,
+          message: `Total encaissé : ${formatCurrency(closing.grandTotal, prev.settings.currency)} (${closing.transactionsCount} transactions).`,
+          category: 'paiement',
+          severity: 'normal',
+          createdAt: new Date().toISOString(),
+          read: false,
+          actionView: 'payments',
+        },
+        ...prev.notifications,
+      ],
+      syncQueue: !isOnline
+        ? [
+            createSyncTask('daily_closing', `Clôture Z ${closing.date}`, {
+              date: closing.date,
+              clubId: closing.clubId,
+              grandTotal: closing.grandTotal,
+            }),
+            ...(prev.syncQueue || []),
+          ]
+        : prev.syncQueue,
+    }));
+    pushToast(`Clôture Z du ${closing.date} archivée.`, 'success');
   };
 
   const handleAddHoliday = (holiday: Omit<Holiday, 'id'>) => {
@@ -1649,49 +2893,124 @@ export default function App() {
               </span>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Navigation principale">
-              {activeNav.map((item) => {
-                const Icon = item.icon;
-                const active = adminView === item.id;
-                const fbNewCount = item.id === 'feedback' ? (db.feedbacks || []).filter((f) => f.status === 'nouveau').length : 0;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      closeAdDetail();
-                      setAdminView(item.id);
-                    }}
-                    className={`relative w-full flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'text-white'
-                        : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="admin-sidebar-active"
-                        transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                        className="absolute inset-0 rounded-2xl bg-petrol-800 shadow-sm dark:bg-apricot-500/20"
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-2.5 truncate">
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-400' : ''}`} />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                    {item.id === 'notifications' && unreadCount > 0 && (
-                      <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
-                        {unreadCount}
+            <div className="px-3 pt-3 pb-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setEssentialNavOnly((prev) => {
+                    const next = !prev;
+                    try {
+                      window.localStorage.setItem('pulseclub_essential_nav_v1', next ? '1' : '0');
+                    } catch {
+                      // ignore
+                    }
+                    return next;
+                  });
+                }}
+                className="w-full flex items-center justify-between rounded-xl border border-petrol-200/80 bg-petrol-50/70 px-3 py-1.5 text-[11px] font-bold text-petrol-800 hover:bg-petrol-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 cursor-pointer"
+              >
+                <span>{essentialNavOnly ? 'Vue : Essentiel' : 'Vue : Tout afficher'}</span>
+                <span className="text-[10px] text-apricot-600 dark:text-apricot-300">
+                  {essentialNavOnly ? 'Groupée' : 'Liste'}
+                </span>
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2" aria-label="Navigation principale">
+              {(() => {
+                const renderItem = (item: (typeof activeNav)[number]) => {
+                  const Icon = item.icon;
+                  const active = adminView === item.id;
+                  const fbNewCount = item.id === 'feedback' ? (db.feedbacks || []).filter((f) => f.status === 'nouveau').length : 0;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        closeAdDetail();
+                        setAdminView(item.id);
+                      }}
+                      className={`relative w-full flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'text-white'
+                          : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="admin-sidebar-active"
+                          transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+                          className="absolute inset-0 rounded-2xl bg-petrol-800 shadow-sm dark:bg-apricot-500/20"
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center gap-2.5 truncate">
+                        <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-400' : ''}`} />
+                        <span className="truncate">{item.label}</span>
                       </span>
-                    )}
-                    {item.id === 'feedback' && fbNewCount > 0 && (
-                      <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
-                        {fbNewCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {item.id === 'notifications' && unreadCount > 0 && (
+                        <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
+                          {unreadCount}
+                        </span>
+                      )}
+                      {item.id === 'feedback' && fbNewCount > 0 && (
+                        <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
+                          {fbNewCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                };
+
+                if (!essentialNavOnly) {
+                  return <div className="space-y-1">{activeNav.map(renderItem)}</div>;
+                }
+
+                const groups = [
+                  {
+                    key: 'pilotage',
+                    label: 'Pilotage & Accueil',
+                    ids: new Set(['dashboard', 'organizer', 'kiosk', 'members', 'enrollments', 'clubs', 'map_discovery']),
+                  },
+                  {
+                    key: 'planning',
+                    label: 'Planning & Communauté',
+                    ids: new Set(['schedule', 'training', 'challenges', 'innovation', 'tournaments', 'groups', 'badges', 'holidays']),
+                  },
+                  {
+                    key: 'boutique',
+                    label: 'Boutique & Finance',
+                    ids: new Set(['catalog', 'extras', 'payments', 'cash_register', 'ads']),
+                  },
+                  {
+                    key: 'suivi',
+                    label: 'Suivi & Config',
+                    ids: new Set(['tracking', 'prints', 'feedback', 'notifications', 'profile', 'settings']),
+                  },
+                ];
+
+                return groups.map((g) => {
+                  const items = activeNav.filter((it) => g.ids.has(it.id));
+                  if (!items.length) return null;
+                  const isOpen = openNavGroups[g.key] ?? items.some((it) => it.id === adminView);
+                  return (
+                    <div key={g.key} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenNavGroups((prev) => ({ ...prev, [g.key]: !isOpen }))
+                        }
+                        className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-petrol-500 hover:text-petrol-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                      >
+                        <span>{g.label}</span>
+                        <ChevronDown
+                          className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+                      {isOpen && <div className="space-y-0.5">{items.map(renderItem)}</div>}
+                    </div>
+                  );
+                });
+              })()}
             </nav>
 
             <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 shrink-0">
@@ -1837,6 +3156,54 @@ export default function App() {
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Recherche rapide (Ctrl+K)"
+                title="Recherche rapide (Ctrl+K)"
+                className="flex h-9 items-center gap-1.5 rounded-xl border border-petrol-200 px-2.5 text-xs font-bold text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline text-[11px] opacity-65 font-mono">Ctrl+K</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFullscreenQrOpen(true)}
+                aria-label="Afficher le Pass QR plein écran"
+                title="Pass QR tourniquet plein écran"
+                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
+              >
+                <QrCode className="h-4 w-4 shrink-0" />
+                <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSyncModalOpen(true)}
+                title={
+                  isOnline
+                    ? 'En ligne — file de synchronisation'
+                    : 'Hors-ligne — actions mises en file d’attente'
+                }
+                className={`flex h-9 items-center gap-1.5 rounded-xl border px-2 text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                  !isOnline
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200'
+                    : (db.syncQueue?.length || 0) > 0
+                    ? 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-500/40 dark:bg-sky-950/40 dark:text-sky-200'
+                    : 'border-petrol-200 text-emerald-700 hover:bg-petrol-50 dark:border-white/15 dark:text-emerald-300 dark:hover:bg-white/10'
+                }`}
+              >
+                {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+                <span className="hidden lg:inline">
+                  {isOnline
+                    ? (db.syncQueue?.length || 0) > 0
+                      ? `${db.syncQueue?.length} en attente`
+                      : 'En ligne'
+                    : `Hors-ligne${(db.syncQueue?.length || 0) > 0 ? ` · ${db.syncQueue?.length}` : ''}`}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setPrivacyModalOpen(true)}
                 aria-label="Clauses de confidentialité"
                 title="Confidentialité & Loi 18-07"
@@ -1906,6 +3273,25 @@ export default function App() {
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 md:pb-12 min-w-0 overflow-x-clip">
+            {adminView !== 'kiosk' && (
+              <IntuitiveAssistantBar
+                db={db}
+                role={mode}
+                activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                onNavigateAdmin={(v) => {
+                  closeAdDetail();
+                  setAdminView(v);
+                }}
+                onNavigateClient={(v) => {
+                  closeAdDetail();
+                  setClientView(v);
+                }}
+                onOpenFullscreenQr={() => setFullscreenQrOpen(true)}
+                onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                onQuickRenewMember={handleQuickRenewMember}
+                onToast={pushToast}
+              />
+            )}
             <AnimatePresence mode="wait">
               {selectedAdId && db.ads?.find((a) => a.id === selectedAdId) ? (
                 <AdDetailPage
@@ -2148,6 +3534,89 @@ export default function App() {
                         }))
                       }
                       onSendAnnouncement={handleSendAnnouncement}
+                      onScanSmartReminders={() => handleScanSmartReminders()}
+                      onNotify={pushToast}
+                    />
+                  )}
+                  {adminView === 'catalog' && (
+                    <CatalogView
+                      db={db}
+                      role={mode}
+                      scopedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
+                      onSaveLocalItem={handleSaveCatalogItem}
+                      onDeleteLocalItem={handleDeleteCatalogItem}
+                      onCompleteOrder={handleCompleteCatalogOrder}
+                      onUpdateOrderStatus={handleUpdateCatalogOrderStatus}
+                      onRequestAuth={() => setAccountModalOpen(true)}
+                      onToast={pushToast}
+                    />
+                  )}
+                  {adminView === 'cash_register' && (
+                    <CashRegisterView
+                      db={db}
+                      actorName={user?.displayName || user?.email?.split('@')[0] || 'Direction'}
+                      onSaveDailyClosing={handleSaveDailyClosing}
+                    />
+                  )}
+                  {adminView === 'training' && (
+                    <TrainingLogView
+                      db={db}
+                      role={mode}
+                      actorName={user?.displayName || user?.email?.split('@')[0] || (mode === 'coach' ? 'Coach' : 'Direction')}
+                      onAddPlanItem={handleAddTrainingPlan}
+                      onTogglePlanItem={handleToggleTrainingPlan}
+                      onDeletePlanItem={handleDeleteTrainingPlan}
+                      onAddPr={handleAddPr}
+                      onDeletePr={handleDeletePr}
+                      onAddNote={handleAddCoachNote}
+                    />
+                  )}
+                  {adminView === 'challenges' && (
+                    <ChallengesView
+                      db={db}
+                      activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                      onClaimChallenge={handleClaimChallenge}
+                    />
+                  )}
+                  {adminView === 'innovation' && (
+                    <InnovationHubView
+                      db={db}
+                      role={mode}
+                      activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                      onCreateMatchProposal={handleCreateMatchProposal}
+                      onConfirmMatchProposal={handleConfirmMatchProposal}
+                      onUpdateHappyHour={handleUpdateHappyHour}
+                      onQuickRenewMember={handleQuickRenewMember}
+                      onGrantBonusPoints={handleGrantBonusPoints}
+                      onCompleteChronoSession={handleCompleteChronoSession}
+                      onToggleCourtReservation={handleToggleCourtReservation}
+                      onClaimPassportTier={handleClaimPassportTier}
+                      onLogEcoWatts={handleLogEcoWatts}
+                      onCreatePact={handleCreatePact}
+                      onProgressPact={handleProgressPact}
+                      onResolvePact={handleResolvePact}
+                      onUpdateBodyZone={handleUpdateBodyZone}
+                      onResetBodyRecovery={handleResetBodyRecovery}
+                      onSealCapsule={handleSealCapsule}
+                      onOpenCapsule={handleOpenCapsule}
+                      onRollMutantRule={handleRollMutantRule}
+                      onActivateMutantRule={handleActivateMutantRule}
+                      onRefreshFlashSlots={handleRefreshFlashSlots}
+                      onClaimFlashSlot={handleClaimFlashSlot}
+                    />
+                  )}
+                  {adminView === 'profile' && (
+                    <ProfileManagerView
+                      currentRole={mode}
+                      clubs={db.clubs}
+                      db={db}
+                      onOpenAuthModal={() => setAccountModalOpen(true)}
+                      onSwitchRole={handleRoleSwitch}
+                      onToast={pushToast}
                     />
                   )}
                   {adminView === 'settings' && (
@@ -2197,6 +3666,45 @@ export default function App() {
                     onConsumeInitialEdit={() => setPendingEditAdId(null)}
                     onNotify={pushToast}
                     onChangeSeasonTheme={handleChangeSeasonTheme}
+                    onOpenAuthModal={() => setAccountModalOpen(true)}
+                    onSwitchRole={handleRoleSwitch}
+                    onSaveCatalogItem={handleSaveCatalogItem}
+                    onDeleteCatalogItem={handleDeleteCatalogItem}
+                    onCompleteCatalogOrder={handleCompleteCatalogOrder}
+                    onUpdateCatalogOrderStatus={handleUpdateCatalogOrderStatus}
+                    onApplyReferral={handleApplyReferral}
+                    onRedeemReward={handleRedeemReward}
+                    onScanSmartReminders={handleScanSmartReminders}
+                    onAddTrainingPlan={handleAddTrainingPlan}
+                    onToggleTrainingPlan={handleToggleTrainingPlan}
+                    onDeleteTrainingPlan={handleDeleteTrainingPlan}
+                    onAddPr={handleAddPr}
+                    onDeletePr={handleDeletePr}
+                    onAddCoachNote={handleAddCoachNote}
+                    onClaimChallenge={handleClaimChallenge}
+                    onAddFamilyMember={handleAddFamilyMember}
+                    onRemoveFamilyMember={handleRemoveFamilyMember}
+                    onUpdateFamilyCap={handleUpdateFamilyCap}
+                    onCreateMatchProposal={handleCreateMatchProposal}
+                    onConfirmMatchProposal={handleConfirmMatchProposal}
+                    onUpdateHappyHour={handleUpdateHappyHour}
+                    onQuickRenewMember={handleQuickRenewMember}
+                    onGrantBonusPoints={handleGrantBonusPoints}
+                    onCompleteChronoSession={handleCompleteChronoSession}
+                    onToggleCourtReservation={handleToggleCourtReservation}
+                    onClaimPassportTier={handleClaimPassportTier}
+                    onLogEcoWatts={handleLogEcoWatts}
+                    onCreatePact={handleCreatePact}
+                    onProgressPact={handleProgressPact}
+                    onResolvePact={handleResolvePact}
+                    onUpdateBodyZone={handleUpdateBodyZone}
+                    onResetBodyRecovery={handleResetBodyRecovery}
+                    onSealCapsule={handleSealCapsule}
+                    onOpenCapsule={handleOpenCapsule}
+                    onRollMutantRule={handleRollMutantRule}
+                    onActivateMutantRule={handleActivateMutantRule}
+                    onRefreshFlashSlots={handleRefreshFlashSlots}
+                    onClaimFlashSlot={handleClaimFlashSlot}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
@@ -2263,8 +3771,132 @@ export default function App() {
           />
         )}
 
+        {mode !== 'client' && adminView === 'kiosk' && (
+          <KioskView
+            db={db}
+            isOnline={isOnline}
+            activeClub={
+              mode === 'club'
+                ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0]
+                : db.clubs[0]
+            }
+            onCheckInMember={handleKioskCheckIn}
+            onRechargeCard={handleRechargeCard}
+            onExitKiosk={() => setAdminView(mode === 'club' ? 'organizer' : 'dashboard')}
+            onToast={pushToast}
+          />
+        )}
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          db={db}
+          role={mode}
+          onNavigateAdmin={(v) => {
+            closeAdDetail();
+            setAdminView(v);
+          }}
+          onNavigateClient={(v) => {
+            closeAdDetail();
+            setClientView(v);
+          }}
+          onOpenFullscreenQr={() => setFullscreenQrOpen(true)}
+        />
+
+        {(() => {
+          const qrMember =
+            db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+          const qrCard = qrMember
+            ? db.prepaidCards.find(
+                (c) => c.id === qrMember.prepaidCardId || c.memberId === qrMember.id
+              )
+            : undefined;
+          const qrClub = qrMember ? db.clubs.find((c) => c.id === qrMember.clubId) : db.clubs[0];
+          return (
+            <FullscreenQrModal
+              open={fullscreenQrOpen}
+              onClose={() => setFullscreenQrOpen(false)}
+              member={qrMember}
+              card={qrCard}
+              club={qrClub}
+              currency={db.settings.currency}
+            />
+          );
+        })()}
+
+        <Modal
+          open={syncModalOpen}
+          onClose={() => setSyncModalOpen(false)}
+          title={isOnline ? 'Statut réseau & Synchronisation' : 'Mode hors-ligne actif'}
+          subtitle="File d’attente résiliente pour les check-in kiosque, statuts commandes et clôtures Z."
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between rounded-2xl bg-petrol-50 p-3.5 text-sm dark:bg-white/5">
+              <span className="font-semibold text-petrol-900 dark:text-white">
+                {isOnline ? 'Connecté à Internet' : 'Aucune connexion réseau'}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  isOnline
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+                }`}
+              >
+                {isOnline ? 'En ligne' : 'Hors-ligne'}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Actions en attente ({db.syncQueue?.length || 0})
+              </p>
+              {(db.syncQueue?.length || 0) === 0 ? (
+                <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-5 text-center text-xs text-slate-500">
+                  Toutes vos données locales sont à jour.
+                </p>
+              ) : (
+                <ul className="max-h-52 space-y-2 overflow-y-auto">
+                  {(db.syncQueue || []).map((task) => (
+                    <li
+                      key={task.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-white/10"
+                    >
+                      <span className="font-medium text-petrol-900 dark:text-white truncate">
+                        {task.label}
+                      </span>
+                      <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        {task.status === 'echec' ? 'À réessayer' : 'En file'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSyncModalOpen(false)}
+                className="min-h-[40px] rounded-full border border-petrol-200 px-4 text-xs font-bold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
+              >
+                Fermer
+              </button>
+              <button
+                type="button"
+                disabled={!isOnline || syncingQueue || (db.syncQueue?.length || 0) === 0}
+                onClick={() => void runSyncFlush()}
+                className="btn-amber min-h-[40px] inline-flex items-center gap-1.5 rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingQueue ? 'animate-spin' : ''}`} />
+                <span>{syncingQueue ? 'Synchronisation…' : 'Synchroniser'}</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+
         <Companion3D
-          visible={companionOn}
+          visible={companionOn && adminView !== 'kiosk'}
           tip={companionTip}
           celebrationTrigger={celebrationTrigger}
           darkMode={db.settings.darkMode}
@@ -2303,116 +3935,21 @@ export default function App() {
           </div>
         </Modal>
 
-        <Modal
+        <AuthModal
           open={accountModalOpen}
           onClose={() => setAccountModalOpen(false)}
-          title="Compte Google & Cloud Firebase"
-          subtitle="Synchronisez vos clubs, groupes, publicités et retours sur Firestore"
-          maxWidth="max-w-md"
-        >
-          <div className="space-y-4">
-            {user ? (
-              <>
-                <div className="flex items-center gap-3 rounded-2xl bg-petrol-50/70 p-3.5 dark:bg-white/5">
-                  {user.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt=""
-                      className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400"
-                    />
-                  ) : (
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-petrol-800 text-apricot-400 font-bold">
-                      {(user.displayName || user.email || 'U')[0].toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
-                      {user.displayName || 'Utilisateur PulseClub'}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
-                      {user.email}
-                    </p>
-                    <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                      {isAdmin ? 'Administrateur vérifié' : 'Compte membre vérifié'}
-                    </p>
-                  </div>
-                </div>
-
-                {isAdmin && (
-                  <button
-                    type="button"
-                    disabled={syncingSeed}
-                    onClick={async () => {
-                      setSyncingSeed(true);
-                      try {
-                        const created = await seedClubsCatalogOnce(user, db.clubs);
-                        pushToast(
-                          created > 0
-                            ? `${created} club(s) publié(s) dans Cloud Firestore.`
-                            : 'Tous les clubs sont déjà présents dans Cloud Firestore.',
-                          'success'
-                        );
-                      } catch (err) {
-                        pushToast(
-                          isQuotaExceededError(err)
-                            ? 'Quota Firestore dépassé pour aujourd’hui.'
-                            : 'Impossible de publier les clubs pour le moment.',
-                          'error'
-                        );
-                      } finally {
-                        setSyncingSeed(false);
-                      }
-                    }}
-                    className="btn-amber w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer"
-                  >
-                    <Cloud className="h-4 w-4" />
-                    <span>
-                      {syncingSeed ? 'Synchronisation…' : 'Publier les clubs dans le Cloud'}
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await signOutUser();
-                    setAccountModalOpen(false);
-                    pushToast('Déconnecté du compte Cloud.', 'info');
-                  }}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-5 text-sm font-bold text-rose-700 hover:bg-rose-100 cursor-pointer dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Se déconnecter</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  L’application fonctionne hors-ligne par défaut. Connectez-vous avec Google pour activer la sauvegarde Cloud Firestore de vos clubs, feedbacks, groupes, publicités et métadonnées d’inscription.
-                </p>
-                {authError && (
-                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
-                    {authError}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  disabled={signingIn}
-                  onClick={async () => {
-                    const signedUser = await signInWithGoogle(mode);
-                    if (signedUser) {
-                      pushToast(`Connecté en tant que ${signedUser.displayName || signedUser.email}.`);
-                    }
-                  }}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-bold text-white hover:bg-petrol-700 disabled:opacity-60 cursor-pointer"
-                >
-                  <LogIn className="h-4 w-4 text-apricot-400" />
-                  <span>{signingIn ? 'Connexion…' : 'Continuer avec Google'}</span>
-                </button>
-              </>
-            )}
-          </div>
-        </Modal>
+          currentRole={mode}
+          db={db}
+          onOpenProfileView={() => {
+            closeAdDetail();
+            if (mode === 'client') {
+              setClientView('profile');
+            } else {
+              setAdminView('profile');
+            }
+          }}
+          onToast={pushToast}
+        />
 
         <OfflineBanner />
         <ToastHost

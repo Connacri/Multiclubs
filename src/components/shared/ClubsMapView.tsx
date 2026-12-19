@@ -8,24 +8,35 @@ import {
 } from '@vis.gl/react-google-maps';
 import {
   ArrowRight,
+  Car,
   Clock,
   Crosshair,
   ExternalLink,
   Flag,
+  Footprints,
   MapPin,
   Navigation,
   Phone,
+  RotateCcw,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES } from '../../data/seedData';
 import {
   calculateDistanceKm,
+  CITY_PRESETS,
   DEFAULT_MAP_CENTER,
+  estimateTravelMinutes,
   formatDistance,
   getClubCoords,
+  getClubLiveStatus,
+  hasCustomCoords,
   type LatLngPoint,
 } from '../../utils/geo';
+import { getHolidayForDate } from '../../utils/holidays';
+import { computeClubOccupancy } from '../../utils/clubInsights';
+import { getTodayIsoLocal } from '../../utils/smartReminders';
 import { getClubLogo } from '../../utils/seasons';
 import { PlaceSearchInput, type SelectedPlaceResult } from './PlaceSearchInput';
 
@@ -120,6 +131,7 @@ export function ClubsMapView({
   const [userLabel, setUserLabel] = useState<string>('');
   const [locating, setLocating] = useState(false);
   const [maxKm, setMaxKm] = useState<number | null>(null);
+  const [openNowOnly, setOpenNowOnly] = useState(false);
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | Discipline>('all');
   const [selectedClubId, setSelectedClubId] = useState<string | null>(
     db.clubs[0]?.id || null
@@ -132,6 +144,8 @@ export function ClubsMapView({
   const referencePoint = userPoint || DEFAULT_MAP_CENTER;
 
   const enrichedClubs = useMemo(() => {
+    const todayIso = getTodayIsoLocal();
+    const now = new Date();
     return db.clubs
       .map((club) => {
         const coords = getClubCoords(club);
@@ -139,7 +153,11 @@ export function ClubsMapView({
           ? calculateDistanceKm(userPoint, coords)
           : calculateDistanceKm(DEFAULT_MAP_CENTER, coords);
         const memberCount = db.members.filter((m) => m.clubId === club.id).length;
-        return { club, coords, distanceKm, memberCount };
+        const holiday = getHolidayForDate(db.holidays, todayIso, club.id);
+        const liveStatus = getClubLiveStatus(club, holiday, now);
+        const travel = estimateTravelMinutes(distanceKm);
+        const occupancy = computeClubOccupancy(db, club.id, now);
+        return { club, coords, distanceKm, memberCount, liveStatus, travel, occupancy };
       })
       .filter((item) => {
         if (disciplineFilter !== 'all' && !item.club.disciplines.includes(disciplineFilter)) {
@@ -148,10 +166,13 @@ export function ClubsMapView({
         if (maxKm !== null && item.distanceKm > maxKm) {
           return false;
         }
+        if (openNowOnly && !item.liveStatus.isOpen) {
+          return false;
+        }
         return true;
       })
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [db.clubs, db.members, userPoint, disciplineFilter, maxKm]);
+  }, [db.clubs, db.members, db.holidays, userPoint, disciplineFilter, maxKm, openNowOnly]);
 
   const selectedEntry = enrichedClubs.find((e) => e.club.id === selectedClubId) || null;
 
@@ -200,15 +221,31 @@ export function ClubsMapView({
             </h1>
             <p className="text-sm text-white/80 max-w-2xl">{subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={handleUseGps}
-            disabled={locating}
-            className="btn-amber inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer whitespace-nowrap"
-          >
-            <Crosshair className="h-4 w-4" />
-            <span>{locating ? 'Localisation…' : 'Me localiser (GPS)'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {userPoint && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUserPoint(null);
+                  setUserLabel('');
+                  setFocusTarget({ pt: DEFAULT_MAP_CENTER, zoom: 12 });
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Réinitialiser</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleUseGps}
+              disabled={locating}
+              className="btn-amber inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              <Crosshair className="h-4 w-4" />
+              <span>{locating ? 'Localisation…' : 'Me localiser (GPS)'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -241,8 +278,52 @@ export function ClubsMapView({
           </div>
         </div>
 
+        {/* Quick Wilaya / City proximity pills */}
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 items-center">
+          <span className="shrink-0 text-[11px] font-bold text-petrol-600 dark:text-slate-400 pr-1">
+            Villes :
+          </span>
+          {CITY_PRESETS.map((city) => {
+            const isCurrent = userLabel.startsWith(city.label);
+            return (
+              <button
+                key={city.label}
+                type="button"
+                onClick={() => {
+                  setUserPoint(city.point);
+                  setUserLabel(`${city.label} (${city.wilaya})`);
+                  setFocusTarget({ pt: city.point, zoom: 12 });
+                }}
+                className={`min-h-[32px] shrink-0 rounded-full border px-3 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  isCurrent
+                    ? 'border-apricot-500 bg-apricot-100 text-petrol-950'
+                    : 'border-petrol-200/80 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                }`}
+              >
+                {city.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 items-center">
+            <button
+              type="button"
+              onClick={() => setOpenNowOnly((v) => !v)}
+              className={`min-h-[36px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                openNowOnly
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  openNowOnly ? 'bg-white animate-pulse' : 'bg-emerald-500'
+                }`}
+              />
+              <span>Ouvert maintenant</span>
+            </button>
             {DISTANCE_OPTIONS.map((opt) => {
               const active = maxKm === opt.km;
               return (
@@ -262,9 +343,10 @@ export function ClubsMapView({
             })}
           </div>
           <p className="text-[11px] font-medium text-petrol-600 dark:text-slate-400 truncate max-w-full">
+            {enrichedClubs.length} club{enrichedClubs.length > 1 ? 's' : ''} ·{' '}
             {userLabel
-              ? `Point de départ : ${userLabel}`
-              : 'Référence : Alger Centre — activez le GPS ou cliquez sur la carte pour personnaliser.'}
+              ? `Depuis : ${userLabel}`
+              : 'Référence : Alger Centre — activez le GPS, choisissez une ville ou cliquez sur la carte.'}
           </p>
         </div>
       </div>
@@ -272,7 +354,7 @@ export function ClubsMapView({
       {/* Main Split: Interactive Map + Sorted Club Cards */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
         <div className="xl:col-span-7 min-w-0">
-          <div className="h-[380px] sm:h-[460px] lg:h-[520px] w-full overflow-hidden rounded-[26px] border border-petrol-900/10 shadow-sm dark:border-white/10">
+          <div className="h-[340px] sm:h-[440px] lg:h-[520px] xl:h-[560px] w-full overflow-hidden rounded-[26px] border border-petrol-900/10 shadow-sm dark:border-white/10">
             <GoogleMap
               mapId="DEMO_MAP_ID"
               internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -363,7 +445,15 @@ export function ClubsMapView({
                       {selectedEntry.club.address}
                     </p>
                     <p className="text-[11px] font-medium text-teal-800">
-                      {selectedEntry.club.openingHours} · {selectedEntry.club.disciplines.slice(0, 2).join(', ')}
+                      {selectedEntry.liveStatus.label} · {selectedEntry.liveStatus.hours}
+                    </p>
+                    <p className="text-[11px] font-semibold text-amber-700">
+                      Affluence : {selectedEntry.occupancy.percent}% ({selectedEntry.occupancy.label})
+                    </p>
+                    <p className="text-[11px] text-slate-600 flex items-center gap-2">
+                      <span>À pied : {selectedEntry.travel.walkLabel}</span>
+                      <span>·</span>
+                      <span>Voiture : {selectedEntry.travel.driveLabel}</span>
                     </p>
                     {onSelectClubToJoin && (
                       <button
@@ -382,7 +472,7 @@ export function ClubsMapView({
         </div>
 
         {/* Sorted Clubs List */}
-        <div className="xl:col-span-5 space-y-3 max-h-[520px] overflow-y-auto pr-1 min-w-0">
+        <div className="xl:col-span-5 space-y-3 xl:max-h-[560px] xl:overflow-y-auto xl:pr-1 min-w-0">
           {enrichedClubs.length === 0 ? (
             <div className="card-porcelain rounded-[24px] p-8 text-center space-y-2">
               <MapPin className="h-6 w-6 mx-auto text-apricot-600" />
@@ -394,6 +484,7 @@ export function ClubsMapView({
                 onClick={() => {
                   setMaxKm(null);
                   setDisciplineFilter('all');
+                  setOpenNowOnly(false);
                 }}
                 className="text-xs font-bold text-apricot-600 hover:underline cursor-pointer"
               >
@@ -401,8 +492,10 @@ export function ClubsMapView({
               </button>
             </div>
           ) : (
-            enrichedClubs.map(({ club, coords, distanceKm, memberCount }) => {
+            enrichedClubs.map(({ club, coords, distanceKm, memberCount, liveStatus, travel, occupancy }, index) => {
               const active = club.id === selectedClubId;
+              const isNearest = index === 0;
+              const hasExactPin = hasCustomCoords(club);
               const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
               return (
                 <article
@@ -423,9 +516,33 @@ export function ClubsMapView({
                         className="h-12 w-12 shrink-0 rounded-full object-cover border border-petrol-200 bg-white"
                       />
                       <div className="min-w-0">
-                        <h3 className="font-display text-base font-bold text-petrol-900 dark:text-white truncate">
-                          {club.name}
-                        </h3>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="font-display text-base font-bold text-petrol-900 dark:text-white truncate">
+                            {club.name}
+                          </h3>
+                          {isNearest && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200 whitespace-nowrap">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              Le plus proche
+                            </span>
+                          )}
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
+                              liveStatus.state === 'open'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                : liveStatus.state === 'closing_soon'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+                                : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'
+                            }`}
+                          >
+                            {liveStatus.label}
+                          </span>
+                          {!hasExactPin && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 whitespace-nowrap">
+                              Position approx.
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-petrol-600 dark:text-slate-300 truncate">
                           {club.city}
                         </p>
@@ -442,10 +559,20 @@ export function ClubsMapView({
                       <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-apricot-600" />
                       <span>{club.address}</span>
                     </p>
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-petrol-800 dark:text-slate-200">
+                      <span className="inline-flex items-center gap-1">
+                        <Footprints className="h-3.5 w-3.5 text-apricot-600" />
+                        {travel.walkLabel} à pied
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Car className="h-3.5 w-3.5 text-petrol-500" />
+                        {travel.driveLabel} en voiture
+                      </span>
+                    </p>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5 text-petrol-500" />
-                        {club.openingHours}
+                        {liveStatus.hours}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Phone className="h-3.5 w-3.5 text-petrol-500" />
@@ -468,6 +595,39 @@ export function ClubsMapView({
                           : 'Jours fériés : fermé'}
                       </span>
                     </p>
+                  </div>
+
+                  {/* Live Occupancy & Peak Hours */}
+                  <div className="rounded-2xl bg-petrol-50/70 dark:bg-white/5 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span
+                        className={
+                          occupancy.level === 'forte'
+                            ? 'text-rose-700 dark:text-rose-300'
+                            : occupancy.level === 'moderee'
+                            ? 'text-amber-700 dark:text-amber-300'
+                            : 'text-emerald-700 dark:text-emerald-300'
+                        }
+                      >
+                        {occupancy.label} · {occupancy.percent}%
+                      </span>
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        {occupancy.recommendation}
+                      </span>
+                    </div>
+                    <div className="flex items-end gap-1 h-7">
+                      {occupancy.hourlyBars.map((bar) => (
+                        <div key={bar.hour} className="flex-1 flex flex-col items-center gap-0.5">
+                          <div
+                            className={`w-full rounded-t-sm transition-all ${
+                              bar.isCurrent ? 'bg-apricot-500' : 'bg-petrol-300/70 dark:bg-white/20'
+                            }`}
+                            style={{ height: `${Math.max(4, Math.round(bar.percent * 0.24))}px` }}
+                            title={`${bar.hour} : ${bar.percent}%`}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">

@@ -37,7 +37,7 @@ export function ToastHost({
 }) {
   return (
     <div
-      className="fixed bottom-20 right-4 z-50 flex flex-col gap-2 md:bottom-5 md:right-5 max-w-sm w-full pointer-events-none"
+      className="fixed bottom-20 inset-x-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
       aria-live="polite"
     >
       <AnimatePresence>
@@ -94,11 +94,16 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   return (
@@ -126,13 +131,13 @@ export function Modal({
             className={`relative z-10 w-full ${maxWidth} max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0F262F] overflow-hidden`}
           >
             <div className="sm:hidden mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-petrol-200 dark:bg-white/20 shrink-0" />
-            <div className="flex items-start justify-between gap-4 border-b border-petrol-900/8 px-5 sm:px-6 py-4 dark:border-white/10 shrink-0">
+            <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 shrink-0">
               <div className="min-w-0">
-                <h2 className="font-display text-lg sm:text-xl font-bold text-petrol-900 dark:text-white leading-snug">
+                <h2 className="font-display text-base sm:text-xl font-bold text-petrol-900 dark:text-white leading-snug">
                   {title}
                 </h2>
                 {subtitle && (
-                  <p className="mt-1 text-sm text-petrol-600 dark:text-slate-300 leading-snug">{subtitle}</p>
+                  <p className="mt-1 text-xs sm:text-sm text-petrol-600 dark:text-slate-300 leading-snug">{subtitle}</p>
                 )}
               </div>
               <button
@@ -144,7 +149,7 @@ export function Modal({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="overflow-y-auto px-5 sm:px-6 py-5 pb-safe flex-1">{children}</div>
+            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-safe flex-1">{children}</div>
           </motion.div>
         </div>
       )}
@@ -167,11 +172,16 @@ export function SlideOver({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   return (
@@ -196,9 +206,9 @@ export function SlideOver({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.28, ease: EASE_SMOOTH }}
-            className="relative z-10 flex h-full w-full max-w-lg flex-col border-l border-petrol-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0F262F]"
+            className="relative z-10 flex h-full w-full max-w-full sm:max-w-lg flex-col border-l border-petrol-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0F262F]"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-petrol-900/8 px-6 py-4 dark:border-white/10 shrink-0">
+            <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-4 dark:border-white/10 shrink-0">
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white truncate">
                   {title}
@@ -213,12 +223,12 @@ export function SlideOver({
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer le panneau"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="overflow-y-auto px-6 py-5 flex-1">{children}</div>
+            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 pb-safe flex-1">{children}</div>
           </motion.div>
         </div>
       )}

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { AppRole, Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
-import { DEFAULT_MAP_CENTER, getClubCoords, type LatLngPoint } from '../../utils/geo';
+import { DEFAULT_MAP_CENTER, getClubCoords, hasCustomCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
 import { ClubLocationPicker } from '../shared/ClubLocationPicker';
 import { ClubsMapView } from '../shared/ClubsMapView';
@@ -79,6 +79,7 @@ export function ClubsView({
   // Relocate existing club modal
   const [relocatingClub, setRelocatingClub] = useState<Club | null>(null);
   const [relocatePoint, setRelocatePoint] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
+  const [relocateAddress, setRelocateAddress] = useState<string>('');
   const [relocatePlaceId, setRelocatePlaceId] = useState<string | undefined>(undefined);
 
   const resetForm = () => {
@@ -244,15 +245,21 @@ export function ClubsView({
             if (isClubRole && scopedClubId && club.id !== scopedClubId) return;
             setRelocatingClub(club);
             setRelocatePoint(getClubCoords(club));
+            setRelocateAddress(club.address);
             setRelocatePlaceId(club.googlePlaceId);
           }}
         />
       ) : (
-        <div className={`grid grid-cols-1 gap-6 ${visibleClubs.length === 1 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+        <div
+          className={`grid grid-cols-1 gap-5 sm:gap-6 ${
+            visibleClubs.length === 1 ? 'lg:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'
+          }`}
+        >
           {visibleClubs.map((club, idx) => {
             const memberCount = db.members.filter((m) => m.clubId === club.id).length;
             const eventCount = db.events.filter((e) => e.clubId === club.id).length;
             const c = getClubCoords(club);
+            const hasExactPin = hasCustomCoords(club);
             const canDelete = !isClubRole && Boolean(onDeleteClub) && db.clubs.length > 1;
             return (
               <motion.article
@@ -288,9 +295,16 @@ export function ClubsView({
                       <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-apricot-600" />
                       <div className="min-w-0">
                         <p>{club.address}</p>
-                        <p className="font-mono text-[11px] text-slate-400">
-                          {c.lat.toFixed(4)}, {c.lng.toFixed(4)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <p className="font-mono text-[11px] text-slate-400">
+                            {c.lat.toFixed(4)}, {c.lng.toFixed(4)}
+                          </p>
+                          {!hasExactPin && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                              À localiser
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -346,6 +360,7 @@ export function ClubsView({
                           onClick={() => {
                             setRelocatingClub(club);
                             setRelocatePoint(c);
+                            setRelocateAddress(club.address);
                             setRelocatePlaceId(club.googlePlaceId);
                           }}
                           className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-petrol-50/70 px-3 text-xs font-bold text-petrol-900 hover:border-apricot-500 cursor-pointer dark:border-white/15 dark:bg-white/5 dark:text-slate-200 whitespace-nowrap"
@@ -627,15 +642,31 @@ export function ClubsView({
           <ClubLocationPicker
             value={relocatePoint}
             darkMode={dark}
-            heightClass="h-[320px]"
+            heightClass="h-[280px] sm:h-[320px]"
             onChange={(pt, meta) => {
               setRelocatePoint(pt);
+              if (meta?.address) {
+                setRelocateAddress(meta.address);
+              }
               if (meta?.placeId) {
                 setRelocatePlaceId(meta.placeId);
               }
             }}
           />
-          <div className="flex justify-end gap-2">
+          <div>
+            <label htmlFor="relocate-addr" className="field-label">
+              Adresse affichée du club
+            </label>
+            <input
+              id="relocate-addr"
+              type="text"
+              value={relocateAddress}
+              onChange={(e) => setRelocateAddress(e.target.value)}
+              placeholder="Adresse complète du club"
+              className="field-input"
+            />
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
             <button
               type="button"
               onClick={() => setRelocatingClub(null)}
@@ -646,13 +677,22 @@ export function ClubsView({
             <button
               type="button"
               onClick={() => {
-                if (relocatingClub && onUpdateClubLocation) {
-                  onUpdateClubLocation(
-                    relocatingClub.id,
-                    relocatePoint.lat,
-                    relocatePoint.lng,
-                    relocatePlaceId
-                  );
+                if (relocatingClub) {
+                  if (onUpdateClub && relocateAddress.trim() && relocateAddress.trim() !== relocatingClub.address) {
+                    onUpdateClub(relocatingClub.id, {
+                      address: relocateAddress.trim(),
+                      lat: relocatePoint.lat,
+                      lng: relocatePoint.lng,
+                      googlePlaceId: relocatePlaceId,
+                    });
+                  } else if (onUpdateClubLocation) {
+                    onUpdateClubLocation(
+                      relocatingClub.id,
+                      relocatePoint.lat,
+                      relocatePoint.lng,
+                      relocatePlaceId
+                    );
+                  }
                 }
                 setRelocatingClub(null);
               }}

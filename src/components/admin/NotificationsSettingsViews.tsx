@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
   Bell,
+  BellRing,
   CheckCheck,
   Database,
   Download,
   Moon,
   RotateCcw,
   Send,
+  Sparkles,
   Sun,
   Upload,
 } from 'lucide-react';
@@ -18,6 +20,10 @@ import type {
 } from '../../types/pulseclub';
 import { formatDateTime, validateImportedDatabase } from '../../utils/logic';
 import { downloadTextFile } from '../../utils/localDb';
+import {
+  getNotificationPermissionState,
+  requestBrowserNotificationPermission,
+} from '../../utils/smartReminders';
 import { Modal, PWAInstallButton } from '../shared/UiPrimitives';
 
 export function NotificationsView({
@@ -25,23 +31,42 @@ export function NotificationsView({
   onMarkAllRead,
   onMarkRead,
   onSendAnnouncement,
+  onScanSmartReminders,
+  onNotify,
 }: {
   notifications: AppNotification[];
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
   onSendAnnouncement: (title: string, message: string, category: AppNotification['category']) => void;
+  onScanSmartReminders?: () => number;
+  onNotify?: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [showCompose, setShowCompose] = useState(false);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<AppNotification['category']>('info');
+  const [pushPerm, setPushPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermissionState()
+  );
 
   const items = notifications
     .filter((n) => (filter === 'unread' ? !n.read : true))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleTogglePush = async () => {
+    const next = await requestBrowserNotificationPermission();
+    setPushPerm(next);
+    if (next === 'granted') {
+      onNotify?.('Notifications navigateur activées pour les rappels urgents.', 'success');
+    } else if (next === 'denied') {
+      onNotify?.('Autorisation refusée par le navigateur. Vous pouvez l’activer dans les réglages du site.', 'info');
+    } else if (next === 'unsupported') {
+      onNotify?.('Notifications navigateur non prises en charge dans cet environnement.', 'info');
+    }
+  };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +90,30 @@ export function NotificationsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {pushPerm !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={() => void handleTogglePush()}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                pushPerm === 'granted'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+              }`}
+            >
+              <BellRing className="h-4 w-4" />
+              {pushPerm === 'granted' ? 'Alertes push actives' : 'Activer alertes push'}
+            </button>
+          )}
+          {onScanSmartReminders && (
+            <button
+              type="button"
+              onClick={() => onScanSmartReminders()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-apricot-500 px-3.5 py-2 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            >
+              <Sparkles className="h-4 w-4" />
+              Analyser mes rappels (3j)
+            </button>
+          )}
           <button
             type="button"
             onClick={onMarkAllRead}

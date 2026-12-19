@@ -5,7 +5,9 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -17,10 +19,27 @@ import type {
   AdCampaign,
   AdStatus,
   AppRole,
+  CatalogCategory,
+  CatalogItem,
+  CatalogOrder,
+  CatalogOrderStatus,
   Club,
+  CoachProfile,
+  CurrencyCode,
+  Discipline,
   EnrollmentApplication,
   FeedbackItem,
+  Holiday,
   InterestGroup,
+  Member,
+  MembershipPlanType,
+  Payment,
+  PaymentMethod,
+  RoleProfileEntry,
+  RoleProfileStatus,
+  ScheduleEvent,
+  Tournament,
+  UserCloudProfile,
 } from '../types/pulseclub';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -35,11 +54,12 @@ function sanitizeId(raw: string): string {
 
 function safeUrlOrUndefined(url?: string): string | undefined {
   if (!url) return undefined;
-  if (url.length > 500) return undefined;
-  if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/')) {
-    return url;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.length > 500) return undefined;
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
+    return trimmed;
   }
-  // Never store base64 data: URLs in Firestore documents
+  // Never store base64 data: or javascript: URLs in Firestore documents
   return undefined;
 }
 
@@ -56,7 +76,6 @@ export function isBootstrappedAdmin(user: User | null): boolean {
 export async function checkIsAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   if (user.email === BOOTSTRAPPED_ADMIN_EMAIL) return true;
-  const path = `admins/${user.uid}`;
   try {
     const snap = await getDoc(doc(firestoreDb, 'admins', user.uid));
     return snap.exists();
@@ -69,6 +88,10 @@ export async function syncUserProfileOnLogin(
   user: User,
   preferredRole: AppRole
 ): Promise<void> {
+  // Security rules enforce email_verified == true on all writes.
+  // Skip gracefully until the user confirms their email address.
+  if (!user.emailVerified) return;
+
   const uid = sanitizeId(user.uid);
   const userRef = doc(firestoreDb, 'users', uid);
   const privateRef = doc(firestoreDb, 'users', uid, 'private', 'info');
@@ -88,8 +111,12 @@ export async function syncUserProfileOnLogin(
       await setDoc(userRef, payload);
     } else {
       const patch: Record<string, unknown> = {
-        displayName: clampString(user.displayName || user.email?.split('@')[0], 100, 'Membre'),
-        preferredRole,
+        displayName: clampString(
+          user.displayName || (existingSnap.data().displayName as string) || user.email?.split('@')[0],
+          100,
+          'Membre'
+        ),
+        preferredRole: (existingSnap.data().preferredRole as AppRole) || preferredRole,
         updatedAt: serverTimestamp(),
       };
       if (photoURL) patch.photoURL = photoURL;
@@ -404,3 +431,1315 @@ export async function seedClubsCatalogOnce(user: User, clubs: Club[]): Promise<n
   }
   return count;
 }
+
+export async function fetchMyUserProfile(user: User): Promise<UserCloudProfile | null> {
+  const uid = sanitizeId(user.uid);
+  const path = `users/${uid}`;
+  try {
+    const [profileSnap, privateSnap] = await Promise.all([
+      getDoc(doc(firestoreDb, 'users', uid)),
+      getDoc(doc(firestoreDb, 'users', uid, 'private', 'info')),
+    ]);
+    if (!profileSnap.exists()) {
+      return {
+        uid,
+        displayName: user.displayName || user.email?.split('@')[0] || 'Membre',
+        photoURL: safeUrlOrUndefined(user.photoURL || undefined),
+        preferredRole: 'client',
+        disciplines: [],
+        specialties: [],
+        email: user.email || '',
+        phone: user.phoneNumber || '',
+      };
+    }
+    const p = profileSnap.data();
+    const priv = privateSnap.exists() ? privateSnap.data() : {};
+    return {
+      uid,
+      displayName: String(p.displayName || user.displayName || 'Membre'),
+      photoURL: safeUrlOrUndefined(typeof p.photoURL === 'string' ? p.photoURL : undefined),
+      preferredRole: (p.preferredRole as AppRole) || 'client',
+      bio: typeof p.bio === 'string' ? p.bio : '',
+      city: typeof p.city === 'string' ? p.city : '',
+      clubId: typeof p.clubId === 'string' ? p.clubId : '',
+      companyName: typeof p.companyName === 'string' ? p.companyName : '',
+      disciplines: Array.isArray(p.disciplines) ? (p.disciplines as Discipline[]) : [],
+      specialties: Array.isArray(p.specialties) ? (p.specialties as Discipline[]) : [],
+      email: String(priv.email || user.email || ''),
+      phone: typeof priv.phone === 'string' ? priv.phone : '',
+      emergencyContact: typeof priv.emergencyContact === 'string' ? priv.emergencyContact : '',
+      address: typeof priv.address === 'string' ? priv.address : '',
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveMyUserProfile(
+  user: User,
+  profile: UserCloudProfile
+): Promise<void> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant de modifier votre profil Cloud.');
+  }
+  const uid = sanitizeId(user.uid);
+  const userRef = doc(firestoreDb, 'users', uid);
+  const privateRef = doc(firestoreDb, 'users', uid, 'private', 'info');
+
+  const safePhoto = safeUrlOrUndefined(profile.photoURL);
+  const basePayload: Record<string, unknown> = {
+    displayName: clampString(profile.displayName, 100, 'Membre'),
+    preferredRole: profile.preferredRole,
+    updatedAt: serverTimestamp(),
+  };
+  if (safePhoto) basePayload.photoURL = safePhoto;
+  if (profile.bio?.trim()) basePayload.bio = clampString(profile.bio, 600);
+  if (profile.city?.trim()) basePayload.city = clampString(profile.city, 100);
+  if (profile.clubId?.trim()) basePayload.clubId = sanitizeId(profile.clubId);
+  if (profile.companyName?.trim()) basePayload.companyName = clampString(profile.companyName, 120);
+  basePayload.disciplines = (profile.disciplines || []).slice(0, 12).map((d) => clampString(d, 60));
+  basePayload.specialties = (profile.specialties || []).slice(0, 8).map((d) => clampString(d, 60));
+
+  const privPayload: Record<string, unknown> = {
+    email: clampString(profile.email || user.email || '', 200, 'membre@pulseclub.dz'),
+    updatedAt: serverTimestamp(),
+  };
+  if (profile.phone?.trim()) privPayload.phone = clampString(profile.phone, 40);
+  if (profile.emergencyContact?.trim()) {
+    privPayload.emergencyContact = clampString(profile.emergencyContact, 120);
+  }
+  if (profile.address?.trim()) privPayload.address = clampString(profile.address, 240);
+
+  try {
+    const existingSnap = await getDoc(userRef);
+    if (!existingSnap.exists()) {
+      await setDoc(userRef, {
+        uid,
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(userRef, basePayload);
+    }
+
+    const privSnap = await getDoc(privateRef);
+    if (!privSnap.exists()) {
+      await setDoc(privateRef, {
+        uid,
+        ...privPayload,
+      });
+    } else {
+      await updateDoc(privateRef, privPayload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+  }
+}
+
+export async function deleteMyUserProfile(user: User): Promise<void> {
+  const uid = sanitizeId(user.uid);
+  try {
+    // Delete owned role profiles first (bounded query)
+    const rpSnap = await getDocs(
+      query(collection(firestoreDb, 'role_profiles'), where('ownerUid', '==', uid), limit(50))
+    );
+    const batch = writeBatch(firestoreDb);
+    rpSnap.docs.forEach((d) => batch.delete(d.ref));
+    batch.delete(doc(firestoreDb, 'users', uid, 'private', 'info'));
+    batch.delete(doc(firestoreDb, 'users', uid));
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+  }
+}
+
+export async function fetchRoleProfiles(
+  user: User,
+  isAdmin: boolean,
+  maxCount = 50
+): Promise<RoleProfileEntry[]> {
+  const path = 'role_profiles';
+  try {
+    const q = isAdmin
+      ? query(collection(firestoreDb, path), limit(maxCount))
+      : query(
+          collection(firestoreDb, path),
+          where('isPublic', '==', true),
+          limit(maxCount)
+        );
+    const snap = await getDocs(q);
+    const mapDoc = (d: typeof snap.docs[number]): RoleProfileEntry => {
+      const data = d.data();
+      return {
+        id: d.id,
+        ownerUid: String(data.ownerUid || ''),
+        role: (data.role as AppRole) || 'client',
+        displayName: String(data.displayName || 'Profil'),
+        title: typeof data.title === 'string' ? data.title : undefined,
+        clubId: typeof data.clubId === 'string' ? data.clubId : undefined,
+        city: typeof data.city === 'string' ? data.city : undefined,
+        bio: typeof data.bio === 'string' ? data.bio : undefined,
+        photoURL: safeUrlOrUndefined(typeof data.photoURL === 'string' ? data.photoURL : undefined),
+        disciplines: Array.isArray(data.disciplines) ? (data.disciplines as Discipline[]) : [],
+        specialties: Array.isArray(data.specialties) ? (data.specialties as Discipline[]) : [],
+        companyName: typeof data.companyName === 'string' ? data.companyName : undefined,
+        membershipPlan: data.membershipPlan as MembershipPlanType | undefined,
+        weeklyHoursTarget:
+          typeof data.weeklyHoursTarget === 'number' ? data.weeklyHoursTarget : undefined,
+        hourlyRate: typeof data.hourlyRate === 'number' ? data.hourlyRate : undefined,
+        performanceScore:
+          typeof data.performanceScore === 'number' ? data.performanceScore : undefined,
+        status: (data.status as RoleProfileStatus) || 'actif',
+        isPublic: Boolean(data.isPublic),
+      };
+    };
+
+    const byId = new Map<string, RoleProfileEntry>();
+    snap.docs.forEach((d) => byId.set(d.id, mapDoc(d)));
+
+    // Also load the current user's own private role profiles if not admin
+    if (!isAdmin) {
+      const ownSnap = await getDocs(
+        query(
+          collection(firestoreDb, path),
+          where('ownerUid', '==', sanitizeId(user.uid)),
+          limit(25)
+        )
+      );
+      ownSnap.docs.forEach((d) => byId.set(d.id, mapDoc(d)));
+    }
+
+    return Array.from(byId.values());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveRoleProfileToCloud(
+  user: User,
+  entry: RoleProfileEntry,
+  isNew: boolean,
+  isAdmin: boolean
+): Promise<string> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant d’enregistrer un profil Cloud.');
+  }
+  const id = sanitizeId(entry.id || `rp-${entry.role}-${Date.now()}`);
+  const path = `role_profiles/${id}`;
+  const safeRole: AppRole = !isAdmin && entry.role === 'admin' ? 'client' : entry.role;
+  const safePhoto = safeUrlOrUndefined(entry.photoURL);
+
+  const payload: Record<string, unknown> = {
+    role: safeRole,
+    displayName: clampString(entry.displayName, 120, 'Profil'),
+    disciplines: (entry.disciplines || []).slice(0, 12).map((d) => clampString(d, 60)),
+    specialties: (entry.specialties || []).slice(0, 8).map((d) => clampString(d, 60)),
+    isPublic: Boolean(entry.isPublic),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (entry.title?.trim()) payload.title = clampString(entry.title, 120);
+  if (entry.clubId?.trim()) payload.clubId = sanitizeId(entry.clubId);
+  if (entry.city?.trim()) payload.city = clampString(entry.city, 100);
+  if (entry.bio?.trim()) payload.bio = clampString(entry.bio, 600);
+  if (safePhoto) payload.photoURL = safePhoto;
+  if (entry.companyName?.trim()) payload.companyName = clampString(entry.companyName, 120);
+  if (entry.membershipPlan) payload.membershipPlan = entry.membershipPlan;
+  if (typeof entry.weeklyHoursTarget === 'number') {
+    payload.weeklyHoursTarget = Math.max(0, Math.min(80, entry.weeklyHoursTarget));
+  }
+  if (typeof entry.hourlyRate === 'number') {
+    payload.hourlyRate = Math.max(0, Math.min(500000, entry.hourlyRate));
+  }
+  if (typeof entry.performanceScore === 'number') {
+    payload.performanceScore = Math.max(0, Math.min(100, entry.performanceScore));
+  }
+
+  try {
+    if (isNew) {
+      await setDoc(doc(firestoreDb, 'role_profiles', id), {
+        ...payload,
+        ownerUid: sanitizeId(user.uid),
+        status: isAdmin ? entry.status : entry.status === 'suspendu' ? 'en_attente' : entry.status,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      const ref = doc(firestoreDb, 'role_profiles', id);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        if (isAdmin) {
+          payload.status = entry.status;
+        }
+        await updateDoc(ref, payload);
+      } else {
+        await setDoc(ref, {
+          ...payload,
+          ownerUid: sanitizeId(user.uid),
+          status: isAdmin ? entry.status : 'actif',
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteRoleProfileFromCloud(profileId: string): Promise<void> {
+  const safeId = sanitizeId(profileId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'role_profiles', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `role_profiles/${safeId}`);
+  }
+}
+
+export async function fetchCatalogItems(
+  user: User | null,
+  isAdmin: boolean,
+  maxCount = 60
+): Promise<CatalogItem[]> {
+  const path = 'catalog_items';
+  try {
+    const q =
+      user && isAdmin
+        ? query(collection(firestoreDb, path), limit(maxCount))
+        : query(
+            collection(firestoreDb, path),
+            where('isPublic', '==', true),
+            limit(maxCount)
+          );
+    const snap = await getDocs(q);
+    const mapDoc = (d: typeof snap.docs[number]): CatalogItem => {
+      const data = d.data();
+      return {
+        id: d.id,
+        ownerUid: String(data.ownerUid || ''),
+        creatorName: String(data.creatorName || 'Créateur'),
+        creatorRole: (data.creatorRole as AppRole) || 'club',
+        clubId: String(data.clubId || 'club-centre'),
+        title: String(data.title || 'Offre'),
+        category: (data.category as CatalogCategory) || 'pack',
+        description: String(data.description || ''),
+        price: Number(data.price || 0),
+        currency: (data.currency as CurrencyCode) || 'DZD',
+        stock: typeof data.stock === 'number' ? data.stock : undefined,
+        imageUrl: safeUrlOrUndefined(
+          typeof data.imageUrl === 'string' ? data.imageUrl : undefined
+        ),
+        isAvailable: data.isAvailable !== false,
+        isPublic: data.isPublic !== false,
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : undefined,
+        updatedAt:
+          typeof data.updatedAt?.toDate === 'function'
+            ? data.updatedAt.toDate().toISOString()
+            : undefined,
+      };
+    };
+
+    const byId = new Map<string, CatalogItem>();
+    snap.docs.forEach((d) => byId.set(d.id, mapDoc(d)));
+
+    // Load creator's own private items when signed in as a non-admin
+    if (user && !isAdmin) {
+      const ownSnap = await getDocs(
+        query(
+          collection(firestoreDb, path),
+          where('ownerUid', '==', sanitizeId(user.uid)),
+          limit(30)
+        )
+      );
+      ownSnap.docs.forEach((d) => byId.set(d.id, mapDoc(d)));
+    }
+
+    return Array.from(byId.values());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveCatalogItemToCloud(
+  user: User,
+  item: CatalogItem,
+  isNew: boolean
+): Promise<string> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant de publier dans le catalogue Cloud.');
+  }
+  const id = sanitizeId(item.id || `cat-${Date.now()}`);
+  const path = `catalog_items/${id}`;
+  const safeImage = safeUrlOrUndefined(item.imageUrl);
+  const safeCurrency: CurrencyCode = ['DZD', 'EUR', 'MAD', 'CHF', 'CAD'].includes(item.currency)
+    ? item.currency
+    : 'DZD';
+  const safeCategory: CatalogCategory = [
+    'abonnement',
+    'pack',
+    'coaching',
+    'equipement',
+    'nutrition',
+    'evenement',
+  ].includes(item.category)
+    ? item.category
+    : 'pack';
+
+  const basePayload: Record<string, unknown> = {
+    clubId: sanitizeId(item.clubId || 'club-centre'),
+    title: clampString(item.title, 140, 'Offre catalogue'),
+    category: safeCategory,
+    description: clampString(item.description, 1500, 'Description de l’offre.'),
+    price: Math.max(0, Math.min(100000000, Number(item.price || 0))),
+    currency: safeCurrency,
+    isAvailable: Boolean(item.isAvailable),
+    isPublic: Boolean(item.isPublic),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (typeof item.stock === 'number' && Number.isFinite(item.stock)) {
+    basePayload.stock = Math.max(0, Math.min(100000, Math.round(item.stock)));
+  }
+  if (safeImage) {
+    basePayload.imageUrl = safeImage;
+  }
+
+  try {
+    if (isNew) {
+      await setDoc(doc(firestoreDb, 'catalog_items', id), {
+        ...basePayload,
+        ownerUid: sanitizeId(user.uid),
+        creatorName: clampString(
+          item.creatorName || user.displayName || user.email?.split('@')[0],
+          120,
+          'Créateur'
+        ),
+        creatorRole: item.creatorRole || 'club',
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      const ref = doc(firestoreDb, 'catalog_items', id);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, basePayload);
+      } else {
+        await setDoc(ref, {
+          ...basePayload,
+          ownerUid: sanitizeId(user.uid),
+          creatorName: clampString(
+            item.creatorName || user.displayName || user.email?.split('@')[0],
+            120,
+            'Créateur'
+          ),
+          creatorRole: item.creatorRole || 'club',
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCatalogItemFromCloud(itemId: string): Promise<void> {
+  const safeId = sanitizeId(itemId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'catalog_items', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `catalog_items/${safeId}`);
+  }
+}
+
+export function subscribePublicClubs(
+  onUpdate: (clubs: Club[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 50
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'clubs'),
+    where('isPublic', '==', true),
+    limit(maxCount)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          name: String(data.name || ''),
+          city: String(data.city || ''),
+          address: String(data.address || ''),
+          phone: String(data.phone || ''),
+          capacity: Number(data.capacity || 100),
+          disciplines: Array.isArray(data.disciplines) ? data.disciplines : ['Musculation'],
+          openingHours: String(data.openingHours || '07h00 – 22h00'),
+          imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
+          managerName: String(data.managerName || 'Responsable'),
+          worksOnHolidays: Boolean(data.worksOnHolidays),
+          holidayHours: String(data.holidayHours || '09h00 – 14h00'),
+          rating: Number(data.rating || 4.8),
+          lat: typeof data.lat === 'number' ? data.lat : undefined,
+          lng: typeof data.lng === 'number' ? data.lng : undefined,
+          googlePlaceId: typeof data.googlePlaceId === 'string' ? data.googlePlaceId : undefined,
+        } as Club;
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
+}
+
+function mapCatalogDoc(id: string, data: Record<string, unknown>): CatalogItem {
+  const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+  const updatedAtRaw = data.updatedAt as { toDate?: () => Date } | undefined;
+  return {
+    id,
+    ownerUid: String(data.ownerUid || ''),
+    creatorName: String(data.creatorName || 'Créateur'),
+    creatorRole: (data.creatorRole as AppRole) || 'club',
+    clubId: String(data.clubId || 'club-centre'),
+    title: String(data.title || 'Offre'),
+    category: (data.category as CatalogCategory) || 'pack',
+    description: String(data.description || ''),
+    price: Number(data.price || 0),
+    currency: (data.currency as CurrencyCode) || 'DZD',
+    stock: typeof data.stock === 'number' ? data.stock : undefined,
+    imageUrl: safeUrlOrUndefined(typeof data.imageUrl === 'string' ? data.imageUrl : undefined),
+    isAvailable: data.isAvailable !== false,
+    isPublic: data.isPublic !== false,
+    createdAt: typeof createdAtRaw?.toDate === 'function' ? createdAtRaw.toDate().toISOString() : undefined,
+    updatedAt: typeof updatedAtRaw?.toDate === 'function' ? updatedAtRaw.toDate().toISOString() : undefined,
+  };
+}
+
+export function subscribeCatalogItems(
+  user: User | null,
+  isAdmin: boolean,
+  onUpdate: (items: CatalogItem[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 60
+): () => void {
+  const publicMap = new Map<string, CatalogItem>();
+  const ownMap = new Map<string, CatalogItem>();
+
+  const emit = () => {
+    const merged = new Map<string, CatalogItem>();
+    publicMap.forEach((v, k) => merged.set(k, v));
+    ownMap.forEach((v, k) => merged.set(k, v));
+    onUpdate(Array.from(merged.values()));
+  };
+
+  const mainQuery =
+    user && isAdmin
+      ? query(collection(firestoreDb, 'catalog_items'), limit(maxCount))
+      : query(
+          collection(firestoreDb, 'catalog_items'),
+          where('isPublic', '==', true),
+          limit(maxCount)
+        );
+
+  const unsubMain = onSnapshot(
+    mainQuery,
+    (snap) => {
+      publicMap.clear();
+      snap.docs.forEach((d) => {
+        publicMap.set(d.id, mapCatalogDoc(d.id, d.data() as Record<string, unknown>));
+      });
+      emit();
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
+
+  let unsubOwn: (() => void) | null = null;
+  if (user && !isAdmin) {
+    const ownQuery = query(
+      collection(firestoreDb, 'catalog_items'),
+      where('ownerUid', '==', sanitizeId(user.uid)),
+      limit(30)
+    );
+    unsubOwn = onSnapshot(
+      ownQuery,
+      (snap) => {
+        ownMap.clear();
+        snap.docs.forEach((d) => {
+          ownMap.set(d.id, mapCatalogDoc(d.id, d.data() as Record<string, unknown>));
+        });
+        emit();
+      },
+      () => {
+        // Keep public list functional even if own query fails
+      }
+    );
+  }
+
+  return () => {
+    unsubMain();
+    if (unsubOwn) unsubOwn();
+  };
+}
+
+export async function placeCatalogOrderTransaction(
+  user: User,
+  params: {
+    item: CatalogItem;
+    quantity: number;
+    paymentMethod: PaymentMethod;
+    buyerName: string;
+    receiptNumber: string;
+    pointsEarned: number;
+  }
+): Promise<{ order: CatalogOrder; newStock?: number; newAvailable: boolean }> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail pour commander dans le Cloud.');
+  }
+  const safeItemId = sanitizeId(params.item.id);
+  const safeOrderId = sanitizeId(`ord-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
+  const qty = Math.max(1, Math.min(20, Math.round(params.quantity || 1)));
+  const itemRef = doc(firestoreDb, 'catalog_items', safeItemId);
+  const orderRef = doc(firestoreDb, 'catalog_orders', safeOrderId);
+
+  const unitPrice = Math.max(0, Number(params.item.price || 0));
+  const totalPrice = unitPrice * qty;
+  const status: CatalogOrderStatus =
+    params.paymentMethod === 'carte_prepayee' ? 'confirmee' : 'en_attente_cash';
+
+  try {
+    const result = await runTransaction(firestoreDb, async (tx) => {
+      const itemSnap = await tx.get(itemRef);
+      let newStock: number | undefined = params.item.stock;
+      let newAvailable = true;
+
+      if (itemSnap.exists()) {
+        const data = itemSnap.data();
+        if (typeof data.stock === 'number') {
+          if (data.stock < qty) {
+            throw new Error(`Stock insuffisant (${data.stock} restant).`);
+          }
+          newStock = data.stock - qty;
+          newAvailable = newStock > 0;
+          tx.update(itemRef, {
+            stock: newStock,
+            isAvailable: newAvailable,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+
+      tx.set(orderRef, {
+        buyerUid: sanitizeId(user.uid),
+        buyerName: clampString(params.buyerName, 120, 'Adhérent'),
+        itemId: safeItemId,
+        itemTitle: clampString(params.item.title, 140, 'Offre catalogue'),
+        sellerUid: sanitizeId(params.item.ownerUid || user.uid),
+        clubId: sanitizeId(params.item.clubId || 'club-centre'),
+        quantity: qty,
+        unitPrice,
+        totalPrice,
+        currency: params.item.currency || 'DZD',
+        paymentMethod: params.paymentMethod,
+        receiptNumber: clampString(params.receiptNumber, 40, 'ORD-2026'),
+        status,
+        pointsEarned: Math.max(0, Math.min(100000, Math.round(params.pointsEarned))),
+        createdAt: serverTimestamp(),
+      });
+
+      return { newStock, newAvailable };
+    });
+
+    const order: CatalogOrder = {
+      id: safeOrderId,
+      buyerUid: sanitizeId(user.uid),
+      buyerName: clampString(params.buyerName, 120, 'Adhérent'),
+      itemId: safeItemId,
+      itemTitle: clampString(params.item.title, 140, 'Offre catalogue'),
+      sellerUid: sanitizeId(params.item.ownerUid || user.uid),
+      clubId: sanitizeId(params.item.clubId || 'club-centre'),
+      quantity: qty,
+      unitPrice,
+      totalPrice,
+      currency: params.item.currency || 'DZD',
+      paymentMethod: params.paymentMethod,
+      receiptNumber: clampString(params.receiptNumber, 40, 'ORD-2026'),
+      status,
+      pointsEarned: Math.max(0, Math.min(100000, Math.round(params.pointsEarned))),
+      createdAt: new Date().toISOString(),
+    };
+
+    return { order, ...result };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `catalog_orders/${safeOrderId}`);
+  }
+}
+
+export async function fetchMyCatalogOrders(user: User, maxCount = 40): Promise<CatalogOrder[]> {
+  try {
+    const q = query(
+      collection(firestoreDb, 'catalog_orders'),
+      where('buyerUid', '==', sanitizeId(user.uid)),
+      limit(maxCount)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        buyerUid: String(data.buyerUid || ''),
+        buyerName: String(data.buyerName || 'Adhérent'),
+        itemId: String(data.itemId || ''),
+        itemTitle: String(data.itemTitle || 'Offre'),
+        sellerUid: String(data.sellerUid || ''),
+        clubId: String(data.clubId || 'club-centre'),
+        quantity: Number(data.quantity || 1),
+        unitPrice: Number(data.unitPrice || 0),
+        totalPrice: Number(data.totalPrice || 0),
+        currency: (data.currency as CurrencyCode) || 'DZD',
+        paymentMethod: (data.paymentMethod as PaymentMethod) || 'cash',
+        receiptNumber: String(data.receiptNumber || d.id),
+        status: (data.status as CatalogOrderStatus) || 'confirmee',
+        pointsEarned: Number(data.pointsEarned || 0),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : new Date().toISOString(),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'catalog_orders');
+  }
+}
+
+export interface MultiDbSeedSummary {
+  clubs: number;
+  coaches: number;
+  members: number;
+  schedule_events: number;
+  tournaments: number;
+  holidays: number;
+  payments: number;
+  role_profiles: number;
+  catalog_items: number;
+}
+
+/**
+ * Explicit admin-triggered initialization of all core Firestore collections
+ * (bounded to <= 10 docs per collection to stay well within free-tier quotas).
+ */
+export async function seedAllDatabasesOnce(
+  user: User,
+  data: {
+    clubs: Club[];
+    coaches: CoachProfile[];
+    members: Member[];
+    events: ScheduleEvent[];
+    tournaments: Tournament[];
+    holidays: Holiday[];
+    payments: Payment[];
+  }
+): Promise<MultiDbSeedSummary> {
+  const uid = sanitizeId(user.uid);
+  const summary: MultiDbSeedSummary = {
+    clubs: 0,
+    coaches: 0,
+    members: 0,
+    schedule_events: 0,
+    tournaments: 0,
+    holidays: 0,
+    payments: 0,
+    role_profiles: 0,
+    catalog_items: 0,
+  };
+
+  // 1. Clubs first (master gate for relational checks)
+  summary.clubs = await seedClubsCatalogOnce(user, data.clubs);
+
+  const fallbackClubId = sanitizeId(data.clubs[0]?.id || 'club-centre');
+
+  // 2. Coaches (<= 10)
+  for (const c of data.coaches.slice(0, 10)) {
+    const id = sanitizeId(c.id);
+    const ref = doc(firestoreDb, 'coaches', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        ownerUid: uid,
+        name: clampString(c.name, 120, 'Coach'),
+        primaryClubId: sanitizeId(c.primaryClubId || fallbackClubId),
+        specialties: (c.specialties || ['Musculation']).slice(0, 8).map((s) => clampString(s, 60)),
+        weeklyHoursTarget: Math.max(1, Math.min(80, Math.round(c.weeklyHoursTarget || 20))),
+        ...(c.bio ? { bio: clampString(c.bio, 600) } : {}),
+        worksOnHolidays: Boolean(c.worksOnHolidays),
+        isPublic: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.coaches += 1;
+    }
+  }
+
+  // 3. Members (<= 10, strictly owner/admin readable)
+  for (const m of data.members.slice(0, 10)) {
+    const id = sanitizeId(m.id);
+    const ref = doc(firestoreDb, 'members', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        ownerUid: uid,
+        memberCode: clampString(m.memberCode, 40, 'MEM-001'),
+        fullName: clampString(m.fullName, 120, 'Adhérent'),
+        clubId: sanitizeId(m.clubId || fallbackClubId),
+        planType: m.planType,
+        status: m.status,
+        disciplines: (m.disciplines || ['Musculation']).slice(0, 12).map((d) => clampString(d, 60)),
+        startDate: clampString(m.startDate, 32),
+        endDate: clampString(m.endDate, 32),
+        performanceScore: Math.max(0, Math.min(100, Number(m.performanceScore || 75))),
+        sessionsGoalPerWeek: Math.max(0, Math.min(21, Math.round(m.sessionsGoalPerWeek || 3))),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.members += 1;
+    }
+  }
+
+  // 4. Schedule events (<= 10)
+  for (const ev of data.events.slice(0, 10)) {
+    const id = sanitizeId(ev.id);
+    const ref = doc(firestoreDb, 'schedule_events', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        creatorUid: uid,
+        title: clampString(ev.title, 140, 'Séance'),
+        clubId: sanitizeId(ev.clubId || fallbackClubId),
+        discipline: clampString(ev.discipline, 60, 'Musculation'),
+        kind: ev.kind,
+        coach: clampString(ev.coach, 120, 'Coach'),
+        room: clampString(ev.room, 80, 'Salle A'),
+        date: clampString(ev.date, 32),
+        startTime: clampString(ev.startTime, 10, '10:00'),
+        endTime: clampString(ev.endTime, 10, '11:00'),
+        capacity: Math.max(1, Math.min(1000, Math.round(ev.capacity || 20))),
+        extraPrice: Math.max(0, Math.min(1000000, Number(ev.extraPrice || 0))),
+        level: clampString(ev.level, 40, 'Tous niveaux'),
+        isPublic: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.schedule_events += 1;
+    }
+  }
+
+  // 5. Tournaments (<= 10)
+  for (const t of data.tournaments.slice(0, 10)) {
+    const id = sanitizeId(t.id);
+    const ref = doc(firestoreDb, 'tournaments', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        creatorUid: uid,
+        title: clampString(t.title, 140, 'Tournoi'),
+        clubId: sanitizeId(t.clubId || fallbackClubId),
+        discipline: clampString(t.discipline, 60, 'Padel'),
+        format: t.format,
+        bracketSize: [4, 8, 16].includes(t.bracketSize) ? t.bracketSize : 8,
+        prizePool: clampString(t.prizePool, 120, 'Trophée'),
+        entryFee: Math.max(0, Math.min(1000000, Number(t.entryFee || 0))),
+        startDate: clampString(t.startDate, 32),
+        status: t.status,
+        isPublic: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.tournaments += 1;
+    }
+  }
+
+  // 6. Holidays (<= 10)
+  for (const h of data.holidays.slice(0, 10)) {
+    const id = sanitizeId(h.id);
+    const ref = doc(firestoreDb, 'holidays', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        creatorUid: uid,
+        date: clampString(h.date, 32),
+        title: clampString(h.title, 140, 'Jour férié'),
+        scope: h.scope,
+        ...(h.clubId ? { clubId: sanitizeId(h.clubId) } : {}),
+        ...(h.notes ? { notes: clampString(h.notes, 400) } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.holidays += 1;
+    }
+  }
+
+  // 7. Payments (<= 10, strictly payer/admin readable)
+  for (const p of data.payments.slice(0, 10)) {
+    const id = sanitizeId(p.id);
+    const ref = doc(firestoreDb, 'payments', id);
+    if (!(await getDoc(ref)).exists()) {
+      await setDoc(ref, {
+        payerUid: uid,
+        receiptNumber: clampString(p.receiptNumber, 40, 'REC-2026'),
+        clubId: sanitizeId(p.clubId || fallbackClubId),
+        category: p.category,
+        description: clampString(p.description, 240, 'Paiement'),
+        amount: Math.max(0, Math.min(100000000, Number(p.amount || 0))),
+        method: p.method,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      summary.payments += 1;
+    }
+  }
+
+  // 8. Starter role profiles (one per role, no PII)
+  const seedProfiles: RoleProfileEntry[] = [
+    {
+      id: 'rp-admin-main',
+      ownerUid: uid,
+      role: 'admin',
+      displayName: user.displayName || 'Administrateur Réseau',
+      title: 'Direction Générale Multi-Clubs',
+      clubId: fallbackClubId,
+      city: data.clubs[0]?.city || 'Alger',
+      bio: 'Supervision globale des clubs, abonnements, plannings et tournois.',
+      disciplines: ['Musculation', 'Padel'],
+      specialties: [],
+      status: 'actif',
+      isPublic: true,
+    },
+    {
+      id: 'rp-club-manager',
+      ownerUid: uid,
+      role: 'club',
+      displayName: data.clubs[0]?.managerName || 'Responsable Club',
+      title: `Manager — ${data.clubs[0]?.name || 'Club Principal'}`,
+      clubId: fallbackClubId,
+      city: data.clubs[0]?.city || 'Alger',
+      bio: 'Gestion opérationnelle de la salle, des équipes et de l’accueil.',
+      disciplines: (data.clubs[0]?.disciplines || ['Musculation']).slice(0, 6),
+      specialties: [],
+      status: 'actif',
+      isPublic: true,
+    },
+    {
+      id: 'rp-coach-lead',
+      ownerUid: uid,
+      role: 'coach',
+      displayName: data.coaches[0]?.name || 'Coach Principal',
+      title: 'Coach Certifié',
+      clubId: sanitizeId(data.coaches[0]?.primaryClubId || fallbackClubId),
+      city: data.clubs[0]?.city || 'Alger',
+      bio: data.coaches[0]?.bio || 'Préparation physique, suivi personnalisé et cours collectifs.',
+      disciplines: (data.coaches[0]?.specialties || ['CrossFit']).slice(0, 6),
+      specialties: (data.coaches[0]?.specialties || ['CrossFit']).slice(0, 4),
+      weeklyHoursTarget: data.coaches[0]?.weeklyHoursTarget || 24,
+      hourlyRate: 2500,
+      status: 'actif',
+      isPublic: true,
+    },
+    {
+      id: 'rp-client-member',
+      ownerUid: uid,
+      role: 'client',
+      displayName: data.members[0]?.fullName || 'Adhérent Exemple',
+      title: 'Membre Actif',
+      clubId: sanitizeId(data.members[0]?.clubId || fallbackClubId),
+      city: data.clubs[0]?.city || 'Alger',
+      bio: 'Objectif forme et participation aux tournois mensuels du réseau.',
+      disciplines: (data.members[0]?.disciplines || ['Musculation']).slice(0, 6),
+      specialties: [],
+      membershipPlan: data.members[0]?.planType || 'multi_clubs',
+      performanceScore: data.members[0]?.performanceScore || 84,
+      status: 'actif',
+      isPublic: true,
+    },
+    {
+      id: 'rp-extra-partner',
+      ownerUid: uid,
+      role: 'extra',
+      displayName: 'Partenaire Sport & Nutrition',
+      title: 'Annonceur / Invité Extra',
+      clubId: fallbackClubId,
+      city: data.clubs[0]?.city || 'Alger',
+      companyName: 'DZ NutriFit',
+      bio: 'Offres partenaires, séances découvertes et campagnes événementielles.',
+      disciplines: ['CrossFit', 'Padel'],
+      specialties: [],
+      status: 'actif',
+      isPublic: true,
+    },
+  ];
+
+  for (const rp of seedProfiles) {
+    const ref = doc(firestoreDb, 'role_profiles', rp.id);
+    if (!(await getDoc(ref)).exists()) {
+      await saveRoleProfileToCloud(user, rp, true, true);
+      summary.role_profiles += 1;
+    }
+  }
+
+  // 9. Starter catalogue items (<= 6 docs, editable by creator/admin)
+  const seedCatalog: CatalogItem[] = [
+    {
+      id: 'cat-pass-decouverte',
+      ownerUid: uid,
+      creatorName: data.clubs[0]?.managerName || 'Direction PulseClub',
+      creatorRole: 'club',
+      clubId: fallbackClubId,
+      title: 'Pack Découverte 5 Séances',
+      category: 'pack',
+      description:
+        'Accès flexible à 5 séances multi-disciplines (Musculation, CrossFit, Yoga) valable 60 jours dans votre club.',
+      price: 4500,
+      currency: 'DZD',
+      stock: 40,
+      imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
+      isAvailable: true,
+      isPublic: true,
+    },
+    {
+      id: 'cat-coaching-perso',
+      ownerUid: uid,
+      creatorName: data.coaches[0]?.name || 'Coach Certifié',
+      creatorRole: 'coach',
+      clubId: sanitizeId(data.coaches[0]?.primaryClubId || fallbackClubId),
+      title: 'Coaching Individuel 1h + Bilan',
+      category: 'coaching',
+      description:
+        'Séance sur mesure avec analyse de posture, plan de progression hebdomadaire et suivi des performances.',
+      price: 3000,
+      currency: 'DZD',
+      stock: 15,
+      imageUrl: '/assets/aistudio/8447bb6cbe492dbabf731d910a291d9e_b2976e22.jpg',
+      isAvailable: true,
+      isPublic: true,
+    },
+    {
+      id: 'cat-pack-hydratation',
+      ownerUid: uid,
+      creatorName: 'DZ NutriFit',
+      creatorRole: 'extra',
+      clubId: fallbackClubId,
+      title: 'Kit Récupération & Électrolytes',
+      category: 'nutrition',
+      description:
+        'Gourde isotherme PulseClub + 20 sachets d’électrolytes sans sucre pour optimiser vos entraînements intensifs.',
+      price: 2800,
+      currency: 'DZD',
+      stock: 25,
+      imageUrl: '/assets/aistudio/a0074e15caf482f7d6e662d757faab25_365746ef.jpg',
+      isAvailable: true,
+      isPublic: true,
+    },
+    {
+      id: 'cat-raquette-padel',
+      ownerUid: uid,
+      creatorName: data.clubs[0]?.name || 'Boutique Club',
+      creatorRole: 'club',
+      clubId: sanitizeId(data.clubs[2]?.id || fallbackClubId),
+      title: 'Location Raquette Padel Pro + Balles',
+      category: 'equipement',
+      description:
+        'Raquette carbone intermédiaire/avancé avec tube de 3 balles neuves pour vos matchs au club.',
+      price: 1200,
+      currency: 'DZD',
+      stock: 12,
+      imageUrl: '/assets/aistudio/a569668706636fec09dfc6b1c97a7807_8e28eefe.jpg',
+      isAvailable: true,
+      isPublic: true,
+    },
+  ];
+
+  for (const item of seedCatalog) {
+    const ref = doc(firestoreDb, 'catalog_items', item.id);
+    if (!(await getDoc(ref)).exists()) {
+      await saveCatalogItemToCloud(user, item, true);
+      summary.catalog_items += 1;
+    }
+  }
+
+  return summary;
+}
+
+export function subscribePublicScheduleEvents(
+  onUpdate: (events: ScheduleEvent[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 60
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'schedule_events'),
+    where('isPublic', '==', true),
+    limit(maxCount)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: ScheduleEvent[] = snap.docs.map((d) => {
+        const data = d.data();
+        const kind = data.kind === 'tournoi' || data.kind === 'libre' ? data.kind : 'cours';
+        return {
+          id: d.id,
+          title: String(data.title || 'Séance'),
+          clubId: String(data.clubId || 'club-centre'),
+          discipline: (String(data.discipline || 'Musculation') as Discipline),
+          kind,
+          coach: String(data.coach || 'Coach'),
+          room: String(data.room || 'Salle A'),
+          date: String(data.date || ''),
+          startTime: String(data.startTime || '10:00'),
+          endTime: String(data.endTime || '11:00'),
+          capacity: Number(data.capacity || 20),
+          registeredMemberIds: [],
+          extraPrice: Number(data.extraPrice || 0),
+          level: (data.level === 'Débutant' || data.level === 'Intermédiaire' || data.level === 'Avancé'
+            ? data.level
+            : 'Tous niveaux'),
+        };
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
+}
+
+export async function saveScheduleEventToCloud(
+  user: User,
+  ev: Omit<ScheduleEvent, 'id' | 'registeredMemberIds'> & { id: string },
+  isNew: boolean
+): Promise<void> {
+  if (!user.emailVerified) return;
+  const safeId = sanitizeId(ev.id);
+  const path = `schedule_events/${safeId}`;
+  const kind = ev.kind === 'tournoi' || ev.kind === 'libre' ? ev.kind : 'cours';
+  const payload: Record<string, unknown> = {
+    title: clampString(ev.title, 140, 'Séance'),
+    clubId: sanitizeId(ev.clubId || 'club-centre'),
+    discipline: clampString(ev.discipline, 60, 'Musculation'),
+    kind,
+    coach: clampString(ev.coach, 120, 'Coach'),
+    room: clampString(ev.room, 80, 'Salle A'),
+    date: clampString(ev.date, 32),
+    startTime: clampString(ev.startTime, 10, '10:00'),
+    endTime: clampString(ev.endTime, 10, '11:00'),
+    capacity: Math.max(1, Math.min(1000, Math.round(ev.capacity || 20))),
+    extraPrice: Math.max(0, Math.min(1000000, Number(ev.extraPrice || 0))),
+    level: clampString(ev.level, 40, 'Tous niveaux'),
+    isPublic: true,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    const ref = doc(firestoreDb, 'schedule_events', safeId);
+    if (isNew) {
+      await setDoc(ref, {
+        ...payload,
+        creatorUid: sanitizeId(user.uid),
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, payload);
+      } else {
+        await setDoc(ref, {
+          ...payload,
+          creatorUid: sanitizeId(user.uid),
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteScheduleEventFromCloud(eventId: string): Promise<void> {
+  const safeId = sanitizeId(eventId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'schedule_events', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `schedule_events/${safeId}`);
+  }
+}
+
+function mapCatalogOrderDoc(id: string, data: Record<string, unknown>): CatalogOrder {
+  const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+  return {
+    id,
+    buyerUid: String(data.buyerUid || ''),
+    buyerName: String(data.buyerName || 'Adhérent'),
+    itemId: String(data.itemId || ''),
+    itemTitle: String(data.itemTitle || 'Offre'),
+    sellerUid: String(data.sellerUid || ''),
+    clubId: String(data.clubId || 'club-centre'),
+    quantity: Number(data.quantity || 1),
+    unitPrice: Number(data.unitPrice || 0),
+    totalPrice: Number(data.totalPrice || 0),
+    currency: (data.currency as CurrencyCode) || 'DZD',
+    paymentMethod: (data.paymentMethod as PaymentMethod) || 'cash',
+    receiptNumber: String(data.receiptNumber || id),
+    status: (data.status as CatalogOrderStatus) || 'confirmee',
+    pointsEarned: Number(data.pointsEarned || 0),
+    createdAt:
+      typeof createdAtRaw?.toDate === 'function'
+        ? createdAtRaw.toDate().toISOString()
+        : new Date().toISOString(),
+  };
+}
+
+export async function fetchSellerCatalogOrders(
+  user: User,
+  isAdmin: boolean,
+  maxCount = 40
+): Promise<CatalogOrder[]> {
+  try {
+    const q = isAdmin
+      ? query(collection(firestoreDb, 'catalog_orders'), limit(maxCount))
+      : query(
+          collection(firestoreDb, 'catalog_orders'),
+          where('sellerUid', '==', sanitizeId(user.uid)),
+          limit(maxCount)
+        );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapCatalogOrderDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'catalog_orders');
+  }
+}
+
+export async function updateCatalogOrderStatusCloud(
+  orderId: string,
+  status: CatalogOrderStatus
+): Promise<void> {
+  const safeId = sanitizeId(orderId);
+  try {
+    await updateDoc(doc(firestoreDb, 'catalog_orders', safeId), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `catalog_orders/${safeId}`);
+  }
+}
+
+export function subscribePublicTournaments(
+  onUpdate: (tournaments: Tournament[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 30
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'tournaments'),
+    where('isPublic', '==', true),
+    limit(maxCount)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: Tournament[] = snap.docs.map((d) => {
+        const data = d.data();
+        const format =
+          data.format === 'poules_elimination' || data.format === 'championnat'
+            ? data.format
+            : 'elimination_directe';
+        const status =
+          data.status === 'en_cours' || data.status === 'termine' ? data.status : 'inscription';
+        const bracketSize = data.bracketSize === 4 || data.bracketSize === 16 ? data.bracketSize : 8;
+        const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+        return {
+          id: d.id,
+          title: String(data.title || 'Tournoi'),
+          clubId: String(data.clubId || 'club-centre'),
+          discipline: String(data.discipline || 'Padel') as Discipline,
+          format,
+          bracketSize,
+          includeThirdPlace: false,
+          standardRef: 'PulseClub Cloud',
+          scoringRule: 'Standard',
+          matchDurationLabel: '30 min',
+          restMinutes: 15,
+          prizePool: String(data.prizePool || 'Trophée'),
+          entryFee: Number(data.entryFee || 0),
+          startDate: String(data.startDate || ''),
+          status,
+          participants: [],
+          matches: [],
+          createdAt:
+            typeof createdAtRaw?.toDate === 'function'
+              ? createdAtRaw.toDate().toISOString()
+              : new Date().toISOString(),
+        };
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
+}
+
+export async function saveTournamentToCloud(
+  user: User,
+  t: Tournament,
+  isNew: boolean
+): Promise<void> {
+  if (!user.emailVerified) return;
+  const safeId = sanitizeId(t.id);
+  const path = `tournaments/${safeId}`;
+  const format =
+    t.format === 'poules_elimination' || t.format === 'championnat'
+      ? t.format
+      : 'elimination_directe';
+  const status = t.status === 'en_cours' || t.status === 'termine' ? t.status : 'inscription';
+  const bracketSize = t.bracketSize === 4 || t.bracketSize === 16 ? t.bracketSize : 8;
+  const payload: Record<string, unknown> = {
+    title: clampString(t.title, 140, 'Tournoi'),
+    clubId: sanitizeId(t.clubId || 'club-centre'),
+    discipline: clampString(t.discipline, 60, 'Padel'),
+    format,
+    bracketSize,
+    prizePool: clampString(t.prizePool, 120, 'Trophée'),
+    entryFee: Math.max(0, Math.min(1000000, Number(t.entryFee || 0))),
+    startDate: clampString(t.startDate, 32),
+    status,
+    isPublic: true,
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    const ref = doc(firestoreDb, 'tournaments', safeId);
+    if (isNew) {
+      await setDoc(ref, {
+        ...payload,
+        creatorUid: sanitizeId(user.uid),
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        await updateDoc(ref, payload);
+      } else {
+        await setDoc(ref, {
+          ...payload,
+          creatorUid: sanitizeId(user.uid),
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteTournamentFromCloud(tournamentId: string): Promise<void> {
+  const safeId = sanitizeId(tournamentId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'tournaments', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `tournaments/${safeId}`);
+  }
+}
+
+

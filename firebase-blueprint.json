@@ -24,6 +24,31 @@
           "type": "string",
           "enum": ["admin", "club", "coach", "client", "extra"]
         },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "clubId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Bounded list of up to 12 sports disciplines."
+        },
+        "specialties": {
+          "type": "array",
+          "description": "Bounded list of up to 8 coaching specialties."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -54,6 +79,14 @@
         "phone": {
           "type": "string",
           "maxLength": 40
+        },
+        "emergencyContact": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
         },
         "updatedAt": {
           "type": "string",
@@ -579,6 +612,683 @@
         "updatedAt"
       ]
     },
+    "RoleProfile": {
+      "title": "RoleProfile",
+      "description": "Role-specific profile entry without sensitive PII (admin, club, coach, client, extra).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "club", "coach", "client", "extra"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "clubId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Bounded list of up to 12 sports disciplines."
+        },
+        "specialties": {
+          "type": "array",
+          "description": "Bounded list of up to 8 coaching specialties."
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "membershipPlan": {
+          "type": "string",
+          "enum": ["mensuel", "trimestriel", "annuel", "multi_clubs"]
+        },
+        "weeklyHoursTarget": {
+          "type": "number"
+        },
+        "hourlyRate": {
+          "type": "number"
+        },
+        "performanceScore": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["actif", "en_attente", "suspendu"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "role",
+        "displayName",
+        "disciplines",
+        "specialties",
+        "status",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachRecord": {
+      "title": "CoachRecord",
+      "description": "Public coach directory profile linked to a club (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "primaryClubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "specialties": {
+          "type": "array",
+          "description": "Bounded list of up to 8 coaching specialties."
+        },
+        "weeklyHoursTarget": {
+          "type": "number"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "worksOnHolidays": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "primaryClubId",
+        "specialties",
+        "weeklyHoursTarget",
+        "worksOnHolidays",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberRecord": {
+      "title": "MemberRecord",
+      "description": "Strictly private club member subscription record (owner/admin only).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["mensuel", "trimestriel", "annuel", "multi_clubs"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["actif", "expire_bientot", "suspendu", "expire"]
+        },
+        "disciplines": {
+          "type": "array",
+          "description": "Bounded list of up to 12 sports disciplines."
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "performanceScore": {
+          "type": "number"
+        },
+        "sessionsGoalPerWeek": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "memberCode",
+        "fullName",
+        "clubId",
+        "planType",
+        "status",
+        "disciplines",
+        "startDate",
+        "endDate",
+        "performanceScore",
+        "sessionsGoalPerWeek",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduleEventRecord": {
+      "title": "ScheduleEventRecord",
+      "description": "Public scheduled class, open session, or tournament slot.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "discipline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["cours", "libre", "tournoi"]
+        },
+        "coach": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "room": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "capacity": {
+          "type": "number"
+        },
+        "extraPrice": {
+          "type": "number"
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "title",
+        "clubId",
+        "discipline",
+        "kind",
+        "coach",
+        "room",
+        "date",
+        "startTime",
+        "endTime",
+        "capacity",
+        "extraPrice",
+        "level",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TournamentRecord": {
+      "title": "TournamentRecord",
+      "description": "Public tournament overview record.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "discipline": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "format": {
+          "type": "string",
+          "enum": ["elimination_directe", "poules_elimination", "championnat"]
+        },
+        "bracketSize": {
+          "type": "number"
+        },
+        "prizePool": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "entryFee": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["inscription", "en_cours", "termine"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "title",
+        "clubId",
+        "discipline",
+        "format",
+        "bracketSize",
+        "prizePool",
+        "entryFee",
+        "startDate",
+        "status",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HolidayRecord": {
+      "title": "HolidayRecord",
+      "description": "National or club-specific holiday calendar entry.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["national", "club"]
+        },
+        "clubId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["creatorUid", "date", "title", "scope", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Strictly private payment receipt metadata (payer or admin only).",
+      "type": "object",
+      "properties": {
+        "payerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["abonnement", "extra", "recharge_carte", "tournoi", "publicite"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["cash", "carte_prepayee"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "payerUid",
+        "receiptNumber",
+        "clubId",
+        "category",
+        "description",
+        "amount",
+        "method",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Public or creator-private catalogue offering (pack, coaching, equipment, pass, nutrition, event) managed by its creator.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "creatorRole": {
+          "type": "string",
+          "enum": ["admin", "club", "coach", "client", "extra"]
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["abonnement", "pack", "coaching", "equipement", "nutrition", "evenement"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1500
+        },
+        "price": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["DZD", "EUR", "MAD", "CHF", "CAD"]
+        },
+        "stock": {
+          "type": "number"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isAvailable": {
+          "type": "boolean"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "creatorName",
+        "creatorRole",
+        "clubId",
+        "title",
+        "category",
+        "description",
+        "price",
+        "currency",
+        "isAvailable",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogOrder": {
+      "title": "CatalogOrder",
+      "description": "Order or reservation receipt created from the multi-club catalogue.",
+      "type": "object",
+      "properties": {
+        "buyerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "sellerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "totalPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["DZD", "EUR", "MAD", "CHF", "CAD"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "carte_prepayee"]
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmee", "en_attente_cash", "annulee"]
+        },
+        "pointsEarned": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "buyerUid",
+        "buyerName",
+        "itemId",
+        "itemTitle",
+        "sellerUid",
+        "clubId",
+        "quantity",
+        "unitPrice",
+        "totalPrice",
+        "currency",
+        "paymentMethod",
+        "receiptNumber",
+        "status",
+        "pointsEarned",
+        "createdAt"
+      ]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Server-provisioned admin role document (read-only to owner).",
@@ -605,11 +1315,47 @@
     },
     "/users/{userId}/private/info": {
       "schema": { "$ref": "#/entities/UserPrivateInfo" },
-      "description": "Isolated PII sub-document for email and phone."
+      "description": "Isolated PII sub-document for email, phone, emergency contact, and address."
+    },
+    "/role_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/RoleProfile" },
+      "description": "Role-specific profile directory supporting full CRUD across admin, club, coach, client, and extra roles."
+    },
+    "/catalog_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Shared multi-club catalogue visible to all roles, editable and deletable by its creator or admin."
+    },
+    "/catalog_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CatalogOrder" },
+      "description": "Private catalogue order and reservation receipts readable by buyer, seller, or admin."
     },
     "/clubs/{clubId}": {
       "schema": { "$ref": "#/entities/Club" },
       "description": "Multi-club catalog with coordinates and hours."
+    },
+    "/coaches/{coachId}": {
+      "schema": { "$ref": "#/entities/CoachRecord" },
+      "description": "Coach directory profiles linked to clubs."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/MemberRecord" },
+      "description": "Strictly private member subscription records (owner/admin only)."
+    },
+    "/schedule_events/{eventId}": {
+      "schema": { "$ref": "#/entities/ScheduleEventRecord" },
+      "description": "Scheduled sessions, classes, and tournament slots."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/TournamentRecord" },
+      "description": "Tournament catalog linked to clubs."
+    },
+    "/holidays/{holidayId}": {
+      "schema": { "$ref": "#/entities/HolidayRecord" },
+      "description": "National and club holiday calendar."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Strictly private payment receipt records (payer/admin only)."
     },
     "/feedbacks/{feedbackId}": {
       "schema": { "$ref": "#/entities/Feedback" },

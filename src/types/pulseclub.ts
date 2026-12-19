@@ -514,7 +514,319 @@ export interface PulseClubDatabase {
   attendance: AttendanceRecord[];
   performances: PerformanceEntry[];
   notifications: AppNotification[];
+  catalog?: CatalogItem[];
+  catalogOrders?: CatalogOrder[];
+  loyaltyPoints?: Record<string, number>;
+  redeemedRewards?: LoyaltyRewardRecord[];
+  referredBy?: Record<string, string>;
+  waitlistByEvent?: Record<string, string[]>;
+  trainingPlans?: TrainingPlanItem[];
+  personalRecords?: PersonalRecord[];
+  coachNotes?: CoachNote[];
+  claimedChallenges?: Record<string, string[]>;
+  familyMembers?: FamilyMember[];
+  familyMonthlyCap?: number;
+  dailyClosings?: DailyClosing[];
+  syncQueue?: OfflineSyncTask[];
+  matchRequests?: MatchProposal[];
+  happyHourConfig?: HappyHourConfig;
+  courtReservations?: CourtReservation[];
+  passportClaims?: Record<string, string[]>;
+  ecoWattsLogs?: EcoWattsLog[];
+  disciplinePacts?: DisciplinePact[];
+  bodyRecovery?: Record<string, BodyRecoveryState>;
+  timeCapsules?: TimeCapsule[];
+  mutantRules?: MutantTournamentRule[];
+  flashCourtSlots?: FlashCourtSlot[];
   settings: AppSettings;
+}
+
+export interface EcoWattsLog {
+  id: string;
+  memberId: string;
+  clubId: string;
+  source: 'heure_creuse' | 'covoiturage' | 'defi';
+  watts: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface DisciplinePact {
+  id: string;
+  creatorMemberId: string;
+  creatorName: string;
+  partnerMemberId: string;
+  partnerName: string;
+  stakePoints: number;
+  targetSessions: number;
+  creatorSessions: number;
+  partnerSessions: number;
+  status: 'actif' | 'reussi' | 'createur_gagne' | 'partenaire_gagne';
+  expiresAt: string;
+  createdAt: string;
+}
+
+export type BodyZoneId =
+  | 'epaules'
+  | 'bras'
+  | 'torse'
+  | 'abdos'
+  | 'dos'
+  | 'cuisses'
+  | 'genoux'
+  | 'mollets';
+
+export interface BodyRecoveryState {
+  memberId: string;
+  updatedAt: string;
+  zoneLevels: Record<BodyZoneId, 0 | 1 | 2>;
+}
+
+export interface TimeCapsule {
+  id: string;
+  memberId: string;
+  memberName: string;
+  message: string;
+  targetGoal: string;
+  lockDays: 90 | 180;
+  createdAt: string;
+  unlockAt: string;
+  snapshotScore: number;
+  snapshotPrCount: number;
+  snapshotSessions: number;
+  openedAt?: string;
+}
+
+export interface MutantTournamentRule {
+  id: string;
+  name: string;
+  tagline: string;
+  modifiers: string[];
+  formatLabel: string;
+  createdAt: string;
+  active: boolean;
+}
+
+export interface FlashCourtSlot {
+  id: string;
+  clubId: string;
+  spaceName: string;
+  discipline: Discipline;
+  startTime: string;
+  durationMin: number;
+  distanceMeters: number;
+  discountPercent: number;
+  claimedByMemberId?: string;
+  claimedByName?: string;
+  createdAt: string;
+}
+
+export interface MatchProposal {
+  id: string;
+  clubId: string;
+  discipline: Discipline;
+  creatorMemberId: string;
+  creatorName: string;
+  partnerMemberId: string;
+  partnerName: string;
+  date: string;
+  timeSlot: string;
+  compatibilityScore: number;
+  status: 'propose' | 'confirme';
+  createdAt: string;
+}
+
+export interface HappyHourConfig {
+  enabled: boolean;
+  discountPercent: number;
+  pointsMultiplier: number;
+  maxOccupancyThreshold: number;
+  windowsLabel: string;
+}
+
+export interface CourtReservation {
+  id: string;
+  clubId: string;
+  spaceId: string;
+  spaceName: string;
+  date: string;
+  hourSlot: string;
+  memberId: string;
+  memberName: string;
+  createdAt: string;
+}
+
+export type CatalogOrderStatus = 'confirmee' | 'en_attente_cash' | 'remise' | 'annulee';
+
+export interface TrainingPlanItem {
+  id: string;
+  memberId: string;
+  clubId: string;
+  title: string;
+  discipline: Discipline;
+  setsReps: string;
+  targetLoad?: string;
+  coachName: string;
+  dayLabel: string;
+  completed: boolean;
+  createdAt: string;
+}
+
+export interface PersonalRecord {
+  id: string;
+  memberId: string;
+  exercise: string;
+  value: number;
+  unit: string;
+  date: string;
+  notes?: string;
+}
+
+export interface CoachNote {
+  id: string;
+  memberId: string;
+  authorRole: AppRole;
+  authorName: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface FamilyMember {
+  id: string;
+  fullName: string;
+  relation: 'conjoint' | 'enfant' | 'parent' | 'fratrie';
+  birthYear?: number;
+  code: string; // FAM-XXXX
+  spentThisMonth: number;
+  active: boolean;
+  addedAt: string;
+}
+
+export interface DailyClosing {
+  id: string;
+  date: string; // YYYY-MM-DD
+  clubId: string; // 'all' or club id
+  cashTotal: number;
+  prepaidTotal: number;
+  grandTotal: number;
+  transactionsCount: number;
+  closedBy: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export type OfflineSyncTaskType =
+  | 'kiosk_checkin'
+  | 'catalog_order_status'
+  | 'daily_closing'
+  | 'waitlist_toggle';
+
+export interface OfflineSyncTask {
+  id: string;
+  type: OfflineSyncTaskType;
+  label: string;
+  payload: Record<string, string | number | boolean | undefined>;
+  createdAt: string;
+  status: 'en_attente' | 'echec';
+}
+
+export interface CatalogOrder {
+  id: string;
+  buyerUid: string;
+  buyerName: string;
+  memberId?: string;
+  itemId: string;
+  itemTitle: string;
+  sellerUid: string;
+  clubId: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  currency: CurrencyCode;
+  paymentMethod: PaymentMethod;
+  receiptNumber: string;
+  status: CatalogOrderStatus;
+  pointsEarned: number;
+  createdAt: string;
+}
+
+export interface LoyaltyRewardRecord {
+  id: string;
+  memberId: string;
+  title: string;
+  pointsCost: number;
+  code: string;
+  redeemedAt: string;
+}
+
+export type CatalogCategory =
+  | 'abonnement'
+  | 'pack'
+  | 'coaching'
+  | 'equipement'
+  | 'nutrition'
+  | 'evenement';
+
+export interface CatalogItem {
+  id: string;
+  ownerUid: string;
+  creatorName: string;
+  creatorRole: AppRole;
+  clubId: string;
+  title: string;
+  category: CatalogCategory;
+  description: string;
+  price: number;
+  currency: CurrencyCode;
+  stock?: number;
+  imageUrl?: string;
+  isAvailable: boolean;
+  isPublic: boolean;
+  isLocalOnly?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type RoleProfileStatus = 'actif' | 'en_attente' | 'suspendu';
+
+export interface RoleProfileEntry {
+  id: string;
+  ownerUid: string;
+  role: AppRole;
+  displayName: string;
+  title?: string;
+  clubId?: string;
+  city?: string;
+  bio?: string;
+  photoURL?: string;
+  disciplines: Discipline[];
+  specialties: Discipline[];
+  companyName?: string;
+  membershipPlan?: MembershipPlanType;
+  weeklyHoursTarget?: number;
+  hourlyRate?: number;
+  performanceScore?: number;
+  status: RoleProfileStatus;
+  isPublic: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UserCloudProfile {
+  uid: string;
+  displayName: string;
+  photoURL?: string;
+  preferredRole: AppRole;
+  bio?: string;
+  city?: string;
+  clubId?: string;
+  companyName?: string;
+  disciplines: Discipline[];
+  specialties: Discipline[];
+  email: string;
+  phone?: string;
+  emergencyContact?: string;
+  address?: string;
 }
 
 export type AppRole = 'admin' | 'club' | 'coach' | 'client' | 'extra';
@@ -522,6 +834,7 @@ export type AppMode = AppRole;
 
 export type AdminView =
   | 'dashboard'
+  | 'profile'
   | 'members'
   | 'enrollments'
   | 'extras'
@@ -538,10 +851,18 @@ export type AdminView =
   | 'holidays'
   | 'feedback'
   | 'notifications'
+  | 'catalog'
+  | 'kiosk'
+  | 'cash_register'
+  | 'training'
+  | 'challenges'
+  | 'innovation'
   | 'settings';
 
 export type ClientView =
   | 'home'
+  | 'profile'
+  | 'catalog'
   | 'schedule'
   | 'clubs_map'
   | 'groups'
@@ -551,5 +872,8 @@ export type ClientView =
   | 'card'
   | 'tournaments'
   | 'progress'
+  | 'training'
+  | 'challenges'
+  | 'innovation'
   | 'feedback'
   | 'notifications';

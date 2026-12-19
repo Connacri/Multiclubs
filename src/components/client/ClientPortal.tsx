@@ -4,15 +4,21 @@ import {
   Activity,
   Award,
   Bell,
+  BellRing,
   CalendarDays,
   CreditCard,
+  Dumbbell,
   Flag,
+  Flame,
   Home,
   MapPin,
   Megaphone,
   MessageSquarePlus,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Trophy,
+  UserCog,
   UsersRound,
 } from 'lucide-react';
 import {
@@ -25,12 +31,25 @@ import {
 } from 'recharts';
 import type {
   AdStatus,
+  AppRole,
+  BodyZoneId,
+  CatalogItem,
+  CatalogOrderStatus,
   ClientView,
+  CoachNote,
+  CourtReservation,
+  EcoWattsLog,
   EnrollmentApplication,
+  FamilyMember,
   FeedbackItem,
+  HappyHourConfig,
   InterestGroup,
+  LoyaltyRewardRecord,
+  MatchProposal,
+  PersonalRecord,
   PulseClubDatabase,
   SeasonEventTheme,
+  TrainingPlanItem,
 } from '../../types/pulseclub';
 import { CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
@@ -63,6 +82,14 @@ import { BadgesView } from '../shared/BadgesView';
 import { AdsView, type CreateAdPayload, type UpdateAdPayload } from '../shared/AdsView';
 import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
 import { ClubsMapView } from '../shared/ClubsMapView';
+import { ProfileManagerView } from '../shared/ProfileManagerView';
+import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
+import { DynamicQrPass } from '../shared/DynamicQrPass';
+import { LoyaltyPanel } from '../shared/LoyaltyPanel';
+import { FamilyPanel } from '../shared/FamilyPanel';
+import { TrainingLogView } from '../shared/TrainingLogView';
+import { ChallengesView } from '../shared/ChallengesView';
+import { InnovationHubView } from '../innovation/InnovationHubView';
 import { SeasonBanner } from '../shared/SeasonBanner';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import {
@@ -70,6 +97,10 @@ import {
   PetrolProgressHeroCard,
 } from '../shared/PetrolBentoWidgets';
 import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
+import {
+  getNotificationPermissionState,
+  requestBrowserNotificationPermission,
+} from '../../utils/smartReminders';
 
 export function ClientPortal({
   db,
@@ -96,6 +127,45 @@ export function ClientPortal({
   onNotify,
   onChangeSeasonTheme,
   onMarkAllNotificationsRead,
+  onOpenAuthModal,
+  onSwitchRole,
+  onSaveCatalogItem,
+  onDeleteCatalogItem,
+  onCompleteCatalogOrder,
+  onUpdateCatalogOrderStatus,
+  onApplyReferral,
+  onRedeemReward,
+  onScanSmartReminders,
+  onAddTrainingPlan,
+  onToggleTrainingPlan,
+  onDeleteTrainingPlan,
+  onAddPr,
+  onDeletePr,
+  onAddCoachNote,
+  onClaimChallenge,
+  onAddFamilyMember,
+  onRemoveFamilyMember,
+  onUpdateFamilyCap,
+  onCreateMatchProposal,
+  onConfirmMatchProposal,
+  onUpdateHappyHour,
+  onQuickRenewMember,
+  onGrantBonusPoints,
+  onCompleteChronoSession,
+  onToggleCourtReservation,
+  onClaimPassportTier,
+  onLogEcoWatts,
+  onCreatePact,
+  onProgressPact,
+  onResolvePact,
+  onUpdateBodyZone,
+  onResetBodyRecovery,
+  onSealCapsule,
+  onOpenCapsule,
+  onRollMutantRule,
+  onActivateMutantRule,
+  onRefreshFlashSlots,
+  onClaimFlashSlot,
 }: {
   db: PulseClubDatabase;
   activeView: ClientView;
@@ -130,11 +200,53 @@ export function ClientPortal({
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
   onChangeSeasonTheme: (theme: SeasonEventTheme) => void;
   onMarkAllNotificationsRead: () => void;
+  onOpenAuthModal?: () => void;
+  onSwitchRole?: (role: AppRole) => void;
+  onSaveCatalogItem?: (item: CatalogItem) => void;
+  onDeleteCatalogItem?: (itemId: string) => void;
+  onCompleteCatalogOrder?: (payload: CatalogOrderPayload) => { ok: boolean; error?: string };
+  onUpdateCatalogOrderStatus?: (orderId: string, status: CatalogOrderStatus) => void;
+  onApplyReferral?: (memberId: string, code: string) => { ok: boolean; message: string };
+  onRedeemReward?: (memberId: string, title: string, pointsCost: number) => LoyaltyRewardRecord | null;
+  onScanSmartReminders?: (memberId?: string) => number;
+  onAddTrainingPlan?: (item: Omit<TrainingPlanItem, 'id' | 'createdAt' | 'completed'>) => void;
+  onToggleTrainingPlan?: (id: string) => void;
+  onDeleteTrainingPlan?: (id: string) => void;
+  onAddPr?: (pr: Omit<PersonalRecord, 'id'>) => void;
+  onDeletePr?: (id: string) => void;
+  onAddCoachNote?: (note: Omit<CoachNote, 'id' | 'createdAt'>) => void;
+  onClaimChallenge?: (challengeId: string, title: string, pointsReward: number) => void;
+  onAddFamilyMember?: (data: { fullName: string; relation: FamilyMember['relation']; birthYear?: number }) => void;
+  onRemoveFamilyMember?: (id: string) => void;
+  onUpdateFamilyCap?: (cap: number) => void;
+  onCreateMatchProposal?: (proposal: Omit<MatchProposal, 'id' | 'createdAt' | 'status'>) => void;
+  onConfirmMatchProposal?: (id: string) => void;
+  onUpdateHappyHour?: (cfg: HappyHourConfig) => void;
+  onQuickRenewMember?: (memberId: string, days: number) => void;
+  onGrantBonusPoints?: (memberId: string, points: number) => void;
+  onCompleteChronoSession?: (title: string, durationMinutes: number) => void;
+  onToggleCourtReservation?: (payload: Omit<CourtReservation, 'id' | 'createdAt'>) => void;
+  onClaimPassportTier?: (tierId: string, title: string, rewardPts: number) => void;
+  onLogEcoWatts?: (source: EcoWattsLog['source'], watts: number, note: string) => void;
+  onCreatePact?: (partnerMemberId: string, stakePoints: number, targetSessions: number) => void;
+  onProgressPact?: (pactId: string, side: 'creator' | 'partner') => void;
+  onResolvePact?: (pactId: string) => void;
+  onUpdateBodyZone?: (zone: BodyZoneId, level: 0 | 1 | 2) => void;
+  onResetBodyRecovery?: () => void;
+  onSealCapsule?: (message: string, targetGoal: string, lockDays: 90 | 180) => void;
+  onOpenCapsule?: (capsuleId: string) => void;
+  onRollMutantRule?: () => void;
+  onActivateMutantRule?: (ruleId: string) => void;
+  onRefreshFlashSlots?: () => void;
+  onClaimFlashSlot?: (slotId: string) => void;
 }) {
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pendingJoinClubId, setPendingJoinClubId] = useState<string | null>(null);
+  const [pushPerm, setPushPerm] = useState<NotificationPermission | 'unsupported'>(() =>
+    getNotificationPermissionState()
+  );
   const member =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const card = member
@@ -197,6 +309,7 @@ export function ClientPortal({
   const navItems: { id: ClientView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'home', label: 'Accueil', icon: Home },
     { id: 'clubs_map', label: 'Carte Clubs', icon: MapPin },
+    { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
     { id: 'schedule', label: 'Planning', icon: CalendarDays },
     { id: 'groups', label: 'Groupes', icon: UsersRound },
     { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
@@ -204,8 +317,12 @@ export function ClientPortal({
     { id: 'tournaments', label: 'Tournois', icon: Trophy },
     { id: 'ads', label: 'Publicités', icon: Megaphone },
     { id: 'card', label: 'Ma Carte', icon: CreditCard },
+    { id: 'training', label: 'Entraînement', icon: Dumbbell },
+    { id: 'challenges', label: 'Défis', icon: Flame },
+    { id: 'innovation', label: 'Labo', icon: Sparkles },
     { id: 'progress', label: 'Suivi', icon: Activity },
     { id: 'feedback', label: 'Avis', icon: MessageSquarePlus },
+    { id: 'profile', label: 'Profil', icon: UserCog },
   ];
 
   if (!member) return null;
@@ -259,11 +376,16 @@ export function ClientPortal({
         <div className="flex md:hidden items-center gap-2 overflow-x-auto no-scrollbar -mx-1 px-1">
           {[
             { id: 'clubs_map' as const, label: 'Carte Clubs', icon: MapPin },
+            { id: 'catalog' as const, label: 'Catalogue', icon: ShoppingBag },
             { id: 'enrollment' as const, label: 'Inscription & Assur.', icon: ShieldCheck },
             { id: 'badges' as const, label: 'Badges & Niveaux', icon: Award },
             { id: 'ads' as const, label: 'Publicités', icon: Megaphone },
             { id: 'tournaments' as const, label: 'Tournois', icon: Trophy },
+            { id: 'training' as const, label: 'Carnet', icon: Dumbbell },
+            { id: 'challenges' as const, label: 'Défis', icon: Flame },
+            { id: 'innovation' as const, label: 'Labo Innovation', icon: Sparkles },
             { id: 'progress' as const, label: 'Suivi', icon: Activity },
+            { id: 'profile' as const, label: 'Profil & Rôles', icon: UserCog },
           ].map((chip) => {
             const Icon = chip.icon;
             const active = activeView === chip.id;
@@ -732,75 +854,105 @@ export function ClientPortal({
           )}
 
           {activeView === 'card' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="lg:col-span-6 space-y-5">
-                <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-petrol-900 p-6 sm:p-7 text-white shadow-lg">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-xs text-apricot-200">Carte membre &amp; prépayée</p>
-                      <h2 className="mt-1 font-display text-xl font-bold">{member.fullName}</h2>
-                    </div>
-                    <span className="font-mono text-xs text-apricot-100">{member.memberCode}</span>
-                  </div>
-
-                  <div className="mt-8 flex items-end justify-between gap-4">
-                    <div>
-                      <p className="text-xs text-slate-300">Solde prépayé disponible</p>
-                      <p className="mt-1 font-display text-3xl font-bold tabular-nums">
-                        {card ? formatCurrency(card.balance, currency) : formatCurrency(0, currency)}
-                      </p>
-                      {card && (
-                        <p className="mt-1 font-mono text-xs text-slate-300">{card.code}</p>
-                      )}
-                    </div>
-                    <QrBadge code={card?.code || member.memberCode} size={78} />
-                  </div>
-                </div>
-
-                {card && card.status === 'active' && (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                    <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                      Recharge rapide
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {[2000, 5000, 10000].map((amt) => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => onRechargeSelf(card.id, amt)}
-                          className="min-h-[46px] rounded-xl border border-slate-300 text-sm font-mono font-semibold text-slate-800 hover:border-petrol-800 hover:text-petrol-800 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
-                        >
-                          +{formatCurrency(amt, currency)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                  Historique de mes paiements
-                </h3>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {db.payments
-                    .filter((p) => p.memberId === member.id)
-                    .sort((a, b) => b.date.localeCompare(a.date))
-                    .map((p) => (
-                      <div key={p.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                        <div>
-                          <p className="font-medium text-slate-900 dark:text-slate-100">{p.description}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDateTime(p.date)} · {p.method === 'cash' ? 'Espèces' : 'Prépayée'}
-                          </p>
-                        </div>
-                        <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                          {formatCurrency(p.amount, currency)}
-                        </span>
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-petrol-900 p-6 sm:p-7 text-white shadow-lg">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs text-apricot-200">Carte membre multi-clubs &amp; prépayée</p>
+                        <h2 className="mt-1 font-display text-xl font-bold">{member.fullName}</h2>
                       </div>
-                    ))}
+                      <span className="font-mono text-xs text-apricot-100 shrink-0">{member.memberCode}</span>
+                    </div>
+
+                    <div className="mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+                      <div>
+                        <p className="text-xs text-slate-300">Solde prépayé disponible</p>
+                        <p className="mt-1 font-display text-3xl font-bold tabular-nums">
+                          {card ? formatCurrency(card.balance, currency) : formatCurrency(0, currency)}
+                        </p>
+                        {card && (
+                          <p className="mt-1 font-mono text-xs text-slate-300">{card.code}</p>
+                        )}
+                      </div>
+                      <DynamicQrPass
+                        code={card?.code || member.memberCode}
+                        holderName={member.fullName}
+                        size={86}
+                      />
+                    </div>
+                  </div>
+
+                  {card && card.status === 'active' && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
+                        Recharge rapide
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {[2000, 5000, 10000].map((amt) => (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => onRechargeSelf(card.id, amt)}
+                            className="min-h-[46px] rounded-xl border border-slate-300 text-sm font-mono font-semibold text-slate-800 hover:border-petrol-800 hover:text-petrol-800 dark:border-slate-700 dark:text-slate-200 cursor-pointer"
+                          >
+                            +{formatCurrency(amt, currency)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <h3 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
+                    Historique de mes paiements
+                  </h3>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {db.payments
+                      .filter((p) => p.memberId === member.id)
+                      .sort((a, b) => b.date.localeCompare(a.date))
+                      .map((p) => (
+                        <div key={p.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                          <div>
+                            <p className="font-medium text-slate-900 dark:text-slate-100">{p.description}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {formatDateTime(p.date)} · {p.method === 'cash' ? 'Espèces' : 'Prépayée'}
+                            </p>
+                          </div>
+                          <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                            {formatCurrency(p.amount, currency)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
                 </div>
               </div>
+
+              {/* Loyalty & Referral Assistant */}
+              {onApplyReferral && onRedeemReward && (
+                <LoyaltyPanel
+                  db={db}
+                  member={member}
+                  onApplyReferral={onApplyReferral}
+                  onRedeemReward={onRedeemReward}
+                  onToast={(msg, tone) => onNotify?.(msg, tone)}
+                />
+              )}
+
+              {/* Family Subscription & Shared Prepaid Balance */}
+              {onAddFamilyMember && onRemoveFamilyMember && onUpdateFamilyCap && (
+                <FamilyPanel
+                  familyMembers={db.familyMembers || []}
+                  monthlyCap={db.familyMonthlyCap ?? 15000}
+                  card={card}
+                  currency={db.settings.currency}
+                  onAddFamilyMember={onAddFamilyMember}
+                  onRemoveFamilyMember={onRemoveFamilyMember}
+                  onUpdateMonthlyCap={onUpdateFamilyCap}
+                />
+              )}
             </div>
           )}
 
@@ -847,17 +999,51 @@ export function ClientPortal({
 
           {activeView === 'notifications' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Notifications
+                  Notifications &amp; Rappels intelligents
                 </h1>
-                <button
-                  type="button"
-                  onClick={onMarkAllNotificationsRead}
-                  className="text-xs font-medium text-petrol-800 dark:text-apricot-400 cursor-pointer"
-                >
-                  Tout marquer lu
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {pushPerm !== 'unsupported' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const next = await requestBrowserNotificationPermission();
+                        setPushPerm(next);
+                        if (next === 'granted') {
+                          onNotify?.('Notifications navigateur activées.', 'success');
+                        } else if (next === 'denied') {
+                          onNotify?.('Autorisation refusée dans le navigateur.', 'info');
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                        pushPerm === 'granted'
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200'
+                          : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-white'
+                      }`}
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      <span>{pushPerm === 'granted' ? 'Push actif' : 'Activer alertes push'}</span>
+                    </button>
+                  )}
+                  {onScanSmartReminders && (
+                    <button
+                      type="button"
+                      onClick={() => onScanSmartReminders(member.id)}
+                      className="btn-amber inline-flex items-center gap-1.5 rounded-full bg-apricot-500 px-3.5 py-1.5 text-xs font-bold text-petrol-950 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Analyser mes rappels</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onMarkAllNotificationsRead}
+                    className="text-xs font-medium text-petrol-800 dark:text-apricot-400 cursor-pointer px-2"
+                  >
+                    Tout marquer lu
+                  </button>
+                </div>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800">
                 {db.notifications.map((n) => (
@@ -928,6 +1114,89 @@ export function ClientPortal({
               onClickAd={onClickAd}
               onOpenAdDetail={onOpenAdDetail}
               onNotify={onNotify}
+            />
+          )}
+
+          {activeView === 'catalog' && (
+            <CatalogView
+              db={db}
+              role="client"
+              onSaveLocalItem={(item) => onSaveCatalogItem?.(item)}
+              onDeleteLocalItem={(id) => onDeleteCatalogItem?.(id)}
+              onCompleteOrder={onCompleteCatalogOrder}
+              onUpdateOrderStatus={onUpdateCatalogOrderStatus}
+              onRequestAuth={() => onOpenAuthModal?.()}
+              onToast={(msg, tone) => onNotify?.(msg, tone)}
+            />
+          )}
+
+          {activeView === 'training' &&
+            onAddTrainingPlan &&
+            onToggleTrainingPlan &&
+            onDeleteTrainingPlan &&
+            onAddPr &&
+            onDeletePr &&
+            onAddCoachNote && (
+              <TrainingLogView
+                db={db}
+                role="client"
+                activeMember={member}
+                actorName={member.fullName}
+                onAddPlanItem={onAddTrainingPlan}
+                onTogglePlanItem={onToggleTrainingPlan}
+                onDeletePlanItem={onDeleteTrainingPlan}
+                onAddPr={onAddPr}
+                onDeletePr={onDeletePr}
+                onAddNote={onAddCoachNote}
+              />
+            )}
+
+          {activeView === 'challenges' && onClaimChallenge && (
+            <ChallengesView
+              db={db}
+              activeMember={member}
+              onClaimChallenge={onClaimChallenge}
+            />
+          )}
+
+          {activeView === 'innovation' && (
+            <InnovationHubView
+              db={db}
+              role="client"
+              activeMember={member}
+              onCreateMatchProposal={(p) => onCreateMatchProposal?.(p)}
+              onConfirmMatchProposal={(id) => onConfirmMatchProposal?.(id)}
+              onUpdateHappyHour={(cfg) => onUpdateHappyHour?.(cfg)}
+              onQuickRenewMember={(id, days) => onQuickRenewMember?.(id, days)}
+              onGrantBonusPoints={(id, pts) => onGrantBonusPoints?.(id, pts)}
+              onCompleteChronoSession={(title, dur) => onCompleteChronoSession?.(title, dur)}
+              onToggleCourtReservation={(payload) => onToggleCourtReservation?.(payload)}
+              onClaimPassportTier={(tierId, title, rewardPts) =>
+                onClaimPassportTier?.(tierId, title, rewardPts)
+              }
+              onLogEcoWatts={onLogEcoWatts}
+              onCreatePact={onCreatePact}
+              onProgressPact={onProgressPact}
+              onResolvePact={onResolvePact}
+              onUpdateBodyZone={onUpdateBodyZone}
+              onResetBodyRecovery={onResetBodyRecovery}
+              onSealCapsule={onSealCapsule}
+              onOpenCapsule={onOpenCapsule}
+              onRollMutantRule={onRollMutantRule}
+              onActivateMutantRule={onActivateMutantRule}
+              onRefreshFlashSlots={onRefreshFlashSlots}
+              onClaimFlashSlot={onClaimFlashSlot}
+            />
+          )}
+
+          {activeView === 'profile' && (
+            <ProfileManagerView
+              currentRole="client"
+              clubs={db.clubs}
+              db={db}
+              onOpenAuthModal={() => onOpenAuthModal?.()}
+              onSwitchRole={(r) => onSwitchRole?.(r)}
+              onToast={(msg, tone) => onNotify?.(msg, tone)}
             />
           )}
         </motion.div>
