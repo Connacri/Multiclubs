@@ -20,6 +20,7 @@ import type {
 } from '../../types/pulseclub';
 import { formatDateTime, validateImportedDatabase } from '../../utils/logic';
 import { downloadTextFile } from '../../utils/localDb';
+import { LanguageSwitcher } from '../shared/LanguageSwitcher';
 import {
   getNotificationPermissionState,
   requestBrowserNotificationPermission,
@@ -416,6 +417,16 @@ export function SettingsView({
         </div>
 
         <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Langue de l’interface</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español.</p>
+            </div>
+            <div className="w-full sm:w-64 shrink-0">
+              <LanguageSwitcher />
+            </div>
+          </div>
+
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Apparence de l’interface</p>

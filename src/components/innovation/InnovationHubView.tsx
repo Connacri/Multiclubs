@@ -416,7 +416,7 @@ export function InnovationHubView({
           30 expériences inédites &amp; concepts futuristes
         </h2>
         <p className="mt-1 text-sm text-white/75 max-w-3xl">
-          Nouveautés mondiales : Bourse des Minutes Dormantes (enchère inversée), Météo Biométrique Collective, Troc triangulaire A→B→C, Relais Fantôme Asynchrone &amp; 6 concepts Moonshot votables — en plus des 16 outils Éco-Watts, Chimie Duo, Capsules, Audio 3D, Matchmaking, Heatmap, Radar, Chrono et Passeport.
+          Labo Futur v3 : Banque du Souffle, Tarif Équitable Solidaire, Symphonie du Club &amp; Karma Fair-Play — en plus de la Bourse des Minutes Dormantes, Météo Biométrique, Troc triangulaire A→B→C, Relais Fantôme, 6 concepts Moonshot et tous les outils Éco-Watts, Chimie Duo, Capsules, Audio 3D, Matchmaking, Heatmap, Radar, Chrono et Passeport.
         </p>
       </div>
 

@@ -1,0 +1,810 @@
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Activity,
+  ArrowRight,
+  CalendarDays,
+  Clock,
+  Compass,
+  ExternalLink,
+  Home,
+  LogIn,
+  MapPin,
+  Megaphone,
+  Moon,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Store,
+  Sun,
+  Tag,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import type {
+  AdCampaign,
+  CatalogItem,
+  Club,
+  Discipline,
+  PulseClubDatabase,
+} from '../../types/pulseclub';
+import { formatCurrency } from '../../utils/logic';
+import { getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
+import { getClubLogo } from '../../utils/seasons';
+import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
+import { LanguageSwitcher } from '../shared/LanguageSwitcher';
+import { ClubsMapView } from '../shared/ClubsMapView';
+import { CatalogView } from '../shared/CatalogView';
+import { AdDetailPage } from '../shared/AdDetailPage';
+import { GhibliBackdrop } from '../shared/GhibliBackdrop';
+
+type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
+
+interface PublicVisitorShellProps {
+  db: PulseClubDatabase;
+  selectedAdId: string | null;
+  onOpenAdDetail: (adId: string) => void;
+  onCloseAdDetail: () => void;
+  onClickAd: (adId: string) => void;
+  onReportAd: (ad: AdCampaign, reason: string) => void;
+  onRequestAuth: () => void;
+  onToggleDarkMode: () => void;
+  onSaveLocalCatalogItem: (item: CatalogItem) => void;
+  onDeleteLocalCatalogItem: (itemId: string) => void;
+  onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
+}
+
+const VISITOR_TABS: Array<{ id: VisitorTab; label: string; shortLabel: string; icon: typeof Home }> = [
+  { id: 'home', label: 'Accueil', shortLabel: 'Accueil', icon: Home },
+  { id: 'clubs', label: 'Clubs & Carte', shortLabel: 'Clubs', icon: Compass },
+  { id: 'catalog', label: 'Catalogue', shortLabel: 'Boutique', icon: Store },
+  { id: 'schedule', label: 'Planning', shortLabel: 'Agenda', icon: CalendarDays },
+  { id: 'tournaments', label: 'Tournois', shortLabel: 'Tournois', icon: Trophy },
+];
+
+export function PublicVisitorShell({
+  db,
+  selectedAdId,
+  onOpenAdDetail,
+  onCloseAdDetail,
+  onClickAd,
+  onReportAd,
+  onRequestAuth,
+  onToggleDarkMode,
+  onSaveLocalCatalogItem,
+  onDeleteLocalCatalogItem,
+  onToast,
+}: PublicVisitorShellProps) {
+  const [tab, setTab] = useState<VisitorTab>('home');
+  const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
+  const [scheduleDiscFilter, setScheduleDiscFilter] = useState<string>('all');
+
+  const ghibliOn = db.settings.ghibliAtmosphere ?? true;
+  const currency = db.settings.currency;
+
+  const clubMap = useMemo(() => {
+    const m = new Map<string, Club>();
+    db.clubs.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [db.clubs]);
+
+  // Only show already-published active ads to unauthenticated visitors
+  const publishedAds = useMemo(
+    () => (db.ads || []).filter((ad) => ad.status === 'active'),
+    [db.ads]
+  );
+
+  const selectedAd: AdCampaign | undefined = useMemo(
+    () => (selectedAdId ? publishedAds.find((a) => a.id === selectedAdId) : undefined),
+    [selectedAdId, publishedAds]
+  );
+
+  const allDisciplines = useMemo(() => {
+    const s = new Set<Discipline>();
+    db.clubs.forEach((c) => c.disciplines.forEach((d) => s.add(d)));
+    db.events.forEach((e) => s.add(e.discipline));
+    return Array.from(s);
+  }, [db.clubs, db.events]);
+
+  const upcomingEvents = useMemo(
+    () =>
+      [...db.events]
+        .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
+        .filter((e) => {
+          if (scheduleClubFilter !== 'all' && e.clubId !== scheduleClubFilter) return false;
+          if (scheduleDiscFilter !== 'all' && e.discipline !== scheduleDiscFilter) return false;
+          return true;
+        }),
+    [db.events, scheduleClubFilter, scheduleDiscFilter]
+  );
+
+  const publicTournaments = useMemo(
+    () => db.tournaments || [],
+    [db.tournaments]
+  );
+
+  const openTab = (next: VisitorTab) => {
+    onCloseAdDetail();
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderPublishedAdCard = (ad: AdCampaign, compact = false) => {
+    const daysLeft = getAdDaysRemaining(ad.endsAt);
+    const club = ad.clubId ? clubMap.get(ad.clubId) : undefined;
+    const spec = getAdPlacementSpec(ad.placement);
+    return (
+      <button
+        key={ad.id}
+        type="button"
+        onClick={() => {
+          onClickAd(ad.id);
+          onOpenAdDetail(ad.id);
+        }}
+        className={`group text-left w-full rounded-3xl overflow-hidden bg-white dark:bg-[#112831] border border-petrol-900/10 dark:border-white/10 shadow-sm hover:shadow-xl hover:border-apricot-400/60 transition-all cursor-pointer flex ${
+          compact ? 'flex-col' : 'flex-col sm:flex-row'
+        }`}
+      >
+        <div
+          className={`relative overflow-hidden bg-petrol-900 shrink-0 ${
+            compact ? 'h-44 w-full' : 'h-48 sm:h-auto sm:w-56'
+          }`}
+        >
+          {ad.imageUrl ? (
+            <SafeImage
+              src={ad.imageUrl}
+              alt={ad.title}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-petrol-800 to-petrol-950 text-apricot-400">
+              <Megaphone className="h-10 w-10" />
+            </div>
+          )}
+          <span className="absolute top-3 start-3 inline-flex items-center gap-1 rounded-full bg-petrol-950/80 px-2.5 py-1 text-[10px] font-bold text-apricot-300 backdrop-blur-sm">
+            <Sparkles className="h-3 w-3" />
+            <span>Sponsorisé</span>
+          </span>
+          {ad.promoCode && (
+            <span className="absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-full bg-apricot-500 px-2.5 py-1 text-[10px] font-extrabold text-petrol-950 shadow-sm">
+              <Tag className="h-3 w-3" />
+              <span className="font-mono">{ad.promoCode}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex-1 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-petrol-600 dark:text-apricot-300">
+              <span>{ad.advertiserName}</span>
+              <span className="opacity-40">·</span>
+              <span>{club ? club.name : 'Tout le réseau'}</span>
+              <span className="opacity-40">·</span>
+              <span className="text-slate-500 dark:text-slate-400">{spec.shortLabel}</span>
+            </div>
+            <h3 className="font-display text-base sm:text-lg font-extrabold text-petrol-950 dark:text-white leading-snug line-clamp-2 group-hover:text-petrol-700 dark:group-hover:text-apricot-300 transition-colors">
+              {ad.title}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+              {ad.subtitle}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              {daysLeft > 0 ? `Active · ${daysLeft} j` : 'Publiée'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-apricot-100 px-3 py-1.5 text-xs font-bold text-petrol-900 group-hover:bg-apricot-500 group-hover:text-petrol-950 transition-colors dark:bg-apricot-500/20 dark:text-apricot-300">
+              <span>{ad.ctaLabel || 'Voir l’offre'}</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </span>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  return (
+    <div className="relative min-h-screen flex flex-col bg-[#F4F7F8] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100">
+      <GhibliBackdrop enabled={ghibliOn} darkMode={Boolean(db.settings.darkMode)} />
+
+      {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
+      <header className="sticky top-0 z-30 h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3.5 sm:px-6">
+        <div className="max-w-[1440px] mx-auto h-full flex items-center justify-between gap-2 sm:gap-4">
+          <button
+            type="button"
+            onClick={() => openTab('home')}
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shadow-sm shrink-0">
+              <Activity className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 text-left">
+              <span className="block font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white leading-none truncate">
+                {db.settings.organizationName || 'PulseClub'}
+              </span>
+              <span className="hidden sm:block text-[10px] font-semibold text-petrol-600 dark:text-apricot-300 mt-0.5 truncate">
+                Espace visiteur public
+              </span>
+            </div>
+          </button>
+
+          {/* Desktop Public Navigation */}
+          <nav className="hidden lg:flex items-center gap-1 bg-petrol-50/80 dark:bg-white/5 p-1 rounded-2xl border border-petrol-900/8 dark:border-white/10">
+            {VISITOR_TABS.map((item) => {
+              const Icon = item.icon;
+              const active = !selectedAd && tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openTab(item.id)}
+                  className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-petrol-800 text-white shadow-sm dark:bg-apricot-500 dark:text-petrol-950'
+                      : 'text-petrol-800 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Public Controls: Language + Theme + Sign In */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <LanguageSwitcher compact />
+            <button
+              type="button"
+              onClick={onToggleDarkMode}
+              aria-label={db.settings.darkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onRequestAuth}
+              className="btn-amber inline-flex h-9 items-center gap-1.5 rounded-xl bg-apricot-500 px-3 sm:px-4 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
+            >
+              <LogIn className="h-3.5 w-3.5 shrink-0" />
+              <span>Connexion</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Public Content */}
+      <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 lg:pb-14 min-w-0">
+        <AnimatePresence mode="wait">
+          {selectedAd ? (
+            <AdDetailPage
+              key={`visitor-ad-${selectedAd.id}`}
+              ad={selectedAd}
+              db={db}
+              role="client"
+              onBack={onCloseAdDetail}
+              onOpenOtherAd={onOpenAdDetail}
+              onRecordClick={onClickAd}
+              onReportAd={onReportAd}
+              onNotify={onToast}
+            />
+          ) : tab === 'home' ? (
+            <motion.div
+              key="visitor-home"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+              className="space-y-8"
+            >
+              {/* Public Hero */}
+              <section className="card-petrol relative overflow-hidden rounded-3xl p-6 sm:p-10">
+                <div className="relative z-10 max-w-3xl space-y-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1 text-[11px] font-bold text-apricot-300 border border-white/15">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>Réseau sportif multi-clubs</span>
+                  </span>
+                  <h1 className="font-display text-2xl sm:text-4xl lg:text-[2.75rem] font-extrabold text-white leading-tight [text-wrap:balance]">
+                    Découvrez nos clubs, séances publiques, tournois et offres partenaires
+                  </h1>
+                  <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-2xl">
+                    Explorez librement le réseau {db.settings.organizationName || 'PulseClub'} : trouvez une salle proche de vous, consultez les créneaux ouverts et parcourez les annonces publiées. Connectez-vous uniquement pour accéder à votre espace personnel.
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openTab('clubs')}
+                      className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-extrabold text-petrol-950 hover:bg-apricot-400 transition cursor-pointer"
+                    >
+                      <Compass className="h-4 w-4" />
+                      <span>Découvrir les clubs</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onRequestAuth}
+                      className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Se connecter / Créer un compte</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Public KPI Row */}
+                <div className="relative z-10 mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{db.clubs.length}</p>
+                    <p className="text-xs font-semibold text-white/75">Clubs ouverts</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+                    <p className="font-display text-2xl font-extrabold text-apricot-300 tabular-nums">{allDisciplines.length}</p>
+                    <p className="text-xs font-semibold text-white/75">Disciplines</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{publicTournaments.length}</p>
+                    <p className="text-xs font-semibold text-white/75">Tournois publics</p>
+                  </div>
+                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
+                    <p className="font-display text-2xl font-extrabold text-apricot-300 tabular-nums">{publishedAds.length}</p>
+                    <p className="text-xs font-semibold text-white/75">Annonces publiées</p>
+                  </div>
+                </div>
+              </section>
+
+              {/* Published Ads Section (Always prominently visible to visitors) */}
+              {publishedAds.length > 0 && (
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-600 dark:text-apricot-400">
+                        <Megaphone className="h-3.5 w-3.5" />
+                        <span>Sélection sponsorisée</span>
+                      </p>
+                      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
+                        Annonces &amp; offres publiées
+                      </h2>
+                    </div>
+                  </div>
+
+                  {/* Primary featured ad */}
+                  {renderPublishedAdCard(publishedAds[0], false)}
+
+                  {/* Secondary active ads grid */}
+                  {publishedAds.length > 1 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {publishedAds.slice(1).map((ad) => renderPublishedAdCard(ad, true))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Featured Clubs */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
+                    Nos clubs du réseau
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => openTab('clubs')}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                  >
+                    <span>Voir la carte</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                  {db.clubs.slice(0, 6).map((club) => (
+                    <article
+                      key={club.id}
+                      className="card-porcelain rounded-3xl overflow-hidden flex flex-col"
+                    >
+                      <div className="relative h-44 bg-petrol-900 overflow-hidden">
+                        <SafeImage
+                          src={club.imageUrl}
+                          alt={club.name}
+                          className="h-full w-full object-cover"
+                        />
+                        <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-petrol-900 shadow-sm">
+                          <Star className="h-3 w-3 text-apricot-500 fill-apricot-500" />
+                          <span className="tabular-nums">{club.rating.toFixed(1)}</span>
+                        </span>
+                      </div>
+                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={getClubLogo(club)}
+                              alt=""
+                              className="h-9 w-9 rounded-xl object-cover border border-petrol-900/10 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <h3 className="font-display text-base font-bold text-petrol-950 dark:text-white truncate">
+                                {club.name}
+                              </h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 truncate">
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                <span>{club.city}</span>
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {club.disciplines.slice(0, 4).map((d) => (
+                              <span
+                                key={d}
+                                className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-semibold text-petrol-800 dark:bg-white/10 dark:text-slate-200"
+                              >
+                                {d}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300">
+                          <p className="flex items-center gap-1.5">
+                            <Clock className="h-3.5 w-3.5 text-apricot-600 shrink-0" />
+                            <span className="truncate">{club.openingHours}</span>
+                          </p>
+                          <p className="flex items-center gap-1.5">
+                            <Phone className="h-3.5 w-3.5 text-apricot-600 shrink-0" />
+                            <span className="font-mono">{club.phone}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+
+              {/* Preview: Upcoming Public Sessions & Open Tournaments */}
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
+                      <CalendarDays className="h-5 w-5 text-apricot-600" />
+                      <span>Prochaines séances</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => openTab('schedule')}
+                      className="text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                    >
+                      Tout voir
+                    </button>
+                  </div>
+                  <div className="space-y-2.5">
+                    {upcomingEvents.slice(0, 4).map((ev) => {
+                      const club = clubMap.get(ev.clubId);
+                      return (
+                        <div
+                          key={ev.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
+                              {ev.title}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {ev.discipline} · {club?.name || ''} · {ev.date} · {ev.startTime}–{ev.endTime}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-petrol-100 px-2.5 py-1 text-[11px] font-bold text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-300">
+                            {ev.level}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
+                      <Trophy className="h-5 w-5 text-apricot-600" />
+                      <span>Tournois ouverts</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => openTab('tournaments')}
+                      className="text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                    >
+                      Tout voir
+                    </button>
+                  </div>
+                  <div className="space-y-2.5">
+                    {publicTournaments.slice(0, 4).map((t) => {
+                      const club = clubMap.get(t.clubId);
+                      return (
+                        <div
+                          key={t.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
+                              {t.title}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {t.discipline} · {club?.name || ''} · {t.startDate}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                            {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+
+              {/* Clean Call-to-Action to Sign In */}
+              <section className="card-peach rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5 max-w-2xl">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-800 dark:text-apricot-300">
+                    <ShieldCheck className="h-4 w-4 text-apricot-600" />
+                    <span>Accès réservé aux membres connectés</span>
+                  </p>
+                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-petrol-950 dark:text-white">
+                    Prêt à réserver vos séances ou gérer votre espace ?
+                  </h2>
+                  <p className="text-xs sm:text-sm text-petrol-800/80 dark:text-slate-200/85">
+                    Les outils d’abonnement, de gestion, de coaching, de caisse et d’annonces apparaissent automatiquement une fois connecté à votre compte.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onRequestAuth}
+                  className="shrink-0 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-petrol-800 px-6 text-sm font-bold text-white hover:bg-petrol-700 transition cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>Se connecter</span>
+                </button>
+              </section>
+            </motion.div>
+          ) : tab === 'clubs' ? (
+            <motion.div
+              key="visitor-clubs"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+            >
+              <ClubsMapView
+                db={db}
+                heading="Clubs & Carte interactive"
+                subtitle="Trouvez la salle la plus proche, consultez les horaires et connectez-vous pour finaliser votre adhésion."
+                primaryActionLabel="Se connecter pour adhérer"
+                onSelectClubToJoin={() => onRequestAuth()}
+              />
+            </motion.div>
+          ) : tab === 'catalog' ? (
+            <motion.div
+              key="visitor-catalog"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+            >
+              <CatalogView
+                db={db}
+                role="client"
+                visitorMode
+                onSaveLocalItem={onSaveLocalCatalogItem}
+                onDeleteLocalItem={onDeleteLocalCatalogItem}
+                onRequestAuth={onRequestAuth}
+                onToast={onToast}
+              />
+            </motion.div>
+          ) : tab === 'schedule' ? (
+            <motion.div
+              key="visitor-schedule"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+              className="space-y-5"
+            >
+              <div className="card-petrol rounded-3xl p-6">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                  Planning public des séances
+                </h1>
+                <p className="text-sm text-white/80 mt-1 max-w-2xl">
+                  Consultez les horaires des cours collectifs, séances libres et tournois. Connectez-vous pour réserver votre place.
+                </p>
+              </div>
+
+              <div className="card-porcelain rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  value={scheduleClubFilter}
+                  onChange={(e) => setScheduleClubFilter(e.target.value)}
+                  aria-label="Filtrer planning par club"
+                  className="field-select"
+                >
+                  <option value="all">Tous les clubs du réseau</option>
+                  {db.clubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={scheduleDiscFilter}
+                  onChange={(e) => setScheduleDiscFilter(e.target.value)}
+                  aria-label="Filtrer planning par discipline"
+                  className="field-select"
+                >
+                  <option value="all">Toutes disciplines</option>
+                  {allDisciplines.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {upcomingEvents.map((ev) => {
+                  const club = clubMap.get(ev.clubId);
+                  return (
+                    <article key={ev.id} className="card-porcelain rounded-3xl p-5 space-y-3 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
+                            {ev.discipline}
+                          </span>
+                          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                            {ev.level}
+                          </span>
+                        </div>
+                        <h3 className="font-display text-base font-extrabold text-petrol-950 dark:text-white">
+                          {ev.title}
+                        </h3>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          {club?.name || ''} · {ev.room}
+                        </p>
+                        <p className="text-xs font-semibold text-petrol-700 dark:text-apricot-300 inline-flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          <span className="font-mono">{ev.date} · {ev.startTime}–{ev.endTime}</span>
+                        </p>
+                      </div>
+                      <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-petrol-900 dark:text-white">
+                          {ev.extraPrice > 0 ? formatCurrency(ev.extraPrice, currency) : 'Inclus abo'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={onRequestAuth}
+                          className="rounded-full bg-petrol-800 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-petrol-700 cursor-pointer"
+                        >
+                          Se connecter
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="visitor-tournaments"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+              className="space-y-5"
+            >
+              <div className="card-petrol rounded-3xl p-6">
+                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                  Tournois &amp; compétitions publiques
+                </h1>
+                <p className="text-sm text-white/80 mt-1 max-w-2xl">
+                  Découvrez les tournois programmés dans nos clubs, les dotations et les formats officiels. Connectez-vous pour vous inscrire.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {publicTournaments.map((t) => {
+                  const club = clubMap.get(t.clubId);
+                  return (
+                    <article key={t.id} className="card-porcelain rounded-3xl overflow-hidden flex flex-col">
+                      {t.imageUrl && (
+                        <div className="h-44 bg-petrol-900 overflow-hidden">
+                          <SafeImage src={t.imageUrl} alt={t.title} className="h-full w-full object-cover" />
+                        </div>
+                      )}
+                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
+                              {t.discipline}
+                            </span>
+                            <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                              {t.standardRef}
+                            </span>
+                          </div>
+                          <h3 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
+                            {t.title}
+                          </h3>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {club?.name || ''} · Début : <span className="font-mono">{t.startDate}</span>
+                          </p>
+                          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300 pt-1">
+                            <span className="inline-flex items-center gap-1">
+                              <Users className="h-3.5 w-3.5 text-apricot-600" />
+                              <span className="tabular-nums">{t.participants.length} / {t.bracketSize}</span>
+                            </span>
+                            {t.prizePool && (
+                              <span className="inline-flex items-center gap-1 font-semibold text-petrol-900 dark:text-apricot-300">
+                                <Trophy className="h-3.5 w-3.5 text-apricot-600" />
+                                <span>{t.prizePool}</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold text-petrol-900 dark:text-white tabular-nums">
+                            {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={onRequestAuth}
+                            className="btn-amber rounded-full bg-apricot-500 px-4 py-2 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                          >
+                            Se connecter pour participer
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Mobile Floating Dock (Visitor-only navigation + Sign-in CTA) */}
+      <nav
+        aria-label="Navigation mobile visiteur"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
+      >
+        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/88 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(20,64,78,0.4)] dark:border-white/12 dark:bg-[#0F262F]/90 p-1.5 grid grid-cols-5 gap-1">
+          {VISITOR_TABS.slice(0, 4).map((item) => {
+            const Icon = item.icon;
+            const active = !selectedAd && tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openTab(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10px] font-bold transition cursor-pointer ${
+                  active ? 'text-white' : 'text-petrol-800/75 dark:text-slate-300'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="visitorDockPill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-2xl bg-petrol-800 dark:bg-apricot-500/25 shadow-sm"
+                  />
+                )}
+                <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-apricot-400' : ''}`} />
+                <span className="relative z-10 truncate max-w-full px-0.5">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onRequestAuth}
+            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10px] font-extrabold bg-apricot-500 text-petrol-950 shadow-sm cursor-pointer active:scale-95 transition"
+          >
+            <LogIn className="h-4 w-4" />
+            <span>Connexion</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  );
+}

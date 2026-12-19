@@ -37,6 +37,7 @@ import {
   seedAllDatabasesOnce,
 } from '../../lib/firestoreSync';
 import { Modal } from './UiPrimitives';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 const ALL_DISCIPLINES: Discipline[] = [
   'Musculation',
@@ -438,6 +439,15 @@ export function ProfileManagerView({
             </div>
           ))}
         </div>
+        <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español.</p>
+          </div>
+          <div className="w-full sm:w-64 shrink-0">
+            <LanguageSwitcher />
+          </div>
+        </div>
       </div>
     );
   }
@@ -488,6 +498,16 @@ export function ProfileManagerView({
               <span>{seedingAll ? 'Initialisation…' : 'Initialiser les DBs'}</span>
             </button>
           )}
+        </div>
+      </div>
+
+      <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español.</p>
+        </div>
+        <div className="w-full sm:w-64 shrink-0">
+          <LanguageSwitcher />
         </div>
       </div>
 

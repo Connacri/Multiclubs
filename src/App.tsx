@@ -171,6 +171,9 @@ import { TrainingLogView } from './components/shared/TrainingLogView';
 import { ChallengesView } from './components/shared/ChallengesView';
 import { InnovationHubView } from './components/innovation/InnovationHubView';
 import { TutorialHubView } from './components/shared/TutorialHubView';
+import { PublicVisitorShell } from './components/public/PublicVisitorShell';
+import { LanguageSwitcher } from './components/shared/LanguageSwitcher';
+import { useI18n } from './i18n/I18nContext';
 import { CommandPalette } from './components/shared/CommandPalette';
 import { FullscreenQrModal } from './components/shared/FullscreenQrModal';
 import { IntuitiveAssistantBar } from './components/shared/IntuitiveAssistantBar';
@@ -292,7 +295,8 @@ const EXTRA_NAV: {
 ];
 
 export default function App() {
-  const { user, isAdmin } = useFirebase();
+  const { user, authReady, isAdmin } = useFirebase();
+  const { isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('admin');
@@ -2796,16 +2800,58 @@ export default function App() {
     pushToast('Données de démonstration restaurées.', 'info');
   };
 
-  if (!db) {
+  if (!db || !authReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
         <div className="text-center space-y-2">
           <div className="h-8 w-8 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
           <p className="text-sm text-petrol-700 dark:text-slate-300">
-            Chargement de la base locale PulseClub…
+            Chargement de PulseClub…
           </p>
         </div>
       </div>
+    );
+  }
+
+  // Dedicated public Visitor experience when no account is authenticated:
+  // Zero role selector and zero role-specific features exposed.
+  if (!user) {
+    return (
+      <APIProvider
+        apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
+        language="fr"
+        region="DZ"
+        libraries={['marker', 'places']}
+      >
+        <MotionConfig reducedMotion="user">
+          <PublicVisitorShell
+            db={db}
+            selectedAdId={selectedAdId}
+            onOpenAdDetail={openAdDetail}
+            onCloseAdDetail={closeAdDetail}
+            onClickAd={handleClickAd}
+            onReportAd={handleReportAd}
+            onRequestAuth={() => setAccountModalOpen(true)}
+            onToggleDarkMode={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
+            onSaveLocalCatalogItem={handleSaveCatalogItem}
+            onDeleteLocalCatalogItem={handleDeleteCatalogItem}
+            onToast={pushToast}
+          />
+          <AuthModal
+            open={accountModalOpen}
+            onClose={() => setAccountModalOpen(false)}
+            currentRole="client"
+            db={db}
+            onOpenProfileView={() => setAccountModalOpen(false)}
+            onToast={pushToast}
+          />
+          <OfflineBanner />
+          <ToastHost
+            toasts={toasts}
+            onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+          />
+        </MotionConfig>
+      </APIProvider>
     );
   }
 
@@ -3075,19 +3121,21 @@ export default function App() {
                 className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm"
               />
               <motion.aside
-                initial={{ x: '-100%' }}
+                initial={{ x: isRtl ? '100%' : '-100%' }}
                 animate={{ x: 0 }}
-                exit={{ x: '-100%' }}
+                exit={{ x: isRtl ? '100%' : '-100%' }}
                 transition={{ duration: 0.25, ease: EASE_SMOOTH }}
-                className="relative z-10 w-72 max-w-[85vw] bg-white dark:bg-slate-900 h-full flex flex-col border-r border-slate-200 dark:border-slate-800"
+                className={`relative z-10 w-72 max-w-[85vw] bg-white dark:bg-slate-900 h-full flex flex-col border-slate-200 dark:border-slate-800 ${
+                  isRtl ? 'ms-auto border-s' : 'border-e'
+                }`}
               >
-                <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-slate-800 shrink-0">
                   <span className="font-display text-lg font-bold">{db.settings.organizationName}</span>
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Fermer le menu"
-                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -3122,6 +3170,45 @@ export default function App() {
                     );
                   })}
                 </nav>
+                <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-2.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/80">
+                  <LanguageSwitcher />
+                  <select
+                    value={mode}
+                    onChange={(e) => {
+                      handleRoleSwitch(e.target.value as AppRole);
+                      setMobileMenuOpen(false);
+                    }}
+                    aria-label="Choisir le rôle utilisateur"
+                    className="w-full rounded-xl bg-petrol-800 px-3 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none"
+                  >
+                    <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
+                    <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
+                    <option value="coach" className="bg-white text-slate-900">Rôle : Coach</option>
+                    <option value="client" className="bg-white text-slate-900">Rôle : Client</option>
+                    <option value="extra" className="bg-white text-slate-900">Rôle : Extra / Partenaire</option>
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                    >
+                      {db.settings.darkMode ? <Sun className="h-3.5 w-3.5 text-apricot-400" /> : <Moon className="h-3.5 w-3.5" />}
+                      <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setSyncModalOpen(true);
+                      }}
+                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                    >
+                      {isOnline ? <Wifi className="h-3.5 w-3.5 text-emerald-600" /> : <WifiOff className="h-3.5 w-3.5 text-amber-600" />}
+                      <span>{isOnline ? 'En ligne' : 'Hors-ligne'}</span>
+                    </button>
+                  </div>
+                </div>
               </motion.aside>
             </div>
           )}
@@ -3189,6 +3276,8 @@ export default function App() {
                 <span className="hidden xl:inline text-[11px] font-bold">Tuto</span>
               </button>
 
+              <LanguageSwitcher compact />
+
               <button
                 type="button"
                 onClick={() => setFullscreenQrOpen(true)}
@@ -3208,7 +3297,9 @@ export default function App() {
                     ? 'En ligne — file de synchronisation'
                     : 'Hors-ligne — actions mises en file d’attente'
                 }
-                className={`flex h-9 items-center gap-1.5 rounded-xl border px-2 text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                className={`${
+                  !isOnline || (db.syncQueue?.length || 0) > 0 ? 'flex' : 'hidden sm:flex'
+                } h-9 items-center gap-1.5 rounded-xl border px-2 text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
                   !isOnline
                     ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200'
                     : (db.syncQueue?.length || 0) > 0
@@ -3254,7 +3345,9 @@ export default function App() {
                 type="button"
                 onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
                 aria-label={db.settings.darkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                className={`${
+                  mode === 'client' ? 'flex' : 'hidden sm:flex'
+                } h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0`}
               >
                 {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
               </button>

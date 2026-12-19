@@ -206,6 +206,7 @@ interface CatalogViewProps {
   onCompleteOrder?: (params: CatalogOrderPayload) => { ok: boolean; error?: string };
   onUpdateOrderStatus?: (orderId: string, status: CatalogOrderStatus) => void;
   onRequestAuth?: () => void;
+  visitorMode?: boolean;
   onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -218,6 +219,7 @@ export function CatalogView({
   onCompleteOrder,
   onUpdateOrderStatus,
   onRequestAuth,
+  visitorMode = false,
   onToast,
 }: CatalogViewProps) {
   const { user, isAdmin } = useFirebase();
@@ -288,6 +290,7 @@ export function CatalogView({
 
   const canManageItem = useCallback(
     (item: CatalogItem): boolean => {
+      if (visitorMode) return false;
       if (user && isAdmin) return true;
       if (user && item.ownerUid === user.uid) return true;
       if (!user && item.isLocalOnly && (item.ownerUid === localCreatorId || item.ownerUid === `seed-${role}`)) {
@@ -296,7 +299,7 @@ export function CatalogView({
       if (role === 'admin' && item.isLocalOnly) return true;
       return false;
     },
-    [user, isAdmin, localCreatorId, role]
+    [visitorMode, user, isAdmin, localCreatorId, role]
   );
 
   useEffect(() => {
@@ -588,6 +591,10 @@ export function CatalogView({
   };
 
   const openCheckoutModal = (item: CatalogItem) => {
+    if (visitorMode && !user) {
+      onRequestAuth?.();
+      return;
+    }
     setCheckoutItem(item);
     setCheckoutQty(1);
     const hasFunds = Boolean(activeCard && activeCard.status === 'active' && activeCard.balance >= item.price);
@@ -740,6 +747,10 @@ export function CatalogView({
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onOrder={(it, qty, method) => {
+            if (visitorMode && !user) {
+              onRequestAuth?.();
+              return;
+            }
             setCheckoutItem(it);
             setCheckoutQty(qty);
             setCheckoutMethod(method);
@@ -877,14 +888,16 @@ export function CatalogView({
               <RefreshCw className={`h-4 w-4 ${loadingCloud ? 'animate-spin' : ''}`} />
               <span>Actualiser</span>
             </button>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="btn-amber inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Créer une offre</span>
-            </button>
+            {!visitorMode && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="btn-amber inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Créer une offre</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -906,33 +919,35 @@ export function CatalogView({
         </div>
       )}
 
-      {/* Mode Switch Tabs: Catalogue / Commandes */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab('catalog')}
-          className={`min-h-[42px] inline-flex items-center gap-2 rounded-full px-5 text-xs font-bold transition cursor-pointer ${
-            activeTab === 'catalog'
-              ? 'bg-petrol-800 text-white shadow-sm'
-              : 'bg-white text-petrol-800 border border-petrol-200 hover:bg-petrol-50 dark:bg-white/5 dark:text-slate-200 dark:border-white/10'
-          }`}
-        >
-          <Store className="h-4 w-4" />
-          <span>Catalogue ({mergedItems.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('orders')}
-          className={`min-h-[42px] inline-flex items-center gap-2 rounded-full px-5 text-xs font-bold transition cursor-pointer ${
-            activeTab === 'orders'
-              ? 'bg-petrol-800 text-white shadow-sm'
-              : 'bg-white text-petrol-800 border border-petrol-200 hover:bg-petrol-50 dark:bg-white/5 dark:text-slate-200 dark:border-white/10'
-          }`}
-        >
-          <ClipboardList className="h-4 w-4" />
-          <span>Commandes ({mergedOrders.length})</span>
-        </button>
-      </div>
+      {/* Mode Switch Tabs: Catalogue / Commandes (hidden for visitors) */}
+      {!visitorMode && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('catalog')}
+            className={`min-h-[42px] inline-flex items-center gap-2 rounded-full px-5 text-xs font-bold transition cursor-pointer ${
+              activeTab === 'catalog'
+                ? 'bg-petrol-800 text-white shadow-sm'
+                : 'bg-white text-petrol-800 border border-petrol-200 hover:bg-petrol-50 dark:bg-white/5 dark:text-slate-200 dark:border-white/10'
+            }`}
+          >
+            <Store className="h-4 w-4" />
+            <span>Catalogue ({mergedItems.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={`min-h-[42px] inline-flex items-center gap-2 rounded-full px-5 text-xs font-bold transition cursor-pointer ${
+              activeTab === 'orders'
+                ? 'bg-petrol-800 text-white shadow-sm'
+                : 'bg-white text-petrol-800 border border-petrol-200 hover:bg-petrol-50 dark:bg-white/5 dark:text-slate-200 dark:border-white/10'
+            }`}
+          >
+            <ClipboardList className="h-4 w-4" />
+            <span>Commandes ({mergedOrders.length})</span>
+          </button>
+        </div>
+      )}
 
       {activeTab === 'orders' ? (
         <div className="space-y-4">
@@ -1084,20 +1099,22 @@ export function CatalogView({
               ))}
             </select>
           </div>
-          <div className="md:col-span-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setOnlyMine((v) => !v)}
-              className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                onlyMine
-                  ? 'border-petrol-800 bg-petrol-800 text-white'
-                  : 'border-petrol-200 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
-              }`}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>Mes créations ({myCount})</span>
-            </button>
-          </div>
+          {!visitorMode && (
+            <div className="md:col-span-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setOnlyMine((v) => !v)}
+                className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  onlyMine
+                    ? 'border-petrol-800 bg-petrol-800 text-white'
+                    : 'border-petrol-200 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                }`}
+              >
+                <User className="h-3.5 w-3.5" />
+                <span>Mes créations ({myCount})</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -1141,10 +1158,12 @@ export function CatalogView({
           description={
             onlyMine
               ? 'Créez votre première fiche catalogue (pack, coaching, équipement ou événement).'
+              : visitorMode
+              ? 'Essayez de modifier vos filtres pour parcourir les offres disponibles.'
               : 'Essayez de modifier vos filtres ou ajoutez une nouvelle offre au catalogue.'
           }
-          actionLabel="Créer une offre"
-          onAction={openCreateModal}
+          actionLabel={visitorMode ? undefined : 'Créer une offre'}
+          onAction={visitorMode ? undefined : openCreateModal}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 min-w-0">
