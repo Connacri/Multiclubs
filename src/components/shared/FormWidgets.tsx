@@ -3,9 +3,18 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { addDays } from '../../utils/logic';
 import { EASE_SMOOTH } from './UiPrimitives';
+import { useI18n } from '../../i18n/I18nContext';
+import { LOCALE_MAP } from '../../i18n/types';
 
-const WEEKDAYS_FR = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const QUICK_TIMES = ['08:00', '10:00', '12:00', '14:00', '17:30', '18:30', '19:30'];
+
+function buildWeekdays(dateLocale: string): string[] {
+  const fmt = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' });
+  return Array.from({ length: 7 }, (_, i) => {
+    const label = fmt.format(new Date(2024, 0, 1 + i, 12, 0, 0)).replace('.', '');
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  });
+}
 
 function isoToDate(iso: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return new Date();
@@ -19,9 +28,9 @@ function dateToIso(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatReadableFr(iso: string): string {
+function formatReadableDate(iso: string, dateLocale: string): string {
   const d = isoToDate(iso);
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat(dateLocale, {
     weekday: 'short',
     day: 'numeric',
     month: 'long',
@@ -48,6 +57,9 @@ export function DatePickerField({
   showYearSelector?: boolean;
   showQuickShortcuts?: boolean;
 }) {
+  const { locale } = useI18n();
+  const dateLocale = LOCALE_MAP[locale].dateLocale;
+  const weekdays = useMemo(() => buildWeekdays(dateLocale), [dateLocale]);
   const [open, setOpen] = useState(false);
   const selectedDate = useMemo(() => isoToDate(value), [value]);
   const [viewYear, setViewYear] = useState(selectedDate.getFullYear());
@@ -83,9 +95,9 @@ export function DatePickerField({
 
   const monthLabel = useMemo(() => {
     const d = new Date(viewYear, viewMonth, 1, 12, 0, 0);
-    const str = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(d);
+    const str = new Intl.DateTimeFormat(dateLocale, { month: 'long', year: 'numeric' }).format(d);
     return str.charAt(0).toUpperCase() + str.slice(1);
-  }, [viewYear, viewMonth]);
+  }, [viewYear, viewMonth, dateLocale]);
 
   const calendarCells = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1, 12, 0, 0);
@@ -156,7 +168,7 @@ export function DatePickerField({
         <span className="inline-flex items-center gap-2.5 min-w-0">
           <CalendarIcon className="h-4.5 w-4.5 shrink-0 text-apricot-600 dark:text-apricot-400" />
           <span className="capitalize truncate font-medium text-[15px]">
-            {formatReadableFr(value)}
+            {formatReadableDate(value, dateLocale)}
           </span>
         </span>
         <span className="font-mono text-xs text-petrol-500 shrink-0 hidden sm:inline">
@@ -208,7 +220,7 @@ export function DatePickerField({
               {showYearSelector ? (
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate capitalize">
-                    {new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(new Date(viewYear, viewMonth, 1, 12, 0, 0))}
+                    {new Intl.DateTimeFormat(dateLocale, { month: 'long' }).format(new Date(viewYear, viewMonth, 1, 12, 0, 0))}
                   </span>
                   <select
                     value={viewYear}
@@ -240,8 +252,8 @@ export function DatePickerField({
 
             {/* Weekday headers */}
             <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-              {WEEKDAYS_FR.map((wd) => (
-                <span key={wd} className="text-[11px] font-semibold text-petrol-500 dark:text-slate-400">
+              {weekdays.map((wd) => (
+                <span key={wd} className="text-[11px] font-semibold text-petrol-500 dark:text-slate-400 truncate">
                   {wd}
                 </span>
               ))}

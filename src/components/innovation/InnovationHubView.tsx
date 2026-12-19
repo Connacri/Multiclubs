@@ -6,17 +6,24 @@ import {
   Dices,
   Flame,
   Ghost,
+  GitBranch,
   Headphones,
   Heart,
+  HeartHandshake,
   HeartPulse,
   Leaf,
   MapPin,
+  MoonStar,
+  Radio,
+  Recycle,
   Repeat,
   Rocket,
   Scale,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Stamp,
+  Sun,
   Swords,
   Timer,
   Trophy,
@@ -52,6 +59,14 @@ import { BreathBankPanel } from './future/BreathBankPanel';
 import { FairPricePanel } from './future/FairPricePanel';
 import { SoundSymphonyPanel } from './future/SoundSymphonyPanel';
 import { KarmaFairPlayPanel } from './future/KarmaFairPlayPanel';
+import { SilentBeaconPanel } from './future/SilentBeaconPanel';
+import { TrustVaultPanel } from './future/TrustVaultPanel';
+import { GoldenWindowPanel } from './future/GoldenWindowPanel';
+import { LegacyChainPanel } from './future/LegacyChainPanel';
+import { GearLifePanel } from './future/GearLifePanel';
+import { SensoryResetPanel } from './future/SensoryResetPanel';
+import { FrictionRadarPanel } from './future/FrictionRadarPanel';
+import { GraceStreakPanel } from './future/GraceStreakPanel';
 import {
   loadWorldFirstLabState,
   saveWorldFirstLabState,
@@ -71,8 +86,33 @@ import {
   type MentorSessionLog,
   type SavedSoundSignature,
 } from '../../utils/futureLabV3';
+import {
+  loadFutureLabV4State,
+  makeLockerCode,
+  saveFutureLabV4State,
+  type CircadianProfile,
+  type FutureLabV4State,
+  type LegacyNode,
+  type SocialBeacon,
+  type TrustLoanItem,
+} from '../../utils/futureLabV4';
+import {
+  loadFutureLabV5State,
+  saveFutureLabV5State,
+  type FrictionPin,
+  type FutureLabV5State,
+  type GearItem,
+} from '../../utils/futureLabV5';
 
 type InnovationTab =
+  | 'gear_life'
+  | 'sensory_reset'
+  | 'friction_radar'
+  | 'grace_streak'
+  | 'silent_beacon'
+  | 'trust_vault'
+  | 'golden_window'
+  | 'legacy_chain'
   | 'breath_bank'
   | 'fair_price'
   | 'symphony'
@@ -146,12 +186,18 @@ export function InnovationHubView({
   onClaimFlashSlot,
 }: InnovationHubViewProps) {
   const isStaff = role === 'admin' || role === 'club' || role === 'coach';
-  const [tab, setTab] = useState<InnovationTab>('breath_bank');
+  const [tab, setTab] = useState<InnovationTab>('gear_life');
   const [labState, setLabState] = useState<WorldFirstLabState>(() =>
     loadWorldFirstLabState(db.members, db.clubs)
   );
   const [labV3, setLabV3] = useState<FutureLabV3State>(() =>
     loadFutureLabV3State(db.members, db.clubs)
+  );
+  const [labV4, setLabV4] = useState<FutureLabV4State>(() =>
+    loadFutureLabV4State(db.members, db.clubs)
+  );
+  const [labV5, setLabV5] = useState<FutureLabV5State>(() =>
+    loadFutureLabV5State(db.members, db.clubs)
   );
 
   const updateLab = (updater: (prev: WorldFirstLabState) => WorldFirstLabState) => {
@@ -168,6 +214,170 @@ export function InnovationHubView({
       saveFutureLabV3State(next);
       return next;
     });
+  };
+
+  const updateLabV4 = (updater: (prev: FutureLabV4State) => FutureLabV4State) => {
+    setLabV4((prev) => {
+      const next = updater(prev);
+      saveFutureLabV4State(next);
+      return next;
+    });
+  };
+
+  const updateLabV5 = (updater: (prev: FutureLabV5State) => FutureLabV5State) => {
+    setLabV5((prev) => {
+      const next = updater(prev);
+      saveFutureLabV5State(next);
+      return next;
+    });
+  };
+
+  const handleAddGear = (payload: Omit<GearItem, 'id' | 'sessionsUsed' | 'donated'>) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      gear: [{ ...payload, id: `gr-${Date.now()}`, sessionsUsed: 0, donated: false }, ...prev.gear],
+    }));
+  };
+
+  const handleLogGearSession = (gearId: string) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      gear: prev.gear.map((g) => (g.id === gearId ? { ...g, sessionsUsed: g.sessionsUsed + 1 } : g)),
+    }));
+  };
+
+  const handleDonateGear = (gearId: string, target: NonNullable<GearItem['donationTarget']>) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      savedKgWaste: Number((prev.savedKgWaste + 0.8).toFixed(1)),
+      gear: prev.gear.map((g) =>
+        g.id === gearId ? { ...g, donated: true, donationTarget: target } : g
+      ),
+    }));
+  };
+
+  const handleCompleteSensoryReset = () => {
+    updateLabV5((prev) => ({ ...prev, sensoryResetsDone: prev.sensoryResetsDone + 1 }));
+  };
+
+  const handleAddFrictionPin = (payload: Pick<FrictionPin, 'zone' | 'note' | 'clubId'>) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      frictions: [
+        {
+          ...payload,
+          id: `fr-${Date.now()}`,
+          status: 'signale',
+          upvotes: 1,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.frictions,
+      ],
+    }));
+  };
+
+  const handleUpvoteFrictionPin = (pinId: string) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      frictions: prev.frictions.map((f) => (f.id === pinId ? { ...f, upvotes: f.upvotes + 1 } : f)),
+    }));
+  };
+
+  const handleCycleFrictionStatus = (pinId: string) => {
+    updateLabV5((prev) => ({
+      ...prev,
+      frictions: prev.frictions.map((f) =>
+        f.id === pinId
+          ? { ...f, status: f.status === 'signale' ? 'en_cours' : 'corrige' }
+          : f
+      ),
+    }));
+  };
+
+  const handleUseGraceToken = (reason: string) => {
+    updateLabV5((prev) => {
+      if (prev.graceTokensLeft <= 0) return prev;
+      const nextDays = [...prev.streakDays];
+      nextDays[nextDays.length - 1] = { dayLabel: 'Auj.', status: 'grace', reason };
+      return { ...prev, graceTokensLeft: prev.graceTokensLeft - 1, streakDays: nextDays };
+    });
+  };
+
+  const handleLogTodayTrained = () => {
+    updateLabV5((prev) => {
+      const nextDays = [...prev.streakDays];
+      nextDays[nextDays.length - 1] = { dayLabel: 'Auj.', status: 'trained' };
+      return { ...prev, streakDays: nextDays };
+    });
+  };
+
+  const handlePublishBeacon = (payload: Omit<SocialBeacon, 'id' | 'pings' | 'createdAt'>) => {
+    updateLabV4((prev) => ({
+      ...prev,
+      beacons: [
+        { ...payload, id: `bc-${Date.now()}`, pings: 0, createdAt: new Date().toISOString() },
+        ...prev.beacons,
+      ],
+    }));
+  };
+
+  const handleSendSilentPing = (beaconId: string) => {
+    updateLabV4((prev) => ({
+      ...prev,
+      beacons: prev.beacons.map((b) => (b.id === beaconId ? { ...b, pings: b.pings + 1 } : b)),
+    }));
+  };
+
+  const handleAddTrustItem = (
+    payload: Pick<TrustLoanItem, 'itemName' | 'category' | 'clubId' | 'ownerName'>
+  ) => {
+    updateLabV4((prev) => ({
+      ...prev,
+      trustItems: [
+        {
+          ...payload,
+          id: `ti-${Date.now()}`,
+          lockerCode: makeLockerCode(),
+          status: 'disponible',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.trustItems,
+      ],
+    }));
+  };
+
+  const handleBorrowTrustItem = (itemId: string) => {
+    const borrower = activeMember?.fullName || 'Membre PulseClub';
+    updateLabV4((prev) => ({
+      ...prev,
+      trustItems: prev.trustItems.map((it) =>
+        it.id === itemId ? { ...it, status: 'emprunte', borrowerName: borrower } : it
+      ),
+    }));
+  };
+
+  const handleReturnTrustItem = (itemId: string) => {
+    updateLabV4((prev) => ({
+      ...prev,
+      trustScore: Math.min(100, prev.trustScore + 1),
+      trustItems: prev.trustItems.map((it) =>
+        it.id === itemId ? { ...it, status: 'rendu', lockerCode: makeLockerCode() } : it
+      ),
+    }));
+  };
+
+  const handleChangeCircadian = (nextProfile: CircadianProfile) => {
+    updateLabV4((prev) => ({ ...prev, circadian: nextProfile }));
+  };
+
+  const handleAddLegacyNode = (payload: Omit<LegacyNode, 'id' | 'createdAt'>) => {
+    updateLabV4((prev) => ({
+      ...prev,
+      legacyNodes: [
+        { ...payload, id: `lg-${Date.now()}`, createdAt: new Date().toISOString() },
+        ...prev.legacyNodes,
+      ],
+    }));
   };
 
   const handleLogBreath = (
@@ -376,10 +586,18 @@ export function InnovationHubView({
     icon: React.ComponentType<{ className?: string }>;
     highlight?: boolean;
   }[] = [
-    { id: 'breath_bank', label: 'Souffle Collectif', icon: Wind, highlight: true },
-    { id: 'fair_price', label: 'Tarif Équitable', icon: Scale, highlight: true },
-    { id: 'symphony', label: 'Symphonie Club', icon: AudioWaveform, highlight: true },
-    { id: 'karma', label: 'Karma Fair-Play', icon: Heart, highlight: true },
+    { id: 'gear_life', label: 'Vie du Matériel', icon: Recycle, highlight: true },
+    { id: 'sensory_reset', label: 'Sas Sensoriel', icon: MoonStar, highlight: true },
+    { id: 'friction_radar', label: 'Radar Frictions', icon: MapPin, highlight: true },
+    { id: 'grace_streak', label: 'Série avec Grâce', icon: HeartHandshake, highlight: true },
+    { id: 'silent_beacon', label: 'Silence Social', icon: Radio },
+    { id: 'trust_vault', label: 'Coffre Confiance', icon: ShieldCheck },
+    { id: 'golden_window', label: 'Fenêtre d’Or', icon: Sun },
+    { id: 'legacy_chain', label: 'Transmission', icon: GitBranch },
+    { id: 'breath_bank', label: 'Souffle Collectif', icon: Wind },
+    { id: 'fair_price', label: 'Tarif Équitable', icon: Scale },
+    { id: 'symphony', label: 'Symphonie Club', icon: AudioWaveform },
+    { id: 'karma', label: 'Karma Fair-Play', icon: Heart },
     { id: 'minute_market', label: 'Bourse du Temps', icon: Coins },
     { id: 'biorhythm', label: 'Météo Biométrique', icon: CloudSun },
     { id: 'barter', label: 'Troc A→B→C', icon: Repeat },
@@ -413,10 +631,10 @@ export function InnovationHubView({
           Labo Innovation PulseClub · Édition Mondiale
         </p>
         <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold">
-          30 expériences inédites &amp; concepts futuristes
+          38 expériences inédites &amp; concepts futuristes
         </h2>
         <p className="mt-1 text-sm text-white/75 max-w-3xl">
-          Labo Futur v3 : Banque du Souffle, Tarif Équitable Solidaire, Symphonie du Club &amp; Karma Fair-Play — en plus de la Bourse des Minutes Dormantes, Météo Biométrique, Troc triangulaire A→B→C, Relais Fantôme, 6 concepts Moonshot et tous les outils Éco-Watts, Chimie Duo, Capsules, Audio 3D, Matchmaking, Heatmap, Radar, Chrono et Passeport.
+          Nouveautés v5 : Vie du Matériel &amp; Re-Sport, Sas Sensoriel Post-Séance, Radar des Frictions Terrain et Série avec Jours de Grâce — en plus de toutes les expériences v4, v3, v2 et v1.
         </p>
       </div>
 
@@ -443,6 +661,85 @@ export function InnovationHubView({
           );
         })}
       </div>
+
+      {tab === 'gear_life' && (
+        <GearLifePanel
+          gear={labV5.gear}
+          savedKgWaste={labV5.savedKgWaste}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onAddGear={handleAddGear}
+          onLogSession={handleLogGearSession}
+          onDonateGear={handleDonateGear}
+        />
+      )}
+
+      {tab === 'sensory_reset' && (
+        <SensoryResetPanel
+          completedCount={labV5.sensoryResetsDone}
+          onCompleteReset={handleCompleteSensoryReset}
+        />
+      )}
+
+      {tab === 'friction_radar' && (
+        <FrictionRadarPanel
+          frictions={labV5.frictions}
+          clubs={db.clubs}
+          canManage={isStaff}
+          onAddPin={handleAddFrictionPin}
+          onUpvotePin={handleUpvoteFrictionPin}
+          onCycleStatus={handleCycleFrictionStatus}
+        />
+      )}
+
+      {tab === 'grace_streak' && (
+        <GraceStreakPanel
+          graceTokensLeft={labV5.graceTokensLeft}
+          streakDays={labV5.streakDays}
+          onUseGraceToken={handleUseGraceToken}
+          onLogTodayTrained={handleLogTodayTrained}
+        />
+      )}
+
+      {tab === 'silent_beacon' && (
+        <SilentBeaconPanel
+          beacons={labV4.beacons}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onPublishBeacon={handlePublishBeacon}
+          onSendSilentPing={handleSendSilentPing}
+        />
+      )}
+
+      {tab === 'trust_vault' && (
+        <TrustVaultPanel
+          items={labV4.trustItems}
+          trustScore={labV4.trustScore}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onAddItem={handleAddTrustItem}
+          onBorrowItem={handleBorrowTrustItem}
+          onReturnItem={handleReturnTrustItem}
+        />
+      )}
+
+      {tab === 'golden_window' && (
+        <GoldenWindowPanel
+          profile={labV4.circadian}
+          clubs={db.clubs}
+          onChangeProfile={handleChangeCircadian}
+        />
+      )}
+
+      {tab === 'legacy_chain' && (
+        <LegacyChainPanel
+          nodes={labV4.legacyNodes}
+          members={db.members}
+          clubs={db.clubs}
+          activeMember={activeMember}
+          onAddNode={handleAddLegacyNode}
+        />
+      )}
 
       {tab === 'breath_bank' && (
         <BreathBankPanel

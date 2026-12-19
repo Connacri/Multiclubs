@@ -442,7 +442,7 @@ export function ProfileManagerView({
         <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español, 中文.</p>
           </div>
           <div className="w-full sm:w-64 shrink-0">
             <LanguageSwitcher />
@@ -504,7 +504,7 @@ export function ProfileManagerView({
       <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español, 中文.</p>
         </div>
         <div className="w-full sm:w-64 shrink-0">
           <LanguageSwitcher />

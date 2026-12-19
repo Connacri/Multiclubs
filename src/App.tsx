@@ -147,6 +147,7 @@ import { recordMatchResult } from './utils/tournaments';
 import { useFirebase } from './contexts/FirebaseContext';
 import { isQuotaExceededError } from './lib/firebase';
 import {
+  deleteAdFromCloud,
   deleteClubFromCloud,
   deleteScheduleEventFromCloud,
   deleteTournamentFromCloud,
@@ -157,9 +158,12 @@ import {
   saveGroupToCloud,
   saveScheduleEventToCloud,
   saveTournamentToCloud,
+  subscribeCatalogItems,
+  subscribePublicAds,
   subscribePublicClubs,
   subscribePublicScheduleEvents,
   subscribePublicTournaments,
+  updateAdStatusInCloud,
   updateCatalogOrderStatusCloud,
 } from './lib/firestoreSync';
 import { AuthModal } from './components/shared/AuthModal';
@@ -296,7 +300,7 @@ const EXTRA_NAV: {
 
 export default function App() {
   const { user, authReady, isAdmin } = useFirebase();
-  const { isRtl } = useI18n();
+  const { locale, isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('admin');
@@ -342,6 +346,9 @@ export default function App() {
     let active = true;
     loadLocalDatabase().then((loaded) => {
       if (active) {
+        const needsSeedPersist =
+          !(loaded.enrollments && loaded.enrollments.length > 0) ||
+          !(loaded.ads && loaded.ads.length > 0);
         const hydrated: PulseClubDatabase = {
           ...loaded,
           enrollments:
@@ -353,6 +360,9 @@ export default function App() {
               ? loaded.ads
               : buildDefaultAds(),
         };
+        if (needsSeedPersist) {
+          void saveLocalDatabase(hydrated);
+        }
         setDb(hydrated);
         if (hydrated.settings.activeRole) {
           setMode(hydrated.settings.activeRole);
@@ -438,7 +448,9 @@ export default function App() {
                 : rc
             );
           });
-          return { ...prev, clubs: Array.from(mergedMap.values()) };
+          const next = { ...prev, clubs: Array.from(mergedMap.values()) };
+          void saveLocalDatabase(next);
+          return next;
         });
       },
       () => {
@@ -473,7 +485,9 @@ export default function App() {
                 : re
             );
           });
-          return { ...prev, events: Array.from(mergedMap.values()) };
+          const next = { ...prev, events: Array.from(mergedMap.values()) };
+          void saveLocalDatabase(next);
+          return next;
         });
       },
       () => {
@@ -515,7 +529,9 @@ export default function App() {
                 : rt
             );
           });
-          return { ...prev, tournaments: Array.from(mergedMap.values()) };
+          const next = { ...prev, tournaments: Array.from(mergedMap.values()) };
+          void saveLocalDatabase(next);
+          return next;
         });
       },
       () => {
@@ -525,6 +541,83 @@ export default function App() {
     );
     return () => unsub();
   }, [dbHydrated]);
+
+  // Real-time Firestore listener for published active ads (synced into local IndexedDB)
+  useEffect(() => {
+    if (!dbHydrated) return;
+    const unsub = subscribePublicAds(
+      (remoteAds) => {
+        if (!remoteAds.length) return;
+        setDb((prev) => {
+          if (!prev) return prev;
+          const localById = new Map((prev.ads || []).map((a) => [a.id, a]));
+          const mergedMap = new Map<string, AdCampaign>(localById);
+          remoteAds.forEach((ra) => {
+            const existing = localById.get(ra.id);
+            mergedMap.set(
+              ra.id,
+              existing
+                ? {
+                    ...existing,
+                    ...ra,
+                    imageUrl: ra.imageUrl || existing.imageUrl,
+                    advertiserContact: ra.advertiserContact || existing.advertiserContact,
+                    impressions: Math.max(existing.impressions, ra.impressions),
+                    clicks: Math.max(existing.clicks, ra.clicks),
+                  }
+                : ra
+            );
+          });
+          const next = { ...prev, ads: Array.from(mergedMap.values()) };
+          void saveLocalDatabase(next);
+          return next;
+        });
+      },
+      () => {
+        // Offline / quota fallback keeps local ads functional
+      },
+      40
+    );
+    return () => unsub();
+  }, [dbHydrated]);
+
+  // Real-time Firestore listener for catalog items (synced into local IndexedDB)
+  useEffect(() => {
+    if (!dbHydrated) return;
+    const unsub = subscribeCatalogItems(
+      user,
+      isAdmin,
+      (remoteItems) => {
+        if (!remoteItems.length) return;
+        setDb((prev) => {
+          if (!prev) return prev;
+          const localById = new Map((prev.catalog || []).map((it) => [it.id, it]));
+          const mergedMap = new Map(localById);
+          remoteItems.forEach((ri) => {
+            const existing = localById.get(ri.id);
+            mergedMap.set(
+              ri.id,
+              existing
+                ? {
+                    ...existing,
+                    ...ri,
+                    imageUrl: ri.imageUrl || existing.imageUrl,
+                  }
+                : ri
+            );
+          });
+          const next = { ...prev, catalog: Array.from(mergedMap.values()) };
+          void saveLocalDatabase(next);
+          return next;
+        });
+      },
+      () => {
+        // Offline / quota fallback keeps local catalog functional
+      },
+      60
+    );
+    return () => unsub();
+  }, [dbHydrated, user, isAdmin]);
 
   // Resilient offline sync queue monitoring
   const runSyncFlush = useCallback(async () => {
@@ -2669,6 +2762,9 @@ export default function App() {
           : a
       ),
     }));
+    if (user && isAdmin) {
+      void updateAdStatusInCloud(adId, status, reason).catch(() => {});
+    }
     pushToast(
       status === 'active'
         ? 'Annonce activée sur le réseau.'
@@ -2735,6 +2831,9 @@ export default function App() {
       ...prev,
       ads: (prev.ads || []).filter((a) => a.id !== adId),
     }));
+    if (user && isAdmin) {
+      void deleteAdFromCloud(adId).catch(() => {});
+    }
     if (selectedAdId === adId) {
       closeAdDetail();
     }
@@ -2819,11 +2918,26 @@ export default function App() {
     return (
       <APIProvider
         apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
-        language="fr"
-        region="DZ"
+        language={locale === 'zh' ? 'zh-CN' : locale}
         libraries={['marker', 'places']}
       >
         <MotionConfig reducedMotion="user">
+          {mapsQuotaExceeded && (
+            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+              <span>
+                Google Maps Platform quota reached. If you are the app owner, visit{' '}
+                <a
+                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold text-amber-950 hover:text-amber-800"
+                >
+                  maps developer site
+                </a>{' '}
+                for instructions to update your account.
+              </span>
+            </div>
+          )}
           <PublicVisitorShell
             db={db}
             selectedAdId={selectedAdId}
@@ -2908,8 +3022,7 @@ export default function App() {
   return (
     <APIProvider
       apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
-      language="fr"
-      region="DZ"
+      language={locale === 'zh' ? 'zh-CN' : locale}
       libraries={['marker', 'places']}
     >
       <MotionConfig reducedMotion="user">

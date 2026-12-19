@@ -3,6 +3,8 @@ import { Clock, CreditCard, ShieldCheck, X } from 'lucide-react';
 import type { Club, CurrencyCode, Member, PrepaidCard } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
 import { DynamicQrPass } from './DynamicQrPass';
+import { useI18n } from '../../i18n/I18nContext';
+import { LOCALE_MAP } from '../../i18n/types';
 
 interface FullscreenQrModalProps {
   open: boolean;
@@ -21,15 +23,24 @@ export function FullscreenQrModal({
   club,
   currency,
 }: FullscreenQrModalProps) {
+  const { locale } = useI18n();
+  const dateLocale = LOCALE_MAP[locale].dateLocale;
   const [clock, setClock] = useState(() =>
-    new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    new Date().toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
 
   useEffect(() => {
     if (!open) return;
+    setClock(
+      new Date().toLocaleTimeString(dateLocale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    );
     const id = window.setInterval(() => {
       setClock(
-        new Date().toLocaleTimeString('fr-FR', {
+        new Date().toLocaleTimeString(dateLocale, {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
@@ -44,7 +55,7 @@ export function FullscreenQrModal({
       window.clearInterval(id);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open, onClose, dateLocale]);
 
   if (!open || !member) return null;
 

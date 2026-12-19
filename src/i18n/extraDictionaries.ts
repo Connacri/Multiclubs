@@ -8,7 +8,7 @@ import type { TranslationTriplet } from './types';
 export const EXTRA_PHRASE_DICT: Record<string, TranslationTriplet> = {
   // --- Language & App Settings ---
   "Langue de l’interface": { ar: 'لغة الواجهة', en: 'Interface language', es: 'Idioma de la interfaz' },
-  'Français (défaut), العربية (RTL), English, Español.': { ar: 'الفرنسية (الافتراضية)، العربية (RTL)، الإنجليزية، الإسبانية.', en: 'French (default), Arabic (RTL), English, Spanish.', es: 'Francés (predeterminado), Árabe (RTL), Inglés, Español.' },
+  'Français (défaut), العربية (RTL), English, Español, 中文.': { ar: 'الفرنسية (الافتراضية)، العربية (RTL)، الإنجليزية، الإسبانية، الصينية.', en: 'French (default), Arabic (RTL), English, Spanish, Chinese.', es: 'Francés (predeterminado), Árabe (RTL), Inglés, Español, Chino.' },
   'Apparence de l’interface': { ar: 'مظهر الواجهة', en: 'Interface appearance', es: 'Apariencia de la interfaz' },
   'Basculez entre le thème clair et sombre.': { ar: 'بدّل بين الوضع الفاتح والداكن.', en: 'Switch between light and dark themes.', es: 'Cambia entre tema claro y oscuro.' },
   'Compagnon 3D Kibo (Fennec)': { ar: 'المرافق ثلاثي الأبعاد كيبو (فنك)', en: 'Kibo 3D Companion (Fennec)', es: 'Compañero 3D Kibo (Fénec)' },
@@ -468,4 +468,37 @@ export const EXTRA_PHRASE_DICT: Record<string, TranslationTriplet> = {
   },
   'Se connecter pour participer': { ar: 'سجّل الدخول للمشاركة', en: 'Sign in to join', es: 'Inicia sesión para participar' },
   'Navigation mobile visiteur': { ar: 'تنقل الزائر عبر الهاتف', en: 'Visitor mobile navigation', es: 'Navegación móvil de visitante' },
+
+  // --- Ticket Sharing Modal ---
+  'Aperçu ticket à partager': { ar: 'معاينة التذكرة للمشاركة', en: 'Share ticket preview', es: 'Vista previa del ticket para compartir' },
+  'Partagez cette carte avec vos contacts pour les inviter à télécharger l’app ou s’inscrire.': {
+    ar: 'شارك هذه البطاقة مع جهات اتصالك لدعوتهم لتحميل التطبيق أو التسجيل.',
+    en: 'Share this card with your contacts to invite them to download the app or sign up.',
+    es: 'Comparte esta tarjeta con tus contactos para invitarlos a descargar la app o registrarse.',
+  },
+  'Scannez pour télécharger l’app & vous inscrire': {
+    ar: 'امسح الرمز لتحميل التطبيق والتسجيل',
+    en: 'Scan to download the app & sign up',
+    es: 'Escanea para descargar la app y registrarte',
+  },
+  'Accédez au site PulseClub pour voir tous les détails et réserver votre place.': {
+    ar: 'تصفح موقع PulseClub لعرض جميع التفاصيل وحجز مكانك.',
+    en: 'Visit PulseClub to view all details and reserve your spot.',
+    es: 'Visita PulseClub para ver todos los detalles y reservar tu plaza.',
+  },
+  'Ticket PNG': { ar: 'تذكرة PNG', en: 'PNG Ticket', es: 'Ticket PNG' },
+  'Création…': { ar: 'جارٍ الإنشاء…', en: 'Creating…', es: 'Creando…' },
+  'Copier lien': { ar: 'نسخ الرابط', en: 'Copy link', es: 'Copiar enlace' },
+  'Copié': { ar: 'تم النسخ', en: 'Copied', es: 'Copiado' },
+  'Lien du ticket copié !': { ar: 'تم نسخ رابط التذكرة!', en: 'Ticket link copied!', es: '¡Enlace del ticket copiado!' },
+  'Ticket PNG téléchargé !': { ar: 'تم تنزيل تذكرة PNG!', en: 'PNG ticket downloaded!', es: '¡Ticket PNG descargado!' },
+  'Partager le ticket': { ar: 'مشاركة التذكرة', en: 'Share ticket', es: 'Compartir ticket' },
+  'Partager le lien': { ar: 'مشاركة الرابط', en: 'Share link', es: 'Compartir enlace' },
+  'Lien copié': { ar: 'تم نسخ الرابط', en: 'Link copied', es: 'Enlace copiado' },
+  'Annonce publiée': { ar: 'إعلان منشور', en: 'Published ad', es: 'Anuncio publicado' },
+  'Club partenaire': { ar: 'نادي شريك', en: 'Partner club', es: 'Club asociado' },
+  'Tournoi officiel': { ar: 'بطولة رسمية', en: 'Official tournament', es: 'Torneo oficial' },
+  'Offre boutique': { ar: 'عرض المتجر', en: 'Shop offer', es: 'Oferta de tienda' },
+  'Partager l’invitation': { ar: 'مشاركة الدعوة', en: 'Share invite', es: 'Compartir invitación' },
+  'Partagez PulseClub': { ar: 'شارك PulseClub', en: 'Share PulseClub', es: 'Comparte PulseClub' },
 };

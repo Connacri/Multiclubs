@@ -13,6 +13,7 @@ import {
   Megaphone,
   Moon,
   Phone,
+  Share2,
   ShieldCheck,
   Sparkles,
   Star,
@@ -28,9 +29,10 @@ import type {
   Club,
   Discipline,
   PulseClubDatabase,
+  Tournament,
 } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
-import { getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
+import { buildAdShareUrl, getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
 import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
@@ -38,6 +40,7 @@ import { ClubsMapView } from '../shared/ClubsMapView';
 import { CatalogView } from '../shared/CatalogView';
 import { AdDetailPage } from '../shared/AdDetailPage';
 import { GhibliBackdrop } from '../shared/GhibliBackdrop';
+import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -79,6 +82,49 @@ export function PublicVisitorShell({
   const [tab, setTab] = useState<VisitorTab>('home');
   const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
   const [scheduleDiscFilter, setScheduleDiscFilter] = useState<string>('all');
+  const [shareTicket, setShareTicket] = useState<ShareTicketPayload | null>(null);
+
+  const openAppShareTicket = () => {
+    setShareTicket({
+      kindLabel: 'Club partenaire',
+      title: 'PulseClub — Multi-Clubs & Abonnements',
+      subtitle: 'Découvrez nos clubs, séances publiques, tournois et offres partenaires.',
+      metaLine: `${db.clubs.length} clubs · ${allDisciplines.length} disciplines · ${publishedAds.length} annonces`,
+      badgeText: 'Accès libre',
+      code: 'PULSECLUB-INVITE',
+      shareUrl: `${window.location.origin}${window.location.pathname}`,
+    });
+  };
+
+  const openAdShareTicket = (ad: AdCampaign) => {
+    const club = ad.clubId ? clubMap.get(ad.clubId) : undefined;
+    const daysLeft = getAdDaysRemaining(ad.endsAt);
+    setShareTicket({
+      kindLabel: 'Annonce publiée',
+      title: ad.title,
+      subtitle: ad.subtitle,
+      metaLine: `${ad.advertiserName} · ${club ? club.name : 'Tout le réseau'}`,
+      badgeText: daysLeft > 0 ? `Active · ${daysLeft} j` : 'Publiée',
+      promoCode: ad.promoCode || undefined,
+      code: ad.referenceCode,
+      imageUrl: ad.imageUrl || undefined,
+      shareUrl: buildAdShareUrl(ad.referenceCode),
+    });
+  };
+
+  const openTournamentShareTicket = (t: Tournament) => {
+    const club = clubMap.get(t.clubId);
+    setShareTicket({
+      kindLabel: 'Tournoi officiel',
+      title: t.title,
+      subtitle: `${t.discipline} · ${t.standardRef}${t.prizePool ? ` · ${t.prizePool}` : ''}`,
+      metaLine: `${club?.name || 'PulseClub'} · Début : ${t.startDate}`,
+      badgeText: t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit',
+      code: `TRN-${t.id.slice(-6).toUpperCase()}`,
+      imageUrl: t.imageUrl || undefined,
+      shareUrl: `${window.location.origin}${window.location.pathname}?tournament=${encodeURIComponent(t.id)}`,
+    });
+  };
 
   const ghibliOn = db.settings.ghibliAtmosphere ?? true;
   const currency = db.settings.currency;
@@ -194,10 +240,31 @@ export function PublicVisitorShell({
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {daysLeft > 0 ? `Active · ${daysLeft} j` : 'Publiée'}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-apricot-100 px-3 py-1.5 text-xs font-bold text-petrol-900 group-hover:bg-apricot-500 group-hover:text-petrol-950 transition-colors dark:bg-apricot-500/20 dark:text-apricot-300">
-              <span>{ad.ctaLabel || 'Voir l’offre'}</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label="Partager le ticket"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openAdShareTicket(ad);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openAdShareTicket(ad);
+                  }
+                }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-petrol-900/12 bg-white text-petrol-800 hover:bg-petrol-50 hover:text-apricot-600 transition dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-apricot-100 px-3 py-1.5 text-xs font-bold text-petrol-900 group-hover:bg-apricot-500 group-hover:text-petrol-950 transition-colors dark:bg-apricot-500/20 dark:text-apricot-300">
+                <span>{ad.ctaLabel || 'Voir l’offre'}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </span>
+            </div>
           </div>
         </div>
       </button>
@@ -221,7 +288,7 @@ export function PublicVisitorShell({
             </div>
             <div className="min-w-0 text-left">
               <span className="block font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white leading-none truncate">
-                {db.settings.organizationName || 'PulseClub'}
+                PulseClub
               </span>
               <span className="hidden sm:block text-[10px] font-semibold text-petrol-600 dark:text-apricot-300 mt-0.5 truncate">
                 Espace visiteur public
@@ -310,7 +377,7 @@ export function PublicVisitorShell({
                     Découvrez nos clubs, séances publiques, tournois et offres partenaires
                   </h1>
                   <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-2xl">
-                    Explorez librement le réseau {db.settings.organizationName || 'PulseClub'} : trouvez une salle proche de vous, consultez les créneaux ouverts et parcourez les annonces publiées. Connectez-vous uniquement pour accéder à votre espace personnel.
+                    Explorez librement le réseau sportif : trouvez une salle proche de vous, consultez les créneaux ouverts et parcourez les annonces publiées. Connectez-vous uniquement pour accéder à votre espace personnel.
                   </p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     <button
@@ -328,6 +395,14 @@ export function PublicVisitorShell({
                     >
                       <LogIn className="h-4 w-4" />
                       <span>Se connecter / Créer un compte</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openAppShareTicket}
+                      className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-apricot-400/40 bg-apricot-500/15 px-5 text-sm font-bold text-apricot-300 hover:bg-apricot-500/25 transition cursor-pointer"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      <span>Partager le ticket</span>
                     </button>
                   </div>
                 </div>
@@ -747,13 +822,23 @@ export function PublicVisitorShell({
                           <span className="text-sm font-extrabold text-petrol-900 dark:text-white tabular-nums">
                             {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
                           </span>
-                          <button
-                            type="button"
-                            onClick={onRequestAuth}
-                            className="btn-amber rounded-full bg-apricot-500 px-4 py-2 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
-                          >
-                            Se connecter pour participer
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label="Partager le ticket"
+                              onClick={() => openTournamentShareTicket(t)}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-petrol-900/12 bg-white text-petrol-800 hover:bg-petrol-50 hover:text-apricot-600 transition dark:border-white/15 dark:bg-white/5 dark:text-slate-200 cursor-pointer"
+                            >
+                              <Share2 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={onRequestAuth}
+                              className="btn-amber rounded-full bg-apricot-500 px-4 py-2 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                            >
+                              Se connecter pour participer
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -805,6 +890,12 @@ export function PublicVisitorShell({
           </button>
         </div>
       </nav>
+
+      <ShareTicketModal
+        ticket={shareTicket}
+        onClose={() => setShareTicket(null)}
+        onToast={onToast}
+      />
     </div>
   );
 }

@@ -29,11 +29,21 @@ export function formatCurrency(amount: number, currency: CurrencyCode = 'DZD'): 
   return `${formatted} ${meta.symbol}`;
 }
 
+function getActiveDateLocale(): string {
+  if (typeof document === 'undefined') return 'fr-FR';
+  const lang = document.documentElement.lang || 'fr';
+  if (lang.startsWith('ar')) return 'ar-DZ';
+  if (lang.startsWith('en')) return 'en-US';
+  if (lang.startsWith('es')) return 'es-ES';
+  if (lang.startsWith('zh')) return 'zh-CN';
+  return 'fr-FR';
+}
+
 export function formatDateShort(isoDate: string): string {
   if (!isoDate) return '—';
   const d = new Date(isoDate.length === 10 ? `${isoDate}T12:00:00` : isoDate);
   if (Number.isNaN(d.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat(getActiveDateLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -44,7 +54,7 @@ export function formatDateTime(isoDate: string): string {
   if (!isoDate) return '—';
   const d = new Date(isoDate);
   if (Number.isNaN(d.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat(getActiveDateLocale(), {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

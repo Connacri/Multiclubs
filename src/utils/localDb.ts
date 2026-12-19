@@ -94,6 +94,11 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
         : createDefaultGroups(),
     settings: {
       ...raw.settings,
+      organizationName:
+        !raw.settings.organizationName ||
+        /pulseclub\s*(alg[eé]rie|dz)/i.test(raw.settings.organizationName.trim())
+          ? 'PulseClub'
+          : raw.settings.organizationName,
       currency: raw.settings.currency || 'DZD',
       activeRole: raw.settings.activeRole || 'admin',
       activeClubManagerId: raw.settings.activeClubManagerId || raw.clubs[0]?.id || 'club-centre',

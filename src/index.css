@@ -424,3 +424,21 @@ html[dir="rtl"] input[type="number"] {
   direction: ltr;
   text-align: right;
 }
+
+/* Simplified Chinese typography */
+html[lang="zh"] {
+  --font-sans: "Noto Sans SC", "DM Sans", system-ui, sans-serif;
+  --font-display: "Noto Sans SC", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Noto Sans SC", "DM Sans", system-ui, sans-serif;
+}
+html[lang="zh"] body,
+html[lang="zh"] h1,
+html[lang="zh"] h2,
+html[lang="zh"] h3,
+html[lang="zh"] h4,
+html[lang="zh"] button,
+html[lang="zh"] input,
+html[lang="zh"] select,
+html[lang="zh"] textarea {
+  font-family: "Noto Sans SC", "DM Sans", system-ui, sans-serif;
+}

@@ -5,6 +5,8 @@ import type { Holiday, ScheduleEvent } from '../../types/pulseclub';
 import { addDays } from '../../utils/logic';
 import { buildDateRange } from '../../utils/community';
 import { getHolidayForDate } from '../../utils/holidays';
+import { useI18n } from '../../i18n/I18nContext';
+import { LOCALE_MAP } from '../../i18n/types';
 
 interface HorizontalPillCalendarProps {
   selectedDate: string; // 'all' or ISO YYYY-MM-DD
@@ -40,6 +42,8 @@ export function HorizontalPillCalendar({
   primaryCtaLabel,
   onPrimaryCta,
 }: HorizontalPillCalendarProps) {
+  const { locale, t } = useI18n();
+  const dateLocale = LOCALE_MAP[locale].dateLocale;
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const anchorIso = useMemo(
     () =>
@@ -149,12 +153,12 @@ export function HorizontalPillCalendar({
 
   const monthLabel = useMemo(() => {
     const d = new Date(`${visibleMonthIso}T12:00:00`);
-    const label = new Intl.DateTimeFormat('fr-FR', {
+    const label = new Intl.DateTimeFormat(dateLocale, {
       month: 'long',
       year: 'numeric',
     }).format(d);
     return label.charAt(0).toUpperCase() + label.slice(1);
-  }, [visibleMonthIso]);
+  }, [visibleMonthIso, dateLocale]);
 
   const jumpToToday = () => {
     onSelectDate(todayIso);
@@ -215,7 +219,7 @@ export function HorizontalPillCalendar({
       >
         {days.map((iso) => {
           const d = new Date(`${iso}T12:00:00`);
-          const weekday = new Intl.DateTimeFormat('fr-FR', { weekday: 'short' })
+          const weekday = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' })
             .format(d)
             .replace('.', '');
           const dayNum = d.getDate();
@@ -245,7 +249,7 @@ export function HorizontalPillCalendar({
                     : 'text-white/65 group-hover:text-white'
                 }`}
               >
-                {isToday ? 'Auj.' : weekday.slice(0, 3)}
+                {isToday ? t('Auj.') : locale === 'zh' || locale === 'ar' ? weekday : weekday.slice(0, 3)}
               </span>
 
               <span

@@ -16,7 +16,9 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type {
+  AdAudience,
   AdCampaign,
+  AdPlacementId,
   AdStatus,
   AppRole,
   CatalogCategory,
@@ -1739,6 +1741,119 @@ export async function deleteTournamentFromCloud(tournamentId: string): Promise<v
     await deleteDoc(doc(firestoreDb, 'tournaments', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `tournaments/${safeId}`);
+  }
+}
+
+export function subscribePublicAds(
+  onUpdate: (ads: AdCampaign[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 40
+): () => void {
+  const q = query(
+    collection(firestoreDb, 'ads'),
+    where('status', '==', 'active'),
+    limit(maxCount)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const validPlacements: AdPlacementId[] = [
+        'hero_banner',
+        'feed_card',
+        'mobile_story',
+        'square_partner',
+        'schedule_strip',
+      ];
+      const validAudiences: AdAudience[] = ['all', 'admin', 'client', 'coach', 'club', 'extra'];
+      const items: AdCampaign[] = snap.docs.map((d) => {
+        const data = d.data();
+        const placementRaw = String(data.placement || 'feed_card') as AdPlacementId;
+        const placement: AdPlacementId = validPlacements.includes(placementRaw)
+          ? placementRaw
+          : 'feed_card';
+        const audienceRaw = Array.isArray(data.targetAudience) ? data.targetAudience : ['all'];
+        const targetAudience = audienceRaw
+          .map((a) => String(a) as AdAudience)
+          .filter((a) => validAudiences.includes(a));
+        const dur = Number(data.durationDays || 14);
+        const durationDays: 7 | 14 | 30 = dur === 7 ? 7 : dur === 30 ? 30 : 14;
+        const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+        const updatedAtRaw = data.updatedAt as { toDate?: () => Date } | undefined;
+        const advType = data.advertiserType;
+        const advertiserType: AdCampaign['advertiserType'] =
+          advType === 'extra' ||
+          advType === 'partenaire' ||
+          advType === 'club' ||
+          advType === 'coach' ||
+          advType === 'membre'
+            ? advType
+            : 'partenaire';
+        return {
+          id: d.id,
+          referenceCode: String(data.referenceCode || `ADS-${d.id.slice(0, 6).toUpperCase()}`),
+          title: String(data.title || 'Annonce'),
+          subtitle: String(data.subtitle || ''),
+          fullDescription: data.fullDescription ? String(data.fullDescription) : undefined,
+          promoCode: data.promoCode ? String(data.promoCode) : undefined,
+          locationNote: data.locationNote ? String(data.locationNote) : undefined,
+          ctaLabel: String(data.ctaLabel || 'Voir l’offre'),
+          targetUrl: String(data.targetUrl || ''),
+          advertiserName: String(data.advertiserName || 'Partenaire PulseClub'),
+          advertiserType,
+          advertiserContact: String(data.advertiserContact || ''),
+          placement,
+          targetAudience: targetAudience.length > 0 ? targetAudience : ['all'],
+          clubId: data.clubId ? String(data.clubId) : undefined,
+          imageUrl: data.imageUrl ? String(data.imageUrl) : undefined,
+          durationDays,
+          price: Number(data.price || 0),
+          paymentMethod: data.paymentMethod === 'carte_prepayee' ? 'carte_prepayee' : 'cash',
+          status: 'active',
+          impressions: Number(data.impressions || 0),
+          clicks: Number(data.clicks || 0),
+          createdAt:
+            typeof createdAtRaw?.toDate === 'function'
+              ? createdAtRaw.toDate().toISOString()
+              : new Date().toISOString(),
+          updatedAt:
+            typeof updatedAtRaw?.toDate === 'function'
+              ? updatedAtRaw.toDate().toISOString()
+              : undefined,
+          startsAt: String(data.startsAt || new Date().toISOString().slice(0, 10)),
+          endsAt: String(data.endsAt || new Date().toISOString().slice(0, 10)),
+        };
+      });
+      onUpdate(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
+}
+
+export async function updateAdStatusInCloud(
+  adId: string,
+  status: AdStatus,
+  rejectionReason?: string
+): Promise<void> {
+  const safeId = sanitizeId(adId);
+  try {
+    await updateDoc(doc(firestoreDb, 'ads', safeId), {
+      status,
+      ...(status === 'refusee' && rejectionReason ? { rejectionReason: clampString(rejectionReason, 300) } : {}),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `ads/${safeId}`);
+  }
+}
+
+export async function deleteAdFromCloud(adId: string): Promise<void> {
+  const safeId = sanitizeId(adId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'ads', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `ads/${safeId}`);
   }
 }
 

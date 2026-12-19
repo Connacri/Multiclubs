@@ -27,22 +27,25 @@ const I18nContext = createContext<I18nContextValue>({
   t: (s) => s,
 });
 
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'NOSCRIPT']);
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'NOSCRIPT']);
+const SKIP_TEXT_TAGS = new Set(['TEXTAREA', 'INPUT']);
 const originalTextMap = new WeakMap<Text, string>();
 const originalAttrMap = new WeakMap<Element, Map<string, string>>();
-const TRANSLATABLE_ATTRS = ['placeholder', 'title', 'aria-label'] as const;
+const TRANSLATABLE_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'] as const;
 
 function shouldSkipElement(el: Element | null): boolean {
   if (!el) return true;
   if (SKIP_TAGS.has(el.tagName)) return true;
   if (el.closest('[data-no-translate="true"]')) return true;
+  if (el.closest('.gm-style')) return true;
   return false;
 }
 
 function applyTranslationToNode(node: Node, locale: Locale): void {
   if (node.nodeType === Node.TEXT_NODE) {
     const textNode = node as Text;
-    if (shouldSkipElement(textNode.parentElement)) return;
+    const parent = textNode.parentElement;
+    if (!parent || shouldSkipElement(parent) || SKIP_TEXT_TAGS.has(parent.tagName)) return;
     const current = textNode.nodeValue || '';
     if (!current.trim()) return;
 
@@ -79,6 +82,28 @@ function applyTranslationToNode(node: Node, locale: Locale): void {
       }
     }
 
+    if (el.tagName === 'INPUT') {
+      const type = (el.getAttribute('type') || '').toLowerCase();
+      if (type === 'button' || type === 'submit' || type === 'reset') {
+        const val = el.getAttribute('value');
+        if (val !== null) {
+          if (!savedAttrs) {
+            savedAttrs = new Map<string, string>();
+            originalAttrMap.set(el, savedAttrs);
+          }
+          if (!savedAttrs.has('value')) {
+            savedAttrs.set('value', val);
+          }
+          const base = savedAttrs.get('value') || val;
+          const target = locale === 'fr' ? base : translateText(base, locale);
+          if (val !== target) {
+            el.setAttribute('value', target);
+          }
+        }
+      }
+    }
+
+    if (SKIP_TEXT_TAGS.has(el.tagName)) return;
     el.childNodes.forEach((child) => applyTranslationToNode(child, locale));
   }
 }
@@ -87,7 +112,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => {
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY) as Locale | null;
-      if (stored && (stored === 'fr' || stored === 'ar' || stored === 'en' || stored === 'es')) {
+      if (stored && (stored === 'fr' || stored === 'ar' || stored === 'en' || stored === 'es' || stored === 'zh')) {
         return stored;
       }
     } catch {
@@ -117,6 +142,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       ar: 'PulseClub — إدارة الأندية المتعددة والاشتراكات',
       en: 'PulseClub — Multi-Club & Membership Management',
       es: 'PulseClub — Gestión Multiclub y Suscripciones',
+      zh: 'PulseClub — 多俱乐部与会员管理平台',
     };
     document.title = titles[locale];
   }, [meta, locale]);
@@ -151,7 +177,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
             m.addedNodes.forEach((added) => applyTranslationToNode(added, locale));
           } else if (m.type === 'characterData' && m.target) {
             const textNode = m.target as Text;
-            if (!shouldSkipElement(textNode.parentElement)) {
+            const parent = textNode.parentElement;
+            if (parent && !shouldSkipElement(parent) && !SKIP_TEXT_TAGS.has(parent.tagName)) {
               const raw = textNode.nodeValue || '';
               if (raw.trim()) {
                 const translated = translateText(raw, locale);
@@ -165,6 +192,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
             const el = m.target as Element;
             if (!shouldSkipElement(el)) {
               const attr = m.attributeName;
+              if (attr === 'value') {
+                const inputType = el.tagName === 'INPUT' ? (el.getAttribute('type') || '').toLowerCase() : '';
+                if (inputType !== 'button' && inputType !== 'submit' && inputType !== 'reset') continue;
+              }
               const raw = el.getAttribute(attr);
               if (raw && raw.trim()) {
                 const translated = translateText(raw, locale);
@@ -191,7 +222,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['placeholder', 'title', 'aria-label'],
+      attributeFilter: ['placeholder', 'title', 'aria-label', 'alt', 'value'],
     });
 
     return () => observer.disconnect();

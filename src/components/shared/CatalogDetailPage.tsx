@@ -26,6 +26,7 @@ import type {
 } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
 import { EASE_SMOOTH, SafeImage } from './UiPrimitives';
+import { ShareTicketModal, type ShareTicketPayload } from './ShareTicketModal';
 
 interface CatalogDetailPageProps {
   item: CatalogItem;
@@ -70,26 +71,24 @@ export function CatalogDetailPage({
   const [method, setMethod] = useState<PaymentMethod>(
     hasActiveCard && activeCardBalance >= item.price ? 'carte_prepayee' : 'cash'
   );
-  const [copied, setCopied] = useState(false);
+  const [ticketModal, setTicketModal] = useState<ShareTicketPayload | null>(null);
 
   const totalPrice = item.price * qty;
   const loyaltyPoints = Math.max(10, Math.round(totalPrice / 100));
   const cardInsufficient = method === 'carte_prepayee' && (!hasActiveCard || activeCardBalance < totalPrice);
 
-  const handleShare = async () => {
-    const shareText = `${item.title} — ${formatCurrency(item.price, item.currency)} chez ${clubName}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: item.title, text: shareText });
-        return;
-      }
-      await navigator.clipboard.writeText(shareText);
-      setCopied(true);
-      onNotify?.('Fiche copiée dans le presse-papiers.', 'success');
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      onNotify?.('Partage annulé.', 'info');
-    }
+  const handleShare = () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?offer=${encodeURIComponent(item.id)}`;
+    setTicketModal({
+      kindLabel: 'Offre boutique',
+      title: item.title,
+      subtitle: item.description,
+      metaLine: `${clubName} · ${categoryLabel}`,
+      badgeText: formatCurrency(item.price, item.currency),
+      code: `OFR-${item.id.slice(-6).toUpperCase()}`,
+      imageUrl: item.imageUrl || undefined,
+      shareUrl,
+    });
   };
 
   return (
@@ -116,10 +115,12 @@ export function CatalogDetailPage({
           <button
             type="button"
             onClick={handleShare}
-            aria-label="Partager cette offre"
-            className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-full border border-petrol-900/12 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-200 cursor-pointer"
+            aria-label="Partager le ticket"
+            title="Partager le ticket"
+            className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-full border border-petrol-900/12 bg-white px-3.5 text-xs font-bold text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-200 cursor-pointer"
           >
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
+            <Share2 className="h-4 w-4 text-apricot-600" />
+            <span className="hidden sm:inline">Partager le ticket</span>
           </button>
 
           {canEdit && (
@@ -447,6 +448,12 @@ export function CatalogDetailPage({
           </div>
         </div>
       )}
+
+      <ShareTicketModal
+        ticket={ticketModal}
+        onClose={() => setTicketModal(null)}
+        onToast={onNotify}
+      />
     </motion.div>
   );
 }

@@ -149,7 +149,7 @@ export function GroupsView({
     onCreateGroup({
       name: name.trim(),
       description:
-        description.trim() || 'Groupe sportif communautaire PulseClub Algérie.',
+        description.trim() || 'Groupe sportif communautaire PulseClub.',
       clubId,
       disciplines: disciplines.length > 0 ? disciplines : ['Musculation'],
       interests: interestsRaw

@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import type { Club, CoachProfile, Holiday, ScheduleEvent } from '../../types/pulseclub';
 import { getCoachHolidayStatus, getHolidayForDate, getMonthDaysMatrix } from '../../utils/holidays';
+import { useI18n } from '../../i18n/I18nContext';
+import { LOCALE_MAP } from '../../i18n/types';
 
 interface MonthlyScheduleCalendarProps {
   selectedDate: string;
@@ -13,7 +15,14 @@ interface MonthlyScheduleCalendarProps {
   clubId?: string;
 }
 
-const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+function buildLocalizedWeekdays(dateLocale: string): string[] {
+  // 2024-01-01 is a Monday
+  const fmt = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' });
+  return Array.from({ length: 7 }, (_, i) => {
+    const label = fmt.format(new Date(2024, 0, 1 + i, 12, 0, 0)).replace('.', '');
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  });
+}
 
 function getInitials(name: string) {
   return name
@@ -32,18 +41,21 @@ export function MonthlyScheduleCalendar({
   coaches = [],
   clubId,
 }: MonthlyScheduleCalendarProps) {
+  const { locale } = useI18n();
+  const dateLocale = LOCALE_MAP[locale].dateLocale;
+  const weekdays = useMemo(() => buildLocalizedWeekdays(dateLocale), [dateLocale]);
   const initialDate = new Date(`${selectedDate || new Date().toISOString().slice(0, 10)}T12:00:00`);
   const [year, setYear] = useState(initialDate.getFullYear());
   const [month, setMonth] = useState(initialDate.getMonth());
 
   const cells = useMemo(() => getMonthDaysMatrix(year, month), [year, month]);
   const monthLabel = useMemo(() => {
-    const label = new Intl.DateTimeFormat('fr-FR', {
+    const label = new Intl.DateTimeFormat(dateLocale, {
       month: 'long',
       year: 'numeric',
     }).format(new Date(year, month, 1));
     return label.charAt(0).toUpperCase() + label.slice(1);
-  }, [year, month]);
+  }, [year, month, dateLocale]);
 
   const activeHoliday = getHolidayForDate(holidays, selectedDate, clubId === 'all' ? undefined : clubId);
   const clubMap = useMemo(() => Object.fromEntries(clubs.map((c) => [c.id, c])), [clubs]);
@@ -95,8 +107,8 @@ export function MonthlyScheduleCalendar({
 
       {/* Weekday headers */}
       <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400">
-        {WEEKDAYS.map((wd) => (
-          <span key={wd}>{wd}</span>
+        {weekdays.map((wd) => (
+          <span key={wd} className="truncate">{wd}</span>
         ))}
       </div>
 

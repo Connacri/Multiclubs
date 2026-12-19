@@ -757,7 +757,7 @@ export function createSeedDatabase(): PulseClubDatabase {
     performances,
     notifications,
     settings: {
-      organizationName: 'PulseClub Algérie',
+      organizationName: 'PulseClub',
       currency: 'DZD',
       lowBalanceThreshold: 2500,
       expiryAlertDays: 10,

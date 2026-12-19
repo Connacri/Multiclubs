@@ -39,6 +39,7 @@ import {
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
+import { ShareTicketModal, type ShareTicketPayload } from './ShareTicketModal';
 
 interface AdDetailPageProps {
   ad: AdCampaign;
@@ -113,6 +114,21 @@ export function AdDetailPage({
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [ticketModal, setTicketModal] = useState<ShareTicketPayload | null>(null);
+
+  const openShareTicket = () => {
+    setTicketModal({
+      kindLabel: 'Annonce publiée',
+      title: ad.title,
+      subtitle: ad.subtitle,
+      metaLine: `${ad.advertiserName} · ${targetClub ? targetClub.name : 'Tout le réseau'}`,
+      badgeText: daysRemaining > 0 ? `Active · ${daysRemaining} j` : 'Publiée',
+      promoCode: ad.promoCode || undefined,
+      code: ad.referenceCode,
+      imageUrl: ad.imageUrl || undefined,
+      shareUrl,
+    });
+  };
 
   const contactTrimmed = ad.advertiserContact.trim();
   const isEmailContact = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactTrimmed);
@@ -221,15 +237,11 @@ export function AdDetailPage({
 
           <button
             type="button"
-            onClick={handleCopyShareLink}
+            onClick={openShareTicket}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-petrol-800 px-3.5 text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer"
           >
-            {copiedLink ? (
-              <Check className="h-4 w-4 text-apricot-400" />
-            ) : (
-              <Share2 className="h-4 w-4 text-apricot-400" />
-            )}
-            <span>{copiedLink ? 'Lien copié' : 'Partager le lien'}</span>
+            <Share2 className="h-4 w-4 text-apricot-400" />
+            <span>Partager le ticket</span>
           </button>
 
           {onReportAd && (
@@ -723,6 +735,12 @@ export function AdDetailPage({
           </div>
         </div>
       </Modal>
+
+      <ShareTicketModal
+        ticket={ticketModal}
+        onClose={() => setTicketModal(null)}
+        onToast={onNotify}
+      />
     </motion.div>
   );
 }
