@@ -32,7 +32,7 @@ jobs:
 
       - name: Build application
         env:
-          VITE_BASE_PATH: /Pulseclub/
+          VITE_BASE_PATH: /Multiclubs/
         run: npm run build
 
       - name: Configure GitHub Pages

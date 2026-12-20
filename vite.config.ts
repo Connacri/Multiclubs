@@ -6,7 +6,7 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
-  // Defaults to / for AI Studio / root hosting; override with VITE_BASE_PATH=/Pulseclub/ for GitHub Pages.
+  // Defaults to / for AI Studio / root hosting; override with VITE_BASE_PATH=/Multiclubs/ for GitHub Pages.
   const base = process.env.VITE_BASE_PATH || '/';
   return {
     base,
