@@ -73,12 +73,12 @@ Un élément n'est marqué terminé qu'après preuve dans le code, test automati
 
 ### P0.1 — Corriger l'identité du dépôt dans la documentation
 
-- [ ] Remplacer dans `README.md` les liens `Connacri/Multiclubs` par `Connacri/Pulseclub`.
-- [ ] Corriger le lien d'application vers `https://connacri.github.io/Pulseclub/`.
-- [ ] Corriger le badge GitHub Actions pour viser le workflow du dépôt Pulseclub.
-- [ ] Corriger le badge dernier commit et le badge taille du dépôt.
-- [ ] Corriger la commande de clonage et le dossier `cd Pulseclub`.
-- [ ] Corriger les références `/Multiclubs/` en `/Pulseclub/` dans le README, en distinguant la configuration réellement utilisée par le workflow.
+- [x] Remplacer dans `README.md` les liens `Connacri/Multiclubs` par `Connacri/Pulseclub`.
+- [x] Corriger le lien d'application vers `https://connacri.github.io/Pulseclub/`.
+- [x] Corriger le badge GitHub Actions pour viser le workflow du dépôt Pulseclub.
+- [x] Corriger le badge dernier commit et le badge taille du dépôt.
+- [x] Corriger la commande de clonage et le dossier `cd Pulseclub`.
+- [x] Corriger les références `/Multiclubs/` en `/Pulseclub/` dans le README, en distinguant la configuration réellement utilisée par le workflow.
 - [ ] Rechercher les autres occurrences `Multiclubs` dans tout le dépôt : liens, images, manifest, PWA, métadonnées, scripts et documentation.
 - [ ] Garder l'historique de migration si nécessaire, mais ne pas laisser de liens opérationnels vers l'ancien dépôt.
 
@@ -359,3 +359,14 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 | `src/types/pulseclub.ts` | `28f576cacf543ae784d7dda4b81a449a94f602fe` |
 
 **Décision de sécurité :** ne pas modifier les règles en aveugle. La suite d'émulateur et la cartographie exacte des écritures applicatives sont des prérequis à la correction, afin de préserver les parcours métiers tout en fermant les accès excessifs.
+
+
+### 2026-12-20 — Reprise, audit Firestore et correction README
+
+- Reprise sur `main` exclusivement ; aucun changement de branche.
+- Audit statique approfondi des règles Firestore et comparaison avec `security_spec.md`, les 16 scénarios de `firestore.rules.test.ts`, `firestoreSync.ts` et les types métier.
+- Résultats détaillés, niveaux de priorité et plan de remédiation ajoutés à la section 11 de ce registre. Aucune règle de sécurité n'a été modifiée ; les tests Emulator restent un prérequis.
+- Correction du README : 15 références historiques détectées à la première lecture ; liens du dépôt, de l'application Pages, badges et commandes corrigés vers Pulseclub. Une nouvelle lecture confirme l'absence de références opérationnelles `Connacri/Multiclubs` ou `/Multiclubs/` dans README.
+- Guide NotebookLM contrôlé : aucune ancienne URL de dépôt/Pages à corriger ; son contenu reste cohérent avec le nom PulseClub.
+- Commits : audit TASKS `e406e0dd1800fddd9a5eeaa3bd2f8734c71b82f5` ; README `fc16def300e7a6d71773e60992a600b19b397e8f`.
+- À poursuivre : recherche globale des anciennes références dans les autres fichiers, suite de tests Firestore exécutable, cartographie des écritures, puis remédiation progressive et mise à jour du guide à chaque changement.
