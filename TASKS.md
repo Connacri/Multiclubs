@@ -304,3 +304,58 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 - Ajout à la procédure de reprise obligatoire : chaque modification, correction, amélioration ou fonctionnalité qui change l'interface, les parcours, les règles métier, les droits, les paramètres ou le comportement doit entraîner la mise à jour des guides et tutoriels concernés.
 - Le guide NotebookLM `docs/Guide_Utilisateur_PulseClub_NotebookLM.md` doit lui aussi être actualisé dès qu'une évolution affecte son contenu ; créer un tutoriel dédié si un nouveau parcours le justifie.
 - La documentation doit refléter le comportement réellement livré, et être vérifiée avant clôture de chaque tâche.
+
+
+## 11. Audit statique approfondi des règles Firestore — 2026-12-20
+
+**Périmètre vérifié :** `firestore.rules`, `security_spec.md`, `firestore.rules.test.ts`, `package.json`, `src/lib/firestoreSync.ts` et les modèles `src/types/pulseclub.ts`.
+
+**État :** audit statique terminé ; aucune règle n'a été modifiée. Les constats ci-dessous sont des écarts vérifiés dans le code, pas encore des exploits reproduits dans l'émulateur. Ne pas considérer la sécurité comme validée.
+
+### Écarts critiques / élevés constatés
+
+1. **Absence des validateurs de schéma prescrits (P0).** La spécification exige des helpers `isValid[Entity]`, des allowlists de champs, des types, des limites de longueur/taille, des regex d'identifiants et des horodatages serveur pour chaque création/mise à jour. Aucun de ces validateurs génériques n'apparaît dans les règles actuelles. Plusieurs collections acceptent donc des documents sans validation structurelle suffisante.
+2. **Création de groupes sans contrôle du club parent (P0).** `groups/{groupId}` autorise la création par un utilisateur vérifié qui s'attribue `creatorUid`, sans vérifier `clubId` ni l'existence de `clubs/{clubId}`. Le scénario Dirty Dozen 11 est donc susceptible d'être autorisé.
+3. **Adhésion à un groupe sans contrôle du parent ni synchronisation atomique (P0).** `groups/{groupId}/memberships/{memberUid}` autorise `create` si l'utilisateur est vérifié et que l'ID du document correspond à son UID. Il n'y a ni vérification explicite de l'existence du groupe, ni `getAfter()` contrôlant la mise à jour de `memberCount`. Le scénario 12 est susceptible d'être autorisé. Le client doit utiliser une transaction/batch cohérent, mais la règle doit également imposer l'invariant.
+4. **Création de feedback sans validation du club parent (P0).** `feedbacks/{id}` vérifie l'auteur et le statut initial, mais ne vérifie pas `clubs/{clubId}` et ne valide pas le schéma ni les timestamps.
+5. **Création d'inscription sans validation du club parent (P0).** `enrollments/{id}` vérifie l'identité et le statut initial, mais pas l'existence du club référencé ni le schéma. À rapprocher du master gate de `security_spec.md`.
+6. **Mutation des groupes trop permissive (P0).** Le créateur vérifié peut modifier tous les champs du groupe ; aucun découpage des champs modifiables ni protection des champs calculés/administratifs n'est appliqué.
+7. **Votes de club modifiables par tout compte vérifié (P0/P1).** `club_votes` autorise `create, update: if isVerified()` sans vérifier propriétaire, identité du votant, cible, unicité ou champs modifiables.
+8. **Contenus communautaires publics modifiables par des tiers (P1).** Pour `social_beacons`, `moonshot_votes`, `friction_pins` et certaines branches de `trust_items` / `minute_offers`, le test `resource.data.isPublic == true` permet à tout utilisateur vérifié de modifier le document, sans limiter les champs ni vérifier le propriétaire. Risque de falsification/suppression logique de contenus publics.
+9. **Commandes : modification de statut insuffisamment contrainte (P0).** Un vendeur vérifié peut changer `status` via une allowlist d'un seul champ, mais aucune transition autorisée, aucun statut source/cible ni vérification du paiement n'est imposé par la règle. L'acheteur peut créer une commande avec des champs arbitraires et sans contrôle des prix/quantités/produits.
+10. **Publicités : mutations propriétaire trop larges (P1).** Le propriétaire peut modifier tout champ tant que `status` reste inchangé ; cela ne protège pas les champs financiers, compteurs, dates, prix, ciblage ou contenu validé. Après refus (`refusee`), la règle ne bloque pas explicitement les modifications du propriétaire, contrairement à la spécification.
+11. **Profils et catalogues : propriété/champs insuffisamment protégés (P1).** `role_profiles` permet au propriétaire de modifier presque tout champ (seule la valeur `role == admin` est interdite). `catalog_items` autorise au propriétaire une mise à jour sans allowlist, même pour les champs sensibles comme propriétaire, prix ou visibilité.
+12. **Règles de création trop permissives sur plusieurs collections (P1).** `members`, `coaches`, `catalog_items`, `groups`, `club_votes`, `social_beacons`, `karma_gifts`, `moonshot_votes`, `friction_pins`, `trust_items`, `minute_offers`, `skill_barter` et `mood_checkins` ne disposent pas de validateurs complets des champs entrants. La création de certains documents n'exige pas non plus systématiquement une adresse e-mail vérifiée.
+13. **Suppression de compte utilisateur (P1 — décision métier requise).** `users/{userId}` autorise le propriétaire à supprimer le document utilisateur, mais les sous-documents privés et documents métier associés ne sont pas supprimés automatiquement par les règles Firestore. Il faut définir un parcours de suppression/archivage cohérent et éviter les données orphelines.
+
+### Contrôle des tests et de l'outillage
+
+- `firestore.rules.test.ts` exporte un tableau de scénarios (`DIRTY_DOZEN_CASES`) ; il ne contient pas de tests exécutables ni d'initialisation de Firebase Emulator / `@firebase/rules-unit-testing`.
+- Le tableau comprend 16 cas (les 12 cas initiaux et 4 cas supplémentaires), alors que `security_spec.md` ne documente que les 12 cas initiaux.
+- Le script npm `test` exécute uniquement `tsx --test src/utils/*.test.ts` ; il ne cible pas `firestore.rules.test.ts`.
+- Les dépendances visibles dans `package.json` ne déclarent ni `@firebase/rules-unit-testing` ni `firebase-tools`. La suite de sécurité n'est donc pas démontrée comme exécutable par le dépôt à ce stade.
+- Les cas 3, 4, 5, 6, 11 et 12 ne sont pas garantis bloqués par les règles actuelles, car les contrôles attendus (allowlist, timestamp, regex, limite, parent, getAfter) sont absents. Il faut les reproduire dans l'émulateur avant toute conclusion définitive sur le résultat effectif.
+
+### Plan de remédiation — ordre obligatoire
+
+- [ ] **S0 — Établir une suite exécutable** : installer/configurer Firebase Emulator Suite et `@firebase/rules-unit-testing`, transformer les 16 scénarios descriptifs en tests réels, ajouter des cas positifs et négatifs par rôle et collection.
+- [ ] **S1 — Formaliser les schémas réels** : extraire les champs réellement écrits par `firestoreSync.ts` et les types TypeScript ; ne pas inventer d'allowlist qui casserait les flux légitimes.
+- [ ] **S2 — Implémenter les validateurs** : types, champs autorisés, longueurs, tableaux bornés, IDs, URL HTTP(S)/chemins relatifs, montants et `request.time` pour les timestamps serveur.
+- [ ] **S3 — Corriger les relations** : existence du club parent pour feedbacks, groupes et inscriptions ; existence du groupe et `getAfter()` pour l'adhésion/désadhésion avec synchronisation de `memberCount`.
+- [ ] **S4 — Verrouiller les transitions métier** : feedbacks terminaux, inscriptions réservées à la modération admin, annonces refusées, commandes/paiements, votes et contenus communautaires.
+- [ ] **S5 — Restreindre chaque update** : `affectedKeys().hasOnly(...)`, propriétaire et rôle, champs immuables, transitions source/cible et contrôles anti-auto-attribution.
+- [ ] **S6 — Exécuter toute la suite** : Dirty Dozen + tests de non-régression positifs ; aucune modification de règles ne doit être déployée si un test est rouge.
+- [ ] **S7 — Mettre à jour les guides** : documenter les règles finales, les rôles, les commandes d'émulateur, les scénarios et les procédures de déploiement dans le guide NotebookLM et les guides techniques.
+
+### Fichiers de référence et empreintes au moment de l'audit
+
+| Fichier | SHA observé |
+|---|---|
+| `firestore.rules` | `c612f547baf9abab743ab541ce6e20b521dd4d9c` |
+| `security_spec.md` | `40934c4c259f39b90f25d40a8ec32ae13b1aef92` |
+| `firestore.rules.test.ts` | `c28e4117fffe8c7fa2980361d7d2fd493e91a31e` |
+| `package.json` | `b553c22348ba2053ce255896349cba62edaaf771` |
+| `src/lib/firestoreSync.ts` | `95cd83977398f26b168f6284db9669f9ee8ae6be` |
+| `src/types/pulseclub.ts` | `28f576cacf543ae784d7dda4b81a449a94f602fe` |
+
+**Décision de sécurité :** ne pas modifier les règles en aveugle. La suite d'émulateur et la cartographie exacte des écritures applicatives sont des prérequis à la correction, afin de préserver les parcours métiers tout en fermant les accès excessifs.
