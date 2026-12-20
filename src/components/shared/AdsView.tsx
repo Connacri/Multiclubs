@@ -113,7 +113,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   revoque: { label: 'Révoquée', cls: 'bg-rose-200 text-rose-900' },
 };
 
-const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client'];
+const AUDIENCE_LIST: AdAudience[] = ['all', 'visitor', 'client', 'coach', 'club'];
 
 function cropImageForPlacement(
   source: string,
