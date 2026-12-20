@@ -460,6 +460,23 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
         </div>
       </div>
 
+      {/* Matching Active Ads at the top of Club / Coach / Admin Organizer Homepage */}
+      <ProfileHomeAds
+        ads={db.ads}
+        audience={scopeRole}
+        clubId={scopeRole === 'club' ? activeClub?.id : undefined}
+        heading={
+          scopeRole === 'coach'
+            ? 'Annonces actives · Espace Coach'
+            : scopeRole === 'club'
+            ? `Annonces actives · ${activeClub?.name || 'Club'}`
+            : 'Annonces actives · Planning'
+        }
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={onOpenAdsSpace}
+      />
+
       {/* Role-specific KPI Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -505,23 +522,6 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
           </p>
         </div>
       </div>
-
-      {/* Matching Active Ads on Club / Coach / Admin Organizer Homepage */}
-      <ProfileHomeAds
-        ads={db.ads}
-        audience={scopeRole}
-        clubId={scopeRole === 'club' ? activeClub?.id : undefined}
-        heading={
-          scopeRole === 'coach'
-            ? 'Annonces actives · Espace Coach'
-            : scopeRole === 'club'
-            ? `Annonces actives · ${activeClub?.name || 'Club'}`
-            : 'Annonces actives · Planning'
-        }
-        onClickAd={onClickAd}
-        onOpenAdDetail={onOpenAdDetail}
-        onOpenAdsSpace={onOpenAdsSpace}
-      />
 
       {/* View Mode Switcher: Horizontal Weekly Timetable vs List */}
       <div className="flex flex-wrap items-center justify-between gap-3">

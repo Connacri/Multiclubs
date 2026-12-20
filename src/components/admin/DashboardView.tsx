@@ -155,6 +155,21 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
         </div>
       </div>
 
+      {/* Sponsored Homepage Showcase (top of targeted role homepage) */}
+      <ProfileHomeAds
+        ads={db.ads}
+        audience={selectedClubId === 'all' ? 'admin' : 'club'}
+        clubId={selectedClubId === 'all' ? undefined : selectedClubId}
+        heading={
+          selectedClubId === 'all'
+            ? 'Annonces actives sur l’accueil Administrateur'
+            : 'Annonces actives pour ce club'
+        }
+        onClickAd={onClickAd}
+        onOpenAdDetail={onOpenAdDetail}
+        onOpenAdsSpace={() => onNavigate('ads')}
+      />
+
       {/* Anonymized 15-second Coach Briefing */}
       {(() => {
         const briefing = computeCoachBriefing(db);
@@ -294,21 +309,6 @@ referrerPolicy="no-referrer"               src={THEME_ASSETS.analytics}
           />
         </div>
       </div>
-
-      {/* Sponsored Homepage Showcase (all matching active ads) */}
-      <ProfileHomeAds
-        ads={db.ads}
-        audience={selectedClubId === 'all' ? 'admin' : 'club'}
-        clubId={selectedClubId === 'all' ? undefined : selectedClubId}
-        heading={
-          selectedClubId === 'all'
-            ? 'Annonces actives sur l’accueil Administrateur'
-            : 'Annonces actives pour ce club'
-        }
-        onClickAd={onClickAd}
-        onOpenAdDetail={onOpenAdDetail}
-        onOpenAdsSpace={() => onNavigate('ads')}
-      />
 
       {/* KPI Row */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

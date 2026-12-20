@@ -563,6 +563,8 @@ export type AdPlacementId =
 
 export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee' | 'revoque';
 
+export type AdDisplayMode = 'banner_top' | 'interstitial' | 'fullscreen_timed';
+
 export type AdAudience = 'all' | 'admin' | 'visiteur' | 'client' | 'coach' | 'club' | 'extra';
 
 export interface AdCampaign {
@@ -579,6 +581,8 @@ export interface AdCampaign {
   advertiserType: 'extra' | 'partenaire' | 'club' | 'coach' | 'membre';
   advertiserContact: string;
   placement: AdPlacementId;
+  displayMode?: AdDisplayMode;
+  displayDurationSec?: number;
   targetAudience: AdAudience[];
   clubId?: string; // undefined = tous les clubs
   imageUrl?: string;

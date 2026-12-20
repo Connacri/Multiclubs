@@ -148,6 +148,8 @@ import { EnrollmentView } from './components/shared/EnrollmentView';
 import { BadgesView } from './components/shared/BadgesView';
 import { AdsView, type CreateAdPayload, type UpdateAdPayload } from './components/shared/AdsView';
 import { AdDetailPage } from './components/shared/AdDetailPage';
+import { ProfileHomeAds } from './components/shared/AdSlotBanner';
+import { TimedAdOverlay } from './components/shared/TimedAdOverlay';
 import { RoleAssistantModal, type RoleRequestPayload } from './components/shared/RoleAssistantModal';
 import { PrintableListsView } from './components/admin/PrintableListsView';
 import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses';
@@ -3256,6 +3258,11 @@ export default function App() {
       advertiserType: payload.advertiserType,
       advertiserContact: payload.advertiserContact,
       placement: payload.placement,
+      displayMode: payload.displayMode || 'banner_top',
+      displayDurationSec:
+        payload.displayMode && payload.displayMode !== 'banner_top'
+          ? Math.max(3, Math.min(30, Math.round(payload.displayDurationSec || 8)))
+          : undefined,
       targetAudience: payload.targetAudience,
       clubId: payload.clubId,
       imageUrl: payload.imageUrl,
@@ -4934,11 +4941,22 @@ export default function App() {
                     />
                   )}
                   {adminView === 'schedule' && (
-                    <ScheduleView
-                      db={db}
-                      onCreateEvent={handleCreateEvent}
-                      onToggleRegister={handleToggleRegister}
-                    />
+                    <div className="space-y-6">
+                      {mode === 'visiteur' && (
+                        <ProfileHomeAds
+                          ads={db.ads}
+                          audience="visiteur"
+                          heading="Annonces & Offres du moment"
+                          onClickAd={handleClickAd}
+                          onOpenAdDetail={openAdDetail}
+                        />
+                      )}
+                      <ScheduleView
+                        db={db}
+                        onCreateEvent={handleCreateEvent}
+                        onToggleRegister={handleToggleRegister}
+                      />
+                    </div>
                   )}
                   {adminView === 'tracking' && (
                     <TrackingView
@@ -5226,6 +5244,7 @@ export default function App() {
                     onChangeSeasonTheme={handleChangeSeasonTheme}
                     onOpenAuthModal={() => setAccountModalOpen(true)}
                     onSwitchRole={handleRoleSwitch}
+                    onOpenRoleAssistant={() => setRoleAssistantOpen(true)}
                     onToggleMasterclassInterestMember={handleToggleMasterclassInterestMember}
                     onUpdateMemberDisciplines={handleUpdateMemberDisciplines}
                     onBookConflictFreePack={handleBookConflictFreePack}
@@ -5541,6 +5560,27 @@ export default function App() {
             if (mode !== 'client') setAdminView('ads');
           }}
         />
+
+        {!selectedAdId &&
+          !roleAssistantOpen &&
+          !accountModalOpen &&
+          !privacyModalOpen &&
+          !fullscreenQrOpen &&
+          adminView !== 'kiosk' && (
+            <TimedAdOverlay
+              ads={db.ads}
+              audience={mode}
+              clubId={
+                mode === 'club'
+                  ? db.settings.activeClubManagerId
+                  : mode === 'client'
+                  ? db.members.find((m) => m.id === db.settings.activeClientMemberId)?.clubId
+                  : undefined
+              }
+              onClickAd={handleClickAd}
+              onOpenAdDetail={openAdDetail}
+            />
+          )}
 
         <OfflineBanner />
         <ToastHost

@@ -404,6 +404,10 @@ export async function saveAdToCloud(
   if (ad.promoCode) payload.promoCode = clampString(ad.promoCode, 40);
   if (ad.locationNote) payload.locationNote = clampString(ad.locationNote, 200);
   if (ad.clubId) payload.clubId = sanitizeId(ad.clubId);
+  if (ad.displayMode) payload.displayMode = clampString(ad.displayMode, 32, 'banner_top');
+  if (ad.displayDurationSec) {
+    payload.displayDurationSec = Math.max(3, Math.min(30, Math.round(ad.displayDurationSec)));
+  }
   if (imageUrl) payload.imageUrl = imageUrl;
   if (targetUrl) payload.targetUrl = targetUrl;
 
@@ -1871,6 +1875,14 @@ export function subscribePublicAds(
           advertiserType,
           advertiserContact: String(data.advertiserContact || ''),
           placement,
+          displayMode:
+            data.displayMode === 'interstitial' || data.displayMode === 'fullscreen_timed'
+              ? data.displayMode
+              : 'banner_top',
+          displayDurationSec:
+            typeof data.displayDurationSec === 'number' && Number.isFinite(data.displayDurationSec)
+              ? Math.max(3, Math.min(30, Math.round(data.displayDurationSec)))
+              : undefined,
           targetAudience: targetAudience.length > 0 ? targetAudience : ['all'],
           clubId: data.clubId ? String(data.clubId) : undefined,
           imageUrl: data.imageUrl ? String(data.imageUrl) : undefined,

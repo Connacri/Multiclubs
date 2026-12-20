@@ -428,7 +428,7 @@ export function ProfileManagerView({
             Profils &amp; Gestion des Rôles (Cloud CRUD)
           </h1>
           <p className="mx-auto max-w-xl text-sm text-white/80 leading-relaxed">
-            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Admin, Club, Coach, Adhérent, Extra) synchronisées dans le Cloud.
+            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Visiteur, Adhérent, Coach, Club, Extra) synchronisées dans le Cloud.
           </p>
           <button
             type="button"
@@ -951,22 +951,30 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
       >
         <form onSubmit={handleSaveRoleEntry} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="field-label" htmlFor="rp-role">
-                Rôle
-              </label>
-              <select
-                id="rp-role"
-                className="field-select"
-                value={SELECTABLE_ROLES.includes(entryForm.role) ? entryForm.role : 'coach'}
-                onChange={(e) => setEntryForm((p) => ({ ...p, role: e.target.value as AppRole }))}
-              >
-                {SELECTABLE_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_META[r].label}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2 space-y-1.5">
+              <span className="field-label">Rôle de la fiche</span>
+              <div className="flex flex-wrap gap-1.5">
+                {SELECTABLE_ROLES.map((r) => {
+                  const active = entryForm.role === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setEntryForm((p) => ({ ...p, role: r }))}
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                          : 'bg-petrol-50 text-petrol-700 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                      }`}
+                    >
+                      {ROLE_META[r].label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {ROLE_META[SELECTABLE_ROLES.includes(entryForm.role) ? entryForm.role : 'coach'].desc}
+              </p>
             </div>
             <div>
               <label className="field-label" htmlFor="rp-status">

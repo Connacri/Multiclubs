@@ -35,7 +35,9 @@ export function AdSlotBanner({
 
   const ad = useMemo(
     () =>
-      getActiveAdsForProfile(ads, audience, clubId).find((a) => a.placement === placement),
+      getActiveAdsForProfile(ads, audience, clubId).find(
+        (a) => a.placement === placement && (!a.displayMode || a.displayMode === 'banner_top')
+      ),
     [ads, audience, clubId, placement]
   );
 
@@ -325,7 +327,9 @@ export function ProfileHomeAds({
   onOpenAdsSpace,
 }: ProfileHomeAdsProps) {
   const matchingAds = useMemo(() => {
-    const list = getActiveAdsForProfile(ads, audience, clubId);
+    const list = getActiveAdsForProfile(ads, audience, clubId).filter(
+      (a) => !a.displayMode || a.displayMode === 'banner_top'
+    );
     return [...list].sort(
       (a, b) => PLACEMENT_PRIORITY[a.placement] - PLACEMENT_PRIORITY[b.placement]
     );

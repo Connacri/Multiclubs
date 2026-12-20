@@ -153,6 +153,7 @@ export function ClientPortal({
   onMarkAllNotificationsRead,
   onOpenAuthModal,
   onSwitchRole,
+  onOpenRoleAssistant,
   onToggleMasterclassInterestMember,
   onUpdateMemberDisciplines,
   onBookConflictFreePack,
@@ -229,6 +230,7 @@ export function ClientPortal({
   onMarkAllNotificationsRead: () => void;
   onOpenAuthModal?: () => void;
   onSwitchRole?: (role: AppRole) => void;
+  onOpenRoleAssistant?: () => void;
   onToggleMasterclassInterestMember?: (masterclassId: string, memberId: string) => void;
   onUpdateMemberDisciplines?: (memberId: string, disciplines: Discipline[]) => void;
   onBookConflictFreePack?: (memberId: string, eventIds: string[]) => void;
@@ -586,6 +588,16 @@ export function ClientPortal({
         >
           {activeView === 'home' && (
             <div className="space-y-6">
+              {/* All Active Matching Ads at the top of Client Homepage */}
+              <ProfileHomeAds
+                ads={db.ads}
+                audience="client"
+                clubId={member.clubId}
+                heading="Partenaires & Annonces pour vous"
+                onClickAd={onClickAd}
+                onOpenAdDetail={onOpenAdDetail}
+              />
+
               {/* Hero Welcome Split */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
                 <div className="lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 min-h-[260px] flex flex-col justify-end">
@@ -830,16 +842,6 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                   )}
                 </div>
               </div>
-
-              {/* All Active Matching Ads on Client Homepage */}
-              <ProfileHomeAds
-                ads={db.ads}
-                audience="client"
-                clubId={member.clubId}
-                heading="Partenaires & Annonces pour vous"
-                onClickAd={onClickAd}
-                onOpenAdDetail={onOpenAdDetail}
-              />
 
               {/* Independent Coach Stages & Masterclasses matching member disciplines */}
               {(db.masterclasses || []).filter(
@@ -1527,6 +1529,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
               db={db}
               onOpenAuthModal={() => onOpenAuthModal?.()}
               onSwitchRole={(r) => onSwitchRole?.(r)}
+              onOpenRoleAssistant={onOpenRoleAssistant}
               onToast={(msg, tone) => onNotify?.(msg, tone)}
             />
           )}

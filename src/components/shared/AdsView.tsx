@@ -5,19 +5,23 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   Eye,
   Image as ImageIcon,
   Layers,
+  Maximize2,
   Megaphone,
   MousePointerClick,
+  PanelTop,
   PauseCircle,
   Pencil,
   PlayCircle,
   Ruler,
   Search,
   ShieldCheck,
+  SquareStack,
   Trash2,
   Upload,
   Wallet,
@@ -26,6 +30,7 @@ import {
 import type {
   AdAudience,
   AdCampaign,
+  AdDisplayMode,
   AdPlacementId,
   AdStatus,
   AppRole,
@@ -44,6 +49,7 @@ import {
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { ProfileHomeAds } from './AdSlotBanner';
+import { TimedAdOverlay } from './TimedAdOverlay';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
 export interface CreateAdPayload {
@@ -58,6 +64,8 @@ export interface CreateAdPayload {
   advertiserType: AdCampaign['advertiserType'];
   advertiserContact: string;
   placement: AdPlacementId;
+  displayMode?: AdDisplayMode;
+  displayDurationSec?: number;
   targetAudience: AdAudience[];
   clubId?: string;
   imageUrl?: string;
@@ -81,6 +89,8 @@ export interface UpdateAdPayload {
   advertiserName: string;
   advertiserContact: string;
   placement: AdPlacementId;
+  displayMode?: AdDisplayMode;
+  displayDurationSec?: number;
   targetAudience: AdAudience[];
   clubId?: string;
   imageUrl?: string;
@@ -126,6 +136,48 @@ const ROLE_TO_ADVERTISER_META: Record<
   client: { type: 'membre', label: 'Adhérent' },
   visiteur: { type: 'partenaire', label: 'Visiteur' },
 };
+
+const DISPLAY_MODE_OPTIONS: {
+  id: AdDisplayMode;
+  label: string;
+  shortLabel: string;
+  desc: string;
+  icon: typeof PanelTop;
+}[] = [
+  {
+    id: 'banner_top',
+    label: 'Bannière en haut',
+    shortLabel: 'En haut',
+    desc: 'Visible tout en haut de l’accueil des rôles ciblés.',
+    icon: PanelTop,
+  },
+  {
+    id: 'interstitial',
+    label: 'Interstitiel',
+    shortLabel: 'Interstitiel',
+    desc: 'Carte flottante centrée avec minuterie et fermeture.',
+    icon: SquareStack,
+  },
+  {
+    id: 'fullscreen_timed',
+    label: 'Plein écran minuté',
+    shortLabel: 'Plein écran',
+    desc: 'Prise d’écran complète avec compte à rebours.',
+    icon: Maximize2,
+  },
+];
+
+const DURATION_SEC_PRESETS = [5, 8, 10, 15] as const;
+
+function getDisplayModeBadge(ad: Pick<AdCampaign, 'displayMode' | 'displayDurationSec'>): string {
+  if (ad.displayMode === 'fullscreen_timed') {
+    return `Plein écran · ${ad.displayDurationSec || 8}s`;
+  }
+  if (ad.displayMode === 'interstitial') {
+    return `Interstitiel · ${ad.displayDurationSec || 8}s`;
+  }
+  return 'En haut';
+}
 
 function isAcceptedImageFile(file: File): boolean {
   if (['image/jpeg', 'image/pjpeg', 'image/jfif', 'image/png', 'image/webp'].includes(file.type)) {
@@ -242,6 +294,8 @@ export function AdsView({
 
   // Create form state
   const [placement, setPlacement] = useState<AdPlacementId>('hero_banner');
+  const [displayMode, setDisplayMode] = useState<AdDisplayMode>('banner_top');
+  const [displayDurationSec, setDisplayDurationSec] = useState<number>(8);
   const [durationDays, setDurationDays] = useState<7 | 14 | 30>(14);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -264,6 +318,7 @@ export function AdsView({
   const [imageWidth, setImageWidth] = useState<number>(1200);
   const [imageHeight, setImageHeight] = useState<number>(400);
   const [imageSizeKb, setImageSizeKb] = useState<number>(380);
+  const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [showSafeZone, setShowSafeZone] = useState(true);
   const [cropX, setCropX] = useState<number>(50);
   const [cropY, setCropY] = useState<number>(50);
@@ -285,12 +340,23 @@ export function AdsView({
   const [editAdvertiserName, setEditAdvertiserName] = useState('');
   const [editAdvertiserContact, setEditAdvertiserContact] = useState('');
   const [editPlacement, setEditPlacement] = useState<AdPlacementId>('hero_banner');
+  const [editDisplayMode, setEditDisplayMode] = useState<AdDisplayMode>('banner_top');
+  const [editDisplayDurationSec, setEditDisplayDurationSec] = useState<number>(8);
   const [editAudience, setEditAudience] = useState<AdAudience[]>(['all']);
   const [editImageUrl, setEditImageUrl] = useState<string | undefined>(undefined);
   const [editImageWidth, setEditImageWidth] = useState<number | undefined>(undefined);
   const [editImageHeight, setEditImageHeight] = useState<number | undefined>(undefined);
   const [editImageSizeKb, setEditImageSizeKb] = useState<number | undefined>(undefined);
+  const [editCropX, setEditCropX] = useState<number>(50);
+  const [editCropY, setEditCropY] = useState<number>(50);
+  const [editCropZoom, setEditCropZoom] = useState<number>(1);
+  const [isDraggingEditCrop, setIsDraggingEditCrop] = useState<boolean>(false);
+  const editDragStartRef = React.useRef<{ clientX: number; clientY: number; startX: number; startY: number } | null>(null);
   const [editError, setEditError] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // Live overlay preview (interstitial / fullscreen_timed)
+  const [previewOverlayAd, setPreviewOverlayAd] = useState<AdCampaign | null>(null);
 
   // Delete confirm modal
   const [deletingAd, setDeletingAd] = useState<AdCampaign | null>(null);
@@ -307,13 +373,22 @@ export function AdsView({
     setEditAdvertiserName(ad.advertiserName);
     setEditAdvertiserContact(ad.advertiserContact);
     setEditPlacement(ad.placement);
+    setEditDisplayMode(ad.displayMode || 'banner_top');
+    setEditDisplayDurationSec(ad.displayDurationSec || 8);
     setEditAudience(ad.targetAudience.filter((a) => a !== 'extra').length > 0 ? ad.targetAudience.filter((a) => a !== 'extra') : ['all']);
     setEditImageUrl(ad.imageUrl);
     setEditImageWidth(ad.imageWidth);
     setEditImageHeight(ad.imageHeight);
     setEditImageSizeKb(ad.imageSizeKb);
+    setEditCropX(50);
+    setEditCropY(50);
+    setEditCropZoom(1);
     setEditError('');
   };
+
+  useEffect(() => {
+    setAdvertiserName(defaultAdvertiserName);
+  }, [defaultAdvertiserName, role]);
 
   useEffect(() => {
     if (!canCreateAds && tab === 'create') {
@@ -396,6 +471,7 @@ export function AdsView({
           setImageWidth(img.naturalWidth);
           setImageHeight(img.naturalHeight);
           setImageSizeKb(kb);
+          setUploadedFileName(file.name);
           setCropX(50);
           setCropY(50);
           setCropZoom(1);
@@ -404,7 +480,15 @@ export function AdsView({
           setEditImageWidth(img.naturalWidth);
           setEditImageHeight(img.naturalHeight);
           setEditImageSizeKb(kb);
+          setEditCropX(50);
+          setEditCropY(50);
+          setEditCropZoom(1);
         }
+      };
+      img.onerror = () => {
+        const msg = 'Impossible de lire ce fichier image. Essayez de le réenregistrer en JPG, PNG ou WebP.';
+        if (target === 'create') setFormError(msg);
+        else setEditError(msg);
       };
       img.src = dataUrl;
     };
@@ -545,6 +629,8 @@ export function AdsView({
       advertiserType,
       advertiserContact: advertiserContact.trim() || 'Non précisé',
       placement,
+      displayMode,
+      displayDurationSec: displayMode !== 'banner_top' ? displayDurationSec : undefined,
       targetAudience: targetAudience.filter((a) => a !== 'extra').length > 0 ? targetAudience.filter((a) => a !== 'extra') : ['all'],
       clubId: undefined,
       imageUrl: finalImageUrl,
@@ -566,14 +652,50 @@ export function AdsView({
     setPromoCode('');
     setLocationNote('');
     setTargetUrl('');
+    setDisplayMode('banner_top');
+    setDisplayDurationSec(8);
     setCropX(50);
     setCropY(50);
     setCropZoom(1);
+    setUploadedFileName('');
     setTermsAccepted(false);
     setTab('gallery');
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleEditCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDraggingEditCrop(true);
+    editDragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      startX: editCropX,
+      startY: editCropY,
+    };
+  };
+
+  const handleEditCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingEditCrop || !editDragStartRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - editDragStartRef.current.clientX;
+    const dy = e.clientY - editDragStartRef.current.clientY;
+    const sensitivity = 100 / Math.max(120, Math.min(rect.width, rect.height));
+    setEditCropX(Math.round(Math.max(0, Math.min(100, editDragStartRef.current.startX - dx * sensitivity)) * 10) / 10);
+    setEditCropY(Math.round(Math.max(0, Math.min(100, editDragStartRef.current.startY - dy * sensitivity)) * 10) / 10);
+  };
+
+  const handleEditCropPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDraggingEditCrop) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      setIsDraggingEditCrop(false);
+      editDragStartRef.current = null;
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAd || !onUpdateAd) return;
     setEditError('');
@@ -590,6 +712,31 @@ export function AdsView({
       setEditError(`Le visuel dépasse ${editSpec.maxSizeKb} Ko.`);
       return;
     }
+
+    let finalEditUrl = editImageUrl;
+    let finalEditW = editImageWidth;
+    let finalEditH = editImageHeight;
+    let finalEditKb = editImageSizeKb;
+
+    if (editImageUrl && (editCropZoom > 1 || editCropX !== 50 || editCropY !== 50)) {
+      setIsSavingEdit(true);
+      const exported = await renderCroppedAdImage(
+        editImageUrl,
+        editSpec.width,
+        editSpec.height,
+        editCropX,
+        editCropY,
+        editCropZoom
+      );
+      setIsSavingEdit(false);
+      if (exported) {
+        finalEditUrl = exported.dataUrl;
+        finalEditW = exported.width;
+        finalEditH = exported.height;
+        finalEditKb = exported.sizeKb;
+      }
+    }
+
     const res = onUpdateAd(editingAd.id, {
       title: editTitle.trim(),
       subtitle: editSubtitle.trim() || 'Annonce partenaire PulseClub.',
@@ -601,12 +748,14 @@ export function AdsView({
       advertiserName: editAdvertiserName.trim(),
       advertiserContact: editAdvertiserContact.trim() || 'Non précisé',
       placement: editPlacement,
+      displayMode: editDisplayMode,
+      displayDurationSec: editDisplayMode !== 'banner_top' ? editDisplayDurationSec : undefined,
       targetAudience: editAudience.filter((a) => a !== 'extra').length > 0 ? editAudience.filter((a) => a !== 'extra') : ['all'],
       clubId: undefined,
-      imageUrl: editImageUrl,
-      imageWidth: editImageWidth,
-      imageHeight: editImageHeight,
-      imageSizeKb: editImageSizeKb,
+      imageUrl: finalEditUrl,
+      imageWidth: finalEditW,
+      imageHeight: finalEditH,
+      imageSizeKb: finalEditKb,
     });
     if (!res.ok) {
       setEditError(res.error || 'Impossible de modifier cette annonce.');
@@ -627,16 +776,16 @@ export function AdsView({
           <div className="space-y-2 min-w-0">
             <p className="text-xs font-semibold text-apricot-400">
               {canCreateAds
-                ? 'Régie interne & partenaires · Extras, Partenaires, Coachs, Clubs & Admin'
-                : 'Offres partenaires actives · Consultation réservée aux adhérents'}
+                ? 'Régie publicitaire · Validation admin obligatoire avant affichage public'
+                : 'Offres partenaires actives · Consultation ouverte aux adhérents & visiteurs'}
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight [text-wrap:balance]">
               Espace Publicités &amp; <span className="text-apricot-400">Sponsoring</span>
             </h1>
             <p className="text-sm text-white/80 max-w-2xl">
               {canCreateAds
-                ? 'Chaque annonce publiée dispose de sa page dédiée partageable, s’affiche automatiquement sur l’accueil des profils sélectionnés et se pilote en direct (modifier, pause, activer, statistiques).'
-                : 'Découvrez les annonces et avantages partenaires actifs sur le réseau. La création d’annonces est réservée aux profils Admin, Club, Coach et Extra.'}
+                ? 'Chaque annonce dispose de sa page dédiée partageable et cible directement les profils sélectionnés. Les annonces Extra, Coach et Club restent en attente jusqu’à validation de l’administrateur.'
+                : 'Découvrez les annonces et avantages partenaires validés sur le réseau. Pour publier des publicités, activez le statut Extra / Annonceur depuis l’assistant de statut.'}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2.5 shrink-0 text-center">
@@ -833,6 +982,16 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                           {ad.subtitle}
                         </p>
                         <div className="flex flex-wrap gap-1 mt-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-apricot-100 px-2 py-0.5 text-[11px] font-bold text-petrol-950">
+                            {ad.displayMode === 'fullscreen_timed' ? (
+                              <Maximize2 className="h-3 w-3 text-apricot-700" />
+                            ) : ad.displayMode === 'interstitial' ? (
+                              <SquareStack className="h-3 w-3 text-apricot-700" />
+                            ) : (
+                              <PanelTop className="h-3 w-3 text-apricot-700" />
+                            )}
+                            {getDisplayModeBadge(ad)}
+                          </span>
                           {ad.targetAudience.map((aud) => (
                             <span
                               key={aud}
@@ -876,6 +1035,17 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                             <span>Page dédiée</span>
                             <ArrowUpRight className="h-3.5 w-3.5 text-apricot-400" />
                           </button>
+                          {(ad.displayMode === 'interstitial' || ad.displayMode === 'fullscreen_timed') && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewOverlayAd(ad)}
+                              title="Aperçu interstitiel / plein écran"
+                              aria-label="Aperçu écran"
+                              className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-apricot-300 bg-apricot-50 text-petrol-950 hover:bg-apricot-200 cursor-pointer"
+                            >
+                              <Maximize2 className="h-4 w-4" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleCopyLink(ad)}
@@ -957,6 +1127,98 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                <label className="field-label">
+                  Mode d’affichage sur l’accueil des rôles ciblés
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {DISPLAY_MODE_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = displayMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setDisplayMode(opt.id)}
+                        className={`rounded-2xl border p-3 text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-apricot-500 bg-apricot-50 text-petrol-950 dark:bg-apricot-500/20 dark:text-white'
+                            : 'border-petrol-200 bg-white text-petrol-900 hover:border-apricot-400 dark:bg-petrol-950 dark:text-white dark:border-white/15'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 font-display text-xs font-bold">
+                          <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-600' : 'text-petrol-500'}`} />
+                          <span>{opt.label}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-snug">
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {displayMode !== 'banner_top' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-petrol-50 px-3.5 py-2.5 dark:bg-white/5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-900 dark:text-white">
+                        <Clock className="h-3.5 w-3.5 text-apricot-600" />
+                        Durée d’affichage :
+                      </span>
+                      {DURATION_SEC_PRESETS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setDisplayDurationSec(sec)}
+                          className={`min-h-[32px] rounded-full px-3 text-xs font-bold cursor-pointer ${
+                            displayDurationSec === sec
+                              ? 'bg-petrol-800 text-white'
+                              : 'bg-white text-petrol-800 border border-petrol-200 dark:bg-petrol-900 dark:text-slate-200 dark:border-white/15'
+                          }`}
+                        >
+                          {sec} s
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewOverlayAd({
+                          id: 'preview-draft',
+                          referenceCode: 'APERÇU',
+                          title: title.trim() || 'Titre de votre publicité',
+                          subtitle: subtitle.trim() || 'Aperçu du rendu avec compte à rebours sur l’accueil ciblé.',
+                          ctaLabel: ctaLabel.trim() || 'Découvrir l’offre',
+                          promoCode: promoCode.trim().toUpperCase() || undefined,
+                          targetUrl: targetUrl.trim() || '#',
+                          advertiserName: advertiserName.trim() || 'Annonceur',
+                          advertiserType,
+                          advertiserContact: advertiserContact.trim() || '',
+                          placement,
+                          displayMode,
+                          displayDurationSec,
+                          targetAudience,
+                          imageUrl,
+                          durationDays,
+                          price,
+                          paymentMethod,
+                          status: 'active',
+                          impressions: 0,
+                          clicks: 0,
+                          createdAt: new Date().toISOString(),
+                          startsAt: new Date().toISOString().slice(0, 10),
+                          endsAt: new Date().toISOString().slice(0, 10),
+                        })
+                      }
+                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-apricot-500 px-3 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Tester l’aperçu</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1226,6 +1488,11 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                 <span className="text-[11px] text-petrol-600 dark:text-slate-300">
                   {spec.formats.join(' / ')} / JFIF · Max {Math.round(spec.maxSizeKb / 1024 * 10) / 10} Mo · {spec.recommendedDpi}
                 </span>
+                {uploadedFileName && (
+                  <span className="max-w-full truncate rounded-full bg-petrol-800/10 px-2.5 py-0.5 text-[11px] font-semibold text-petrol-900 dark:bg-white/10 dark:text-apricot-300">
+                    {uploadedFileName}
+                  </span>
+                )}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,.jfif,.jpg,.jpeg"
@@ -1441,7 +1708,7 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                       {ad.title}
                     </h3>
                     <p className="text-xs text-petrol-600 dark:text-slate-300 truncate">
-                      {ad.advertiserName} · Cibles :{' '}
+                      {ad.advertiserName} · {getDisplayModeBadge(ad)} · Cibles :{' '}
                       {ad.targetAudience.map((a) => AD_AUDIENCE_META[a]?.shortLabel || a).join(', ')} ·{' '}
                       {formatCurrency(ad.price, db.settings.currency)}
                     </p>
@@ -1449,6 +1716,16 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {(ad.displayMode === 'interstitial' || ad.displayMode === 'fullscreen_timed') && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOverlayAd(ad)}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-apricot-300 bg-apricot-50 px-3 text-xs font-bold text-petrol-950 hover:bg-apricot-200 cursor-pointer"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" />
+                      <span>Aperçu</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleOpenDedicated(ad.id)}
@@ -1640,6 +1917,55 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
             </div>
           </div>
 
+          <div className="space-y-2">
+            <label className="field-label">Mode d’affichage sur l’accueil des rôles ciblés</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {DISPLAY_MODE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = editDisplayMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setEditDisplayMode(opt.id)}
+                    className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                      active
+                        ? 'border-apricot-500 bg-apricot-50 text-petrol-950 dark:bg-apricot-500/20 dark:text-white'
+                        : 'border-petrol-200 bg-white text-petrol-900 dark:bg-petrol-950 dark:text-white dark:border-white/15'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-apricot-600' : 'text-petrol-500'}`} />
+                      <span>{opt.label}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {editDisplayMode !== 'banner_top' && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-petrol-800 dark:text-slate-200">
+                  <Clock className="h-3.5 w-3.5 text-apricot-600" />
+                  Durée :
+                </span>
+                {DURATION_SEC_PRESETS.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setEditDisplayDurationSec(sec)}
+                    className={`min-h-[30px] rounded-full px-3 text-xs font-bold cursor-pointer ${
+                      editDisplayDurationSec === sec
+                        ? 'bg-petrol-800 text-white'
+                        : 'bg-petrol-50 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
+                    }`}
+                  >
+                    {sec} s
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="field-label">Pages d’accueil ciblées (affiché sur chaque profil sélectionné)</label>
             <div className="flex flex-wrap gap-2">
@@ -1665,31 +1991,82 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-petrol-50 p-3 dark:bg-white/5">
-            <div className="flex items-center gap-3 min-w-0">
-              {editImageUrl && (
-                <img
-referrerPolicy="no-referrer"                   src={editImageUrl}
-                  alt=""
-                  className="h-12 w-16 rounded-xl object-cover shrink-0"
-                />
-              )}
-              <span className="text-xs text-petrol-700 dark:text-slate-300 truncate">
+          <div className="rounded-2xl bg-petrol-50 p-3 space-y-2.5 dark:bg-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-petrol-700 dark:text-slate-300 truncate">
                 {editImageWidth && editImageHeight
                   ? `${editImageWidth}×${editImageHeight} px · ${editImageSizeKb || 0} Ko`
                   : 'Visuel actuel'}
               </span>
+              <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white border border-petrol-200 px-3.5 text-xs font-bold text-petrol-900 cursor-pointer dark:bg-petrol-900 dark:text-white dark:border-white/15">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Changer l’image</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,.jfif,.jpg,.jpeg"
+                  onChange={(e) => handleImagePick(e, 'edit')}
+                  className="sr-only"
+                />
+              </label>
             </div>
-            <label className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-white border border-petrol-200 px-3.5 text-xs font-bold text-petrol-900 cursor-pointer dark:bg-petrol-900 dark:text-white dark:border-white/15">
-              <Upload className="h-3.5 w-3.5" />
-              <span>Changer l’image</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,.jfif,.jpg,.jpeg"
-                onChange={(e) => handleImagePick(e, 'edit')}
-                className="sr-only"
-              />
-            </label>
+            {editImageUrl && (
+              <>
+                <div
+                  onPointerDown={handleEditCropPointerDown}
+                  onPointerMove={handleEditCropPointerMove}
+                  onPointerUp={handleEditCropPointerUp}
+                  onPointerCancel={handleEditCropPointerUp}
+                  className={`relative w-full max-h-[240px] overflow-hidden rounded-xl bg-petrol-950 select-none touch-none ${
+                    isDraggingEditCrop ? 'cursor-grabbing' : 'cursor-grab'
+                  }`}
+                  style={{
+                    aspectRatio: String(getAdPlacementSpec(editPlacement).aspectRatioValue),
+                  }}
+                >
+                  <img
+                    referrerPolicy="no-referrer"
+                    src={editImageUrl}
+                    alt="Recadrage"
+                    draggable={false}
+                    style={{
+                      objectPosition: `${editCropX}% ${editCropY}%`,
+                      transform: editCropZoom > 1 ? `scale(${editCropZoom})` : undefined,
+                      transformOrigin: `${editCropX}% ${editCropY}%`,
+                    }}
+                    className="h-full w-full object-cover pointer-events-none"
+                  />
+                  <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-petrol-950/80 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    Glissez pour recadrer
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="flex flex-1 min-w-[140px] items-center gap-2 font-semibold text-petrol-800 dark:text-slate-200">
+                    <span>Zoom</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.2}
+                      step={0.05}
+                      value={editCropZoom}
+                      onChange={(e) => setEditCropZoom(Number(e.target.value))}
+                      className="w-full accent-[#14404E]"
+                    />
+                    <span className="font-mono text-[11px] w-8 text-right">{editCropZoom.toFixed(1)}×</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditCropX(50);
+                      setEditCropY(50);
+                      setEditCropZoom(1);
+                    }}
+                    className="rounded-full border border-petrol-200 bg-white px-2.5 py-1 text-[11px] font-bold text-petrol-800 cursor-pointer dark:border-white/15 dark:bg-petrol-900 dark:text-slate-200"
+                  >
+                    Recentrer
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           {editError && (
@@ -1708,9 +2085,10 @@ referrerPolicy="no-referrer"                   src={editImageUrl}
             </button>
             <button
               type="submit"
-              className="btn-amber min-h-[42px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 cursor-pointer"
+              disabled={isSavingEdit}
+              className="btn-amber min-h-[42px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 cursor-pointer disabled:opacity-60"
             >
-              Enregistrer les modifications
+              {isSavingEdit ? 'Enregistrement…' : 'Enregistrer les modifications'}
             </button>
           </div>
         </form>
@@ -1751,6 +2129,20 @@ referrerPolicy="no-referrer"                   src={editImageUrl}
           </div>
         </div>
       </Modal>
+
+      {/* Preview-only Timed / Interstitial Overlay (auto-disabled here so App root owns live display) */}
+      <TimedAdOverlay
+        ads={[]}
+        audience={role}
+        previewAd={previewOverlayAd}
+        onClosePreview={() => setPreviewOverlayAd(null)}
+        onClickAd={(adId) => {
+          if (adId !== 'preview-draft') onClickAd(adId);
+        }}
+        onOpenAdDetail={(adId) => {
+          if (adId !== 'preview-draft') onOpenAdDetail?.(adId);
+        }}
+      />
     </div>
   );
 }

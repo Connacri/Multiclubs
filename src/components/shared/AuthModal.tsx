@@ -22,11 +22,42 @@ import { Modal } from './UiPrimitives';
 
 type AuthTab = 'signin' | 'signup' | 'forgot';
 
-const SELF_SIGNUP_ROLES: { id: AppRole; label: string }[] = [
-  { id: 'client', label: 'Adhérent (Client)' },
-  { id: 'coach', label: 'Coach sportif' },
-  { id: 'club', label: 'Responsable Club' },
-  { id: 'extra', label: 'Invité / Annonceur Extra' },
+const SELF_SIGNUP_ROLES: {
+  id: AppRole;
+  label: string;
+  badge: string;
+  hint: string;
+}[] = [
+  {
+    id: 'visiteur',
+    label: 'Visiteur',
+    badge: 'Immédiat',
+    hint: 'Accès découverte limité (clubs, carte, planning public, offres).',
+  },
+  {
+    id: 'client',
+    label: 'Adhérent (Client)',
+    badge: 'Acceptation Club/Coach',
+    hint: 'Rejoindre un club ou coach après acceptation de votre demande.',
+  },
+  {
+    id: 'coach',
+    label: 'Coach sportif',
+    badge: 'Validation Admin/Club',
+    hint: 'Votre profil coach sera activé après validation par l’admin ou un club.',
+  },
+  {
+    id: 'extra',
+    label: 'Extra / Annonceur',
+    badge: 'Ads modérées',
+    hint: 'Publier des publicités (visibles du public après validation admin).',
+  },
+  {
+    id: 'club',
+    label: 'Responsable Club',
+    badge: 'Validation Admin',
+    hint: 'Gestion d’un établissement après vérification de l’administrateur.',
+  },
 ];
 
 export interface AuthModalProps {
@@ -460,22 +491,41 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   required
                 />
               </div>
-              <div>
-                <label className="field-label" htmlFor="auth-signup-role">
-                  Rôle principal souhaité
-                </label>
-                <select
-                  id="auth-signup-role"
-                  className="field-select"
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value as AppRole)}
-                >
-                  {SELF_SIGNUP_ROLES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="space-y-1.5">
+                <span className="field-label">Choisissez votre statut de départ (modifiable via l’assistant)</span>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {SELF_SIGNUP_ROLES.map((r) => {
+                    const active = selectedRole === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setSelectedRole(r.id)}
+                        className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'border-petrol-800 bg-petrol-800 text-white'
+                            : 'border-petrol-200 bg-white text-petrol-900 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold">{r.label}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              active
+                                ? 'bg-apricot-500 text-petrol-950'
+                                : 'bg-petrol-50 text-petrol-700 dark:bg-white/10 dark:text-slate-300'
+                            }`}
+                          >
+                            {r.badge}
+                          </span>
+                        </div>
+                        <p className={`mt-0.5 text-[11px] leading-snug ${active ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>
+                          {r.hint}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

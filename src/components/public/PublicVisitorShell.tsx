@@ -34,7 +34,7 @@ import type {
   Tournament,
 } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
-import { buildAdShareUrl, getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
+import { buildAdShareUrl, getActiveAdsForProfile, getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
 import { getClubLogo } from '../../utils/seasons';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
 import { FreshnessBadge } from '../shared/FreshnessBadge';
@@ -46,6 +46,7 @@ import { AdDetailPage } from '../shared/AdDetailPage';
 import { GhibliBackdrop } from '../shared/GhibliBackdrop';
 import { AboutForslogView } from '../shared/AboutForslogView';
 import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
+import { TimedAdOverlay } from '../shared/TimedAdOverlay';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -145,10 +146,16 @@ export function PublicVisitorShell({
     return m;
   }, [publicClubs]);
 
-  // Only show already-published active ads to unauthenticated visitors
+  // Only show active, in-date ads targeting unauthenticated visitors (all or visiteur)
   const publishedAds = useMemo(
-    () => (db.ads || []).filter((ad) => ad.status === 'active'),
+    () => getActiveAdsForProfile(db.ads, 'visiteur'),
     [db.ads]
+  );
+
+  // Top banner ads shown inline at the top of the visitor homepage
+  const topBannerAds = useMemo(
+    () => publishedAds.filter((ad) => !ad.displayMode || ad.displayMode === 'banner_top'),
+    [publishedAds]
   );
 
   const selectedAd: AdCampaign | undefined = useMemo(
@@ -377,6 +384,33 @@ export function PublicVisitorShell({
               transition={{ duration: 0.22, ease: EASE_SMOOTH }}
               className="space-y-8"
             >
+              {/* Published Banner Ads Section at the very top of Visitor Homepage */}
+              {topBannerAds.length > 0 && (
+                <section className="space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-600 dark:text-apricot-400">
+                        <Megaphone className="h-3.5 w-3.5" />
+                        <span>Sélection sponsorisée</span>
+                      </p>
+                      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
+                        Annonces &amp; offres publiées
+                      </h2>
+                    </div>
+                  </div>
+
+                  {/* Primary featured ad */}
+                  {renderPublishedAdCard(topBannerAds[0], false)}
+
+                  {/* Secondary active ads grid */}
+                  {topBannerAds.length > 1 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {topBannerAds.slice(1).map((ad) => renderPublishedAdCard(ad, true))}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {/* Public Hero */}
               <section className="card-petrol relative overflow-hidden rounded-3xl p-6 sm:p-10">
                 <div className="relative z-10 max-w-3xl space-y-4">
@@ -438,33 +472,6 @@ export function PublicVisitorShell({
                   </div>
                 </div>
               </section>
-
-              {/* Published Ads Section (Always prominently visible to visitors) */}
-              {publishedAds.length > 0 && (
-                <section className="space-y-4">
-                  <div className="flex flex-wrap items-end justify-between gap-2">
-                    <div>
-                      <p className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-600 dark:text-apricot-400">
-                        <Megaphone className="h-3.5 w-3.5" />
-                        <span>Sélection sponsorisée</span>
-                      </p>
-                      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
-                        Annonces &amp; offres publiées
-                      </h2>
-                    </div>
-                  </div>
-
-                  {/* Primary featured ad */}
-                  {renderPublishedAdCard(publishedAds[0], false)}
-
-                  {/* Secondary active ads grid */}
-                  {publishedAds.length > 1 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {publishedAds.slice(1).map((ad) => renderPublishedAdCard(ad, true))}
-                    </div>
-                  )}
-                </section>
-              )}
 
               {/* Featured Clubs */}
               <section className="space-y-4">
@@ -956,6 +963,15 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
         onClose={() => setShareTicket(null)}
         onToast={onToast}
       />
+
+      {!selectedAd && !aboutOpen && (
+        <TimedAdOverlay
+          ads={db.ads}
+          audience="visiteur"
+          onClickAd={onClickAd}
+          onOpenAdDetail={onOpenAdDetail}
+        />
+      )}
     </div>
   );
 }
