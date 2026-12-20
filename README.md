@@ -5,10 +5,10 @@
 </p>
 
 <p align="center">
-  <a href="https://connacri.github.io/Multiclubs/"><img src="https://img.shields.io/badge/🌐_Application-en_ligne-16b8a6?style=for-the-badge" alt="Application en ligne" /></a>
-  <a href="https://github.com/Connacri/Multiclubs/actions/workflows/deploy-pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/Connacri/Multiclubs/deploy-pages.yml?branch=main&style=for-the-badge&label=Build%20%26%20Deploy" alt="Build et déploiement" /></a>
-  <a href="https://github.com/Connacri/Multiclubs"><img src="https://img.shields.io/github/last-commit/Connacri/Multiclubs/main?style=for-the-badge&label=Dernier%20commit" alt="Dernier commit" /></a>
-  <a href="https://github.com/Connacri/Multiclubs"><img src="https://img.shields.io/github/repo-size/Connacri/Multiclubs?style=for-the-badge&label=Taille%20du%20repo" alt="Taille du dépôt" /></a>
+  <a href="https://connacri.github.io/Pulseclub/"><img src="https://img.shields.io/badge/🌐_Application-en_ligne-16b8a6?style=for-the-badge" alt="Application en ligne" /></a>
+  <a href="https://github.com/Connacri/Pulseclub/actions/workflows/deploy-pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/Connacri/Pulseclub/deploy-pages.yml?branch=main&style=for-the-badge&label=Build%20%26%20Deploy" alt="Build et déploiement" /></a>
+  <a href="https://github.com/Connacri/Pulseclub"><img src="https://img.shields.io/github/last-commit/Connacri/Pulseclub/main?style=for-the-badge&label=Dernier%20commit" alt="Dernier commit" /></a>
+  <a href="https://github.com/Connacri/Pulseclub"><img src="https://img.shields.io/github/repo-size/Connacri/Pulseclub?style=for-the-badge&label=Taille%20du%20repo" alt="Taille du dépôt" /></a>
 </p>
 
 <p align="center">
@@ -19,8 +19,8 @@
 
 L’application est conçue pour un réseau multi-sites : les informations peuvent être consultées à l’échelle du réseau ou dans le périmètre d’un club selon le rôle et les droits accordés.
 
-> Dépôt : [Connacri/Multiclubs](https://github.com/Connacri/Multiclubs)  
-> Application : [PulseClub sur GitHub Pages](https://connacri.github.io/Multiclubs/)  
+> Dépôt : [Connacri/Pulseclub](https://github.com/Connacri/Pulseclub)  
+> Application : [PulseClub sur GitHub Pages](https://connacri.github.io/Pulseclub/)  
 > Branche de référence : `main`
 
 ## ⚡ PulseClub en un coup d’œil
@@ -60,7 +60,7 @@ L’application est conçue pour un réseau multi-sites : les informations peuve
   <a href="#-fonctionnalités">Explorer les fonctionnalités</a> ·
   <a href="#-installation-et-développement">Installer le projet</a> ·
   <a href="#-architecture-technique">Voir l’architecture</a> ·
-  <a href="https://connacri.github.io/Multiclubs/">Ouvrir PulseClub</a>
+  <a href="https://connacri.github.io/Pulseclub/">Ouvrir PulseClub</a>
 </p>
 
 ---
@@ -645,7 +645,7 @@ Le fichier `.env.example` est un modèle de configuration et ne contient pas de 
 ## Cloner le dépôt
 
 ```bash
-git clone https://github.com/Connacri/Multiclubs.git
+git clone https://github.com/Connacri/Pulseclub.git
 cd Multiclubs
 ```
 
@@ -735,7 +735,7 @@ Le workflow `.github/workflows/deploy-pages.yml` est configuré pour :
 7. Envoyer le dossier `dist` comme artefact.
 8. Déployer l’artefact sur GitHub Pages.
 
-La configuration Vite utilise le chemin de base du dépôt `/Multiclubs/` pour l’hébergement de type projet.
+La configuration Vite utilise le chemin de base du dépôt `/Pulseclub/` pour l’hébergement de type projet.
 
 ### Configuration GitHub requise
 
@@ -746,7 +746,7 @@ Dans les paramètres du dépôt :
 - Vérifier les permissions Actions nécessaires au déploiement Pages.
 - Consulter l’onglet **Actions** pour suivre le workflow.
 
-URL cible : https://connacri.github.io/Multiclubs/
+URL cible : https://connacri.github.io/Pulseclub/
 
 La présence du workflow dans le dépôt ne garantit pas à elle seule que le déploiement est terminé : vérifier que le dernier run est en succès et que l’URL publique répond correctement.
 
