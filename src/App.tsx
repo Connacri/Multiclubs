@@ -3380,6 +3380,7 @@ export default function App() {
       <APIProvider
         apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
         language={locale === 'zh' ? 'zh-CN' : locale}
+        region="DZ"
         libraries={['marker', 'places']}
       >
         <MotionConfig reducedMotion="user">
@@ -3488,6 +3489,7 @@ export default function App() {
     <APIProvider
       apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
       language={locale === 'zh' ? 'zh-CN' : locale}
+      region="DZ"
       libraries={['marker', 'places']}
     >
       <MotionConfig reducedMotion="user">
