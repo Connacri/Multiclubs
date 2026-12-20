@@ -563,7 +563,7 @@ export type AdPlacementId =
 
 export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee' | 'revoque';
 
-export type AdAudience = 'all' | 'admin' | 'client' | 'coach' | 'club' | 'extra';
+export type AdAudience = 'all' | 'admin' | 'visitor' | 'client' | 'coach' | 'club' | 'extra';
 
 export interface AdCampaign {
   id: string;
