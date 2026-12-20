@@ -44,6 +44,7 @@ import type {
   Tournament,
   UserCloudProfile,
 } from '../types/pulseclub';
+import { AD_FORBIDDEN_REASON, canRoleCreateAds } from '../utils/adsPermissions';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   firestoreDb,
@@ -304,8 +305,14 @@ export async function saveEnrollmentMetadataToCloud(
 export async function saveAdToCloud(
   user: User,
   ad: AdCampaign,
-  isAdmin: boolean
+  isAdmin: boolean,
+  creatorRole?: AppRole
 ): Promise<void> {
+  if (creatorRole && !canRoleCreateAds(creatorRole)) {
+    throw new Error(AD_FORBIDDEN_REASON);
+  }
+  const safeAdvertiserType =
+    ad.advertiserType === 'membre' ? 'partenaire' : ad.advertiserType;
   const id = sanitizeId(ad.id);
   const path = `ads/${id}`;
   const imageUrl = safeUrlOrUndefined(ad.imageUrl);
@@ -317,7 +324,7 @@ export async function saveAdToCloud(
     subtitle: clampString(ad.subtitle, 240, ''),
     ctaLabel: clampString(ad.ctaLabel, 60, 'Découvrir'),
     advertiserName: clampString(ad.advertiserName, 120, 'Annonceur'),
-    advertiserType: ad.advertiserType,
+    advertiserType: safeAdvertiserType,
     placement: clampString(ad.placement, 60, 'home_hero'),
     targetAudience: (ad.targetAudience?.length ? ad.targetAudience : ['client'])
       .slice(0, 6)

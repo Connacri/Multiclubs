@@ -435,7 +435,7 @@
         },
         "advertiserType": {
           "type": "string",
-          "enum": ["admin", "club", "coach", "client", "extra"]
+          "enum": ["admin", "club", "coach", "extra", "partenaire"]
         },
         "placement": {
           "type": "string",

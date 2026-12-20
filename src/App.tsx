@@ -141,7 +141,7 @@ import { AdsView, type CreateAdPayload, type UpdateAdPayload } from './component
 import { AdDetailPage } from './components/shared/AdDetailPage';
 import { PrintableListsView } from './components/admin/PrintableListsView';
 import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses';
-import { buildDefaultAds } from './data/adsConfig';
+import { AD_FORBIDDEN_REASON, buildDefaultAds, canRoleCreateAds } from './data/adsConfig';
 import { getClubLogo, getCoachAvatar } from './utils/seasons';
 import { recordMatchResult } from './utils/tournaments';
 import { useFirebase } from './contexts/FirebaseContext';
@@ -2685,6 +2685,15 @@ export default function App() {
 
   const handleCreateAd = (payload: CreateAdPayload): { ok: boolean; error?: string; createdAdId?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    if (!canRoleCreateAds(mode)) {
+      pushToast(AD_FORBIDDEN_REASON, 'error');
+      return { ok: false, error: AD_FORBIDDEN_REASON };
+    }
+    if (payload.advertiserType === 'membre') {
+      const error = 'Les adhérents ne peuvent pas créer de publicités.';
+      pushToast(error, 'error');
+      return { ok: false, error };
+    }
     const now = new Date();
     const nowIso = now.toISOString();
     const today = nowIso.slice(0, 10);
@@ -2778,7 +2787,7 @@ export default function App() {
     }));
 
     if (user && user.emailVerified) {
-      void saveAdToCloud(user, newAd, isAdmin).catch(() => {
+      void saveAdToCloud(user, newAd, isAdmin, mode).catch(() => {
         // Local DB already updated
       });
     }

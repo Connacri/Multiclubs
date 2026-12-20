@@ -36,6 +36,7 @@ import {
   AD_AUDIENCE_META,
   AD_PLACEMENTS,
   buildAdShareUrl,
+  canRoleCreateAds,
   getAdPlacementSpec,
   getAdPrice,
   isValidExternalUrl,
@@ -133,6 +134,7 @@ export function AdsView({
   onNotify,
 }: AdsViewProps) {
   const isStaff = role === 'admin' || role === 'club';
+  const canCreateAds = canRoleCreateAds(role);
   const ads = db.ads || [];
   const activeCards = db.prepaidCards.filter((c) => c.status === 'active');
 
@@ -163,7 +165,7 @@ export function AdsView({
       ? 'coach'
       : role === 'extra'
       ? 'extra'
-      : 'membre'
+      : 'partenaire'
   );
   const [advertiserContact, setAdvertiserContact] = useState('');
   const [clubId, setClubId] = useState<string>('all');
@@ -223,6 +225,22 @@ export function AdsView({
     setEditImageSizeKb(ad.imageSizeKb);
     setEditError('');
   };
+
+  useEffect(() => {
+    if (!canCreateAds && tab === 'create') {
+      setTab('gallery');
+    }
+  }, [canCreateAds, tab]);
+
+  useEffect(() => {
+    if (role === 'admin' || role === 'club') {
+      setAdvertiserType('club');
+    } else if (role === 'coach') {
+      setAdvertiserType('coach');
+    } else if (role === 'extra') {
+      setAdvertiserType('extra');
+    }
+  }, [role]);
 
   useEffect(() => {
     if (!initialEditAdId) return;
@@ -337,6 +355,10 @@ export function AdsView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!canCreateAds) {
+      setFormError('Les adhérents et visiteurs ne peuvent pas créer de publicités.');
+      return;
+    }
     if (!title.trim() || !advertiserName.trim()) {
       setFormError('Veuillez renseigner le titre de l’annonce et le nom de l’annonceur.');
       return;
@@ -451,13 +473,17 @@ export function AdsView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 min-w-0">
             <p className="text-xs font-semibold text-apricot-400">
-              Régie interne &amp; partenaires · Extras, Invités, Coachs, Clubs &amp; Admin
+              {canCreateAds
+                ? 'Régie interne & partenaires · Extras, Partenaires, Coachs, Clubs & Admin'
+                : 'Offres partenaires actives · Consultation réservée aux adhérents'}
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight [text-wrap:balance]">
               Espace Publicités &amp; <span className="text-apricot-400">Sponsoring</span>
             </h1>
             <p className="text-sm text-white/80 max-w-2xl">
-              Chaque annonce publiée dispose de sa page dédiée partageable, s’affiche automatiquement sur l’accueil des profils sélectionnés et se pilote en direct (modifier, pause, activer, statistiques).
+              {canCreateAds
+                ? 'Chaque annonce publiée dispose de sa page dédiée partageable, s’affiche automatiquement sur l’accueil des profils sélectionnés et se pilote en direct (modifier, pause, activer, statistiques).'
+                : 'Découvrez les annonces et avantages partenaires actifs sur le réseau. La création d’annonces est réservée aux profils Admin, Club, Coach et Extra.'}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2.5 shrink-0 text-center">
@@ -498,7 +524,9 @@ export function AdsView({
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: 'gallery' as const, label: `Campagnes (${ads.length})`, icon: Megaphone },
-          { id: 'create' as const, label: 'Créer & payer une ad', icon: CreditCard },
+          ...(canCreateAds
+            ? [{ id: 'create' as const, label: 'Créer & payer une ad', icon: CreditCard }]
+            : []),
           { id: 'guide' as const, label: 'Guide dimensions & résolutions', icon: Ruler },
           ...(isStaff
             ? [{ id: 'moderation' as const, label: `Modération (${pendingCount})`, icon: ShieldCheck }]
@@ -742,7 +770,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
       )}
 
       {/* CREATE & PAY AD */}
-      {tab === 'create' && (
+      {tab === 'create' && canCreateAds && (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
           {/* Left Form Column */}
           <div className="xl:col-span-7 card-porcelain rounded-[28px] p-4 sm:p-6 space-y-5 min-w-0">
@@ -805,7 +833,6 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                   >
                     <option value="extra">Utilisateur Extra / Invité</option>
                     <option value="partenaire">Partenaire / Sponsor externe</option>
-                    <option value="membre">Adhérent / Dérivé</option>
                     <option value="coach">Coach Officiel</option>
                     <option value="club">Club du réseau</option>
                   </select>
@@ -1138,7 +1165,7 @@ referrerPolicy="no-referrer"                   src={imageUrl}
               Guide officiel des dimensions, résolutions &amp; tarifs publicitaires
             </h2>
             <p className="text-xs sm:text-sm text-petrol-700/80 dark:text-slate-300 mt-1">
-              Respectez ces spécifications techniques pour garantir un rendu net sur mobile, tablette et écran desktop (profils Admin, Club, Coach, Client et Extra).
+              Respectez ces spécifications techniques pour garantir un rendu net sur mobile, tablette et écran desktop (création réservée aux profils Admin, Club, Coach et Extra).
             </p>
           </div>
           <div className="overflow-x-auto p-4 sm:p-6">

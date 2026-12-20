@@ -41,6 +41,14 @@ service cloud.firestore {
       );
     }
 
+    function canCreateAds() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.preferredRole in ['admin', 'club', 'coach', 'extra']
+      );
+    }
+
     function isSafeUrl(url) {
       return url is string && url.size() <= 500 && (
         url.matches('^https://.*') ||
@@ -218,7 +226,7 @@ service cloud.firestore {
         data.ctaLabel is string && data.ctaLabel.size() <= 60 &&
         (!('targetUrl' in data) || isSafeUrl(data.targetUrl)) &&
         data.advertiserName is string && data.advertiserName.size() >= 1 && data.advertiserName.size() <= 120 &&
-        data.advertiserType in ['admin', 'club', 'coach', 'client', 'extra'] &&
+        data.advertiserType in ['admin', 'club', 'coach', 'extra', 'partenaire'] &&
         data.placement is string && data.placement.size() <= 60 &&
         isValidStringList(data.targetAudience, 6) && data.targetAudience.size() >= 1 &&
         (!('clubId' in data) || isValidId(data.clubId)) &&
@@ -700,6 +708,7 @@ service cloud.firestore {
         isValidUserProfile(incoming()) &&
         isOwner(userId) &&
         incoming().uid == request.auth.uid &&
+        (isAdmin() || incoming().preferredRole in ['club', 'coach', 'client', 'extra']) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
@@ -710,7 +719,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'photoURL', 'preferredRole', 'bio', 'city',
+            'displayName', 'photoURL', 'bio', 'city',
             'clubId', 'companyName', 'disciplines', 'specialties', 'updatedAt'
           ])) ||
           isAdmin()
@@ -944,7 +953,8 @@ service cloud.firestore {
         incoming().impressions == 0 &&
         incoming().clicks == 0 &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        canCreateAds();
       allow update: if isVerifiedUser() &&
         isValidId(adId) &&
         isValidAd(incoming()) &&

@@ -1,6 +1,8 @@
 import type { AdAudience, AdCampaign, AdPlacementId } from '../types/pulseclub';
 import { THEME_ASSETS } from './themeAssets';
 
+export { AD_CREATOR_ROLES, AD_FORBIDDEN_REASON, canRoleCreateAds } from '../utils/adsPermissions';
+
 export interface AdPlacementSpec {
   id: AdPlacementId;
   label: string;

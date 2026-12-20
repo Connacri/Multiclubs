@@ -783,7 +783,6 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 heading="Partenaires & Annonces pour vous"
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
-                onOpenAdsSpace={() => onChangeView('ads')}
               />
             </div>
           )}
@@ -861,7 +860,6 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 clubId={member.clubId}
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
-                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               {selectedHoliday && (
@@ -908,7 +906,6 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 readOnly
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
-                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               <div className="space-y-4">
@@ -1189,7 +1186,6 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
               onToggleJoinGroup={onToggleJoinGroup}
               onClickAd={onClickAd}
               onOpenAdDetail={onOpenAdDetail}
-              onOpenAdsSpace={() => onChangeView('ads')}
             />
           )}
 

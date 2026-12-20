@@ -399,7 +399,7 @@ const TUTORIALS: TutorialEntry[] = [
   {
     id: 'ads',
     title: 'Publicités, Sponsors & Guide Formats',
-    shortDesc: 'Créez des campagnes sponsorisées, modérez les visuels et consultez les dimensions.',
+    shortDesc: 'Consultez les campagnes actives et les formats ; création réservée aux Admin, Club, Coach et Extra.',
     category: 'finance',
     roles: ['admin', 'club', 'coach', 'client', 'extra'],
     durationMin: 2,
@@ -409,11 +409,11 @@ const TUTORIALS: TutorialEntry[] = [
     steps: [
       'Ouvrez la galerie pour visualiser les bannières actives et leurs clics.',
       'Cliquez sur « Guide dimensions & résolutions » pour préparer des visuels nets.',
-      'Créez une campagne ou modérez les propositions en attente.',
+      'Créez une campagne (rôles Admin, Club, Coach et Extra uniquement) ou modérez les propositions en attente.',
       'Cliquez sur une publicité pour ouvrir sa fiche détaillée complète.',
     ],
     proTip: 'Respectez les ratios recommandés dans le guide pour éviter tout recadrage.',
-    pitfall: 'Modérez chaque nouvelle publicité externe avant de la laisser en diffusion.',
+    pitfall: 'Les adhérents et visiteurs peuvent consulter les annonces mais ne peuvent pas en créer.',
   },
   {
     id: 'prints',
