@@ -23,6 +23,7 @@ export interface AdPlacementSpec {
 
 export const AD_AUDIENCE_META: Record<AdAudience, { label: string; shortLabel: string }> = {
   all: { label: 'Tous les profils', shortLabel: 'Tous' },
+  visitor: { label: 'Visiteurs', shortLabel: 'Visiteurs' },
   admin: { label: 'Administrateurs', shortLabel: 'Admin' },
   club: { label: 'Clubs & Managers', shortLabel: 'Clubs' },
   coach: { label: 'Coachs', shortLabel: 'Coachs' },
