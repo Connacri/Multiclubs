@@ -1,0 +1,286 @@
+# PulseClub — Registre central des tâches
+
+> Source de vérité pour le suivi du chantier **Connacri/Pulseclub**.
+>
+> **Dépôt :** https://github.com/Connacri/Pulseclub  
+> **Branche de travail :** `main` exclusivement. Ne créer aucune branche de travail.
+> **Dernière mise à jour :** 2026-12-20  
+> **Périmètre :** application complète, fonctionnalités, règles métier, sécurité, données, qualité, PWA et publication.
+
+## Légende
+
+- [ ] À faire
+- [x] Vérifié / terminé
+- [/] En cours
+- [!] Bloqué
+- **P0** : critique / à traiter avant toute nouvelle extension majeure
+- **P1** : important
+- **P2** : amélioration
+
+Un élément n'est marqué terminé qu'après preuve dans le code, test automatisé ou validation réelle. Un commit ou une description README ne suffit pas à prouver le fonctionnement.
+
+---
+
+## 1. Tableau de bord
+
+| Domaine | État constaté au 2026-12-20 | Priorité |
+|---|---|---:|
+| Dépôt et branche | Dépôt confirmé, branche par défaut `main`, seule branche remontée par GitHub | — |
+| GitHub Actions / Pages | Dernier run contrôlé : run #22, build et deploy réussis | P0 |
+| Base path Pages | Workflow utilise `/Pulseclub/`; Vite utilise `VITE_BASE_PATH` | P0 |
+| README | Nombreuses références historiques à `Connacri/Multiclubs` et à l'URL `/Multiclubs/` | P0 |
+| Scripts npm / documentation | `package.json` déclare `test`, mais README affirme qu'aucun script de test global n'existe | P1 |
+| Authentification Firebase | Email/mot de passe et Google présents dans FirebaseContext ; configuration réelle à valider | P0 |
+| Firestore / synchronisation | Règles, couche de synchronisation et base locale présentes ; cohérence complète à auditer | P0 |
+| Sécurité Firestore | Règles en place, mais divergences visibles avec `security_spec.md` et la spécification de tests | P0 |
+| Fonctionnalités métier | Très large couverture annoncée et modules présents ; audit de chaque parcours non terminé | P0 |
+| Tests | Tests unitaires Node présents ; exécution CI et couverture à confirmer | P1 |
+| PWA / hors-ligne | vite-plugin-pwa, manifest, Workbox et stockage local présents ; scénarios réels à tester | P1 |
+| Qualité / accessibilité / mobile | Audit non réalisé | P1 |
+
+## 2. État technique vérifié
+
+### Dépôt et livraison
+
+- [x] Dépôt confirmé : `Connacri/Pulseclub`.
+- [x] Branche par défaut : `main`.
+- [x] Recherche des branches : seule `main) est remontée.
+- [x] Dernier commit observé : `a2d6affe2536c7b6062a3f7ccd6bc43d76639e6c` — ajout de `GEMINI_API_KEY` dans `.env.example`.
+- [x] Workflow `.github/workflows/deploy-pages.yml` présent.
+- [x] Run GitHub Actions #22 associé au dernier commit : conclusion `success`.
+- [x] Jobs `build` et `deploy` terminés avec succès ; étapes d'installation, build, upload et déploiement réussies.
+- [ ] Vérifier la page publiée depuis un navigateur réel : https://connacri.github.io/Pulseclub/.
+- [ ] Vérifier chargement des assets, navigation profonde, rafraîchissement des routes et installation PWA sur l'URL Pages.
+- [ ] Examiner les paramètres Pages et les permissions effectives du dépôt.
+
+### Architecture repérée
+
+- React 19, TypeScript, Vite 8.
+- Firebase Authentication et Cloud Firestore.
+- Couche de synchronisation distante : `src/lib/firestoreSync.ts`.
+- Contexte d'authentification : `src/contexts/FirebaseContext.tsx`.
+- Données locales / mode hors-ligne : `src/utils/localDb.ts`.
+- Modèles métier : `src/types/pulseclub.ts`.
+- Règles métier générales : `src/utils/logic.ts`.
+- Orchestration principale : `src/App.tsx`.
+- Tests métier : `src/utils/*.test.ts`.
+- Règles Firestore : `firestore.rules`.
+- Spécification sécurité : `security_spec.md`.
+- Tests / cas de sécurité documentés : `firestore.rules.test.ts`.
+- PWA : `vite-plugin-pwa`, manifest et Workbox dans `vite.config.ts`.
+
+## 3. Priorités immédiates — P0
+
+### P0.1 — Corriger l'identité du dépôt dans la documentation
+
+- [ ] Remplacer dans `README.md` les liens `Connacri/Multiclubs` par `Connacri/Pulseclub`.
+- [ ] Corriger le lien d'application vers `https://connacri.github.io/Pulseclub/`.
+- [ ] Corriger le badge GitHub Actions pour viser le workflow du dépôt Pulseclub.
+- [ ] Corriger le badge dernier commit et le badge taille du dépôt.
+- [ ] Corriger la commande de clonage et le dossier `cd Pulseclub`.
+- [ ] Corriger les références `/Multiclubs/` en `/Pulseclub/` dans le README, en distinguant la configuration réellement utilisée par le workflow.
+- [ ] Rechercher les autres occurrences `Multiclubs` dans tout le dépôt : liens, images, manifest, PWA, métadonnées, scripts et documentation.
+- [ ] Garder l'historique de migration si nécessaire, mais ne pas laisser de liens opérationnels vers l'ancien dépôt.
+
+### P0.2 — Sécuriser les règles Firestore et leur conformité à la spécification
+
+**Constat initial :** `security_spec.md` décrit des validations strictes, la vérification des clubs parents et la synchronisation atomique des membres de groupes. Dans `firestore.rules` inspecté, les règles visibles pour `groups/{groupId}` et `memberships/{memberUid}` autorisent respectivement la création par le créateur vérifié et la création par l'utilisateur vérifié propriétaire, sans contrôle visible du club parent ni de la mise à jour atomique de `memberCount`. Plusieurs autres règles utilisent des autorisations assez générales. Il faut comparer le fichier complet avant de conclure à une vulnérabilité exploitable.
+
+- [ ] Comparer chaque bloc de `firestore.rules` avec les invariants de `security_spec.md`.
+- [ ] Ajouter ou confirmer la validation stricte des champs autorisés, types, longueurs, identifiants et horodatages serveur.
+- [ ] Vérifier que les rôles ne peuvent jamais s'auto-attribuer des privilèges.
+- [ ] Vérifier les règles de lecture/listing des données personnelles et documents privés.
+- [ ] Vérifier que les annonces ne peuvent pas être auto-validées par leur propriétaire.
+- [ ] Vérifier les transitions de statut terminales (annonces, feedbacks, inscriptions, commandes).
+- [ ] Vérifier les contrôles de propriété et d'appartenance à un club pour toutes les collections.
+- [ ] Vérifier l'existence des documents parents lors de la création de données liées.
+- [ ] Corriger l'adhésion aux groupes : cohérence transactionnelle de `memberCount`, contrôle du parent et prévention des doubles adhésions.
+- [ ] Vérifier les autorisations de mutation des groupes, votes, social beacons, cadeaux karma, moonshot votes, friction pins, trust items, minute offers et skill barter.
+- [ ] Tester les règles dans Firebase Emulator Suite avec des comptes admin, club, coach, client, extra et visiteur.
+- [ ] Faire correspondre les 12 scénarios « Dirty Dozen » à des tests réellement exécutables et automatisés.
+- [ ] Vérifier que le test de sécurité est exécuté par une commande dédiée et/ou dans GitHub Actions.
+- [ ] Ne pas déployer de règles modifiées sans tests positifs et négatifs.
+
+### P0.3 — Authentification et gestion des rôles
+
+- [ ] Vérifier inscription, connexion, déconnexion, réinitialisation et vérification e-mail.
+- [ ] Tester Google Sign-In sur GitHub Pages avec le domaine `connacri.github.io` autorisé dans Firebase Authentication.
+- [ ] Vérifier le traitement des erreurs popup, réseau, compte existant et fournisseur désactivé.
+- [ ] Vérifier la synchronisation du profil utilisateur au premier login et aux connexions suivantes.
+- [ ] Auditer les rôles réels : admin, club, coach, client, extra/partenaire et visiteur.
+- [ ] Vérifier la demande de rôle, sa validation et l'effet sur les permissions.
+- [ ] Vérifier les demandes de changement de rôle et les protections contre l'auto-promotion.
+- [ ] Vérifier le rôle d'administrateur principal et les administrateurs délégués.
+- [ ] Vérifier les écrans accessibles par rôle et les contrôles d'autorisation dans les fonctions de données, pas seulement dans l'interface.
+- [ ] Tester les changements de compte, sessions expirées, comptes supprimés et utilisateurs non vérifiés.
+
+### P0.4 — Cohérence des données et synchronisation
+
+- [ ] Cartographier toutes les collections Firestore et leurs interfaces TypeScript.
+- [ ] Comparer les structures cloud, la base locale et les données de démonstration.
+- [ ] Auditer `firestoreSync.ts` : écritures, transactions, batchs, requêtes, limites, pagination et erreurs.
+- [ ] Vérifier les conflits entre données locales et cloud lors du retour en ligne.
+- [ ] Vérifier les doublons, identifiants stables, suppressions et migrations de schéma.
+- [ ] Vérifier que les opérations financières sont atomiques et idempotentes.
+- [ ] Vérifier les montants, arrondis, devises, soldes et journaux comptables.
+- [ ] Vérifier les horodatages, fuseaux horaires et dates d'expiration.
+- [ ] Définir sauvegarde, export et procédure de restauration Firestore.
+
+## 4. Audit fonctionnel complet — P0/P1
+
+Pour chaque module : vérifier l'écran, les actions, les règles métier, les droits, la persistance locale/cloud, les états d'erreur, les tests et le rendu mobile. Créer des sous-tâches précises au fur et à mesure de l'inspection.
+
+### Administration et réseau
+
+- [ ] Tableau de bord global : indicateurs, calculs, filtres, agrégations et cohérence des chiffres.
+- [ ] Clubs : création, modification, suppression, modération, visibilité, responsables, horaires et géolocalisation.
+- [ ] Utilisateurs, profils et rôles : cycle de vie et permissions.
+- [ ] Paramètres du réseau et paramètres propres à chaque club.
+- [ ] Demandes de rôle et modération des contenus.
+- [ ] Notifications et journal des opérations administratives.
+
+### Membres, inscriptions et assurances
+
+- [ ] Fiches adhérents : création, recherche, modification, archivage et rattachement club.
+- [ ] Abonnements : formules, prix, durée, renouvellement, suspension, expiration et multi-clubs.
+- [ ] Préinscriptions : pièces, selfie, consentements, statut et validation.
+- [ ] Assurance : options, documents, dates, garanties affichées et traçabilité.
+- [ ] Vérifier la confidentialité des dossiers, pièces et informations sensibles.
+
+### Planning, présence et coaching
+
+- [ ] Cours, séances libres, coachs, salles, capacités et réservations.
+- [ ] Détection des conflits de coach, salle, adhérent et créneau.
+- [ ] Horaires spéciaux, jours fériés et fuseaux horaires.
+- [ ] Pointage, absences, excuses, taux de présence et historique.
+- [ ] Évaluations, records personnels, plans d'entraînement et notes coach.
+- [ ] Vérifier les doubles réservations et les limites de capacité en concurrence.
+
+### Tournois et compétitions
+
+- [ ] Création et édition de tournois, disciplines et formats.
+- [ ] Poules, élimination directe, championnat, exemptions et petite finale.
+- [ ] Génération des matchs et progression des vainqueurs.
+- [ ] Validation des scores, égalités, forfaits, corrections et annulations.
+- [ ] Classements, podiums, visibilité publique et partage.
+- [ ] Vérifier les cas limites pour 4/8/16 participants et les tournois incomplets.
+
+### Paiements, caisse, cartes et extras
+
+- [ ] Paiement abonnement, extras, tournoi, publicité et catalogue.
+- [ ] Espèces, monnaie rendue, reçus et références de transaction.
+- [ ] Cartes prépayées : émission, recharge, débit, blocage, expiration et QR.
+- [ ] Prévention des doubles débits et des soldes négatifs.
+- [ ] Clôtures de caisse, écarts, remises, historique et réimpression.
+- [ ] Pass extras : vente, consommation partielle, validité et solde.
+- [ ] Vérifier l'auditabilité des opérations et les droits de correction/remboursement.
+
+### Catalogue, commandes et partenaires
+
+- [ ] Catalogue : catégories, visibilité, disponibilité, stock et tarifs.
+- [ ] Panier, quantités, validation et paiement.
+- [ ] Commandes acheteur/vendeur, transitions de statut et annulations.
+- [ ] QR et reçus de commande.
+- [ ] Publicités : création, paiement, modération, ciblage, emplacements et périodes.
+- [ ] Vérifier le comptage des impressions/clics, la limitation de fréquence et la validation propriétaire.
+
+### Communauté, fidélité et Innovation Hub
+
+- [ ] Groupes : création, règles d'âge/niveau, adhésion, capacité et départ.
+- [ ] Fidélité : points, récompenses, parrainage et historique.
+- [ ] Badges, niveaux, défis et classements.
+- [ ] Carnet d'entraînement et coaching.
+- [ ] Auditer chaque panneau Innovation Hub : différencier fonctionnalités réellement opérationnelles, prototypes, simulations et concepts.
+- [ ] Vérifier que les fonctions expérimentales ne modifient pas de données métier ou financières sans autorisation.
+- [ ] Vérifier confidentialité, modération, abus, spam et signalement communautaire.
+
+### Public, navigation et expérience
+
+- [ ] Pages publiques, catalogue public, clubs, séances, tournois et annonces.
+- [ ] Navigation selon rôle, liens profonds et pages de détail.
+- [ ] Recherche, filtres, pagination et états vides.
+- [ ] Traductions et cohérence des textes dans toutes les langues.
+- [ ] Sens RTL, arabe, formats de date et devise.
+- [ ] Responsive mobile/tablette/desktop et accessibilité clavier/lecteur d'écran.
+- [ ] Vérifier les formulaires, validations, confirmations et messages d'erreur.
+
+## 5. PWA, hors-ligne et installation — P1
+
+- [ ] Vérifier manifest, icônes, nom, thème, scope et start_url sur Pages.
+- [ ] Vérifier l'installation Android et desktop.
+- [ ] Tester mise à jour automatique du service worker et purge des anciens caches.
+- [ ] Tester premier chargement hors ligne, navigation hors ligne et reprise réseau.
+- [ ] Définir précisément quelles données peuvent être consultées/modifiées hors ligne.
+- [ ] Tester synchronisation différée, conflits, erreurs et reprise après fermeture.
+- [ ] Vérifier absence de mise en cache de données privées ou de réponses Firebase sensibles.
+- [ ] Tester les mises à jour de version sans écran blanc ni boucle de rechargement.
+
+## 6. Build, tests et qualité — P1
+
+- [x] Le workflow Actions #22 a exécuté `npm install` et `npm run build) avec succès.
+- [ ] Exécuter localement `npm ci` si un lockfile npm cohérent est versionné ; sinon décider d'un gestionnaire unique et générer le lockfile correspondant.
+- [ ] Vérifier la cohérence entre `package.json`, `package-lock.json` éventuel et `bun.lock`.
+- [ ] Exécuter `npm run lint` et traiter toutes les erreurs TypeScript.
+- [ ] Exécuter `npm test` et traiter les échecs.
+- [ ] Ajouter les tests des parcours critiques et règles métier financières.
+- [ ] Ajouter les tests Firebase Emulator des règles Firestore.
+- [ ] Ajouter les jobs lint/test/security à GitHub Actions avant le déploiement.
+- [ ] Ajouter audit de dépendances et contrôle des vulnérabilités.
+- [ ] Mesurer bundle, temps de démarrage, chargement des vues et coût des requêtes Firestore.
+
+## 7. Documentation et configuration — P1
+
+- [ ] Corriger les références historiques du README vers Multiclubs.
+- [ ] Mettre à jour la section scripts : le script `test` existe dans `package.json` (`tsx --test src/utils/*.test.ts`).
+- [ ] Préciser que `firestore.rules.test.ts` décrit les scénarios de sécurité et vérifier comment ils sont réellement exécutés.
+- [ ] Documenter les variables de `.env.example`, notamment `GEMINI_API_KEY`, `FIREBASE_API_KEY`, `VITE_GOOGLE_MAPS_API_KEY` et `VITE_QR_PASS_SALT`.
+- [ ] Vérifier qu'aucune clé privée ou secret serveur n'est embarqué dans le bundle client.
+- [ ] Clarifier les dépendances à Firebase, Google Maps/Places et Gemini.
+- [ ] Documenter le déploiement des règles Firestore et la configuration des fournisseurs Auth.
+- [ ] Vérifier licence, crédits, politique de confidentialité et conditions d'utilisation.
+
+## 8. Constats / risques à traiter
+
+1. **Documentation du mauvais dépôt :** le README de Pulseclub contient encore plusieurs URL et badges liés à Multiclubs.
+2. **Base path documentaire incohérent :** le workflow compile avec `VITE_BASE_PATH=/Pulseclub/`, mais le README décrit encore `/Multiclubs/`.
+3. **Documentation des tests périmée :** `package.json` déclare bien `"test": "tsx --test src/utils/*.test.ts"`, contrairement à l'affirmation actuelle du README.
+4. **Écart sécurité à investiguer :** `security_spec.md` exige validation stricte, existence des parents et synchronisation atomique des adhésions aux groupes ; les règles inspectées semblent plus permissives sur ces points.
+5. **Validation partielle uniquement :** le succès Actions #22 prouve l'installation et le build/deploy de ce commit, mais ne prouve pas le fonctionnement de tous les parcours, règles Firebase ou tests.
+6. **Accès public non vérifié ici :** l'ouverture de l'URL Pages n'a pas pu être confirmée par l'outil de consultation ; tester dans un navigateur réel.
+
+## 9. Historique de vérification
+
+| Date | Vérification | Résultat |
+|---|---|---|
+| 2026-12-20 | Dépôt recherché dans le compte GitHub connecté | `Connacri/Pulseclub`, public, non archivé, branche par défaut `main` |
+| 2026-12-20 | Recherche des branches | `main` uniquement dans les résultats |
+| 2026-12-20 | Dernier commit | `a2d6affe2536c7b6062a3f7ccd6bc43d76639e6c` |
+| 2026-12-20 | Workflow du dernier commit, push | Run #22 : succès |
+| 2026-12-20 | Jobs du run #22 | `build` et `deploy` : succès |
+| 2026-12-20 | Fichiers inspectés | README, package.json, vite.config.ts, index.html, workflow Pages, firestore.rules, firestore.rules.test.ts, security_spec.md, App.tsx, firestoreSync.ts, FirebaseContext.tsx, logic.test.ts, .env.example, tsconfig.json |
+| 2026-12-20 | Création initiale de TASKS.md | À committer dans ce dépôt |
+
+## 10. Journal des sessions
+
+### 2026-12-20 — Identification du bon dépôt et audit initial
+
+- Le dépôt cible est confirmé : `Connacri/Pulseclub`. L'ancien dépôt `Connacri/Multiclubs` n'est pas le dépôt de référence de ce registre.
+- Le dépôt utilise `main` comme branche par défaut ; les résultats de recherche ne montrent aucune autre branche.
+- Le workflow GitHub Actions #22 associé au dernier commit a réussi pour le build et le déploiement.
+- Les incohérences du README, le décalage documentation/tests et les écarts potentiels entre spécification de sécurité et règles Firestore sont inscrits comme priorités.
+- L'audit complet des parcours métier, règles et données reste ouvert.
+
+## 11. Prochaine action obligatoire
+
+**Corriger le README pour qu'il référence exclusivement Pulseclub, puis réaliser un audit ligne par ligne de `firestore.rules` contre `security_spec.md` et rendre exécutables les tests « Dirty Dozen ».** Ne pas ajouter de nouvelles fonctionnalités avant d'avoir clarifié les règles d'autorisation et la cohérence des données.
+
+## 12. Procédure de reprise obligatoire
+
+À chaque nouvelle session :
+1. Lire `TASKS.md` avant toute intervention.
+2. Vérifier le dernier commit de `main` et les derniers workflows GitHub Actions.
+3. Vérifier les tâches annoncées comme terminées ; ne pas faire confiance au statut précédent sans preuve récente.
+4. Reprendre la « Prochaine action obligatoire ».
+5. Après chaque étape, mettre à jour les cases, constats, commits, tests et blocages.
+6. Avant de terminer, actualiser le journal et définir une prochaine action concrète.
+7. Effectuer tous les changements directement sur `main`, sans créer de branche.
