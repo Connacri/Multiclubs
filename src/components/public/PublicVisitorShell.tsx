@@ -147,7 +147,10 @@ export function PublicVisitorShell({
 
   // Only show already-published active ads to unauthenticated visitors
   const publishedAds = useMemo(
-    () => (db.ads || []).filter((ad) => ad.status === 'active'),
+    () =>
+      (db.ads || []).filter(
+        (ad) => ad.status === 'active' && (ad.targetAudience.includes('all') || ad.targetAudience.includes('visitor'))
+      ),
     [db.ads]
   );
 
