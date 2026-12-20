@@ -12,7 +12,21 @@ export type Discipline =
 
 export type MembershipPlanType = 'mensuel' | 'trimestriel' | 'annuel' | 'multi_clubs';
 
-export type MemberStatus = 'actif' | 'expire_bientot' | 'suspendu' | 'expire';
+export type MemberStatus =
+  | 'actif'
+  | 'expire_bientot'
+  | 'suspendu'
+  | 'expire'
+  | 'en_attente'
+  | 'revoque';
+
+export type ModerationStatus =
+  | 'en_attente'
+  | 'valide'
+  | 'pause'
+  | 'suspendu'
+  | 'revoque'
+  | 'refusee';
 
 export type PaymentMethod = 'cash' | 'carte_prepayee';
 
@@ -40,6 +54,15 @@ export interface Club {
   lat?: number;
   lng?: number;
   googlePlaceId?: string;
+  moderationStatus?: ModerationStatus;
+  isPublic?: boolean;
+  validatedBy?: string;
+  validatedAt?: string;
+  moderationReason?: string;
+  lastUpdatedAt?: string;
+  scheduleUpdatedAt?: string;
+  lastWarningAt?: string;
+  warningCount?: number;
 }
 
 export interface PlanDefinition {
@@ -75,6 +98,12 @@ export interface Member {
   notes?: string;
   avatarUrl?: string;
   createdAt: string;
+  approvalStatus?: ModerationStatus;
+  validatedByClubId?: string;
+  validatedBy?: string;
+  validatedAt?: string;
+  moderationReason?: string;
+  updatedAt?: string;
 }
 
 export interface ExtraPass {
@@ -143,6 +172,9 @@ export interface ScheduleEvent {
   prizePool?: string;
   level: 'Tous niveaux' | 'Débutant' | 'Intermédiaire' | 'Avancé';
   imageUrl?: string;
+  status?: 'actif' | 'pause' | 'suspendu' | 'revoque';
+  moderationReason?: string;
+  updatedAt?: string;
 }
 
 export interface AttendanceRecord {
@@ -198,6 +230,8 @@ export interface AppSettings {
   seasonTheme?: SeasonEventTheme;
   isClearedEmpty?: boolean;
   lastBackupAt?: string;
+  lastGlobalWarningAt?: string;
+  monthlyWarningDaysThreshold?: number;
 }
 
 export interface CoachProfile {
@@ -211,6 +245,16 @@ export interface CoachProfile {
   bio?: string;
   avatarUrl?: string;
   worksOnHolidays?: boolean;
+  status?: ModerationStatus;
+  isPublic?: boolean;
+  validatedByClubId?: string;
+  validatedBy?: string;
+  validatedAt?: string;
+  moderationReason?: string;
+  lastUpdatedAt?: string;
+  scheduleUpdatedAt?: string;
+  lastWarningAt?: string;
+  warningCount?: number;
 }
 
 export interface CoachDossierFile {
@@ -344,6 +388,9 @@ export interface Tournament {
   thirdPlaceId?: string | null;
   imageUrl?: string;
   createdAt: string;
+  moderationStatus?: 'actif' | 'pause' | 'suspendu' | 'revoque';
+  moderationReason?: string;
+  updatedAt?: string;
 }
 
 export interface InternationalStandard {
@@ -400,6 +447,9 @@ export interface InterestGroup {
   imageUrl?: string;
   createdBy: string;
   createdAt: string;
+  moderationStatus?: 'actif' | 'pause' | 'suspendu' | 'revoque';
+  moderationReason?: string;
+  updatedAt?: string;
 }
 
 export type EnrollmentStatus = 'en_attente' | 'en_revue' | 'valide' | 'refuse';
@@ -511,7 +561,7 @@ export type AdPlacementId =
   | 'square_partner'
   | 'schedule_strip';
 
-export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee';
+export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee' | 'revoque';
 
 export type AdAudience = 'all' | 'admin' | 'client' | 'coach' | 'club' | 'extra';
 
@@ -547,6 +597,26 @@ export interface AdCampaign {
   startsAt: string;
   endsAt: string;
   rejectionReason?: string;
+  validatedBy?: string;
+  validatedAt?: string;
+  moderationReason?: string;
+}
+
+export interface ClubRoleRequest {
+  id: string;
+  userId?: string;
+  applicantName: string;
+  email: string;
+  phone?: string;
+  clubId?: string;
+  clubName: string;
+  city?: string;
+  message?: string;
+  status: ModerationStatus;
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  moderationReason?: string;
 }
 
 export interface PulseClubDatabase {
@@ -594,6 +664,7 @@ export interface PulseClubDatabase {
   timeCapsules?: TimeCapsule[];
   mutantRules?: MutantTournamentRule[];
   flashCourtSlots?: FlashCourtSlot[];
+  clubRoleRequests?: ClubRoleRequest[];
   settings: AppSettings;
 }
 
@@ -841,6 +912,8 @@ export interface CatalogItem {
   isLocalOnly?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  moderationStatus?: 'actif' | 'pause' | 'suspendu' | 'revoque';
+  moderationReason?: string;
 }
 
 export type RoleProfileStatus = 'actif' | 'en_attente' | 'suspendu';
@@ -916,6 +989,7 @@ export type AdminView =
   | 'tutorial'
   | 'coach_hub'
   | 'public_preview'
+  | 'governance'
   | 'settings';
 
 export type ClientView =

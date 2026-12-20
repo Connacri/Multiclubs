@@ -82,8 +82,11 @@ export function computeMemberStatus(
   endDate: string,
   expiryAlertDays = 10,
   suspended = false,
-  referenceIsoDate?: string
+  referenceIsoDate?: string,
+  overrideStatus?: 'en_attente' | 'revoque'
 ): MemberStatus {
+  if (overrideStatus === 'revoque') return 'revoque';
+  if (overrideStatus === 'en_attente') return 'en_attente';
   if (suspended) return 'suspendu';
   const remaining = daysUntil(endDate, referenceIsoDate);
   if (remaining < 0) return 'expire';

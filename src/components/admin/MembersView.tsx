@@ -57,6 +57,8 @@ export function MembersView({
   onAddMember,
   onRenewMember,
   onToggleSuspend,
+  onModerateMember,
+  onDeleteMember,
   showNewModal,
   setShowNewModal,
 }: {
@@ -64,6 +66,8 @@ export function MembersView({
   onAddMember: (payload: NewMemberPayload) => { ok: boolean; error?: string };
   onRenewMember: (memberId: string, planType: MembershipPlanType, method: PaymentMethod, cardId?: string, cashReceived?: number) => { ok: boolean; error?: string };
   onToggleSuspend: (memberId: string) => void;
+  onModerateMember?: (memberId: string, status: 'valide' | 'pause' | 'suspendu' | 'revoque' | 'refusee', reason?: string) => void;
+  onDeleteMember?: (memberId: string) => void;
   showNewModal: boolean;
   setShowNewModal: (open: boolean) => void;
 }) {
@@ -285,9 +289,11 @@ export function MembersView({
             {[
               { id: 'all', label: 'Tous' },
               { id: 'actif', label: 'Actifs' },
+              { id: 'en_attente', label: 'En attente' },
               { id: 'expire_bientot', label: 'À renouveler' },
               { id: 'expire', label: 'Expirés' },
               { id: 'suspendu', label: 'Suspendus' },
+              { id: 'revoque', label: 'Révoqués' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -775,13 +781,22 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                   className="field-input font-mono tabular-nums"
                 />
               )}
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="submit"
                   className="flex-1 rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer"
                 >
                   Valider le renouvellement
                 </button>
+                {onModerateMember && selectedMember.status === 'en_attente' && (
+                  <button
+                    type="button"
+                    onClick={() => onModerateMember(selectedMember.id, 'valide')}
+                    className="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700 cursor-pointer"
+                  >
+                    Valider (club)
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onToggleSuspend(selectedMember.id)}
@@ -789,6 +804,27 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                 >
                   {selectedMember.status === 'suspendu' ? 'Réactiver' : 'Suspendre'}
                 </button>
+                {onModerateMember && selectedMember.status !== 'revoque' && (
+                  <button
+                    type="button"
+                    onClick={() => onModerateMember(selectedMember.id, 'revoque', 'Accès révoqué par le club/admin')}
+                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 cursor-pointer dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
+                  >
+                    Révoquer
+                  </button>
+                )}
+                {onDeleteMember && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeleteMember(selectedMember.id);
+                      setSelectedMemberId(null);
+                    }}
+                    className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700 cursor-pointer"
+                  >
+                    Supprimer
+                  </button>
+                )}
               </div>
             </form>
 

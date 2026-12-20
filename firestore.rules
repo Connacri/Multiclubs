@@ -72,19 +72,31 @@ service cloud.firestore {
       }
     }
 
-    // ─── 3. Publicités : lecture active publique, création interdite aux adhérents/visiteurs ──
+    // ─── 3. Publicités : lecture active publique, activation publique réservée à forslog@gmail.com ──
     match /ads/{adId} {
       allow read: if resource.data.status == 'active' || isAdmin() || isDocOwner('ownerUid');
       allow create: if setsSelf('ownerUid')
         && canCreateAds()
-        && (isAdmin() || request.resource.data.status == 'en_attente');
-      allow update: if isAdmin()
+        && (isPrimaryAdmin() || request.resource.data.status == 'en_attente');
+      allow update: if isPrimaryAdmin()
+        || (isAdmin() && request.resource.data.status != 'active')
+        || (isAdmin() && resource.data.status == 'active' && request.resource.data.status == 'active')
         || (isVerified() && isDocOwner('ownerUid') && request.resource.data.status == resource.data.status)
         || (
           isVerified() && resource.data.status == 'active'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'impressions', 'updatedAt'])
         );
       allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+    }
+
+    // ─── 3b. Demandes de rôle Club : validation publique réservée à forslog@gmail.com ──
+    match /club_role_requests/{id} {
+      allow get: if isAdmin() || isDocOwner('userId');
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if setsSelf('userId') && request.resource.data.status == 'en_attente';
+      allow update: if isPrimaryAdmin()
+        || (isAdmin() && request.resource.data.status != 'valide');
+      allow delete: if isAdmin();
     }
 
     // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────
@@ -120,11 +132,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ─── 5. Contenu géré par les admins (lecture publique) ────────────
+    // ─── 5. Contenu géré par les admins (validation publique clubs par forslog@gmail.com) ──
     match /clubs/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+      allow create: if isPrimaryAdmin()
+        || (isAdmin() && request.resource.data.isPublic != true && request.resource.data.moderationStatus != 'valide');
+      allow delete: if isAdmin();
+      allow update: if isPrimaryAdmin()
+        || (isAdmin()
+          && (request.resource.data.isPublic == resource.data.isPublic || request.resource.data.isPublic != true)
+          && (request.resource.data.moderationStatus == resource.data.moderationStatus || request.resource.data.moderationStatus != 'valide'))
+        || (isVerified() && isDocOwner('ownerUid')
+          && request.resource.data.isPublic == resource.data.isPublic
+          && request.resource.data.moderationStatus == resource.data.moderationStatus);
     }
 
     match /schedule_events/{id} {

@@ -275,6 +275,22 @@ export function StatusText({ status }: { status: MemberStatus }) {
       </span>
     );
   }
+  if (status === 'en_attente') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9A5B0B] dark:text-apricot-300 whitespace-nowrap">
+        <Clock className="h-3.5 w-3.5 shrink-0" />
+        En attente club
+      </span>
+    );
+  }
+  if (status === 'revoque') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-800 dark:text-rose-300 whitespace-nowrap">
+        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+        Révoqué
+      </span>
+    );
+  }
   if (status === 'suspendu') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">

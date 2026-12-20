@@ -47,6 +47,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'coach_hub',
     'public_preview',
     'profile',
+    'governance',
     'settings',
     'tutorial',
   ],

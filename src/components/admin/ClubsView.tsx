@@ -18,8 +18,10 @@ import type { AppRole, Club, Discipline, PulseClubDatabase } from '../../types/p
 import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
 import { DEFAULT_MAP_CENTER, getClubCoords, hasCustomCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
+import { formatDateShort } from '../../utils/logic';
 import { ClubLocationPicker } from '../shared/ClubLocationPicker';
 import { ClubsMapView } from '../shared/ClubsMapView';
+import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
 
 export interface PrefillClubCoords {
@@ -346,10 +348,35 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                           : 'Jours fériés Algérie : fermé'}
                       </span>
                     </div>
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {club.disciplines.join(' · ')}
                       </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ModerationStatusPill
+                          status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')}
+                        />
+                        <FreshnessBadge
+                          label="Données"
+                          dateIso={club.lastUpdatedAt}
+                          thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                        />
+                        <FreshnessBadge
+                          label="Planning"
+                          dateIso={club.scheduleUpdatedAt || club.lastUpdatedAt}
+                          thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                        />
+                      </div>
+                      {club.lastWarningAt && (
+                        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                          Dernière mise en garde admin : {formatDateShort(club.lastWarningAt)}
+                        </p>
+                      )}
+                      {club.moderationReason && (
+                        <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                          Motif : {club.moderationReason}
+                        </p>
+                      )}
                     </div>
                   </div>
 

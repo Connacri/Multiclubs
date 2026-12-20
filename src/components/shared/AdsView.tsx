@@ -93,6 +93,7 @@ interface AdsViewProps {
   db: PulseClubDatabase;
   role: AppRole;
   defaultAdvertiserName: string;
+  canPubliclyActivateAds?: boolean;
   initialEditAdId?: string | null;
   onConsumeInitialEdit?: () => void;
   onCreateAd: (payload: CreateAdPayload) => { ok: boolean; error?: string; createdAdId?: string };
@@ -109,6 +110,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   active: { label: 'Active', cls: 'bg-emerald-100 text-emerald-800' },
   pause: { label: 'En pause', cls: 'bg-slate-200 text-slate-700' },
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
+  revoque: { label: 'Révoquée', cls: 'bg-rose-200 text-rose-900' },
 };
 
 const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client', 'extra'];
@@ -123,6 +125,7 @@ export function AdsView({
   db,
   role,
   defaultAdvertiserName,
+  canPubliclyActivateAds = false,
   initialEditAdId,
   onConsumeInitialEdit,
   onCreateAd,
@@ -1279,11 +1282,17 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                   {ad.status !== 'active' && (
                     <button
                       type="button"
+                      disabled={!canPubliclyActivateAds}
+                      title={
+                        canPubliclyActivateAds
+                          ? 'Valider et rendre publique'
+                          : 'Validation publique réservée à forslog@gmail.com'
+                      }
                       onClick={() => onModerateAd(ad.id, 'active')}
-                      className="btn-amber inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-apricot-500 px-3.5 text-xs font-bold text-petrol-950 cursor-pointer"
+                      className="btn-amber inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-apricot-500 px-3.5 text-xs font-bold text-petrol-950 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <PlayCircle className="h-3.5 w-3.5" />
-                      <span>Activer</span>
+                      <span>{canPubliclyActivateAds ? 'Activer' : 'Validation admin'}</span>
                     </button>
                   )}
                   {ad.status === 'active' && (

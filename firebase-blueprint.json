@@ -164,6 +164,26 @@
         "isPublic": {
           "type": "boolean"
         },
+        "moderationStatus": {
+          "type": "string",
+          "enum": ["en_attente", "valide", "pause", "suspendu", "revoque"]
+        },
+        "moderationReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scheduleUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastWarningAt": {
+          "type": "string",
+          "format": "date-time"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -462,7 +482,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["en_attente", "active", "pause", "refusee"]
+          "enum": ["en_attente", "active", "pause", "refusee", "revoque"]
         },
         "rejectionReason": {
           "type": "string",
@@ -1711,6 +1731,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "payloadJson", "savedKgWaste", "graceTokensLeft", "sensoryResetsDone", "updatedAt"]
+    },
+    "ClubRoleRequest": {
+      "title": "ClubRoleRequest",
+      "description": "Pending club manager role request requiring validation by primary admin forslog@gmail.com before becoming public.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["en_attente", "valide", "pause", "suspendu", "revoque"] },
+        "reason": { "type": "string", "maxLength": 400 },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["userId", "displayName", "status", "requestedAt"]
     }
   },
   "firestore": {
@@ -1825,6 +1862,10 @@
     "/users/{userId}/private/lab_state": {
       "schema": { "$ref": "#/entities/UserLabState" },
       "description": "Owner-only synced personal Innovation Lab state across devices."
+    },
+    "/club_role_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ClubRoleRequest" },
+      "description": "Club role activation requests validated exclusively by primary admin forslog@gmail.com."
     }
   }
 }

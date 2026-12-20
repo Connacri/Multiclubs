@@ -34,6 +34,7 @@ import { getDisciplineColor } from '../../utils/disciplineColors';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
+import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { Modal } from '../shared/UiPrimitives';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
@@ -354,6 +355,21 @@ export function CoachHubView({
               ? 'Envoyez votre dossier via sélecteur de fichiers, repérez les créneaux libres dans le tableau club ou publiez un stage indépendant.'
               : 'Examinez les dossiers reçus et découvrez les stages/masterclasses suggérés selon vos disciplines.'}
           </p>
+          {isCoach && activeCoach && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <ModerationStatusPill status={activeCoach.status} />
+              <FreshnessBadge
+                label="Données"
+                dateIso={activeCoach.lastUpdatedAt}
+                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+              />
+              <FreshnessBadge
+                label="Planning"
+                dateIso={activeCoach.scheduleUpdatedAt}
+                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+              />
+            </div>
+          )}
         </div>
 
         {onOpenAdsSpace && (

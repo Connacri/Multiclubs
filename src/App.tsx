@@ -60,7 +60,9 @@ import type {
   CatalogOrderStatus,
   ClientView,
   Club,
+  ClubRoleRequest,
   CoachNote,
+  CoachProfile,
   CourtReservation,
   DailyClosing,
   Discipline,
@@ -75,7 +77,9 @@ import type {
   InterestGroup,
   LoyaltyRewardRecord,
   MatchProposal,
+  Member,
   MembershipPlanType,
+  ModerationStatus,
   PaymentMethod,
   PersonalRecord,
   PulseClubDatabase,
@@ -224,6 +228,14 @@ import {
   resolveEffectiveRole,
   type WorkspaceView,
 } from './utils/roleAccess';
+import {
+  MONTHLY_UPDATE_INTERVAL_DAYS,
+  PRIMARY_ADMIN_EMAIL,
+  buildGovernanceSummary,
+  getFreshnessMeta,
+} from './utils/governance';
+import { GovernanceView } from './components/admin/GovernanceView';
+import { FreshnessBadge } from './components/shared/FreshnessBadge';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
 const ADMIN_NAV: {
@@ -232,6 +244,7 @@ const ADMIN_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+  { id: 'governance', label: 'Gouvernance & Alertes', icon: ShieldCheck },
   { id: 'organizer', label: 'Horaires & Coachs', icon: CalendarClock },
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
@@ -338,7 +351,7 @@ const EXTRA_NAV: {
 
 export default function App() {
   useAutoCompactMobileButtons();
-  const { user, authReady, isAdmin, adminResolved } = useFirebase();
+  const { user, authReady, isAdmin, isPrimaryAdmin, adminResolved } = useFirebase();
   const { locale, isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
@@ -1095,7 +1108,15 @@ export default function App() {
       updateDb((prev) => ({
         ...prev,
         events: prev.events.map((ev) =>
-          ev.id === payload.id ? { ...ev, ...payload } : ev
+          ev.id === payload.id ? { ...ev, ...payload, updatedAt: nowIso } : ev
+        ),
+        clubs: prev.clubs.map((c) =>
+          c.id === payload.clubId ? { ...c, scheduleUpdatedAt: nowIso } : c
+        ),
+        coaches: (prev.coaches || []).map((co) =>
+          co.name.toLowerCase() === payload.coach.toLowerCase()
+            ? { ...co, scheduleUpdatedAt: nowIso }
+            : co
         ),
         notifications: [
           {
@@ -1129,10 +1150,20 @@ export default function App() {
             ...eventFields,
             id: newEventId,
             registeredMemberIds: [],
+            status: 'actif',
+            updatedAt: nowIso,
             imageUrl: payload.kind === 'tournoi' ? CLUB_IMAGES.tournament : undefined,
           },
           ...prev.events,
         ],
+        clubs: prev.clubs.map((c) =>
+          c.id === payload.clubId ? { ...c, scheduleUpdatedAt: nowIso } : c
+        ),
+        coaches: (prev.coaches || []).map((co) =>
+          co.name.toLowerCase() === payload.coach.toLowerCase()
+            ? { ...co, scheduleUpdatedAt: nowIso }
+            : co
+        ),
         notifications:
           payload.kind === 'tournoi'
             ? [
@@ -1208,13 +1239,21 @@ export default function App() {
     };
 
     const nowIso = new Date().toISOString();
+    const affectedClubIds = new Set([evA.clubId, evB.clubId]);
+    const affectedCoachNames = new Set([evA.coach, evB.coach]);
     updateDb((prev) => ({
       ...prev,
       events: prev.events.map((ev) => {
-        if (ev.id === evA.id) return updatedA;
-        if (ev.id === evB.id) return updatedB;
+        if (ev.id === evA.id) return { ...updatedA, updatedAt: nowIso };
+        if (ev.id === evB.id) return { ...updatedB, updatedAt: nowIso };
         return ev;
       }),
+      clubs: prev.clubs.map((c) =>
+        affectedClubIds.has(c.id) ? { ...c, scheduleUpdatedAt: nowIso } : c
+      ),
+      coaches: (prev.coaches || []).map((co) =>
+        affectedCoachNames.has(co.name) ? { ...co, scheduleUpdatedAt: nowIso } : co
+      ),
       notifications: [
         {
           id: `nt-${Date.now()}`,
@@ -1327,6 +1366,13 @@ export default function App() {
             weeklyHoursTarget: 16,
             bio: target.message || 'Coach intégré via candidature PulseClub.',
             worksOnHolidays: false,
+            status: 'valide',
+            isPublic: true,
+            validatedByClubId: target.clubId,
+            validatedBy: mode === 'club' ? 'Direction Club' : user?.email || 'Admin',
+            validatedAt: nowIso,
+            lastUpdatedAt: nowIso,
+            scheduleUpdatedAt: nowIso,
           },
         ];
       }
@@ -1379,11 +1425,14 @@ export default function App() {
       status: 'publiee' as const,
       createdAt: nowIso,
     };
-    const autoAd = buildMasterclassAdCampaign(
-      proposal,
-      matchingClubs.length,
-      matchingMembers.length
-    );
+    const autoAd = {
+      ...buildMasterclassAdCampaign(
+        proposal,
+        matchingClubs.length,
+        matchingMembers.length
+      ),
+      status: (isPrimaryAdmin ? 'active' : 'en_attente') as AdStatus,
+    };
 
     updateDb((prev) => ({
       ...prev,
@@ -1445,9 +1494,18 @@ export default function App() {
   const handleDeleteEvent = (eventId: string) => {
     if (!db) return;
     const ev = db.events.find((e) => e.id === eventId);
+    const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
       events: prev.events.filter((e) => e.id !== eventId),
+      clubs: ev
+        ? prev.clubs.map((c) => (c.id === ev.clubId ? { ...c, scheduleUpdatedAt: nowIso } : c))
+        : prev.clubs,
+      coaches: ev
+        ? (prev.coaches || []).map((co) =>
+            co.name === ev.coach ? { ...co, scheduleUpdatedAt: nowIso } : co
+          )
+        : prev.coaches,
       notifications: ev
         ? [
             {
@@ -1456,7 +1514,7 @@ export default function App() {
               message: `La séance du ${ev.date} (${ev.startTime}–${ev.endTime}) a été retirée du planning.`,
               category: 'info',
               severity: 'warning',
-              createdAt: new Date().toISOString(),
+              createdAt: nowIso,
               read: false,
               actionView: 'schedule',
             },
@@ -1842,30 +1900,62 @@ export default function App() {
   };
 
   const handleAddClub = (clubData: Omit<Club, 'id' | 'rating'>) => {
+    const nowIso = new Date().toISOString();
+    const autoApproved = isPrimaryAdmin;
     const newClub: Club = {
       ...clubData,
       id: `club-${Date.now()}`,
       rating: 4.9,
+      moderationStatus: autoApproved ? 'valide' : 'en_attente',
+      isPublic: autoApproved,
+      validatedBy: autoApproved ? PRIMARY_ADMIN_EMAIL : undefined,
+      validatedAt: autoApproved ? nowIso : undefined,
+      lastUpdatedAt: nowIso,
+      scheduleUpdatedAt: nowIso,
     };
     updateDb((prev) => ({
       ...prev,
       clubs: [...prev.clubs, newClub],
+      notifications: autoApproved
+        ? prev.notifications
+        : [
+            {
+              id: `nt-${Date.now()}`,
+              title: `Validation club requise · ${newClub.name}`,
+              message: `Nouveau club soumis — doit être validé par ${PRIMARY_ADMIN_EMAIL} avant d’être public.`,
+              category: 'info',
+              severity: 'warning',
+              createdAt: nowIso,
+              read: false,
+              actionView: 'governance',
+            },
+            ...prev.notifications,
+          ],
     }));
-    if (user && isAdmin) {
+    if (user && isPrimaryAdmin) {
       void saveClubToCloud(user, newClub, true).catch((err) => {
         if (isQuotaExceededError(err)) {
           pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
         }
       });
     }
-    pushToast(`Club ${clubData.name} ajouté au réseau.`);
+    pushToast(
+      autoApproved
+        ? `Club ${clubData.name} validé et ajouté au réseau public.`
+        : `Club ${clubData.name} créé en attente de validation par ${PRIMARY_ADMIN_EMAIL}.`
+    );
   };
 
   const handleUpdateClub = (clubId: string, patch: Partial<Omit<Club, 'id'>>) => {
     if (!db) return;
     const existingClub = db.clubs.find((c) => c.id === clubId);
     if (!existingClub) return;
-    const updatedClub: Club = { ...existingClub, ...patch };
+    const nowIso = new Date().toISOString();
+    const updatedClub: Club = {
+      ...existingClub,
+      ...patch,
+      lastUpdatedAt: patch.lastUpdatedAt || nowIso,
+    };
     updateDb((prev) => ({
       ...prev,
       clubs: prev.clubs.map((c) => (c.id === clubId ? updatedClub : c)),
@@ -2903,20 +2993,26 @@ export default function App() {
     worksOnHolidays: boolean,
     holidayHours: string
   ) => {
+    const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
       clubs: prev.clubs.map((c) =>
-        c.id === clubId ? { ...c, worksOnHolidays, holidayHours } : c
+        c.id === clubId
+          ? { ...c, worksOnHolidays, holidayHours, lastUpdatedAt: nowIso, scheduleUpdatedAt: nowIso }
+          : c
       ),
     }));
     pushToast('Disponibilité du club mise à jour.');
   };
 
   const handleToggleCoachHoliday = (coachId: string, worksOnHolidays: boolean) => {
+    const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
       coaches: (prev.coaches || []).map((ch) =>
-        ch.id === coachId ? { ...ch, worksOnHolidays } : ch
+        ch.id === coachId
+          ? { ...ch, worksOnHolidays, lastUpdatedAt: nowIso, scheduleUpdatedAt: nowIso }
+          : ch
       ),
     }));
     pushToast('Disponibilité du coach mise à jour.');
@@ -3121,6 +3217,7 @@ export default function App() {
       usedCardId = card.id;
     }
 
+    const canAutoActivateAd = isPrimaryAdmin;
     const newAd: AdCampaign = {
       id: `ad-${Date.now()}`,
       referenceCode,
@@ -3145,8 +3242,10 @@ export default function App() {
       price: payload.price,
       paymentMethod: payload.paymentMethod,
       paymentReceipt: receiptNumber,
-      status: isStaff ? 'active' : 'en_attente',
-      impressions: isStaff ? 1 : 0,
+      status: canAutoActivateAd ? 'active' : 'en_attente',
+      validatedBy: canAutoActivateAd ? PRIMARY_ADMIN_EMAIL : undefined,
+      validatedAt: canAutoActivateAd ? nowIso : undefined,
+      impressions: canAutoActivateAd ? 1 : 0,
       clicks: 0,
       createdAt: nowIso,
       startsAt: today,
@@ -3209,11 +3308,24 @@ export default function App() {
   };
 
   const handleModerateAd = (adId: string, status: AdStatus, reason?: string) => {
+    if (status === 'active' && !isPrimaryAdmin) {
+      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider et publier une annonce publiquement.`, 'error');
+      return;
+    }
+    const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
       ads: (prev.ads || []).map((a) =>
         a.id === adId
-          ? { ...a, status, rejectionReason: status === 'refusee' ? reason : undefined }
+          ? {
+              ...a,
+              status,
+              updatedAt: nowIso,
+              validatedBy: status === 'active' ? PRIMARY_ADMIN_EMAIL : a.validatedBy,
+              validatedAt: status === 'active' ? nowIso : a.validatedAt,
+              rejectionReason: status === 'refusee' ? reason : undefined,
+              moderationReason: status === 'active' ? undefined : reason || a.moderationReason,
+            }
           : a
       ),
     }));
@@ -3222,11 +3334,13 @@ export default function App() {
     }
     pushToast(
       status === 'active'
-        ? 'Annonce activée sur le réseau.'
+        ? 'Annonce validée et activée sur le réseau.'
         : status === 'pause'
         ? 'Annonce mise en pause.'
+        : status === 'revoque'
+        ? 'Annonce révoquée.'
         : 'Annonce refusée.',
-      status === 'refusee' ? 'error' : 'info'
+      status === 'refusee' || status === 'revoque' ? 'error' : 'info'
     );
   };
 
@@ -3293,6 +3407,382 @@ export default function App() {
       closeAdDetail();
     }
     pushToast('Annonce supprimée définitivement.', 'info');
+  };
+
+  // ─── Admin Governance, Monthly Warnings & Moderation Handlers ───────────────
+  const handleModerateClub = (clubId: string, status: ModerationStatus, reason?: string) => {
+    if (status === 'valide' && !isPrimaryAdmin) {
+      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider publiquement un club.`, 'error');
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      clubs: prev.clubs.map((c) =>
+        c.id === clubId
+          ? {
+              ...c,
+              moderationStatus: status,
+              isPublic: status === 'valide',
+              validatedBy: status === 'valide' ? PRIMARY_ADMIN_EMAIL : c.validatedBy,
+              validatedAt: status === 'valide' ? nowIso : c.validatedAt,
+              moderationReason: status === 'valide' ? undefined : reason,
+            }
+          : c
+      ),
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Statut club mis à jour (${status})`,
+          message: reason || `Le statut du club a été changé en « ${status} » par l’administration.`,
+          category: 'info',
+          severity: status === 'valide' ? 'normal' : 'warning',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'clubs',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(`Statut du club mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
+  };
+
+  const handleModerateClubRole = (requestId: string, status: ModerationStatus, reason?: string) => {
+    if (status === 'valide' && !isPrimaryAdmin) {
+      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle club.`, 'error');
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      clubRoleRequests: (prev.clubRoleRequests || []).map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              status,
+              reviewedAt: nowIso,
+              reviewedBy: isPrimaryAdmin ? PRIMARY_ADMIN_EMAIL : user?.email || 'Admin',
+              moderationReason: status === 'valide' ? undefined : reason,
+            }
+          : r
+      ),
+    }));
+    pushToast(`Rôle club : ${status}.`, status === 'valide' ? 'success' : 'info');
+  };
+
+  const handleDeleteClubRole = (requestId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      clubRoleRequests: (prev.clubRoleRequests || []).filter((r) => r.id !== requestId),
+    }));
+    pushToast('Demande de rôle club supprimée.', 'info');
+  };
+
+  const handleModerateCoach = (coachId: string, status: ModerationStatus, reason?: string) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      coaches: (prev.coaches || []).map((co) =>
+        co.id === coachId
+          ? {
+              ...co,
+              status,
+              isPublic: status === 'valide',
+              validatedBy: status === 'valide' ? user?.email || 'Club/Admin' : co.validatedBy,
+              validatedAt: status === 'valide' ? nowIso : co.validatedAt,
+              moderationReason: status === 'valide' ? undefined : reason,
+            }
+          : co
+      ),
+    }));
+    pushToast(`Statut coach mis à jour : ${status}.`, 'info');
+  };
+
+  const handleEditCoach = (coachId: string, patch: Partial<CoachProfile>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      coaches: (prev.coaches || []).map((co) =>
+        co.id === coachId ? { ...co, ...patch, lastUpdatedAt: nowIso } : co
+      ),
+    }));
+    pushToast('Profil coach mis à jour.', 'success');
+  };
+
+  const handleDeleteCoach = (coachId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      coaches: (prev.coaches || []).filter((co) => co.id !== coachId),
+    }));
+    pushToast('Coach supprimé.', 'info');
+  };
+
+  const handleModerateMember = (memberId: string, status: ModerationStatus, reason?: string) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => {
+        if (m.id !== memberId) return m;
+        const override = status === 'revoque' ? 'revoque' : status === 'en_attente' ? 'en_attente' : undefined;
+        return {
+          ...m,
+          approvalStatus: status,
+          status: computeMemberStatus(
+            m.endDate,
+            prev.settings.expiryAlertDays,
+            status === 'suspendu' || status === 'pause',
+            undefined,
+            override
+          ),
+          validatedByClubId: status === 'valide' ? m.clubId : m.validatedByClubId,
+          validatedBy: status === 'valide' ? (mode === 'club' ? 'Direction Club' : user?.email || 'Admin') : m.validatedBy,
+          validatedAt: status === 'valide' ? nowIso : m.validatedAt,
+          moderationReason: status === 'valide' ? undefined : reason,
+          updatedAt: nowIso,
+        };
+      }),
+    }));
+    pushToast(`Statut adhérent mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
+  };
+
+  const handleEditMember = (memberId: string, patch: Partial<Member>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      members: prev.members.map((m) =>
+        m.id === memberId ? { ...m, ...patch, updatedAt: nowIso } : m
+      ),
+    }));
+    pushToast('Fiche adhérent mise à jour.', 'success');
+  };
+
+  const handleDeleteMember = (memberId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      members: prev.members.filter((m) => m.id !== memberId),
+    }));
+    pushToast('Adhérent supprimé définitivement.', 'info');
+  };
+
+  const handleModerateEvent = (
+    eventId: string,
+    status: 'actif' | 'pause' | 'suspendu' | 'revoque',
+    reason?: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      events: prev.events.map((ev) =>
+        ev.id === eventId
+          ? { ...ev, status, moderationReason: status === 'actif' ? undefined : reason, updatedAt: nowIso }
+          : ev
+      ),
+    }));
+    pushToast(`Créneau : ${status}.`, 'info');
+  };
+
+  const handleEditEventPatch = (eventId: string, patch: Partial<ScheduleEvent>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      events: prev.events.map((ev) =>
+        ev.id === eventId ? { ...ev, ...patch, updatedAt: nowIso } : ev
+      ),
+    }));
+    pushToast('Créneau mis à jour.', 'success');
+  };
+
+  const handleModerateTournament = (
+    id: string,
+    status: 'actif' | 'pause' | 'suspendu' | 'revoque',
+    reason?: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      tournaments: (prev.tournaments || []).map((t) =>
+        t.id === id ? { ...t, moderationStatus: status, moderationReason: status === 'actif' ? undefined : reason, updatedAt: nowIso } : t
+      ),
+    }));
+    pushToast(`Tournoi : ${status}.`, 'info');
+  };
+
+  const handleEditTournamentPatch = (id: string, patch: Partial<Tournament>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      tournaments: (prev.tournaments || []).map((t) =>
+        t.id === id ? { ...t, ...patch, updatedAt: nowIso } : t
+      ),
+    }));
+    pushToast('Tournoi mis à jour.', 'success');
+  };
+
+  const handleModerateGroup = (
+    id: string,
+    status: 'actif' | 'pause' | 'suspendu' | 'revoque',
+    reason?: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      groups: (prev.groups || []).map((g) =>
+        g.id === id ? { ...g, moderationStatus: status, moderationReason: status === 'actif' ? undefined : reason, updatedAt: nowIso } : g
+      ),
+    }));
+    pushToast(`Groupe : ${status}.`, 'info');
+  };
+
+  const handleEditGroupPatch = (id: string, patch: Partial<InterestGroup>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      groups: (prev.groups || []).map((g) =>
+        g.id === id ? { ...g, ...patch, updatedAt: nowIso } : g
+      ),
+    }));
+    pushToast('Groupe mis à jour.', 'success');
+  };
+
+  const handleModerateCatalog = (
+    id: string,
+    status: 'actif' | 'pause' | 'suspendu' | 'revoque',
+    reason?: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      catalog: (prev.catalog || []).map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              moderationStatus: status,
+              isAvailable: status === 'actif',
+              isPublic: status === 'actif',
+              moderationReason: status === 'actif' ? undefined : reason,
+              updatedAt: nowIso,
+            }
+          : item
+      ),
+    }));
+    pushToast(`Article catalogue : ${status}.`, 'info');
+  };
+
+  const handleEditCatalogPatch = (id: string, patch: Partial<CatalogItem>) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      catalog: (prev.catalog || []).map((item) =>
+        item.id === id ? { ...item, ...patch, updatedAt: nowIso } : item
+      ),
+    }));
+    pushToast('Article catalogue mis à jour.', 'success');
+  };
+
+  const handleSendMonthlyWarning = (
+    target: { kind: 'club' | 'coach'; id: string } | 'all_overdue',
+    customMessage?: string
+  ) => {
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const threshold = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
+    const msg =
+      customMessage?.trim() ||
+      'Mise en garde mensuelle : merci de mettre à jour vos données et votre planning (horaires, tarifs, coachs).';
+
+    if (target === 'all_overdue') {
+      const summary = buildGovernanceSummary(db, threshold);
+      const overdueClubIds = new Set(summary.overdueClubs.map((x) => x.id));
+      const overdueCoachIds = new Set(summary.overdueCoaches.map((x) => x.id));
+      const total = overdueClubIds.size + overdueCoachIds.size;
+      if (total === 0) {
+        pushToast('Tous les clubs et coachs sont déjà à jour !', 'success');
+        return;
+      }
+      updateDb((prev) => ({
+        ...prev,
+        clubs: prev.clubs.map((c) =>
+          overdueClubIds.has(c.id)
+            ? { ...c, lastWarningAt: nowIso, warningCount: (c.warningCount || 0) + 1 }
+            : c
+        ),
+        coaches: (prev.coaches || []).map((co) =>
+          overdueCoachIds.has(co.id)
+            ? { ...co, lastWarningAt: nowIso, warningCount: (co.warningCount || 0) + 1 }
+            : co
+        ),
+        settings: { ...prev.settings, lastGlobalWarningAt: nowIso },
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title: `Mise en garde mensuelle (${total} destinataire(s))`,
+            message: msg,
+            category: 'info',
+            severity: 'urgent',
+            createdAt: nowIso,
+            read: false,
+            actionView: 'clubs',
+          },
+          ...prev.notifications,
+        ],
+      }));
+      pushToast(`Avertissement mensuel envoyé à ${total} club(s)/coach(s) en retard.`, 'success');
+      return;
+    }
+
+    updateDb((prev) => ({
+      ...prev,
+      clubs:
+        target.kind === 'club'
+          ? prev.clubs.map((c) =>
+              c.id === target.id
+                ? { ...c, lastWarningAt: nowIso, warningCount: (c.warningCount || 0) + 1 }
+                : c
+            )
+          : prev.clubs,
+      coaches:
+        target.kind === 'coach'
+          ? (prev.coaches || []).map((co) =>
+              co.id === target.id
+                ? { ...co, lastWarningAt: nowIso, warningCount: (co.warningCount || 0) + 1 }
+                : co
+            )
+          : prev.coaches,
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Mise en garde mensuelle · ${target.kind === 'club' ? 'Club' : 'Coach'}`,
+          message: msg,
+          category: 'info',
+          severity: 'warning',
+          createdAt: nowIso,
+          read: false,
+          actionView: target.kind === 'club' ? 'clubs' : 'coach_hub',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast('Mise en garde envoyée avec succès.', 'success');
+  };
+
+  const handleConfirmFreshUpdate = (kind: 'club' | 'coach', id: string) => {
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      clubs:
+        kind === 'club'
+          ? prev.clubs.map((c) =>
+              c.id === id ? { ...c, lastUpdatedAt: nowIso, scheduleUpdatedAt: nowIso } : c
+            )
+          : prev.clubs,
+      coaches:
+        kind === 'coach'
+          ? (prev.coaches || []).map((co) =>
+              co.id === id ? { ...co, lastUpdatedAt: nowIso, scheduleUpdatedAt: nowIso } : co
+            )
+          : prev.coaches,
+    }));
+    pushToast('Date de dernière mise à jour confirmée à aujourd’hui.', 'success');
   };
 
   const handleReportAd = (ad: AdCampaign, reason: string) => {
@@ -3461,6 +3951,46 @@ export default function App() {
       return;
     }
     closeAdDetail();
+    if (nextRole === 'club' && !isPrimaryAdmin && db) {
+      const myEmail = (user?.email || '').trim().toLowerCase();
+      const existingReq = (db.clubRoleRequests || []).find(
+        (r) =>
+          (user?.uid && r.userId === user.uid) ||
+          (myEmail && r.email.toLowerCase() === myEmail)
+      );
+      if (!existingReq) {
+        const nowIso = new Date().toISOString();
+        const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
+        const req: ClubRoleRequest = {
+          id: `cr-${Date.now()}`,
+          userId: user?.uid,
+          applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
+          email: user?.email || 'club@pulseclub.dz',
+          clubId: activeClub?.id,
+          clubName: activeClub?.name || 'Nouveau Club',
+          city: activeClub?.city,
+          status: 'en_attente',
+          requestedAt: nowIso,
+        };
+        updateDb((prev) => ({
+          ...prev,
+          clubRoleRequests: [req, ...(prev.clubRoleRequests || [])],
+          notifications: [
+            {
+              id: `nt-${Date.now()}`,
+              title: `Demande de rôle Club · ${req.clubName}`,
+              message: `${req.applicantName} (${req.email}) demande un accès Club — validation requise par ${PRIMARY_ADMIN_EMAIL}.`,
+              category: 'info',
+              severity: 'warning',
+              createdAt: nowIso,
+              read: false,
+              actionView: 'governance',
+            },
+            ...prev.notifications,
+          ],
+        }));
+      }
+    }
     setMode(nextRole);
     handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'client' : nextRole });
     if (nextRole === 'client') {
@@ -3602,7 +4132,7 @@ export default function App() {
                   {
                     key: 'pilotage',
                     label: 'Pilotage & Accueil',
-                    ids: new Set(['dashboard', 'organizer', 'kiosk', 'members', 'enrollments', 'clubs', 'map_discovery']),
+                    ids: new Set(['dashboard', 'governance', 'organizer', 'kiosk', 'members', 'enrollments', 'clubs', 'map_discovery']),
                   },
                   {
                     key: 'planning',
@@ -4031,6 +4561,69 @@ export default function App() {
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-32 md:pb-12 min-w-0 overflow-x-clip">
+            {(mode === 'club' || mode === 'coach') && (() => {
+              const threshold = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
+              const targetClub = mode === 'club'
+                ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0]
+                : undefined;
+              const targetCoach = mode === 'coach'
+                ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId) || db.coaches?.[0]
+                : undefined;
+              const lastData = mode === 'club' ? targetClub?.lastUpdatedAt : targetCoach?.lastUpdatedAt;
+              const lastSched = mode === 'club'
+                ? targetClub?.scheduleUpdatedAt || targetClub?.lastUpdatedAt
+                : targetCoach?.scheduleUpdatedAt || targetCoach?.lastUpdatedAt;
+              const lastWarn = mode === 'club' ? targetClub?.lastWarningAt : targetCoach?.lastWarningAt;
+              const dataMeta = getFreshnessMeta(lastData, threshold);
+              const schedMeta = getFreshnessMeta(lastSched, threshold);
+              const needsUpdate =
+                dataMeta.level === 'overdue' ||
+                dataMeta.level === 'never' ||
+                schedMeta.level === 'overdue' ||
+                schedMeta.level === 'never' ||
+                Boolean(lastWarn);
+              const isClubPending =
+                mode === 'club' &&
+                (targetClub?.moderationStatus === 'en_attente' ||
+                  (db.clubRoleRequests || []).some(
+                    (r) => r.status === 'en_attente' && (user?.uid ? r.userId === user.uid : false)
+                  ));
+              if (!needsUpdate && !isClubPending) return null;
+              return (
+                <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs sm:text-sm text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100">
+                  <div className="space-y-1 min-w-0">
+                    {isClubPending && (
+                      <p className="font-bold">
+                        Validation publique en attente : votre rôle Club / établissement doit être validé par <span className="font-mono">{PRIMARY_ADMIN_EMAIL}</span> avant d’être visible publiquement.
+                      </p>
+                    )}
+                    {needsUpdate && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">
+                          Mise à jour mensuelle recommandée ({mode === 'club' ? 'Club' : 'Coach'}) :
+                        </span>
+                        <FreshnessBadge label="Données" dateIso={lastData} thresholdDays={threshold} />
+                        <FreshnessBadge label="Planning" dateIso={lastSched} thresholdDays={threshold} />
+                      </div>
+                    )}
+                  </div>
+                  {(targetClub || targetCoach) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleConfirmFreshUpdate(
+                          mode === 'club' ? 'club' : 'coach',
+                          (mode === 'club' ? targetClub?.id : targetCoach?.id) || ''
+                        )
+                      }
+                      className="shrink-0 min-h-[36px] rounded-full bg-amber-600 px-4 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+                    >
+                      Confirmer à jour
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
             {adminView !== 'kiosk' && (
               <IntuitiveAssistantBar
                 db={db}
@@ -4105,6 +4698,50 @@ export default function App() {
                       onOpenAdDetail={openAdDetail}
                     />
                   )}
+                  {adminView === 'governance' && mode === 'admin' && isAdmin && (
+                    <GovernanceView
+                      db={db}
+                      isPrimaryAdmin={isPrimaryAdmin}
+                      actorEmail={user?.email}
+                      actions={{
+                        onModerateClub: handleModerateClub,
+                        onEditClub: handleUpdateClub,
+                        onDeleteClub: handleDeleteClub,
+                        onModerateClubRole: handleModerateClubRole,
+                        onDeleteClubRole: handleDeleteClubRole,
+                        onModerateAd: handleModerateAd,
+                        onEditAd: (adId, patch) =>
+                          updateDb((prev) => ({
+                            ...prev,
+                            ads: (prev.ads || []).map((a) =>
+                              a.id === adId ? { ...a, ...patch, updatedAt: new Date().toISOString() } : a
+                            ),
+                          })),
+                        onDeleteAd: handleDeleteAd,
+                        onModerateCoach: handleModerateCoach,
+                        onEditCoach: handleEditCoach,
+                        onDeleteCoach: handleDeleteCoach,
+                        onModerateMember: handleModerateMember,
+                        onEditMember: handleEditMember,
+                        onDeleteMember: handleDeleteMember,
+                        onModerateEvent: handleModerateEvent,
+                        onEditEvent: handleEditEventPatch,
+                        onDeleteEvent: handleDeleteEvent,
+                        onModerateTournament: handleModerateTournament,
+                        onEditTournament: handleEditTournamentPatch,
+                        onDeleteTournament: handleDeleteTournament,
+                        onModerateGroup: handleModerateGroup,
+                        onEditGroup: handleEditGroupPatch,
+                        onDeleteGroup: handleDeleteGroup,
+                        onModerateCatalog: handleModerateCatalog,
+                        onEditCatalog: handleEditCatalogPatch,
+                        onDeleteCatalog: handleDeleteCatalogItem,
+                        onSendMonthlyWarning: handleSendMonthlyWarning,
+                        onUpdateThresholdDays: (days) =>
+                          handleUpdateSettings({ monthlyWarningDaysThreshold: days }),
+                      }}
+                    />
+                  )}
                   {adminView === 'enrollments' && (mode === 'admin' || mode === 'club') && (
                     <EnrollmentView
                       db={db}
@@ -4133,6 +4770,8 @@ export default function App() {
                       onAddMember={handleAddMember}
                       onRenewMember={handleRenewMember}
                       onToggleSuspend={handleToggleSuspend}
+                      onModerateMember={handleModerateMember}
+                      onDeleteMember={handleDeleteMember}
                       showNewModal={showNewMemberModal}
                       setShowNewModal={setShowNewMemberModal}
                     />
@@ -4148,6 +4787,7 @@ export default function App() {
                     <AdsView
                       db={db}
                       role={mode}
+                      canPubliclyActivateAds={isPrimaryAdmin}
                       defaultAdvertiserName={
                         mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'

@@ -35,6 +35,8 @@ import type {
 import { formatCurrency } from '../../utils/logic';
 import { buildAdShareUrl, getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
 import { getClubLogo } from '../../utils/seasons';
+import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
+import { FreshnessBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
 import { ClubsMapView } from '../shared/ClubsMapView';
@@ -130,11 +132,16 @@ export function PublicVisitorShell({
   const ghibliOn = db.settings.ghibliAtmosphere ?? true;
   const currency = db.settings.currency;
 
+  const publicClubs = useMemo(
+    () => db.clubs.filter((c) => isClubPubliclyVisible(c)),
+    [db.clubs]
+  );
+
   const clubMap = useMemo(() => {
     const m = new Map<string, Club>();
-    db.clubs.forEach((c) => m.set(c.id, c));
+    publicClubs.forEach((c) => m.set(c.id, c));
     return m;
-  }, [db.clubs]);
+  }, [publicClubs]);
 
   // Only show already-published active ads to unauthenticated visitors
   const publishedAds = useMemo(
@@ -149,25 +156,32 @@ export function PublicVisitorShell({
 
   const allDisciplines = useMemo(() => {
     const s = new Set<Discipline>();
-    db.clubs.forEach((c) => c.disciplines.forEach((d) => s.add(d)));
+    publicClubs.forEach((c) => c.disciplines.forEach((d) => s.add(d)));
     db.events.forEach((e) => s.add(e.discipline));
     return Array.from(s);
-  }, [db.clubs, db.events]);
+  }, [publicClubs, db.events]);
 
   const upcomingEvents = useMemo(
     () =>
       [...db.events]
+        .filter((e) => isEventPubliclyVisible(e, db.clubs))
         .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
         .filter((e) => {
           if (scheduleClubFilter !== 'all' && e.clubId !== scheduleClubFilter) return false;
           if (scheduleDiscFilter !== 'all' && e.discipline !== scheduleDiscFilter) return false;
           return true;
         }),
-    [db.events, scheduleClubFilter, scheduleDiscFilter]
+    [db.events, db.clubs, scheduleClubFilter, scheduleDiscFilter]
   );
 
   const publicTournaments = useMemo(
-    () => db.tournaments || [],
+    () =>
+      (db.tournaments || []).filter(
+        (t) =>
+          t.moderationStatus !== 'pause' &&
+          t.moderationStatus !== 'suspendu' &&
+          t.moderationStatus !== 'revoque'
+      ),
     [db.tournaments]
   );
 
@@ -405,7 +419,7 @@ export function PublicVisitorShell({
                 {/* Public KPI Row */}
                 <div className="relative z-10 mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{db.clubs.length}</p>
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{publicClubs.length}</p>
                     <p className="text-xs font-semibold text-white/75">Clubs ouverts</p>
                   </div>
                   <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
@@ -467,7 +481,7 @@ export function PublicVisitorShell({
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {db.clubs.slice(0, 6).map((club) => (
+                  {publicClubs.slice(0, 6).map((club) => (
                     <article
                       key={club.id}
                       className="card-porcelain rounded-3xl overflow-hidden flex flex-col"
@@ -510,6 +524,18 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                                 {d}
                               </span>
                             ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            <FreshnessBadge
+                              label="Données"
+                              dateIso={club.lastUpdatedAt}
+                              thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                            />
+                            <FreshnessBadge
+                              label="Planning"
+                              dateIso={club.scheduleUpdatedAt || club.lastUpdatedAt}
+                              thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                            />
                           </div>
                         </div>
                         <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300">

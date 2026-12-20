@@ -63,6 +63,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   active: { label: 'Publiée & Active', cls: 'bg-emerald-100 text-emerald-800' },
   pause: { label: 'En pause', cls: 'bg-slate-200 text-slate-700' },
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
+  revoque: { label: 'Révoquée', cls: 'bg-rose-200 text-rose-900' },
 };
 
 const ADVERTISER_TYPE_LABEL: Record<AdCampaign['advertiserType'], string> = {

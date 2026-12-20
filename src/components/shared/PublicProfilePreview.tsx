@@ -31,6 +31,7 @@ import { getDisciplineColor } from '../../utils/disciplineColors';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { getActiveAdsForProfile } from '../../data/adsConfig';
 import { getHolidayForDate, getClubHolidayStatus } from '../../utils/holidays';
+import { FreshnessBadge, ModerationStatusPill } from './FreshnessBadge';
 
 interface PublicProfilePreviewProps {
   db: PulseClubDatabase;
@@ -231,6 +232,19 @@ export function PublicProfilePreview({
                       <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
                       {activeClub.rating.toFixed(1)}
                     </span>
+                    <ModerationStatusPill status={activeClub.moderationStatus || 'valide'} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <FreshnessBadge
+                      label="Données"
+                      dateIso={activeClub.lastUpdatedAt}
+                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                    />
+                    <FreshnessBadge
+                      label="Planning"
+                      dateIso={activeClub.scheduleUpdatedAt || activeClub.lastUpdatedAt}
+                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                    />
                   </div>
                   <p className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
                     <MapPin className="h-4 w-4 text-apricot-500 shrink-0" />
@@ -333,6 +347,19 @@ export function PublicProfilePreview({
                     <span className="rounded-full bg-petrol-100 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
                       {db.clubs.find((c) => c.id === activeCoach.primaryClubId)?.name || 'Coach indépendant'}
                     </span>
+                    <ModerationStatusPill status={activeCoach.status || 'valide'} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <FreshnessBadge
+                      label="Données"
+                      dateIso={activeCoach.lastUpdatedAt}
+                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                    />
+                    <FreshnessBadge
+                      label="Planning"
+                      dateIso={activeCoach.scheduleUpdatedAt || activeCoach.lastUpdatedAt}
+                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+                    />
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-300">
                     {activeCoach.bio || 'Coach certifié disponible pour cours collectifs, suivi personnalisé et masterclasses en Algérie.'}
