@@ -563,7 +563,7 @@ export type AdPlacementId =
 
 export type AdStatus = 'en_attente' | 'active' | 'pause' | 'refusee' | 'revoque';
 
-export type AdAudience = 'all' | 'admin' | 'client' | 'coach' | 'club' | 'extra';
+export type AdAudience = 'all' | 'admin' | 'visiteur' | 'client' | 'coach' | 'club' | 'extra';
 
 export interface AdCampaign {
   id: string;
@@ -619,6 +619,26 @@ export interface ClubRoleRequest {
   moderationReason?: string;
 }
 
+export interface RoleChangeRequest {
+  id: string;
+  userId?: string;
+  applicantName: string;
+  email: string;
+  phone?: string;
+  currentRole: AppRole;
+  requestedRole: AppRole;
+  targetType?: 'admin' | 'club' | 'coach';
+  targetId?: string;
+  targetName?: string;
+  discipline?: string;
+  message?: string;
+  status: ModerationStatus;
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  moderationReason?: string;
+}
+
 export interface PulseClubDatabase {
   version: number;
   clubs: Club[];
@@ -665,6 +685,7 @@ export interface PulseClubDatabase {
   mutantRules?: MutantTournamentRule[];
   flashCourtSlots?: FlashCourtSlot[];
   clubRoleRequests?: ClubRoleRequest[];
+  roleRequests?: RoleChangeRequest[];
   settings: AppSettings;
 }
 
@@ -958,7 +979,7 @@ export interface UserCloudProfile {
   address?: string;
 }
 
-export type AppRole = 'admin' | 'club' | 'coach' | 'client' | 'extra';
+export type AppRole = 'admin' | 'club' | 'coach' | 'client' | 'extra' | 'visiteur';
 export type AppMode = AppRole;
 
 export type AdminView =

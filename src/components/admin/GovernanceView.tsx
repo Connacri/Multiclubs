@@ -30,6 +30,7 @@ import type {
   Member,
   ModerationStatus,
   PulseClubDatabase,
+  RoleChangeRequest,
   ScheduleEvent,
   Tournament,
 } from '../../types/pulseclub';
@@ -59,6 +60,8 @@ export interface GovernanceActions {
   onDeleteClub: (clubId: string) => void;
   onModerateClubRole: (requestId: string, status: ModerationStatus, reason?: string) => void;
   onDeleteClubRole: (requestId: string) => void;
+  onModerateRoleRequest?: (requestId: string, status: ModerationStatus, reason?: string) => void;
+  onDeleteRoleRequest?: (requestId: string) => void;
   onModerateAd: (adId: string, status: AdStatus, reason?: string) => void;
   onEditAd: (adId: string, patch: Partial<AdCampaign>) => void;
   onDeleteAd: (adId: string) => void;
@@ -139,6 +142,7 @@ export function GovernanceView({
   );
 
   const clubRoleRequests: ClubRoleRequest[] = db.clubRoleRequests || [];
+  const roleRequests: RoleChangeRequest[] = db.roleRequests || [];
   const coaches: CoachProfile[] = db.coaches || [];
   const ads: AdCampaign[] = db.ads || [];
   const tournaments: Tournament[] = db.tournaments || [];
@@ -516,6 +520,92 @@ export function GovernanceView({
                       requirePrimaryForApprove: true,
                       onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
                     })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* General Role Change Requests (Visiteur -> Coach / Adhérent / Club) */}
+          <section className="card-porcelain rounded-3xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-apricot-600" />
+                <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
+                  Demandes de changement de statut ({roleRequests.length})
+                </h2>
+              </div>
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                Coach · Adhérent · Club
+              </span>
+            </div>
+
+            {roleRequests.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-petrol-200 p-4 text-xs text-slate-500 dark:border-white/15">
+                Aucune demande de changement de statut en cours. Les visiteurs souhaitant devenir Coach, Adhérent ou Club apparaîtront ici.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {roleRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-sm text-petrol-950 dark:text-white">
+                          {req.applicantName} → {req.requestedRole.toUpperCase()}
+                        </p>
+                        <ModerationStatusPill status={req.status} />
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {req.email}
+                        {req.targetName ? ` · Cible : ${req.targetName}` : ''}
+                        {req.discipline ? ` · ${req.discipline}` : ''} · {formatDateShort(req.requestedAt)}
+                      </p>
+                      {req.message && (
+                        <p className="text-xs italic text-slate-600 dark:text-slate-300">
+                          « {req.message} »
+                        </p>
+                      )}
+                      {req.moderationReason && (
+                        <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                          Motif : {req.moderationReason}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {req.status !== 'valide' && actions.onModerateRoleRequest && (
+                        <button
+                          type="button"
+                          onClick={() => actions.onModerateRoleRequest?.(req.id, 'valide')}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                        </button>
+                      )}
+                      {req.status === 'en_attente' && actions.onModerateRoleRequest && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            actions.onModerateRoleRequest?.(req.id, 'refusee', 'Demande refusée par l’administration.')
+                          }
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-rose-100 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-200 cursor-pointer"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> Refuser
+                        </button>
+                      )}
+                      {actions.onDeleteRoleRequest && (
+                        <button
+                          type="button"
+                          onClick={() => actions.onDeleteRoleRequest?.(req.id)}
+                          aria-label="Supprimer la demande"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-rose-600 cursor-pointer dark:border-white/10 dark:bg-white/5"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

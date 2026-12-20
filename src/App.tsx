@@ -61,6 +61,7 @@ import type {
   ClientView,
   Club,
   ClubRoleRequest,
+  RoleChangeRequest,
   CoachNote,
   CoachProfile,
   CourtReservation,
@@ -147,6 +148,7 @@ import { EnrollmentView } from './components/shared/EnrollmentView';
 import { BadgesView } from './components/shared/BadgesView';
 import { AdsView, type CreateAdPayload, type UpdateAdPayload } from './components/shared/AdsView';
 import { AdDetailPage } from './components/shared/AdDetailPage';
+import { RoleAssistantModal, type RoleRequestPayload } from './components/shared/RoleAssistantModal';
 import { PrintableListsView } from './components/admin/PrintableListsView';
 import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses';
 import { AD_FORBIDDEN_REASON, buildDefaultAds, canRoleCreateAds } from './data/adsConfig';
@@ -224,7 +226,6 @@ import {
   ROLE_DEFAULT_VIEW,
   canSwitchToRole,
   getSafeWorkspaceView,
-  getSelectableRoleOptions,
   isWorkspaceViewAllowed,
   resolveEffectiveRole,
   type WorkspaceView,
@@ -354,6 +355,23 @@ const EXTRA_NAV: {
   { id: 'about', label: 'À propos & Contact', icon: Info },
 ];
 
+const VISITOR_NAV: {
+  id: WorkspaceView;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'schedule', label: 'Planning public', icon: CalendarDays },
+  { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
+  { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
+  { id: 'tournaments', label: 'Tournois', icon: Trophy },
+  { id: 'ads', label: 'Publicités & Offres', icon: Megaphone },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
+  { id: 'profile', label: 'Mon profil & Statut', icon: UserCog },
+  { id: 'about', label: 'À propos & Contact', icon: Info },
+];
+
 export default function App() {
   useAutoCompactMobileButtons();
   const { user, authReady, isAdmin, isPrimaryAdmin, adminResolved } = useFirebase();
@@ -371,6 +389,7 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [fullscreenQrOpen, setFullscreenQrOpen] = useState(false);
+  const [roleAssistantOpen, setRoleAssistantOpen] = useState(false);
   const [essentialNavOnly, setEssentialNavOnly] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('pulseclub_essential_nav_v1') !== '0';
@@ -3287,7 +3306,7 @@ export default function App() {
         {
           id: `nt-${Date.now()}`,
           title: `Campagne pub · ${payload.title}`,
-          message: `${payload.advertiserName} · ${formatCurrency(payload.price, prev.settings.currency)} (${isStaff ? 'activée' : 'en attente de modération'}).`,
+          message: `${payload.advertiserName} · ${formatCurrency(payload.price, prev.settings.currency)} (${canAutoActivateAd ? 'activée' : 'en attente de validation admin'}).`,
           category: 'info',
           severity: 'normal',
           createdAt: nowIso,
@@ -3481,6 +3500,136 @@ export default function App() {
       clubRoleRequests: (prev.clubRoleRequests || []).filter((r) => r.id !== requestId),
     }));
     pushToast('Demande de rôle club supprimée.', 'info');
+  };
+
+  const handleSubmitRoleRequest = (payload: RoleRequestPayload) => {
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const request: RoleChangeRequest = {
+      id: `rr-${Date.now()}`,
+      userId: user?.uid,
+      applicantName: payload.applicantName || user?.displayName || 'Utilisateur PulseClub',
+      email: payload.email || user?.email || 'visiteur@pulseclub.dz',
+      phone: payload.phone,
+      currentRole: mode,
+      requestedRole: payload.requestedRole,
+      targetType: payload.targetType,
+      targetId: payload.targetId,
+      targetName: payload.targetName,
+      discipline: payload.discipline,
+      message: payload.message,
+      status: 'en_attente',
+      requestedAt: nowIso,
+    };
+    const clubReq: ClubRoleRequest | null =
+      payload.requestedRole === 'club'
+        ? {
+            id: `cr-${Date.now()}`,
+            userId: user?.uid,
+            applicantName: request.applicantName,
+            email: request.email,
+            phone: request.phone,
+            clubName: payload.message?.slice(0, 60) || 'Nouveau Club',
+            status: 'en_attente',
+            requestedAt: nowIso,
+            message: payload.message,
+          }
+        : null;
+    updateDb((prev) => ({
+      ...prev,
+      roleRequests: [request, ...(prev.roleRequests || [])],
+      clubRoleRequests: clubReq ? [clubReq, ...(prev.clubRoleRequests || [])] : prev.clubRoleRequests,
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Demande de statut · ${payload.requestedRole.toUpperCase()}`,
+          message: `${request.applicantName} demande le statut ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — en attente de validation.`,
+          category: 'info',
+          severity: 'warning',
+          createdAt: nowIso,
+          read: false,
+          actionView: payload.requestedRole === 'club' ? 'governance' : 'profile',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(
+      `Demande envoyée (${payload.targetName || 'Responsable'}). Vous serez notifié dès validation.`,
+      'success'
+    );
+  };
+
+  const handleReviewRoleRequest = (
+    requestId: string,
+    status: ModerationStatus,
+    reason?: string
+  ) => {
+    if (!db) return;
+    const targetReq = (db.roleRequests || []).find((r) => r.id === requestId);
+    if (!targetReq) return;
+    if (targetReq.requestedRole === 'club' && status === 'valide' && !isPrimaryAdmin) {
+      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle Club.`, 'error');
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      roleRequests: (prev.roleRequests || []).map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              status,
+              reviewedAt: nowIso,
+              reviewedBy: user?.email || mode,
+              moderationReason: status === 'valide' ? undefined : reason,
+            }
+          : r
+      ),
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title:
+            status === 'valide'
+              ? `Statut ${targetReq.requestedRole} accepté`
+              : `Demande ${targetReq.requestedRole} refusée`,
+          message:
+            status === 'valide'
+              ? `La demande de ${targetReq.applicantName} pour devenir ${targetReq.requestedRole} a été validée.`
+              : reason || `La demande de ${targetReq.applicantName} n’a pas été retenue.`,
+          category: 'info',
+          severity: status === 'valide' ? 'normal' : 'warning',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'profile',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    if (
+      status === 'valide' &&
+      ((user?.uid && targetReq.userId === user.uid) ||
+        (user?.email && targetReq.email.toLowerCase() === user.email.toLowerCase()))
+    ) {
+      setMode(targetReq.requestedRole);
+      handleUpdateSettings({ activeRole: targetReq.requestedRole === 'admin' ? 'client' : targetReq.requestedRole });
+      if (targetReq.requestedRole === 'client') {
+        setClientView('home');
+      } else {
+        setAdminView(ROLE_DEFAULT_VIEW[targetReq.requestedRole]);
+      }
+    }
+    pushToast(
+      status === 'valide' ? `Demande acceptée (${targetReq.requestedRole}).` : 'Demande refusée.',
+      status === 'valide' ? 'success' : 'info'
+    );
+  };
+
+  const handleDeleteRoleRequest = (requestId: string) => {
+    updateDb((prev) => ({
+      ...prev,
+      roleRequests: (prev.roleRequests || []).filter((r) => r.id !== requestId),
+    }));
+    pushToast('Demande de statut supprimée.', 'info');
   };
 
   const handleModerateCoach = (coachId: string, status: ModerationStatus, reason?: string) => {
@@ -3934,6 +4083,8 @@ export default function App() {
       ? COACH_NAV
       : mode === 'extra'
       ? EXTRA_NAV
+      : mode === 'visiteur'
+      ? VISITOR_NAV
       : ADMIN_NAV;
   const roleLabel =
     mode === 'admin'
@@ -3943,7 +4094,9 @@ export default function App() {
       : mode === 'coach'
       ? 'Panel Coach'
       : mode === 'extra'
-      ? 'Extra / Partenaire'
+      ? 'Extra / Annonceur'
+      : mode === 'visiteur'
+      ? 'Mode Visiteur'
       : 'Espace Client';
 
   const handleRoleSwitch = (nextRole: AppRole) => {
@@ -4198,7 +4351,9 @@ export default function App() {
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
                       : mode === 'extra'
-                      ? 'Partenaire Extra'
+                      ? 'Annonceur Extra'
+                      : mode === 'visiteur'
+                      ? user?.displayName || 'Visiteur'
                       : user?.displayName || user?.email || 'Administrateur'}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -4207,7 +4362,9 @@ export default function App() {
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
                       : mode === 'extra'
-                      ? 'Rôle : Invité / Annonceur'
+                      ? 'Rôle : Extra / Annonceur'
+                      : mode === 'visiteur'
+                      ? 'Rôle : Visiteur'
                       : 'Rôle : Administrateur'}
                   </p>
                 </div>
@@ -4288,28 +4445,19 @@ export default function App() {
                 </nav>
                 <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-2.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/80">
                   <LanguageSwitcher placement="top" />
-                  <select
-                    value={mode === 'admin' ? '__auto__' : mode}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      if (next === '__auto__') return;
-                      handleRoleSwitch(next as AppRole);
+                  <button
+                    type="button"
+                    onClick={() => {
                       setMobileMenuOpen(false);
+                      setRoleAssistantOpen(true);
                     }}
-                    aria-label="Choisir la vue utilisateur"
-                    className="w-full rounded-xl bg-petrol-800 px-3 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none"
+                    className="w-full flex min-h-[42px] items-center justify-between gap-2 rounded-xl bg-petrol-800 px-3.5 text-xs font-bold text-white hover:bg-petrol-700 cursor-pointer"
                   >
-                    {mode === 'admin' && (
-                      <option value="__auto__" disabled hidden>
-                        Changer de vue…
-                      </option>
-                    )}
-                    {getSelectableRoleOptions().map((opt) => (
-                      <option key={opt.value} value={opt.value} className="bg-white text-slate-900">
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    <span className="truncate">Statut : {roleLabel}</span>
+                    <span className="rounded-full bg-apricot-500 px-2 py-0.5 text-[10px] font-extrabold text-petrol-950 shrink-0">
+                      Changer
+                    </span>
+                  </button>
                   {isAdmin && mode !== 'admin' && (
                     <button
                       type="button"
@@ -4510,27 +4658,15 @@ export default function App() {
                 </button>
               )}
 
-              <select
-                value={mode === 'admin' ? '__auto__' : mode}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (next === '__auto__') return;
-                  handleRoleSwitch(next as AppRole);
-                }}
-                aria-label="Choisir la vue utilisateur"
-                className="hidden sm:block rounded-xl bg-petrol-800 px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[140px] sm:max-w-none"
+              <button
+                type="button"
+                onClick={() => setRoleAssistantOpen(true)}
+                aria-label="Assistant de statut et changement de rôle"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-petrol-800 px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer shrink-0"
               >
-                {mode === 'admin' && (
-                  <option value="__auto__" disabled hidden>
-                    Changer de vue…
-                  </option>
-                )}
-                {getSelectableRoleOptions().map((opt) => (
-                  <option key={opt.value} value={opt.value} className="bg-white text-slate-900">
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                <UserCog className="h-3.5 w-3.5 text-apricot-400 shrink-0" />
+                <span className="max-w-[130px] truncate">{roleLabel}</span>
+              </button>
             </div>
           </header>
 
@@ -4684,6 +4820,8 @@ export default function App() {
                         onDeleteClub: handleDeleteClub,
                         onModerateClubRole: handleModerateClubRole,
                         onDeleteClubRole: handleDeleteClubRole,
+                        onModerateRoleRequest: handleReviewRoleRequest,
+                        onDeleteRoleRequest: handleDeleteRoleRequest,
                         onModerateAd: handleModerateAd,
                         onEditAd: (adId, patch) =>
                           updateDb((prev) => ({
@@ -4990,6 +5128,7 @@ export default function App() {
                       db={db}
                       onOpenAuthModal={() => setAccountModalOpen(true)}
                       onSwitchRole={handleRoleSwitch}
+                      onOpenRoleAssistant={() => setRoleAssistantOpen(true)}
                       onToast={pushToast}
                     />
                   )}
@@ -5383,6 +5522,24 @@ export default function App() {
             }
           }}
           onToast={pushToast}
+        />
+
+        <RoleAssistantModal
+          open={roleAssistantOpen}
+          onClose={() => setRoleAssistantOpen(false)}
+          currentRole={mode}
+          db={db}
+          isAdmin={isAdmin}
+          isPrimaryAdmin={isPrimaryAdmin}
+          userId={user?.uid}
+          userName={user?.displayName}
+          userEmail={user?.email}
+          onActivateRoleImmediately={handleRoleSwitch}
+          onSubmitRoleRequest={handleSubmitRoleRequest}
+          onReviewRoleRequest={handleReviewRoleRequest}
+          onOpenAds={() => {
+            if (mode !== 'client') setAdminView('ads');
+          }}
         />
 
         <OfflineBanner />

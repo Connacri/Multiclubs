@@ -113,7 +113,97 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   revoque: { label: 'Révoquée', cls: 'bg-rose-200 text-rose-900' },
 };
 
-const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client', 'extra'];
+const AUDIENCE_LIST: AdAudience[] = ['all', 'visiteur', 'club', 'coach', 'client', 'admin'];
+
+const ROLE_TO_ADVERTISER_META: Record<
+  AppRole,
+  { type: AdCampaign['advertiserType']; label: string }
+> = {
+  admin: { type: 'club', label: 'Administrateur réseau' },
+  club: { type: 'club', label: 'Club du réseau' },
+  coach: { type: 'coach', label: 'Coach officiel' },
+  extra: { type: 'extra', label: 'Extra / Annonceur' },
+  client: { type: 'membre', label: 'Adhérent' },
+  visiteur: { type: 'partenaire', label: 'Visiteur' },
+};
+
+function isAcceptedImageFile(file: File): boolean {
+  if (['image/jpeg', 'image/pjpeg', 'image/jfif', 'image/png', 'image/webp'].includes(file.type)) {
+    return true;
+  }
+  return /\.(jpe?g|jfif|png|webp)$/i.test(file.name);
+}
+
+/**
+ * Renders the user-framed crop (offsetX/offsetY in 0..100, zoom >= 1) onto a canvas
+ * at the placement's target resolution so slightly undersized or portrait images
+ * (e.g. 736x1308 JFIF in a 1080x1080 square) export cleanly with the exact chosen framing.
+ */
+async function renderCroppedAdImage(
+  src: string,
+  targetWidth: number,
+  targetHeight: number,
+  offsetXPercent: number,
+  offsetYPercent: number,
+  zoom: number
+): Promise<{ dataUrl: string; width: number; height: number; sizeKb: number } | null> {
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = src;
+    });
+    const natW = img.naturalWidth;
+    const natH = img.naturalHeight;
+    if (!natW || !natH) return null;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    const targetRatio = targetWidth / targetHeight;
+    const imgRatio = natW / natH;
+
+    // Base cover crop dimensions in source pixels
+    let baseCropW = natW;
+    let baseCropH = natH;
+    if (imgRatio > targetRatio) {
+      baseCropW = natH * targetRatio;
+    } else {
+      baseCropH = natW / targetRatio;
+    }
+
+    const safeZoom = Math.max(1, Math.min(2.5, zoom));
+    const cropW = baseCropW / safeZoom;
+    const cropH = baseCropH / safeZoom;
+
+    const maxX = Math.max(0, natW - cropW);
+    const maxY = Math.max(0, natH - cropH);
+    const sx = (Math.max(0, Math.min(100, offsetXPercent)) / 100) * maxX;
+    const sy = (Math.max(0, Math.min(100, offsetYPercent)) / 100) * maxY;
+
+    ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, targetWidth, targetHeight);
+    let dataUrl = canvas.toDataURL('image/webp', 0.88);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+    }
+    const approxBytes = Math.round(((dataUrl.length - (dataUrl.indexOf(',') + 1)) * 3) / 4);
+    return {
+      dataUrl,
+      width: targetWidth,
+      height: targetHeight,
+      sizeKb: Math.max(1, Math.round(approxBytes / 1024)),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function isSafeTargetUrlInput(raw: string): boolean {
   const trimmed = raw.trim();
@@ -161,28 +251,26 @@ export function AdsView({
   const [ctaLabel, setCtaLabel] = useState('Découvrir l’offre');
   const [targetUrl, setTargetUrl] = useState('');
   const [advertiserName, setAdvertiserName] = useState(defaultAdvertiserName);
-  const [advertiserType, setAdvertiserType] = useState<AdCampaign['advertiserType']>(
-    role === 'admin' || role === 'club'
-      ? 'club'
-      : role === 'coach'
-      ? 'coach'
-      : role === 'extra'
-      ? 'extra'
-      : 'partenaire'
-  );
+  const derivedAdvertiserMeta = ROLE_TO_ADVERTISER_META[role] || ROLE_TO_ADVERTISER_META.extra;
+  const advertiserType = derivedAdvertiserMeta.type;
   const [advertiserContact, setAdvertiserContact] = useState('');
-  const [clubId, setClubId] = useState<string>('all');
   const [targetAudience, setTargetAudience] = useState<AdAudience[]>(['all']);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState<string>(activeCards[0]?.id || '');
   const [termsAccepted, setTermsAccepted] = useState(false);
 
-  // Image + dimension inspector state
+  // Image + dimension inspector & draggable crop state
   const [imageUrl, setImageUrl] = useState<string>(THEME_ASSETS.seasonBanner);
   const [imageWidth, setImageWidth] = useState<number>(1200);
   const [imageHeight, setImageHeight] = useState<number>(400);
   const [imageSizeKb, setImageSizeKb] = useState<number>(380);
   const [showSafeZone, setShowSafeZone] = useState(true);
+  const [cropX, setCropX] = useState<number>(50);
+  const [cropY, setCropY] = useState<number>(50);
+  const [cropZoom, setCropZoom] = useState<number>(1);
+  const [isDraggingCrop, setIsDraggingCrop] = useState<boolean>(false);
+  const dragStartRef = React.useRef<{ clientX: number; clientY: number; startX: number; startY: number } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
   // Edit modal state
@@ -198,7 +286,6 @@ export function AdsView({
   const [editAdvertiserContact, setEditAdvertiserContact] = useState('');
   const [editPlacement, setEditPlacement] = useState<AdPlacementId>('hero_banner');
   const [editAudience, setEditAudience] = useState<AdAudience[]>(['all']);
-  const [editClubId, setEditClubId] = useState<string>('all');
   const [editImageUrl, setEditImageUrl] = useState<string | undefined>(undefined);
   const [editImageWidth, setEditImageWidth] = useState<number | undefined>(undefined);
   const [editImageHeight, setEditImageHeight] = useState<number | undefined>(undefined);
@@ -220,8 +307,7 @@ export function AdsView({
     setEditAdvertiserName(ad.advertiserName);
     setEditAdvertiserContact(ad.advertiserContact);
     setEditPlacement(ad.placement);
-    setEditAudience(ad.targetAudience);
-    setEditClubId(ad.clubId || 'all');
+    setEditAudience(ad.targetAudience.filter((a) => a !== 'extra').length > 0 ? ad.targetAudience.filter((a) => a !== 'extra') : ['all']);
     setEditImageUrl(ad.imageUrl);
     setEditImageWidth(ad.imageWidth);
     setEditImageHeight(ad.imageHeight);
@@ -234,16 +320,6 @@ export function AdsView({
       setTab('gallery');
     }
   }, [canCreateAds, tab]);
-
-  useEffect(() => {
-    if (role === 'admin' || role === 'club') {
-      setAdvertiserType('club');
-    } else if (role === 'coach') {
-      setAdvertiserType('coach');
-    } else if (role === 'extra') {
-      setAdvertiserType('extra');
-    }
-  }, [role]);
 
   useEffect(() => {
     if (!initialEditAdId) return;
@@ -264,7 +340,13 @@ export function AdsView({
   }, [imageWidth, imageHeight, spec]);
 
   const sizeOk = imageSizeKb <= spec.maxSizeKb;
-  const resOk = imageWidth >= spec.width * 0.7 && imageHeight >= spec.height * 0.7;
+  const minHardW = Math.max(240, Math.round(spec.width * 0.4));
+  const minHardH = Math.max(240, Math.round(spec.height * 0.4));
+  const resHardBlocked = imageWidth < minHardW || imageHeight < minHardH;
+  const resOptimal =
+    imageWidth >= Math.round(spec.width * 0.85) &&
+    imageHeight >= Math.round(spec.height * 0.85);
+  const resAutoOptimized = !resHardBlocked && !resOptimal;
   const ratioOk = ratioDiff <= 0.2;
 
   const filteredAds = useMemo(() => {
@@ -296,8 +378,8 @@ export function AdsView({
     if (target === 'create') setFormError('');
     else setEditError('');
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      const msg = 'Format non pris en charge. Utilisez JPG, PNG ou WebP.';
+    if (!isAcceptedImageFile(file)) {
+      const msg = 'Format non pris en charge. Utilisez JPG, JFIF, PNG ou WebP.';
       if (target === 'create') setFormError(msg);
       else setEditError(msg);
       return;
@@ -314,6 +396,9 @@ export function AdsView({
           setImageWidth(img.naturalWidth);
           setImageHeight(img.naturalHeight);
           setImageSizeKb(kb);
+          setCropX(50);
+          setCropY(50);
+          setCropZoom(1);
         } else {
           setEditImageUrl(dataUrl);
           setEditImageWidth(img.naturalWidth);
@@ -324,6 +409,42 @@ export function AdsView({
       img.src = dataUrl;
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDraggingCrop(true);
+    dragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      startX: cropX,
+      startY: cropY,
+    };
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDraggingCrop || !dragStartRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - dragStartRef.current.clientX;
+    const dy = e.clientY - dragStartRef.current.clientY;
+    // Invert movement so dragging down reveals higher part of photo (natural grab feel)
+    const sensitivity = 100 / Math.max(120, Math.min(rect.width, rect.height));
+    const nextX = Math.max(0, Math.min(100, dragStartRef.current.startX - dx * sensitivity));
+    const nextY = Math.max(0, Math.min(100, dragStartRef.current.startY - dy * sensitivity));
+    setCropX(Math.round(nextX * 10) / 10);
+    setCropY(Math.round(nextY * 10) / 10);
+  };
+
+  const handleCropPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDraggingCrop) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      setIsDraggingCrop(false);
+      dragStartRef.current = null;
+    }
   };
 
   const toggleAudienceValue = (
@@ -355,7 +476,7 @@ export function AdsView({
     onOpenAdDetail?.(adId);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     if (!canCreateAds) {
@@ -376,9 +497,9 @@ export function AdsView({
       );
       return;
     }
-    if (!resOk) {
+    if (resHardBlocked) {
       setFormError(
-        `Résolution insuffisante (${imageWidth}×${imageHeight} px). Minimum recommandé : ${Math.round(spec.width * 0.7)}×${Math.round(spec.height * 0.7)} px.`
+        `Image trop petite (${imageWidth}×${imageHeight} px). Minimum absolu : ${minHardW}×${minHardH} px.`
       );
       return;
     }
@@ -386,6 +507,32 @@ export function AdsView({
       setFormError('Veuillez accepter les conditions de diffusion et de confidentialité.');
       return;
     }
+
+    setIsSubmitting(true);
+    let finalImageUrl = imageUrl;
+    let finalW = imageWidth;
+    let finalH = imageHeight;
+    let finalKb = imageSizeKb;
+
+    // Apply user's drag-to-reposition crop & smooth upscale when ratio differs, zoomed, or slightly undersized
+    if (!ratioOk || resAutoOptimized || cropZoom > 1 || cropX !== 50 || cropY !== 50) {
+      const exported = await renderCroppedAdImage(
+        imageUrl,
+        spec.width,
+        spec.height,
+        cropX,
+        cropY,
+        cropZoom
+      );
+      if (exported) {
+        finalImageUrl = exported.dataUrl;
+        finalW = exported.width;
+        finalH = exported.height;
+        finalKb = exported.sizeKb;
+      }
+    }
+    setIsSubmitting(false);
+
     const res = onCreateAd({
       title: title.trim(),
       subtitle: subtitle.trim() || 'Annonce partenaire publiée sur le réseau PulseClub.',
@@ -398,12 +545,12 @@ export function AdsView({
       advertiserType,
       advertiserContact: advertiserContact.trim() || 'Non précisé',
       placement,
-      targetAudience,
-      clubId: clubId === 'all' ? undefined : clubId,
-      imageUrl,
-      imageWidth,
-      imageHeight,
-      imageSizeKb,
+      targetAudience: targetAudience.filter((a) => a !== 'extra').length > 0 ? targetAudience.filter((a) => a !== 'extra') : ['all'],
+      clubId: undefined,
+      imageUrl: finalImageUrl,
+      imageWidth: finalW,
+      imageHeight: finalH,
+      imageSizeKb: finalKb,
       durationDays,
       price,
       paymentMethod,
@@ -419,6 +566,9 @@ export function AdsView({
     setPromoCode('');
     setLocationNote('');
     setTargetUrl('');
+    setCropX(50);
+    setCropY(50);
+    setCropZoom(1);
     setTermsAccepted(false);
     setTab('gallery');
   };
@@ -451,8 +601,8 @@ export function AdsView({
       advertiserName: editAdvertiserName.trim(),
       advertiserContact: editAdvertiserContact.trim() || 'Non précisé',
       placement: editPlacement,
-      targetAudience: editAudience,
-      clubId: editClubId === 'all' ? undefined : editClubId,
+      targetAudience: editAudience.filter((a) => a !== 'extra').length > 0 ? editAudience.filter((a) => a !== 'extra') : ['all'],
+      clubId: undefined,
       imageUrl: editImageUrl,
       imageWidth: editImageWidth,
       imageHeight: editImageHeight,
@@ -826,19 +976,11 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                   />
                 </div>
                 <div>
-                  <label className="field-label">Type de compte</label>
-                  <select
-                    value={advertiserType}
-                    onChange={(e) =>
-                      setAdvertiserType(e.target.value as AdCampaign['advertiserType'])
-                    }
-                    className="field-select"
-                  >
-                    <option value="extra">Utilisateur Extra / Invité</option>
-                    <option value="partenaire">Partenaire / Sponsor externe</option>
-                    <option value="coach">Coach Officiel</option>
-                    <option value="club">Club du réseau</option>
-                  </select>
+                  <span className="field-label">Type de compte (automatique)</span>
+                  <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-petrol-200 bg-petrol-50/80 px-3 text-xs font-bold text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span className="truncate">{derivedAdvertiserMeta.label}</span>
+                  </div>
                 </div>
               </div>
 
@@ -916,7 +1058,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="field-label">Lien externe (https://...)</label>
                   <input
@@ -936,21 +1078,6 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     placeholder="+213 550... ou mail"
                     className="field-input"
                   />
-                </div>
-                <div>
-                  <label className="field-label">Club ciblé</label>
-                  <select
-                    value={clubId}
-                    onChange={(e) => setClubId(e.target.value)}
-                    className="field-select"
-                  >
-                    <option value="all">Tous les clubs</option>
-                    {db.clubs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name.replace('PulseClub ', '')}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
 
@@ -1058,13 +1185,16 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
 
               <button
                 type="submit"
-                className="btn-amber w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                disabled={isSubmitting}
+                className="btn-amber w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer disabled:opacity-60"
               >
                 <CreditCard className="h-4 w-4" />
                 <span>
-                  {isStaff
+                  {isSubmitting
+                    ? 'Préparation du visuel…'
+                    : canPubliclyActivateAds
                     ? `Publier & activer (${formatCurrency(price, db.settings.currency)})`
-                    : `Payer ${formatCurrency(price, db.settings.currency)} & soumettre`}
+                    : `Payer ${formatCurrency(price, db.settings.currency)} & soumettre (validation admin)`}
                 </span>
               </button>
             </div>
@@ -1094,18 +1224,24 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                   Importer votre créative ({spec.width} × {spec.height} px)
                 </span>
                 <span className="text-[11px] text-petrol-600 dark:text-slate-300">
-                  {spec.formats.join(' / ')} · Max {Math.round(spec.maxSizeKb / 1024 * 10) / 10} Mo · {spec.recommendedDpi}
+                  {spec.formats.join(' / ')} / JFIF · Max {Math.round(spec.maxSizeKb / 1024 * 10) / 10} Mo · {spec.recommendedDpi}
                 </span>
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/jpeg,image/png,image/webp,.jfif,.jpg,.jpeg"
                   onChange={(e) => handleImagePick(e, 'create')}
                   className="sr-only"
                 />
               </label>
 
               <div
-                className="relative w-full overflow-hidden rounded-2xl bg-petrol-950"
+                onPointerDown={handleCropPointerDown}
+                onPointerMove={handleCropPointerMove}
+                onPointerUp={handleCropPointerUp}
+                onPointerCancel={handleCropPointerUp}
+                className={`relative w-full overflow-hidden rounded-2xl bg-petrol-950 select-none touch-none ${
+                  isDraggingCrop ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
                 style={{
                   aspectRatio:
                     spec.id === 'mobile_story'
@@ -1116,9 +1252,16 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                 }}
               >
                 <img
-referrerPolicy="no-referrer"                   src={imageUrl}
+                  referrerPolicy="no-referrer"
+                  src={imageUrl}
                   alt="Prévisualisation publicité"
-                  className="h-full w-full object-cover"
+                  draggable={false}
+                  style={{
+                    objectPosition: `${cropX}% ${cropY}%`,
+                    transform: cropZoom > 1 ? `scale(${cropZoom})` : undefined,
+                    transformOrigin: `${cropX}% ${cropY}%`,
+                  }}
+                  className="h-full w-full object-cover pointer-events-none"
                 />
                 {showSafeZone && (
                   <div className="pointer-events-none absolute inset-[10%] rounded-lg border-2 border-dashed border-apricot-400 bg-apricot-500/10 flex items-end justify-center pb-1">
@@ -1127,14 +1270,54 @@ referrerPolicy="no-referrer"                   src={imageUrl}
                     </span>
                   </div>
                 )}
+                <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-petrol-950/80 px-2.5 py-1 text-[10px] font-bold text-white/95 backdrop-blur-sm">
+                  Glissez pour recadrer
+                </span>
+              </div>
+
+              {/* Interactive Crop Controls */}
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-petrol-50 px-3 py-2 text-xs dark:bg-white/5">
+                <label className="flex flex-1 min-w-[140px] items-center gap-2 text-petrol-800 dark:text-slate-200 font-semibold">
+                  <span className="shrink-0">Zoom</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={2.2}
+                    step={0.05}
+                    value={cropZoom}
+                    onChange={(e) => setCropZoom(Number(e.target.value))}
+                    className="w-full accent-[#14404E]"
+                  />
+                  <span className="font-mono text-[11px] tabular-nums w-8 text-right">
+                    {cropZoom.toFixed(1)}×
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCropX(50);
+                    setCropY(50);
+                    setCropZoom(1);
+                  }}
+                  className="rounded-full border border-petrol-200 bg-white px-2.5 py-1 text-[11px] font-bold text-petrol-800 hover:bg-petrol-100 cursor-pointer dark:border-white/15 dark:bg-petrol-900 dark:text-slate-200"
+                >
+                  Recentrer
+                </button>
               </div>
 
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between rounded-xl bg-petrol-50 px-3 py-2 dark:bg-white/5">
                   <span className="text-petrol-700 dark:text-slate-300">Dimensions détectées</span>
-                  <span className={`font-mono font-bold inline-flex items-center gap-1 ${resOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                    {resOk ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+                  <span className={`font-mono font-bold inline-flex items-center gap-1 ${
+                    resOptimal
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : resHardBlocked
+                      ? 'text-rose-700 dark:text-rose-300'
+                      : 'text-amber-700 dark:text-amber-300'
+                  }`}>
+                    {resOptimal ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
                     {imageWidth} × {imageHeight} px
+                    {resAutoOptimized && <span className="font-sans text-[10px]">· Optimisé auto</span>}
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-petrol-50 px-3 py-2 dark:bg-white/5">
@@ -1148,9 +1331,14 @@ referrerPolicy="no-referrer"                   src={imageUrl}
                   <span className="text-petrol-700 dark:text-slate-300">Conformité ratio ({spec.aspectRatioLabel})</span>
                   <span className={`font-bold inline-flex items-center gap-1 ${ratioOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
                     {ratioOk ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                    {ratioOk ? 'Optimal' : 'Recadrage auto'}
+                    {ratioOk ? 'Optimal' : `Recadrage auto (${Math.round(cropX)}%, ${Math.round(cropY)}%)`}
                   </span>
                 </div>
+                {resAutoOptimized && (
+                  <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:bg-amber-950/30 dark:border-amber-500/30 dark:text-amber-100">
+                    <strong>Arrangement auto actif :</strong> votre image est légèrement sous la résolution idéale ({spec.width}×{spec.height} px), mais sera automatiquement recadrée selon votre cadrage et redimensionnée proprement à l’envoi.
+                  </p>
+                )}
                 <p className="text-[11px] leading-relaxed text-petrol-700/80 dark:text-slate-300 pt-1">
                   <strong>Conseil :</strong> {spec.safeZoneNote}
                 </p>
@@ -1453,23 +1641,7 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
           </div>
 
           <div>
-            <label className="field-label">Club ciblé</label>
-            <select
-              value={editClubId}
-              onChange={(e) => setEditClubId(e.target.value)}
-              className="field-select"
-            >
-              <option value="all">Tous les clubs</option>
-              {db.clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name.replace('PulseClub ', '')}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="field-label">Profils ciblés (affiché sur chaque accueil sélectionné)</label>
+            <label className="field-label">Pages d’accueil ciblées (affiché sur chaque profil sélectionné)</label>
             <div className="flex flex-wrap gap-2">
               {AUDIENCE_LIST.map((aud) => {
                 const active = editAudience.includes(aud);
@@ -1513,7 +1685,7 @@ referrerPolicy="no-referrer"                   src={editImageUrl}
               <span>Changer l’image</span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,.jfif,.jpg,.jpeg"
                 onChange={(e) => handleImagePick(e, 'edit')}
                 className="sr-only"
               />

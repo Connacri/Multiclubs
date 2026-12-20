@@ -77,9 +77,14 @@ const ROLE_META: Record<
     desc: 'Abonnement, réservations, tournois et progression personnelle.',
   },
   extra: {
-    label: 'Extra / Partenaire',
+    label: 'Extra / Annonceur',
     badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200',
-    desc: 'Pass à la séance, annonces partenaires et événements.',
+    desc: 'Publier des publicités uniquement (soumises à validation admin avant publication publique).',
+  },
+  visiteur: {
+    label: 'Visiteur',
+    badgeClass: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
+    desc: 'Accès découverte limité : clubs, carte, planning public, tournois, catalogue et offres.',
   },
 };
 
@@ -116,6 +121,7 @@ export interface ProfileManagerViewProps {
   db: PulseClubDatabase;
   onOpenAuthModal: () => void;
   onSwitchRole: (role: AppRole) => void;
+  onOpenRoleAssistant?: () => void;
   onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -125,6 +131,7 @@ export function ProfileManagerView({
   db,
   onOpenAuthModal,
   onSwitchRole,
+  onOpenRoleAssistant,
   onToast,
 }: ProfileManagerViewProps) {
   const {
@@ -586,25 +593,21 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             />
           </div>
           <div>
-            <label className="field-label" htmlFor="my-preferred-role">
-              Rôle d’espace préféré
-            </label>
-            <select
-              id="my-preferred-role"
-              className="field-select"
-              value={SELECTABLE_ROLES.includes(profileForm.preferredRole) ? profileForm.preferredRole : 'client'}
-              onChange={(e) => {
-                const next = e.target.value as AppRole;
-                if (next === 'admin') return;
-                setProfileForm((p) => ({ ...p, preferredRole: next }));
-              }}
-            >
-              {SELECTABLE_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_META[r].label}
-                </option>
-              ))}
-            </select>
+            <span className="field-label">Statut / Rôle actuel</span>
+            <div className="flex items-center justify-between gap-2 min-h-[44px] rounded-xl border border-petrol-200 bg-petrol-50/70 px-3 dark:border-white/15 dark:bg-white/5">
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${ROLE_META[currentRole].badgeClass}`}>
+                {ROLE_META[currentRole].label}
+              </span>
+              {onOpenRoleAssistant && (
+                <button
+                  type="button"
+                  onClick={onOpenRoleAssistant}
+                  className="text-xs font-bold text-petrol-800 underline hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                >
+                  Changer (assistant)
+                </button>
+              )}
+            </div>
           </div>
           <div>
             <label className="field-label" htmlFor="my-club">

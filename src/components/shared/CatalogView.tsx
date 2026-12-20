@@ -94,6 +94,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   coach: 'Coach',
   client: 'Membre',
   extra: 'Partenaire',
+  visiteur: 'Visiteur',
 };
 
 const CURRENCIES: CurrencyCode[] = ['DZD', 'EUR', 'MAD', 'CHF', 'CAD'];

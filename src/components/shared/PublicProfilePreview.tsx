@@ -48,6 +48,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   coach: 'Coach sportif',
   client: 'Adhérent',
   extra: 'Partenaire / Annonceur',
+  visiteur: 'Visiteur',
 };
 
 export function PublicProfilePreview({

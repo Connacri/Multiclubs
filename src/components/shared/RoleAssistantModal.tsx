@@ -1,0 +1,834 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Clock3,
+  Compass,
+  Dumbbell,
+  Eye,
+  HelpCircle,
+  LayoutDashboard,
+  Megaphone,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import type {
+  AppRole,
+  ModerationStatus,
+  PulseClubDatabase,
+  RoleChangeRequest,
+} from '../../types/pulseclub';
+import { getCreatedDisciplines } from '../../utils/disciplineColors';
+import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
+import { formatDateShort } from '../../utils/logic';
+import { Modal } from './UiPrimitives';
+
+export interface RoleRequestPayload {
+  requestedRole: AppRole;
+  targetType?: 'admin' | 'club' | 'coach';
+  targetId?: string;
+  targetName?: string;
+  discipline?: string;
+  message?: string;
+  applicantName?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface RoleAssistantModalProps {
+  open: boolean;
+  onClose: () => void;
+  currentRole: AppRole;
+  db: PulseClubDatabase;
+  isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  userId?: string;
+  userName?: string | null;
+  userEmail?: string | null;
+  onActivateRoleImmediately: (role: AppRole) => void;
+  onSubmitRoleRequest: (payload: RoleRequestPayload) => void;
+  onReviewRoleRequest: (
+    requestId: string,
+    status: ModerationStatus,
+    reason?: string
+  ) => void;
+  onOpenAds?: () => void;
+}
+
+interface RoleCardInfo {
+  role: Exclude<AppRole, 'admin'>;
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeCls: string;
+  icon: React.ComponentType<{ className?: string }>;
+  approvalSummary: string;
+  screens: string[];
+  instant: boolean;
+}
+
+const ROLE_CARDS: RoleCardInfo[] = [
+  {
+    role: 'visiteur',
+    title: 'Visiteur',
+    subtitle: 'Découvrir les clubs, horaires et offres sans engagement',
+    badge: 'Accès immédiat',
+    badgeCls: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
+    icon: Eye,
+    approvalSummary: 'Aucune validation nécessaire. Vous voyez uniquement les écrans publics essentiels.',
+    screens: ['Planning public', 'Clubs & Carte', 'Catalogue', 'Tournois', 'Publicités actives', 'Tutoriel & À propos'],
+    instant: true,
+  },
+  {
+    role: 'client',
+    title: 'Adhérent',
+    subtitle: 'Rejoindre un club ou un coach pour réserver et suivre vos progrès',
+    badge: 'Acceptation Club / Coach',
+    badgeCls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
+    icon: Users,
+    approvalSummary:
+      'Vous choisissez le club ou le coach que vous souhaitez rejoindre. Votre statut Adhérent est activé après son acceptation.',
+    screens: ['Carte QR & Pass', 'Réservations', 'Entraînement & Défis', 'Groupes', 'Tournois', 'Fidélité'],
+    instant: false,
+  },
+  {
+    role: 'coach',
+    title: 'Coach',
+    subtitle: 'Encadrer des séances, suivre les adhérents et publier des stages',
+    badge: 'Validation Admin / Club',
+    badgeCls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200',
+    icon: Dumbbell,
+    approvalSummary:
+      'Votre demande de statut Coach est examinée et validée par l’administrateur ou par le club de votre choix.',
+    screens: ['Mes horaires', 'Carnet entraînement', 'Présences & Perf.', 'Stages & Recrutement', 'Publicités'],
+    instant: false,
+  },
+  {
+    role: 'extra',
+    title: 'Extra / Annonceur',
+    subtitle: 'Publier des publicités et offres partenaires sur le réseau',
+    badge: 'Rôle immédiat · Pubs modérées',
+    badgeCls: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
+    icon: Megaphone,
+    approvalSummary:
+      'Accès immédiat à l’espace annonceur. Chaque publicité créée reste en attente et n’est rendue publique qu’après validation de l’admin.',
+    screens: ['Publicités & Ads', 'Extras & Séances', 'Planning & Places', 'Catalogue', 'Tutoriel & À propos'],
+    instant: true,
+  },
+  {
+    role: 'club',
+    title: 'Club',
+    subtitle: 'Gérer votre établissement, vos adhérents, coachs et caisse',
+    badge: 'Validation Admin',
+    badgeCls: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200',
+    icon: Building2,
+    approvalSummary:
+      `Toute ouverture ou prise en main d’un espace Club est vérifiée puis validée par l’administrateur principal (${PRIMARY_ADMIN_EMAIL}).`,
+    screens: ['Horaires du club', 'Adhérents & Inscriptions', 'Kiosque QR', 'Caisse & Z', 'Recrutement coachs', 'Ads'],
+    instant: false,
+  },
+];
+
+function StatusPill({ status }: { status: ModerationStatus }) {
+  if (status === 'valide') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
+        <CheckCircle2 className="h-3 w-3" /> Validée
+      </span>
+    );
+  }
+  if (status === 'refusee' || status === 'revoque') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
+        <XCircle className="h-3 w-3" /> {status === 'revoque' ? 'Révoquée' : 'Refusée'}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+      <Clock3 className="h-3 w-3" /> En attente
+    </span>
+  );
+}
+
+const ROLE_NAME: Record<AppRole, string> = {
+  admin: 'Administrateur',
+  visiteur: 'Visiteur',
+  client: 'Adhérent',
+  coach: 'Coach',
+  club: 'Club',
+  extra: 'Extra / Annonceur',
+};
+
+export function RoleAssistantModal({
+  open,
+  onClose,
+  currentRole,
+  db,
+  isAdmin,
+  isPrimaryAdmin,
+  userId,
+  userName,
+  userEmail,
+  onActivateRoleImmediately,
+  onSubmitRoleRequest,
+  onReviewRoleRequest,
+  onOpenAds,
+}: RoleAssistantModalProps) {
+  const [selectedRole, setSelectedRole] = useState<Exclude<AppRole, 'admin'> | null>(null);
+  const [targetType, setTargetType] = useState<'admin' | 'club' | 'coach'>('club');
+  const [targetId, setTargetId] = useState<string>('');
+  const [discipline, setDiscipline] = useState<string>('');
+  const [message, setMessage] = useState('');
+  const [applicantName, setApplicantName] = useState(userName || '');
+  const [email, setEmail] = useState(userEmail || '');
+  const [phone, setPhone] = useState('');
+  const [extraConfirmed, setExtraConfirmed] = useState(false);
+
+  const createdDisciplines = useMemo(
+    () =>
+      getCreatedDisciplines(
+        db.clubs,
+        db.events,
+        (db.coaches || []).flatMap((c) => c.specialties || [])
+      ),
+    [db.clubs, db.events, db.coaches]
+  );
+
+  const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+  const activeCoachId = db.settings.activeCoachId || db.coaches?.[0]?.id;
+
+  const allRoleRequests: RoleChangeRequest[] = db.roleRequests || [];
+
+  const myRequests = useMemo(() => {
+    const normalizedEmail = (userEmail || '').trim().toLowerCase();
+    return allRoleRequests.filter((r) => {
+      if (userId && r.userId === userId) return true;
+      if (normalizedEmail && r.email.trim().toLowerCase() === normalizedEmail) return true;
+      return !userId && !normalizedEmail;
+    });
+  }, [allRoleRequests, userId, userEmail]);
+
+  const incomingRequests = useMemo(() => {
+    if (isAdmin || currentRole === 'admin') {
+      return allRoleRequests.filter((r) => r.status === 'en_attente');
+    }
+    if (currentRole === 'club') {
+      return allRoleRequests.filter(
+        (r) =>
+          r.status === 'en_attente' &&
+          (r.requestedRole === 'coach' || r.requestedRole === 'client') &&
+          (r.targetType === 'club' && (!r.targetId || r.targetId === activeClubId))
+      );
+    }
+    if (currentRole === 'coach') {
+      return allRoleRequests.filter(
+        (r) =>
+          r.status === 'en_attente' &&
+          r.requestedRole === 'client' &&
+          r.targetType === 'coach' &&
+          (!r.targetId || r.targetId === activeCoachId)
+      );
+    }
+    return [];
+  }, [allRoleRequests, isAdmin, currentRole, activeClubId, activeCoachId]);
+
+  const activeCard = ROLE_CARDS.find((c) => c.role === selectedRole) || null;
+
+  const resetForm = () => {
+    setSelectedRole(null);
+    setTargetId('');
+    setDiscipline('');
+    setMessage('');
+    setExtraConfirmed(false);
+  };
+
+  const handleOpenRole = (role: Exclude<AppRole, 'admin'>) => {
+    setSelectedRole(role);
+    setApplicantName(userName || '');
+    setEmail(userEmail || '');
+    setMessage('');
+    setExtraConfirmed(false);
+    if (role === 'client') {
+      setTargetType('club');
+      setTargetId(db.clubs[0]?.id || '');
+    } else if (role === 'coach') {
+      setTargetType('club');
+      setTargetId(db.clubs[0]?.id || '');
+    } else if (role === 'club') {
+      setTargetType('admin');
+      setTargetId('');
+    }
+  };
+
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRole) return;
+
+    if (selectedRole === 'visiteur') {
+      onActivateRoleImmediately('visiteur');
+      resetForm();
+      onClose();
+      return;
+    }
+
+    if (selectedRole === 'extra') {
+      onActivateRoleImmediately('extra');
+      resetForm();
+      onClose();
+      onOpenAds?.();
+      return;
+    }
+
+    // Verified admin can inspect directly without blocking on request form
+    if (isAdmin && !message.trim()) {
+      onActivateRoleImmediately(selectedRole);
+      resetForm();
+      onClose();
+      return;
+    }
+
+    let resolvedTargetName: string | undefined;
+    let resolvedTargetType: 'admin' | 'club' | 'coach' = targetType;
+
+    if (selectedRole === 'club') {
+      resolvedTargetType = 'admin';
+      resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
+    } else if (targetType === 'club') {
+      const club = db.clubs.find((c) => c.id === targetId) || db.clubs[0];
+      resolvedTargetName = club?.name || 'Club du réseau';
+    } else if (targetType === 'coach') {
+      const coach = (db.coaches || []).find((c) => c.id === targetId) || db.coaches?.[0];
+      resolvedTargetName = coach?.name || 'Coach PulseClub';
+    } else {
+      resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
+    }
+
+    onSubmitRoleRequest({
+      requestedRole: selectedRole,
+      targetType: resolvedTargetType,
+      targetId: resolvedTargetType === 'admin' ? undefined : targetId || undefined,
+      targetName: resolvedTargetName,
+      discipline: discipline || undefined,
+      message: message.trim() || undefined,
+      applicantName: applicantName.trim() || userName || 'Utilisateur PulseClub',
+      email: email.trim() || userEmail || 'visiteur@pulseclub.dz',
+      phone: phone.trim() || undefined,
+    });
+    resetForm();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        resetForm();
+        onClose();
+      }}
+      title="Assistant de statut & changement de rôle"
+      subtitle={`Votre statut actuel : ${ROLE_NAME[currentRole]} · Choisissez votre besoin pour être guidé étape par étape.`}
+      maxWidth="max-w-3xl"
+    >
+      <div className="space-y-5">
+        {/* Quick Admin bar (strictly hidden from non-admins) */}
+        {isAdmin && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3 flex flex-wrap items-center justify-between gap-2 dark:border-amber-500/40 dark:bg-amber-950/35">
+            <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-200">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>Mode Admin vérifié : aperçu direct disponible</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {currentRole !== 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onActivateRoleImmediately('admin');
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-petrol-800 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  <LayoutDashboard className="h-3 w-3 text-apricot-400" />
+                  Tableau de bord Admin
+                </button>
+              )}
+              {isPrimaryAdmin && (
+                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:bg-white/10 dark:text-amber-100">
+                  Admin principal
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Step 1: Guided Role Cards */}
+        {!activeCard ? (
+          <>
+            <div className="rounded-2xl bg-petrol-50/80 border border-petrol-200/70 p-3.5 flex items-start gap-2.5 text-xs text-petrol-900 dark:bg-white/5 dark:border-white/10 dark:text-slate-200">
+              <HelpCircle className="h-4 w-4 text-apricot-600 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong>Comment ça fonctionne ?</strong> Cliquez sur le rôle qui correspond à votre objectif.
+                Les rôles <strong>Visiteur</strong> et <strong>Extra / Annonceur</strong> sont immédiats
+                (les annonces Extra restent soumises à validation admin). Pour devenir{' '}
+                <strong>Adhérent</strong>, <strong>Coach</strong> ou <strong>Club</strong>, nous préparons
+                avec vous une demande envoyée au bon responsable.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {ROLE_CARDS.map((card) => {
+                const Icon = card.icon;
+                const isCurrent = currentRole === card.role;
+                const hasPending = myRequests.some(
+                  (r) => r.requestedRole === card.role && r.status === 'en_attente'
+                );
+                return (
+                  <button
+                    key={card.role}
+                    type="button"
+                    onClick={() => handleOpenRole(card.role)}
+                    className={`group text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col gap-2.5 ${
+                      isCurrent
+                        ? 'border-apricot-500 bg-apricot-50/60 dark:bg-apricot-500/10'
+                        : 'border-petrol-900/10 bg-white hover:border-petrol-400 hover:shadow-sm dark:border-white/10 dark:bg-white/5 dark:hover:border-apricot-400/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-display text-sm font-extrabold text-petrol-950 dark:text-white">
+                              {card.title}
+                            </span>
+                            {isCurrent && (
+                              <span className="rounded-full bg-petrol-800 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Actuel
+                              </span>
+                            )}
+                            {hasPending && (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                En attente
+                              </span>
+                            )}
+                          </div>
+                          <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${card.badgeCls}`}>
+                            {card.badge}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 text-petrol-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" />
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {card.subtitle}
+                    </p>
+
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {card.screens.slice(0, 4).map((sc) => (
+                        <span
+                          key={sc}
+                          className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[10px] font-semibold text-petrol-700 dark:bg-white/10 dark:text-slate-300"
+                        >
+                          {sc}
+                        </span>
+                      ))}
+                      {card.screens.length > 4 && (
+                        <span className="rounded-lg bg-petrol-50 px-2 py-0.5 text-[10px] font-semibold text-petrol-500 dark:bg-white/5 dark:text-slate-400">
+                          +{card.screens.length - 4}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* My Requests Status */}
+            {myRequests.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 dark:border-white/10 dark:bg-white/5">
+                <h3 className="font-display text-sm font-bold text-petrol-950 dark:text-white flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-apricot-600" />
+                  <span>Mes demandes en cours</span>
+                </h3>
+                <div className="space-y-2">
+                  {myRequests.slice(0, 4).map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-slate-100 dark:bg-petrol-950/50 dark:border-white/10"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-petrol-900 dark:text-white">
+                          Demande : {ROLE_NAME[req.requestedRole]}
+                          {req.targetName ? ` → ${req.targetName}` : ''}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Envoyée le {formatDateShort(req.requestedAt)}
+                          {req.discipline ? ` · ${req.discipline}` : ''}
+                        </p>
+                        {req.moderationReason && (
+                          <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
+                            Motif : {req.moderationReason}
+                          </p>
+                        )}
+                      </div>
+                      <StatusPill status={req.status} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Incoming Approvals Queue for Admin / Club / Coach */}
+            {incomingRequests.length > 0 && (
+              <div className="rounded-2xl border border-amber-300/80 bg-amber-50/70 p-4 space-y-2.5 dark:border-amber-500/30 dark:bg-amber-950/25">
+                <h3 className="font-display text-sm font-bold text-petrol-950 dark:text-white flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-apricot-600" />
+                  <span>Demandes à valider ({incomingRequests.length})</span>
+                </h3>
+                <div className="space-y-2">
+                  {incomingRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-xl bg-white p-3 border border-amber-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 dark:bg-petrol-950/60 dark:border-white/10"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs font-bold text-petrol-950 dark:text-white">
+                          {req.applicantName} souhaite devenir {ROLE_NAME[req.requestedRole]}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {req.email}
+                          {req.targetName ? ` · Cible : ${req.targetName}` : ''}
+                          {req.discipline ? ` · ${req.discipline}` : ''}
+                        </p>
+                        {req.message && (
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 italic">
+                            « {req.message} »
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onReviewRoleRequest(req.id, 'valide')}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onReviewRoleRequest(req.id, 'refusee', 'Demande non retenue pour le moment.')
+                          }
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-rose-100 px-3 text-[11px] font-bold text-rose-800 hover:bg-rose-200 cursor-pointer"
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Refuser
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          /* Step 2: Detailed Explanation & Guided Form */
+          <form onSubmit={handleConfirm} className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setSelectedRole(null)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-700 hover:text-petrol-950 dark:text-apricot-300 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Revenir aux choix de rôles
+            </button>
+
+            <div className="rounded-2xl bg-petrol-900 p-4 text-white space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <activeCard.icon className="h-5 w-5 text-apricot-400" />
+                  <h3 className="font-display text-lg font-extrabold">{activeCard.title}</h3>
+                </div>
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${activeCard.badgeCls}`}>
+                  {activeCard.badge}
+                </span>
+              </div>
+              <p className="text-xs text-white/85 leading-relaxed">{activeCard.approvalSummary}</p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {activeCard.screens.map((sc) => (
+                  <span key={sc} className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/95">
+                    {sc}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {activeCard.role === 'extra' && (
+              <label className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={extraConfirmed}
+                  onChange={(e) => setExtraConfirmed(e.target.checked)}
+                  required
+                  className="mt-0.5 h-4 w-4 accent-[#14404E]"
+                />
+                <span>
+                  J’ai compris que le rôle <strong>Extra / Annonceur</strong> est dédié à la publication de
+                  publicités, et que <strong>chaque annonce reste invisible du public jusqu’à validation par l’administrateur</strong>.
+                </span>
+              </label>
+            )}
+
+            {activeCard.role === 'visiteur' && (
+              <div className="rounded-2xl bg-petrol-50 p-3.5 text-xs text-petrol-800 dark:bg-white/5 dark:text-slate-200 flex items-start gap-2">
+                <Sparkles className="h-4 w-4 text-apricot-600 shrink-0 mt-0.5" />
+                <span>
+                  L’espace Visiteur affiche uniquement le nécessaire (planning public, clubs, carte, catalogue,
+                  tournois et publicités validées). Vous pourrez revenir ici à tout moment pour évoluer vers
+                  Adhérent, Coach, Extra ou Club.
+                </span>
+              </div>
+            )}
+
+            {!activeCard.instant && (
+              <div className="space-y-4">
+                {/* Target validator / club / coach selection using cards (NO select dropdown!) */}
+                {(activeCard.role === 'client' || activeCard.role === 'coach') && (
+                  <div className="space-y-2.5">
+                    <p className="field-label">
+                      {activeCard.role === 'client'
+                        ? 'À qui souhaitez-vous demander votre adhésion ?'
+                        : 'Qui doit valider votre profil Coach ?'}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {activeCard.role === 'coach' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetType('admin');
+                            setTargetId('');
+                          }}
+                          className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                            targetType === 'admin'
+                              ? 'border-petrol-800 bg-petrol-800 text-white'
+                              : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                          }`}
+                        >
+                          <p className="font-bold">Administrateur PulseClub</p>
+                          <p className="opacity-75 mt-0.5">Validation globale sur tout le réseau</p>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTargetType('club');
+                          setTargetId(db.clubs[0]?.id || '');
+                        }}
+                        className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                          targetType === 'club'
+                            ? 'border-petrol-800 bg-petrol-800 text-white'
+                            : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                        }`}
+                      >
+                        <p className="font-bold">Un club du réseau</p>
+                        <p className="opacity-75 mt-0.5">
+                          {activeCard.role === 'client'
+                            ? 'Rejoindre un établissement précis'
+                            : 'Être rattaché et validé par un club'}
+                        </p>
+                      </button>
+                      {activeCard.role === 'client' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetType('coach');
+                            setTargetId(db.coaches?.[0]?.id || '');
+                          }}
+                          className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                            targetType === 'coach'
+                              ? 'border-petrol-800 bg-petrol-800 text-white'
+                              : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                          }`}
+                        >
+                          <p className="font-bold">Un coach personnel</p>
+                          <p className="opacity-75 mt-0.5">Suivi individuel validé par le coach</p>
+                        </button>
+                      )}
+                    </div>
+
+                    {targetType === 'club' && db.clubs.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {db.clubs.map((c) => {
+                          const active = targetId === c.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setTargetId(c.id)}
+                              className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-apricot-500 text-petrol-950'
+                                  : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                              }`}
+                            >
+                              {c.name.replace('PulseClub ', '')}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {targetType === 'coach' && (db.coaches || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(db.coaches || []).map((co) => {
+                          const active = targetId === co.id;
+                          return (
+                            <button
+                              key={co.id}
+                              type="button"
+                              onClick={() => setTargetId(co.id)}
+                              className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-apricot-500 text-petrol-950'
+                                  : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                              }`}
+                            >
+                              {co.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {createdDisciplines.length > 0 && activeCard.role !== 'club' && (
+                  <div className="space-y-1.5">
+                    <span className="field-label">Discipline concernée (optionnel)</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {createdDisciplines.map((disc) => (
+                        <button
+                          key={disc}
+                          type="button"
+                          onClick={() => setDiscipline((prev) => (prev === disc ? '' : disc))}
+                          className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
+                            discipline === disc
+                              ? 'bg-petrol-800 text-white'
+                              : 'bg-petrol-50 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
+                          }`}
+                        >
+                          {disc}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="field-label">Nom complet</label>
+                    <input
+                      type="text"
+                      value={applicantName}
+                      onChange={(e) => setApplicantName(e.target.value)}
+                      required={!isAdmin}
+                      placeholder="Votre nom"
+                      className="field-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Email de contact</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required={!isAdmin}
+                      placeholder="vous@exemple.dz"
+                      className="field-input"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="field-label">Téléphone (optionnel)</label>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+213 550 00 00 00"
+                    className="field-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="field-label">
+                    {activeCard.role === 'club'
+                      ? 'Présentation de votre club / ville'
+                      : 'Petit message pour le responsable (optionnel)'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder={
+                      activeCard.role === 'coach'
+                        ? 'Spécialités, diplômes, disponibilités…'
+                        : activeCard.role === 'club'
+                        ? 'Nom de la salle, ville, nombre de membres…'
+                        : 'Vos objectifs, créneaux souhaités…'
+                    }
+                    className="field-input"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              {isAdmin && !activeCard.instant && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onActivateRoleImmediately(activeCard.role);
+                    resetForm();
+                    onClose();
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 text-xs font-bold text-amber-950 cursor-pointer"
+                >
+                  Aperçu direct Admin
+                </button>
+              )}
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRole(null)}
+                  className="min-h-[42px] rounded-full border border-petrol-200 px-4 text-xs font-bold text-petrol-800 dark:border-white/15 dark:text-slate-200 cursor-pointer"
+                >
+                  Retour
+                </button>
+                <button
+                  type="submit"
+                  className="btn-amber min-h-[42px] inline-flex items-center gap-2 rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>
+                    {activeCard.role === 'visiteur'
+                      ? 'Passer en mode Visiteur'
+                      : activeCard.role === 'extra'
+                      ? 'Activer Extra & publier une ad'
+                      : 'Envoyer la demande pour validation'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </Modal>
+  );
+}

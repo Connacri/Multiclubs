@@ -88,6 +88,12 @@ export const ROLE_BADGE_MAP: Record<
     tier: 'bronze',
     stars: 4.0,
   },
+  visiteur: {
+    label: 'Visiteur',
+    badgeTitle: 'Explorateur PulseClub',
+    tier: 'bronze',
+    stars: 3.8,
+  },
 };
 
 function resolveLevel(xp: number): {

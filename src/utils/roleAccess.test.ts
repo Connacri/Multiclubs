@@ -12,7 +12,7 @@ import {
 describe('roleAccess — hidden admin & role panel curation', () => {
   it('never exposes admin inside SELECTABLE_ROLES', () => {
     assert.equal(SELECTABLE_ROLES.includes('admin'), false);
-    assert.deepEqual([...SELECTABLE_ROLES], ['client', 'coach', 'club', 'extra']);
+    assert.deepEqual([...SELECTABLE_ROLES], ['visiteur', 'client', 'coach', 'club', 'extra']);
   });
 
   it('matches primary admin email case-insensitively and ignores blanks', () => {
@@ -28,8 +28,10 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(canSwitchToRole('admin', false), false);
     assert.equal(canSwitchToRole('admin', true), true);
     assert.equal(canSwitchToRole('coach', false), true);
+    assert.equal(canSwitchToRole('visiteur', false), true);
     assert.equal(resolveEffectiveRole('admin', false), 'client');
     assert.equal(resolveEffectiveRole('admin', true), 'admin');
+    assert.equal(resolveEffectiveRole('visiteur', false), 'visiteur');
     assert.equal(resolveEffectiveRole(undefined, true), 'admin');
     assert.equal(resolveEffectiveRole(undefined, false), 'client');
   });
@@ -46,8 +48,16 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(isWorkspaceViewAllowed('coach', 'training'), true);
     assert.equal(isWorkspaceViewAllowed('extra', 'members'), false);
     assert.equal(isWorkspaceViewAllowed('extra', 'ads'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'schedule'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'clubs'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'ads'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'members'), false);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'dashboard'), false);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'cash_register'), false);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'governance'), false);
     assert.equal(getSafeWorkspaceView('coach', 'settings'), 'organizer');
     assert.equal(getSafeWorkspaceView('extra', 'dashboard'), 'ads');
     assert.equal(getSafeWorkspaceView('club', 'map_discovery'), 'organizer');
+    assert.equal(getSafeWorkspaceView('visiteur', 'members'), 'schedule');
   });
 });

@@ -1833,7 +1833,7 @@ export function subscribePublicAds(
         'square_partner',
         'schedule_strip',
       ];
-      const validAudiences: AdAudience[] = ['all', 'admin', 'client', 'coach', 'club', 'extra'];
+      const validAudiences: AdAudience[] = ['all', 'admin', 'visiteur', 'client', 'coach', 'club', 'extra'];
       const items: AdCampaign[] = snap.docs.map((d) => {
         const data = d.data();
         const placementRaw = String(data.placement || 'feed_card') as AdPlacementId;

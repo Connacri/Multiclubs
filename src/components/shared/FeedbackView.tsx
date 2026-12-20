@@ -70,6 +70,7 @@ const ROLE_LABELS: Record<AppRole, string> = {
   coach: 'Coach',
   client: 'Client',
   extra: 'Extra / Partenaire',
+  visiteur: 'Visiteur',
 };
 
 const STATUS_META: Record<FeedbackStatus, { label: string; cls: string }> = {

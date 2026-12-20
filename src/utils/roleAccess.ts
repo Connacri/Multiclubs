@@ -4,7 +4,13 @@ import type { AdminView, AppRole } from '../types/pulseclub';
  * Publicly selectable roles across switchers, signup, and profile preferences.
  * The 'admin' role is intentionally excluded (hidden and auto-detected via Firebase).
  */
-export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = ['client', 'coach', 'club', 'extra'];
+export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = [
+  'visiteur',
+  'client',
+  'coach',
+  'club',
+  'extra',
+];
 
 export type WorkspaceView = AdminView | 'organizer';
 
@@ -13,6 +19,7 @@ export const ROLE_DEFAULT_VIEW: Record<Exclude<AppRole, 'client'>, WorkspaceView
   club: 'organizer',
   coach: 'organizer',
   extra: 'ads',
+  visiteur: 'schedule',
 };
 
 export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
@@ -114,6 +121,19 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'tutorial',
     'about',
   ],
+  visiteur: [
+    'schedule',
+    'clubs',
+    'map_discovery',
+    'catalog',
+    'tournaments',
+    'ads',
+    'public_preview',
+    'tutorial',
+    'about',
+    'profile',
+    'notifications',
+  ],
 };
 
 export function normalizeEmail(email?: string | null): string {
@@ -169,9 +189,10 @@ export function getSafeWorkspaceView(
 
 export function getSelectableRoleOptions(): ReadonlyArray<{ value: AppRole; label: string }> {
   return [
-    { value: 'club', label: 'Rôle : Club' },
-    { value: 'coach', label: 'Rôle : Coach' },
+    { value: 'visiteur', label: 'Rôle : Visiteur' },
     { value: 'client', label: 'Rôle : Adhérent' },
-    { value: 'extra', label: 'Rôle : Extra / Partenaire' },
+    { value: 'coach', label: 'Rôle : Coach' },
+    { value: 'club', label: 'Rôle : Club' },
+    { value: 'extra', label: 'Rôle : Extra / Annonceur' },
   ];
 }
