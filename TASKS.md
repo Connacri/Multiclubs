@@ -284,3 +284,12 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 5. Après chaque étape, mettre à jour les cases, constats, commits, tests et blocages.
 6. Avant de terminer, actualiser le journal et définir une prochaine action concrète.
 7. Effectuer tous les changements directement sur `main`, sans créer de branche.
+
+
+### 2026-12-20 — Création du guide utilisateur NotebookLM
+
+- Analyse de la révision `9ba0ea00abb55b4c37c5f73222c4d796094af136` : navigation, rôles, authentification Firebase, stockage local, synchronisation Firestore, tutoriels intégrés, principaux modules métier et règles Firestore.
+- Création de `docs/Guide_Utilisateur_PulseClub_NotebookLM.md` : manuel utilisateur détaillé, procédures par module, formations par profil, FAQ, glossaire, limites de sécurité/synchronisation et prompts NotebookLM.
+- Le guide recense les 45 entrées du centre de tutoriels comme base de couverture fonctionnelle, tout en distinguant les descriptions des fonctionnalités dont le comportement doit être testé.
+- Commit du guide : `1edbb3a813e02ca15362fefcd3455b21bd73ad3d`.
+- Vérification GitHub Actions de ce commit à effectuer après la mise à jour du registre.
