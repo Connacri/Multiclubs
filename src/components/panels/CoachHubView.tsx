@@ -110,8 +110,11 @@ export function CoachHubView({
   onToggleMasterclassInterestClub,
   onOpenAdsSpace,
 }: CoachHubViewProps) {
-  const coaches: CoachProfile[] =
-    Array.isArray(db.coaches) && db.coaches.length > 0 ? db.coaches : DEFAULT_COACHES;
+  const coaches: CoachProfile[] = db.settings.isClearedEmpty
+    ? db.coaches || []
+    : Array.isArray(db.coaches)
+    ? db.coaches
+    : DEFAULT_COACHES;
   const activeClub = db.clubs.find((c) => c.id === activeClubId) || db.clubs[0];
   const activeCoach = coaches.find((c) => c.id === activeCoachId) || coaches[0];
   const today = new Date().toISOString().slice(0, 10);

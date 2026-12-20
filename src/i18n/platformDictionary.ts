@@ -400,7 +400,7 @@ export const PLATFORM_DICT: Record<string, TranslationTriplet> = {
     es: '¿Eliminar este perfil de rol?',
     zh: '确认删除此角色档案？',
   },
-  'Supprimer également définitivement mon identifiant de connexion Firebase Auth': {
+  'Supprimer également définitivement mon identifiant de connexion Cloud': {
     ar: 'حذف حساب تسجيل الدخول نهائياً أيضاً',
     en: 'Also permanently delete my sign-in account',
     es: 'Eliminar también definitivamente mi cuenta de acceso',

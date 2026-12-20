@@ -60,8 +60,11 @@ export function PublicProfilePreview({
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const today = new Date().toISOString().slice(0, 10);
 
-  const coaches: CoachProfile[] =
-    Array.isArray(db.coaches) && db.coaches.length > 0 ? db.coaches : DEFAULT_COACHES;
+  const coaches: CoachProfile[] = db.settings.isClearedEmpty
+    ? db.coaches || []
+    : Array.isArray(db.coaches)
+    ? db.coaches
+    : DEFAULT_COACHES;
 
   const activeClub =
     db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];

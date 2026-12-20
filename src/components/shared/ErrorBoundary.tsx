@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component<
         path?: string;
       };
       if (parsed.error && parsed.operationType) {
-        friendly = `Erreur Firestore (${parsed.operationType}${parsed.path ? ` · ${parsed.path}` : ''}) : ${parsed.error}`;
+        friendly = `Erreur Cloud (${parsed.operationType}${parsed.path ? ` · ${parsed.path}` : ''}) : ${parsed.error}`;
       }
     } catch {
       // keep raw message

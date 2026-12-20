@@ -182,7 +182,7 @@ export function AuthModal({
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : 'Impossible d’initialiser toutes les collections Cloud pour le moment.',
         'error'
       );
@@ -195,10 +195,10 @@ export function AuthModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={user ? 'Mon compte Cloud Firebase' : 'Authentification PulseClub'}
+      title={user ? 'Mon compte Cloud' : 'Authentification PulseClub'}
       subtitle={
         user
-          ? 'Gérez votre session, vos vérifications et vos bases Firestore'
+          ? 'Gérez votre session, vos vérifications et vos bases Cloud'
           : 'Connexion, inscription, réinitialisation et Google Sign-In'
       }
       maxWidth="max-w-md"
@@ -250,7 +250,7 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
           {!user.emailVerified && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100 space-y-2.5">
               <p className="font-medium leading-relaxed">
-                Confirmez votre adresse e-mail via le lien reçu pour activer l’enregistrement Cloud Firestore (sécurité requise).
+                Confirmez votre adresse e-mail via le lien reçu pour activer l’enregistrement Cloud (sécurité requise).
               </p>
               <div className="flex flex-wrap gap-2">
                 <button

@@ -1,4 +1,4 @@
-import type { PulseClubDatabase } from '../types/pulseclub';
+import type { AppSettings, PulseClubDatabase } from '../types/pulseclub';
 import {
   CLUB_IMAGES,
   createDefaultAlgerianHolidays,
@@ -17,20 +17,46 @@ const STORE_NAME = 'snapshot';
 const RECORD_KEY = 'main';
 const FALLBACK_KEY = 'pulseclub-snapshot-v1';
 
+const DB_VERSION_SCHEMA = 8;
+
 function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
   const ver = raw.version || 1;
-  if (ver < 5) {
-    const fresh = createSeedDatabase();
+  // Reset previously seeded demo data (clubs, coaches, members, offers) to zero once.
+  if (ver < DB_VERSION_SCHEMA) {
+    return createEmptyDatabase(raw.settings);
+  }
+
+  const isCleared = Boolean(raw.settings?.isClearedEmpty);
+  if (isCleared) {
     return {
-      ...fresh,
+      ...raw,
+      version: Math.max(ver, DB_VERSION_SCHEMA),
+      clubs: Array.isArray(raw.clubs) ? raw.clubs : [],
+      coaches: Array.isArray(raw.coaches) ? raw.coaches : [],
+      plans: Array.isArray(raw.plans) ? raw.plans : [],
+      members: Array.isArray(raw.members) ? raw.members : [],
+      extras: Array.isArray(raw.extras) ? raw.extras : [],
+      prepaidCards: Array.isArray(raw.prepaidCards) ? raw.prepaidCards : [],
+      payments: Array.isArray(raw.payments) ? raw.payments : [],
+      events: Array.isArray(raw.events) ? raw.events : [],
+      tournaments: Array.isArray(raw.tournaments) ? raw.tournaments : [],
+      holidays: Array.isArray(raw.holidays) ? raw.holidays : [],
+      feedbacks: Array.isArray(raw.feedbacks) ? raw.feedbacks : [],
+      groups: Array.isArray(raw.groups) ? raw.groups : [],
+      enrollments: Array.isArray(raw.enrollments) ? raw.enrollments : [],
+      coachApplications: Array.isArray(raw.coachApplications) ? raw.coachApplications : [],
+      masterclasses: Array.isArray(raw.masterclasses) ? raw.masterclasses : [],
+      ads: Array.isArray(raw.ads) ? raw.ads : [],
+      attendance: Array.isArray(raw.attendance) ? raw.attendance : [],
+      performances: Array.isArray(raw.performances) ? raw.performances : [],
+      notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
+      catalog: Array.isArray(raw.catalog) ? raw.catalog : [],
+      catalogOrders: Array.isArray(raw.catalogOrders) ? raw.catalogOrders : [],
       settings: {
-        ...fresh.settings,
-        darkMode: raw.settings.darkMode,
-        activeRole: raw.settings.activeRole || 'admin',
-        activeClubManagerId: raw.settings.activeClubManagerId || fresh.clubs[0].id,
-        activeCoachId: raw.settings.activeCoachId || DEFAULT_COACHES[0].id,
-        ghibliAtmosphere: raw.settings.ghibliAtmosphere ?? true,
-        showCompanion: raw.settings.showCompanion ?? true,
+        ...raw.settings,
+        organizationName: raw.settings.organizationName || 'PulseClub',
+        currency: raw.settings.currency || 'DZD',
+        isClearedEmpty: true,
       },
     };
   }
@@ -66,42 +92,37 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
           c.holidayHours ?? def?.holidayHours ?? '09h00 – 14h00',
       };
     }),
-    coaches:
-      Array.isArray(raw.coaches) && raw.coaches.length > 0
-        ? raw.coaches.map((ch) => ({
-            ...ch,
-            avatarUrl:
-              ch.avatarUrl?.startsWith('/src/assets/images/')
-                ? CLUB_IMAGES.coachAvatar
-                : ch.avatarUrl,
-            worksOnHolidays:
-              typeof ch.worksOnHolidays === 'boolean'
-                ? ch.worksOnHolidays
-                : defaultCoachesById[ch.id]?.worksOnHolidays ?? false,
-          }))
-        : DEFAULT_COACHES,
-    tournaments:
-      Array.isArray(raw.tournaments) && raw.tournaments.length > 0
-        ? raw.tournaments.map((t) => ({
-            ...t,
-            imageUrl:
-              t.imageUrl?.startsWith('/src/assets/images/')
-                ? CLUB_IMAGES.tournament
-                : t.imageUrl,
-          }))
-        : createSeedTournaments(),
-    holidays:
-      Array.isArray(raw.holidays) && raw.holidays.length > 0
-        ? raw.holidays
-        : createDefaultAlgerianHolidays(),
-    feedbacks:
-      Array.isArray(raw.feedbacks) && raw.feedbacks.length > 0
-        ? raw.feedbacks
-        : createDefaultFeedbacks(),
-    groups:
-      Array.isArray(raw.groups) && raw.groups.length > 0
-        ? raw.groups
-        : createDefaultGroups(),
+    coaches: Array.isArray(raw.coaches)
+      ? raw.coaches.map((ch) => ({
+          ...ch,
+          avatarUrl:
+            ch.avatarUrl?.startsWith('/src/assets/images/')
+              ? CLUB_IMAGES.coachAvatar
+              : ch.avatarUrl,
+          worksOnHolidays:
+            typeof ch.worksOnHolidays === 'boolean'
+              ? ch.worksOnHolidays
+              : defaultCoachesById[ch.id]?.worksOnHolidays ?? false,
+        }))
+      : DEFAULT_COACHES,
+    tournaments: Array.isArray(raw.tournaments)
+      ? raw.tournaments.map((t) => ({
+          ...t,
+          imageUrl:
+            t.imageUrl?.startsWith('/src/assets/images/')
+              ? CLUB_IMAGES.tournament
+              : t.imageUrl,
+        }))
+      : createSeedTournaments(),
+    holidays: Array.isArray(raw.holidays)
+      ? raw.holidays
+      : createDefaultAlgerianHolidays(),
+    feedbacks: Array.isArray(raw.feedbacks)
+      ? raw.feedbacks
+      : createDefaultFeedbacks(),
+    groups: Array.isArray(raw.groups)
+      ? raw.groups
+      : createDefaultGroups(),
     settings: {
       ...raw.settings,
       organizationName:
@@ -149,7 +170,11 @@ export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
     });
     db.close();
     if (validateImportedDatabase(record)) {
-      return migrateDatabase(record);
+      const migrated = migrateDatabase(record);
+      if ((record.version || 1) < DB_VERSION_SCHEMA) {
+        await saveLocalDatabase(migrated);
+      }
+      return migrated;
     }
   } catch {
     // Fallback cleanly to localStorage below
@@ -160,16 +185,20 @@ export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (validateImportedDatabase(parsed)) {
-        return migrateDatabase(parsed);
+        const migrated = migrateDatabase(parsed);
+        if ((parsed.version || 1) < DB_VERSION_SCHEMA) {
+          await saveLocalDatabase(migrated);
+        }
+        return migrated;
       }
     }
   } catch {
     // Ignore storage read errors
   }
 
-  const seeded = createSeedDatabase();
-  await saveLocalDatabase(seeded);
-  return seeded;
+  const empty = createEmptyDatabase();
+  await saveLocalDatabase(empty);
+  return empty;
 }
 
 export async function saveLocalDatabase(data: PulseClubDatabase): Promise<void> {
@@ -194,8 +223,87 @@ export async function saveLocalDatabase(data: PulseClubDatabase): Promise<void> 
   }
 }
 
+export function createEmptyDatabase(existing?: Partial<AppSettings>): PulseClubDatabase {
+  return {
+    version: DB_VERSION_SCHEMA,
+    clubs: [],
+    coaches: [],
+    plans: [],
+    members: [],
+    extras: [],
+    prepaidCards: [],
+    payments: [],
+    events: [],
+    tournaments: [],
+    holidays: [],
+    feedbacks: [],
+    groups: [],
+    enrollments: [],
+    coachApplications: [],
+    masterclasses: [],
+    ads: [],
+    attendance: [],
+    performances: [],
+    notifications: [],
+    catalog: [],
+    catalogOrders: [],
+    loyaltyPoints: {},
+    redeemedRewards: [],
+    referredBy: {},
+    waitlistByEvent: {},
+    trainingPlans: [],
+    personalRecords: [],
+    coachNotes: [],
+    claimedChallenges: {},
+    familyMembers: [],
+    dailyClosings: [],
+    syncQueue: [],
+    matchRequests: [],
+    courtReservations: [],
+    passportClaims: {},
+    ecoWattsLogs: [],
+    disciplinePacts: [],
+    bodyRecovery: {},
+    timeCapsules: [],
+    mutantRules: [],
+    flashCourtSlots: [],
+    settings: {
+      organizationName: existing?.organizationName || 'PulseClub',
+      currency: existing?.currency || 'DZD',
+      lowBalanceThreshold: existing?.lowBalanceThreshold ?? 2000,
+      expiryAlertDays: existing?.expiryAlertDays ?? 7,
+      darkMode: existing?.darkMode ?? false,
+      defaultClubId: '',
+      activeClientMemberId: '',
+      activeRole: existing?.activeRole || 'admin',
+      activeClubManagerId: '',
+      activeCoachId: '',
+      ghibliAtmosphere: existing?.ghibliAtmosphere ?? true,
+      showCompanion: existing?.showCompanion ?? true,
+      seasonTheme: existing?.seasonTheme || 'auto',
+      isClearedEmpty: true,
+    },
+  };
+}
+
+export async function clearLocalDatabase(
+  existingSettings?: Partial<AppSettings>
+): Promise<PulseClubDatabase> {
+  const empty = createEmptyDatabase(existingSettings);
+  await saveLocalDatabase(empty);
+  return empty;
+}
+
 export async function resetLocalDatabase(): Promise<PulseClubDatabase> {
-  const fresh = createSeedDatabase();
+  const seeded = createSeedDatabase();
+  const fresh: PulseClubDatabase = {
+    ...seeded,
+    version: DB_VERSION_SCHEMA,
+    settings: {
+      ...seeded.settings,
+      isClearedEmpty: false,
+    },
+  };
   await saveLocalDatabase(fresh);
   return fresh;
 }

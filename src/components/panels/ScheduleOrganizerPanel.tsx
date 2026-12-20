@@ -89,8 +89,11 @@ export function ScheduleOrganizerPanel({
   onOpenAdDetail?: (adId: string) => void;
   onOpenAdsSpace?: () => void;
 }) {
-  const coaches: CoachProfile[] =
-    Array.isArray(db.coaches) && db.coaches.length > 0 ? db.coaches : DEFAULT_COACHES;
+  const coaches: CoachProfile[] = db.settings.isClearedEmpty
+    ? db.coaches || []
+    : Array.isArray(db.coaches)
+    ? db.coaches
+    : DEFAULT_COACHES;
 
   const activeClub = db.clubs.find((c) => c.id === scopedClubId) || db.clubs[0];
   const activeCoach = coaches.find((c) => c.id === scopedCoachId) || coaches[0];

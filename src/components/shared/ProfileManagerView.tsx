@@ -190,7 +190,7 @@ export function ProfileManagerView({
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : 'Impossible de charger les profils Cloud pour le moment.',
         'error'
       );
@@ -231,7 +231,7 @@ export function ProfileManagerView({
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : err instanceof Error
           ? err.message
           : 'Erreur lors de la sauvegarde du profil.',
@@ -252,7 +252,7 @@ export function ProfileManagerView({
         if (!deleted) {
           setDeletingMyProfile(false);
           setDeleteMyModalOpen(false);
-          onToast('Profil Firestore supprimé. Reconnectez-vous pour supprimer l’identifiant Auth.', 'info');
+          onToast('Profil Cloud supprimé. Reconnectez-vous pour supprimer l’identifiant Auth.', 'info');
           return;
         }
       } else {
@@ -319,13 +319,13 @@ export function ProfileManagerView({
       );
       setEditorOpen(false);
       onToast(
-        editingIsNew ? 'Profil de rôle créé dans Firestore.' : 'Profil de rôle mis à jour.',
+        editingIsNew ? 'Profil de rôle créé dans le Cloud.' : 'Profil de rôle mis à jour.',
         'success'
       );
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : err instanceof Error
           ? err.message
           : 'Enregistrement impossible.',
@@ -376,14 +376,14 @@ export function ProfileManagerView({
         summary.role_profiles;
       onToast(
         total > 0
-          ? `${total} document(s) initialisé(s) dans Cloud Firestore.`
+          ? `${total} document(s) initialisé(s) dans le Cloud.`
           : 'Toutes les collections sont déjà peuplées.',
         'success'
       );
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : 'Impossible d’initialiser les bases.',
         'error'
       );
@@ -421,7 +421,7 @@ export function ProfileManagerView({
             Profils &amp; Gestion des Rôles (Cloud CRUD)
           </h1>
           <p className="mx-auto max-w-xl text-sm text-white/80 leading-relaxed">
-            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Admin, Club, Coach, Adhérent, Extra) synchronisées dans Firestore.
+            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Admin, Club, Coach, Adhérent, Extra) synchronisées dans le Cloud.
           </p>
           <button
             type="button"
@@ -520,7 +520,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
       {!user.emailVerified && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-medium">
-            Votre e-mail n’est pas encore vérifié. Les écritures Cloud Firestore nécessitent une adresse vérifiée.
+            Votre e-mail n’est pas encore vérifié. Les écritures Cloud nécessitent une adresse vérifiée.
           </p>
           <button
             type="button"
@@ -770,7 +770,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               Annuaire &amp; CRUD des Profils par Rôle
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Collection Firestore `role_profiles` (aucune donnée sensible exposée).
+              Collection Cloud `role_profiles` (aucune donnée sensible exposée).
             </p>
           </div>
           <button
@@ -909,7 +909,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
                     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                      {entry.ownerUid === user.uid ? 'Votre fiche' : 'Firestore'}
+                      {entry.ownerUid === user.uid ? 'Votre fiche' : 'Cloud'}
                     </span>
                     {canManage && (
                       <div className="flex gap-1.5">
@@ -943,7 +943,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         title={editingIsNew ? 'Créer un profil de rôle' : 'Modifier le profil de rôle'}
-        subtitle="Synchronisé en temps réel avec Cloud Firestore (`role_profiles`)"
+        subtitle="Synchronisé en temps réel avec le Cloud (`role_profiles`)"
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSaveRoleEntry} className="space-y-4">
@@ -1210,7 +1210,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         title="Supprimer ce profil de rôle ?"
-        subtitle="Cette action est définitive dans Cloud Firestore."
+        subtitle="Cette action est définitive dans le Cloud."
         maxWidth="max-w-sm"
       >
         <div className="space-y-4">
@@ -1252,7 +1252,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
               onChange={(e) => setAlsoDeleteAuth(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-rose-600"
             />
-            <span>Supprimer également définitivement mon identifiant de connexion Firebase Auth</span>
+            <span>Supprimer également définitivement mon identifiant de connexion Cloud</span>
           </label>
           <div className="flex justify-end gap-2">
             <button

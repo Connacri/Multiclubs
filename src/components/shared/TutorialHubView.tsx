@@ -533,7 +533,7 @@ const TUTORIALS: TutorialEntry[] = [
     steps: [
       'Ouvrez Profil & Rôles pour changer instantanément de point de vue métier.',
       'Testez comment chaque profil (Club, Coach, Adhérent, Extra) voit l’application.',
-      'Connectez votre compte Google/Firebase pour synchroniser les données publiques.',
+      'Connectez votre compte Google/Cloud pour synchroniser les données publiques.',
     ],
     proTip: 'Pratique pour former une équipe : montrez à un coach exactement son écran dédié.',
     pitfall: 'Revenez en rôle Admin pour accéder aux paramètres globaux et paiements complets.',

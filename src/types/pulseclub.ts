@@ -196,6 +196,7 @@ export interface AppSettings {
   ghibliAtmosphere?: boolean;
   showCompanion?: boolean;
   seasonTheme?: SeasonEventTheme;
+  isClearedEmpty?: boolean;
   lastBackupAt?: string;
 }
 

@@ -37,8 +37,8 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
-          : 'Impossible de charger la liste des administrateurs Firebase.',
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
+          : 'Impossible de charger la liste des administrateurs Cloud.',
         'error'
       );
     } finally {
@@ -56,7 +56,7 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
     e.preventDefault();
     const cleanedUid = uidInput.trim();
     if (!/^[a-zA-Z0-9_-]{4,128}$/.test(cleanedUid)) {
-      onToast('Saisissez un UID Firebase valide (lettres, chiffres, - ou _).', 'error');
+      onToast('Saisissez un UID Cloud valide (lettres, chiffres, - ou _).', 'error');
       return;
     }
     setSubmitting(true);
@@ -69,13 +69,13 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
       setUidInput('');
       setEmailInput('');
       setLabelInput('');
-      onToast('Administrateur délégué ajouté dans Firebase.', 'success');
+      onToast('Administrateur délégué ajouté dans le Cloud.', 'success');
       await loadAdmins();
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
-          : 'Impossible d’ajouter cet administrateur (vérifiez les règles Firestore).',
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
+          : 'Impossible d’ajouter cet administrateur (vérifiez les règles Cloud).',
         'error'
       );
     } finally {
@@ -93,7 +93,7 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore dépassé pour aujourd’hui.'
+          ? 'Quota Cloud dépassé pour aujourd’hui.'
           : 'Impossible de révoquer cet administrateur.',
         'error'
       );
@@ -109,12 +109,12 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
             <span>Zone protégée · Admin automatique</span>
           </div>
           <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white">
-            Administrateurs Firebase
+            Administrateurs Cloud
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
             Le rôle administrateur est masqué aux autres utilisateurs. L’accès principal est
             attribué automatiquement au compte vérifié <strong className="font-mono">{BOOTSTRAPPED_ADMIN_EMAIL}</strong>.
-            Ajoutez ici l’UID Firebase d’autres responsables pour leur accorder les mêmes droits.
+            Ajoutez ici l’UID Cloud d’autres responsables pour leur accorder les mêmes droits.
           </p>
         </div>
 
@@ -146,7 +146,7 @@ export function AdminAccessManager({ onToast }: AdminAccessManagerProps) {
       <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end rounded-2xl bg-petrol-50/70 p-4 dark:bg-white/5">
         <div className="md:col-span-4">
           <label className="field-label" htmlFor="new-admin-uid">
-            UID Firebase *
+            UID Cloud *
           </label>
           <input
             id="new-admin-uid"

@@ -304,6 +304,13 @@ export function CatalogView({
   );
 
   useEffect(() => {
+    if (db.settings.isClearedEmpty) {
+      setCloudItems([]);
+      setCloudLoaded(false);
+      setRealtimeActive(false);
+      setLoadingCloud(false);
+      return;
+    }
     setLoadingCloud(true);
     const unsub = subscribeCatalogItems(
       user,
@@ -316,7 +323,7 @@ export function CatalogView({
       },
       (err) => {
         if (isQuotaExceededError(err)) {
-          onToastRef.current('Quota Firestore atteint — affichage du catalogue local.', 'error');
+          onToastRef.current('Quota Cloud atteint — affichage du catalogue local.', 'error');
         }
         setCloudLoaded(false);
         setRealtimeActive(false);
@@ -327,7 +334,7 @@ export function CatalogView({
     return () => {
       unsub();
     };
-  }, [user, isAdmin, refreshNonce]);
+  }, [user, isAdmin, refreshNonce, db.settings.isClearedEmpty]);
 
   const isSellerRole = role === 'admin' || role === 'club' || role === 'coach' || role === 'extra';
 
@@ -387,11 +394,15 @@ export function CatalogView({
   };
 
   const mergedItems = useMemo(() => {
-    const localBase =
-      db.catalog && db.catalog.length > 0 ? db.catalog : getStarterCatalogItems(db);
+    if (db.settings.isClearedEmpty) {
+      return db.catalog || [];
+    }
+    const localBase = Array.isArray(db.catalog)
+      ? db.catalog
+      : getStarterCatalogItems(db);
     const byId = new Map<string, CatalogItem>();
 
-    // Show local starter/offline items first, let Firestore cloud versions win on same id
+    // Show local items first, let Cloud versions win on same id
     localBase.forEach((it) => byId.set(it.id, it));
     cloudItems.forEach((it) => byId.set(it.id, it));
 
@@ -557,7 +568,7 @@ export function CatalogView({
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore atteint. Offre enregistrée uniquement en local.'
+          ? 'Quota Cloud atteint. Offre enregistrée uniquement en local.'
           : 'Impossible d’enregistrer cette offre dans le Cloud.',
         'error'
       );
@@ -582,7 +593,7 @@ export function CatalogView({
     } catch (err) {
       onToast(
         isQuotaExceededError(err)
-          ? 'Quota Firestore atteint. Suppression impossible pour le moment.'
+          ? 'Quota Cloud atteint. Suppression impossible pour le moment.'
           : 'Suppression refusée (seul le créateur ou un administrateur peut supprimer).',
         'error'
       );
@@ -712,7 +723,7 @@ export function CatalogView({
       const msg = err instanceof Error ? err.message : 'Erreur lors de la transaction.';
       setCheckoutError(
         isQuotaExceededError(err)
-          ? 'Quota Firestore atteint. Réessayez plus tard.'
+          ? 'Quota Cloud atteint. Réessayez plus tard.'
           : msg.includes('Stock insuffisant')
           ? msg
           : maxStock < qty

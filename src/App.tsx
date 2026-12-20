@@ -101,6 +101,7 @@ import {
   validateTimeRange,
 } from './utils/logic';
 import {
+  clearLocalDatabase,
   loadLocalDatabase,
   resetLocalDatabase,
   saveLocalDatabase,
@@ -385,19 +386,22 @@ export default function App() {
     let active = true;
     loadLocalDatabase().then((loaded) => {
       if (active) {
+        const isCleared = Boolean(loaded.settings.isClearedEmpty);
         const needsSeedPersist =
-          !(loaded.enrollments && loaded.enrollments.length > 0) ||
-          !(loaded.ads && loaded.ads.length > 0);
+          !isCleared &&
+          (!Array.isArray(loaded.enrollments) || !Array.isArray(loaded.ads));
         const hydrated: PulseClubDatabase = {
           ...loaded,
-          enrollments:
-            loaded.enrollments && loaded.enrollments.length > 0
-              ? loaded.enrollments
-              : buildDefaultEnrollments(loaded.members),
-          ads:
-            loaded.ads && loaded.ads.length > 0
-              ? loaded.ads
-              : buildDefaultAds(),
+          enrollments: isCleared
+            ? []
+            : Array.isArray(loaded.enrollments)
+            ? loaded.enrollments
+            : buildDefaultEnrollments(loaded.members),
+          ads: isCleared
+            ? []
+            : Array.isArray(loaded.ads)
+            ? loaded.ads
+            : buildDefaultAds(),
         };
         if (needsSeedPersist) {
           void saveLocalDatabase(hydrated);
@@ -521,7 +525,7 @@ export default function App() {
       (remoteClubs) => {
         if (!remoteClubs.length) return;
         setDb((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.settings.isClearedEmpty) return prev;
           const localById = new Map(prev.clubs.map((c) => [c.id, c]));
           const mergedMap = new Map<string, Club>(localById);
           remoteClubs.forEach((rc) => {
@@ -558,7 +562,7 @@ export default function App() {
       (remoteEvents) => {
         if (!remoteEvents.length) return;
         setDb((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.settings.isClearedEmpty) return prev;
           const localById = new Map(prev.events.map((e) => [e.id, e]));
           const mergedMap = new Map(localById);
           remoteEvents.forEach((re) => {
@@ -595,7 +599,7 @@ export default function App() {
       (remoteTournaments) => {
         if (!remoteTournaments.length) return;
         setDb((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.settings.isClearedEmpty) return prev;
           const localById = new Map((prev.tournaments || []).map((t) => [t.id, t]));
           const mergedMap = new Map(localById);
           remoteTournaments.forEach((rt) => {
@@ -639,7 +643,7 @@ export default function App() {
       (remoteAds) => {
         if (!remoteAds.length) return;
         setDb((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.settings.isClearedEmpty) return prev;
           const localById = new Map((prev.ads || []).map((a) => [a.id, a]));
           const mergedMap = new Map<string, AdCampaign>(localById);
           remoteAds.forEach((ra) => {
@@ -680,7 +684,7 @@ export default function App() {
       (remoteItems) => {
         if (!remoteItems.length) return;
         setDb((prev) => {
-          if (!prev) return prev;
+          if (!prev || prev.settings.isClearedEmpty) return prev;
           const localById = new Map((prev.catalog || []).map((it) => [it.id, it]));
           const mergedMap = new Map(localById);
           remoteItems.forEach((ri) => {
@@ -1111,7 +1115,7 @@ export default function App() {
       if (user && user.emailVerified && isAdmin) {
         void saveScheduleEventToCloud(user, { ...payload, id: payload.id }, false).catch((err) => {
           if (isQuotaExceededError(err)) {
-            pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+            pushToast('Quota Cloud atteint pour le planning.', 'error');
           }
         });
       }
@@ -1150,7 +1154,7 @@ export default function App() {
       if (user && user.emailVerified && isAdmin) {
         void saveScheduleEventToCloud(user, { ...eventFields, id: newEventId }, true).catch((err) => {
           if (isQuotaExceededError(err)) {
-            pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+            pushToast('Quota Cloud atteint pour le planning.', 'error');
           }
         });
       }
@@ -1250,7 +1254,7 @@ export default function App() {
         saveScheduleEventToCloud(user, toPayload(updatedB), false),
       ]).catch((err) => {
         if (isQuotaExceededError(err)) {
-          pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+          pushToast('Quota Cloud atteint pour le planning.', 'error');
         }
       });
     }
@@ -1850,7 +1854,7 @@ export default function App() {
     if (user && isAdmin) {
       void saveClubToCloud(user, newClub, true).catch((err) => {
         if (isQuotaExceededError(err)) {
-          pushToast('Quota Cloud Firestore atteint pour aujourd’hui.', 'error');
+          pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
         }
       });
     }
@@ -1869,7 +1873,7 @@ export default function App() {
     if (user && user.emailVerified && (isAdmin || mode === 'club')) {
       void saveClubToCloud(user, updatedClub, false).catch((err) => {
         if (isQuotaExceededError(err)) {
-          pushToast('Quota Cloud Firestore atteint pour aujourd’hui.', 'error');
+          pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
         } else {
           pushToast('Modification enregistrée localement (synchronisation Cloud réservée au propriétaire/admin).', 'info');
         }
@@ -3334,6 +3338,12 @@ export default function App() {
     updateDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
   };
 
+  const handleClearAllEmpty = async () => {
+    const empty = await clearLocalDatabase(db?.settings);
+    setDb(empty);
+    pushToast('Toutes les données locales et offres ont été effacées.', 'info');
+  };
+
   const handleReset = async () => {
     const fresh = await resetLocalDatabase();
     setDb({
@@ -3962,8 +3972,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAccountModalOpen(true)}
-                aria-label={user ? 'Compte Firebase connecté' : 'Connexion Google / Cloud'}
-                title={user ? `Connecté : ${user.email || user.displayName}` : 'Synchronisation Cloud Firebase'}
+                aria-label={user ? 'Compte Cloud connecté' : 'Connexion Google / Cloud'}
+                title={user ? `Connecté : ${user.email || user.displayName}` : 'Synchronisation Cloud'}
                 className={`flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
                   user
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200'
@@ -4416,6 +4426,7 @@ export default function App() {
                         void saveLocalDatabase(next);
                       }}
                       onResetDatabase={handleReset}
+                      onClearDatabase={handleClearAllEmpty}
                       onNotify={pushToast}
                     />
                   )}

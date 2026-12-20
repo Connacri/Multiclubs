@@ -290,16 +290,19 @@ export function SettingsView({
   onUpdateSettings,
   onImportDatabase,
   onResetDatabase,
+  onClearDatabase,
   onNotify,
 }: {
   db: PulseClubDatabase;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onImportDatabase: (next: PulseClubDatabase) => void;
   onResetDatabase: () => void;
+  onClearDatabase?: () => void;
   onNotify: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const handleExportBackup = () => {
     const payload = JSON.stringify(
@@ -522,29 +525,67 @@ export function SettingsView({
             className="hidden"
             onChange={handleImportFile}
           />
+          {onClearDatabase && (
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(true)}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Tout effacer (base vierge)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-red-200 px-4 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" />
-            Réinitialiser démo
+            Restaurer la démo
           </button>
         </div>
 
         <div className="rounded-2xl bg-[#FFF0DF] p-4 text-xs leading-relaxed text-petrol-900 dark:bg-apricot-500/12 dark:text-apricot-100">
           <p className="font-bold">Protection des données &amp; confidentialité (Loi 18-07)</p>
           <p className="mt-1">
-            En mode local hors-ligne, aucune donnée personnelle (pièces d’identité, selfies, dossiers médicaux, paiements) n’est transmise vers un serveur externe. Utilisez <strong>Exporter (.json)</strong> pour exercer votre droit à la portabilité ou <strong>Réinitialiser démo</strong> pour effacer intégralement les données locales de ce navigateur.
+            En mode local hors-ligne, aucune donnée personnelle (pièces d’identité, selfies, dossiers médicaux, paiements) n’est transmise vers un serveur externe. Utilisez <strong>Exporter (.json)</strong> pour exercer votre droit à la portabilité, <strong>Tout effacer (base vierge)</strong> pour supprimer définitivement toutes les offres et données affichées, ou <strong>Restaurer la démo</strong> pour recharger des exemples.
           </p>
         </div>
       </section>
 
       <Modal
+        open={confirmClearAll}
+        onClose={() => setConfirmClearAll(false)}
+        title="Tout effacer définitivement ?"
+        subtitle="Vide intégralement les clubs, offres, annonces, adhérents, coachs, séances et tournois sans recharger de données démo."
+        maxWidth="max-w-md"
+      >
+        <div className="flex justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => setConfirmClearAll(false)}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onClearDatabase?.();
+              setConfirmClearAll(false);
+            }}
+            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 cursor-pointer"
+          >
+            Confirmer la base vierge
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        title="Réinitialiser les données locales ?"
-        subtitle="Cette action restaure les clubs, adhérents et paiements de démonstration."
+        title="Restaurer les données de démonstration ?"
+        subtitle="Cette action remplace la base locale par les clubs, offres, adhérents et paiements d’exemple."
         maxWidth="max-w-md"
       >
         <div className="flex justify-end gap-2.5">
@@ -563,7 +604,7 @@ export function SettingsView({
             }}
             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 cursor-pointer"
           >
-            Confirmer la réinitialisation
+            Restaurer la démo
           </button>
         </div>
       </Modal>

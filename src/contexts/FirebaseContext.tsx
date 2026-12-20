@@ -39,7 +39,7 @@ function formatAuthErrorFr(err: unknown): string {
     case 'auth/too-many-requests':
       return 'Trop de tentatives. Veuillez réessayer dans quelques minutes.';
     case 'auth/operation-not-allowed':
-      return 'La connexion E-mail/Mot de passe n’est pas encore activée dans la console Firebase (Authentication → Sign-in method).';
+      return 'La connexion E-mail/Mot de passe n’est pas encore activée dans le service Cloud (Authentication → Sign-in method).';
     case 'auth/popup-blocked':
       return 'La fenêtre Google a été bloquée par le navigateur. Autorisez les fenêtres pop-up.';
     case 'auth/network-request-failed':
