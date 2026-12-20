@@ -284,6 +284,10 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 5. Après chaque étape, mettre à jour les cases, constats, commits, tests et blocages.
 6. Avant de terminer, actualiser le journal et définir une prochaine action concrète.
 7. Effectuer tous les changements directement sur `main`, sans créer de branche.
+8. **Maintenir la documentation utilisateur à chaque évolution :** toute modification, correction, amélioration ou nouvelle fonctionnalité qui change un écran, un parcours, une règle métier, un droit, un paramètre ou un comportement doit entraîner la mise à jour du ou des guides et tutoriels concernés dans le même chantier.
+9. Mettre à jour également `docs/Guide_Utilisateur_PulseClub_NotebookLM.md` lorsqu'une modification affecte les explications générales, les procédures ou les limites décrites dans ce guide. Ajouter un tutoriel dédié lorsqu'une fonctionnalité ou un parcours nouveau le nécessite.
+10. Les guides et tutoriels doivent rester alignés sur le comportement réellement livré : ne pas documenter une fonction non implémentée comme disponible. Mentionner les prérequis, les rôles autorisés, les étapes, les résultats attendus, les erreurs connues et les limites pertinentes.
+11. Dans chaque tâche/PR/commit de modification fonctionnelle, inclure la documentation correspondante ou indiquer explicitement pourquoi aucune mise à jour n'est nécessaire. Vérifier les liens, captures et étapes décrites avant de clôturer la tâche.
 
 
 ### 2026-12-20 — Création du guide utilisateur NotebookLM
@@ -293,3 +297,10 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 - Le guide recense les 45 entrées du centre de tutoriels comme base de couverture fonctionnelle, tout en distinguant les descriptions des fonctionnalités dont le comportement doit être testé.
 - Commit du guide : `1edbb3a813e02ca15362fefcd3455b21bd73ad3d`.
 - Vérification GitHub Actions de ce commit à effectuer après la mise à jour du registre.
+
+
+### 2026-12-20 — Règle permanente de synchronisation documentation / produit
+
+- Ajout à la procédure de reprise obligatoire : chaque modification, correction, amélioration ou fonctionnalité qui change l'interface, les parcours, les règles métier, les droits, les paramètres ou le comportement doit entraîner la mise à jour des guides et tutoriels concernés.
+- Le guide NotebookLM `docs/Guide_Utilisateur_PulseClub_NotebookLM.md` doit lui aussi être actualisé dès qu'une évolution affecte son contenu ; créer un tutoriel dédié si un nouveau parcours le justifie.
+- La documentation doit refléter le comportement réellement livré, et être vérifiée avant clôture de chaque tâche.
