@@ -44,7 +44,7 @@ Un élément n'est marqué terminé qu'après preuve dans le code, test automati
 
 - [x] Dépôt confirmé : `Connacri/Pulseclub`.
 - [x] Branche par défaut : `main`.
-- [x] Recherche des branches : seule `main) est remontée.
+- [x] Recherche des branches : seule `main` est remontée.
 - [x] Dernier commit observé : `a2d6affe2536c7b6062a3f7ccd6bc43d76639e6c` — ajout de `GEMINI_API_KEY` dans `.env.example`.
 - [x] Workflow `.github/workflows/deploy-pages.yml` présent.
 - [x] Run GitHub Actions #22 associé au dernier commit : conclusion `success`.
