@@ -224,7 +224,6 @@ export function AdsView({
       : 'partenaire'
   );
   const [advertiserContact, setAdvertiserContact] = useState('');
-  const [clubId, setClubId] = useState<string>('all');
   const [targetAudience, setTargetAudience] = useState<AdAudience[]>(['all']);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState<string>(activeCards[0]?.id || '');
@@ -253,7 +252,6 @@ export function AdsView({
   const [editAdvertiserContact, setEditAdvertiserContact] = useState('');
   const [editPlacement, setEditPlacement] = useState<AdPlacementId>('hero_banner');
   const [editAudience, setEditAudience] = useState<AdAudience[]>(['all']);
-  const [editClubId, setEditClubId] = useState<string>('all');
   const [editImageUrl, setEditImageUrl] = useState<string | undefined>(undefined);
   const [editImageWidth, setEditImageWidth] = useState<number | undefined>(undefined);
   const [editImageHeight, setEditImageHeight] = useState<number | undefined>(undefined);
@@ -276,7 +274,6 @@ export function AdsView({
     setEditAdvertiserContact(ad.advertiserContact);
     setEditPlacement(ad.placement);
     setEditAudience(ad.targetAudience);
-    setEditClubId(ad.clubId || 'all');
     setEditImageUrl(ad.imageUrl);
     setEditImageWidth(ad.imageWidth);
     setEditImageHeight(ad.imageHeight);
@@ -527,7 +524,6 @@ export function AdsView({
       advertiserContact: editAdvertiserContact.trim() || 'Non précisé',
       placement: editPlacement,
       targetAudience: editAudience,
-      clubId: editClubId === 'all' ? undefined : editClubId,
       imageUrl: editImageUrl,
       imageWidth: editImageWidth,
       imageHeight: editImageHeight,
@@ -1526,22 +1522,6 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                 ))}
               </select>
             </div>
-          </div>
-
-          <div>
-            <label className="field-label">Club ciblé</label>
-            <select
-              value={editClubId}
-              onChange={(e) => setEditClubId(e.target.value)}
-              className="field-select"
-            >
-              <option value="all">Tous les clubs</option>
-              {db.clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name.replace('PulseClub ', '')}
-                </option>
-              ))}
-            </select>
           </div>
 
           <div>
