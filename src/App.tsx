@@ -15,7 +15,6 @@ import {
   CalendarDays,
   ChevronDown,
   Cloud,
-  CloudSun,
   Compass,
   CreditCard,
   Dumbbell,
@@ -23,6 +22,7 @@ import {
   Flag,
   Flame,
   GraduationCap,
+  Info,
   LayoutDashboard,
   Lock,
   Megaphone,
@@ -183,6 +183,7 @@ import { TrainingLogView } from './components/shared/TrainingLogView';
 import { ChallengesView } from './components/shared/ChallengesView';
 import { InnovationHubView } from './components/innovation/InnovationHubView';
 import { TutorialHubView } from './components/shared/TutorialHubView';
+import { AboutForslogView } from './components/shared/AboutForslogView';
 import { PublicProfilePreview } from './components/shared/PublicProfilePreview';
 import {
   CoachHubView,
@@ -273,6 +274,7 @@ const ADMIN_NAV: {
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'profile', label: 'Profil & Admins', icon: UserCog },
   { id: 'settings', label: 'Paramètres & Offline', icon: Settings },
+  { id: 'about', label: 'À propos & Contact', icon: Info },
 ];
 
 const CLUB_NAV: {
@@ -303,6 +305,7 @@ const CLUB_NAV: {
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
+  { id: 'about', label: 'À propos & Contact', icon: Info },
 ];
 
 const COACH_NAV: {
@@ -327,6 +330,7 @@ const COACH_NAV: {
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
+  { id: 'about', label: 'À propos & Contact', icon: Info },
 ];
 
 const EXTRA_NAV: {
@@ -347,6 +351,7 @@ const EXTRA_NAV: {
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
+  { id: 'about', label: 'À propos & Contact', icon: Info },
 ];
 
 export default function App() {
@@ -4001,7 +4006,6 @@ export default function App() {
     setMobileMenuOpen(false);
   };
 
-  const ghibliOn = db.settings.ghibliAtmosphere ?? true;
   const companionOn = db.settings.showCompanion ?? true;
 
   const companionTip =
@@ -4041,7 +4045,7 @@ export default function App() {
             </div>
           )}
           <div className="relative flex-1 flex min-w-0">
-            <GhibliBackdrop enabled={ghibliOn} darkMode={db.settings.darkMode} />
+            <GhibliBackdrop enabled darkMode={db.settings.darkMode} />
 
         {/* Desktop Sidebar for Admin / Club / Coach */}
         {mode !== 'client' && (
@@ -4147,7 +4151,7 @@ export default function App() {
                   {
                     key: 'suivi',
                     label: 'Suivi & Config',
-                    ids: new Set(['coach_hub', 'public_preview', 'tracking', 'prints', 'feedback', 'notifications', 'profile', 'settings']),
+                    ids: new Set(['coach_hub', 'public_preview', 'tracking', 'prints', 'feedback', 'notifications', 'tutorial', 'profile', 'settings', 'about']),
                   },
                 ];
 
@@ -4208,6 +4212,7 @@ export default function App() {
                   </p>
                 </div>
               </div>
+              <LanguageSwitcher placement="top" />
               <button
                 type="button"
                 onClick={() => setPrivacyModalOpen(true)}
@@ -4282,7 +4287,7 @@ export default function App() {
                   })}
                 </nav>
                 <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-2.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/80">
-                  <LanguageSwitcher />
+                  <LanguageSwitcher placement="top" />
                   <select
                     value={mode === 'admin' ? '__auto__' : mode}
                     onChange={(e) => {
@@ -4407,24 +4412,6 @@ export default function App() {
                 <span className="hidden xl:inline text-[11px] font-bold">Vue publique</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  closeAdDetail();
-                  if (mode === 'client') {
-                    setClientView('tutorial');
-                  } else {
-                    setAdminView('tutorial');
-                  }
-                }}
-                aria-label="Tutoriel complet de toutes les fonctionnalités"
-                title="Tutoriel complet de toutes les fonctionnalités"
-                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-[#F5AA46]/60 bg-[#FFF0DF] text-[#14404E] hover:bg-[#FBE0BC] dark:border-[#F5AA46]/40 dark:bg-[#F5AA46]/15 dark:text-[#F5AA46] transition-colors cursor-pointer shrink-0"
-              >
-                <GraduationCap className="h-4 w-4 shrink-0" />
-                <span className="hidden xl:inline text-[11px] font-bold">Tuto</span>
-              </button>
-
               <LanguageSwitcher compact />
 
               <button
@@ -4432,7 +4419,7 @@ export default function App() {
                 onClick={() => setFullscreenQrOpen(true)}
                 aria-label="Afficher le Pass QR plein écran"
                 title="Pass QR tourniquet plein écran"
-                className="hidden sm:flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
+                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
               >
                 <QrCode className="h-4 w-4 shrink-0" />
                 <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
@@ -4441,29 +4428,31 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSyncModalOpen(true)}
-                title={
+                aria-label={
                   isOnline
-                    ? 'En ligne — file de synchronisation'
+                    ? (db.syncQueue?.length || 0) > 0
+                      ? `En ligne — ${db.syncQueue?.length} action(s) en attente`
+                      : 'En ligne — file de synchronisation'
                     : 'Hors-ligne — actions mises en file d’attente'
                 }
-                className={`${
-                  !isOnline || (db.syncQueue?.length || 0) > 0 ? 'flex' : 'hidden sm:flex'
-                } h-9 items-center gap-1.5 rounded-xl border px-2 text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
-                  !isOnline
-                    ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200'
-                    : (db.syncQueue?.length || 0) > 0
-                    ? 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-500/40 dark:bg-sky-950/40 dark:text-sky-200'
-                    : 'border-petrol-200 text-emerald-700 hover:bg-petrol-50 dark:border-white/15 dark:text-emerald-300 dark:hover:bg-white/10'
-                }`}
-              >
-                {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                <span className="hidden lg:inline">
-                  {isOnline
+                title={
+                  isOnline
                     ? (db.syncQueue?.length || 0) > 0
-                      ? `${db.syncQueue?.length} en attente`
+                      ? `En ligne — ${db.syncQueue?.length} en attente`
                       : 'En ligne'
-                    : `Hors-ligne${(db.syncQueue?.length || 0) > 0 ? ` · ${db.syncQueue?.length}` : ''}`}
-                </span>
+                    : 'Hors-ligne'
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-petrol-50 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              >
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${
+                    !isOnline
+                      ? 'bg-amber-500'
+                      : (db.syncQueue?.length || 0) > 0
+                      ? 'bg-sky-500 animate-pulse'
+                      : 'bg-emerald-500'
+                  }`}
+                />
               </button>
 
               <button
@@ -4474,20 +4463,6 @@ export default function App() {
                 className="hidden md:flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <Lock className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleUpdateSettings({ ghibliAtmosphere: !ghibliOn })}
-                aria-label={ghibliOn ? 'Désactiver l’arrière-plan animé' : 'Activer l’arrière-plan animé'}
-                title={ghibliOn ? 'Ambiance animée active' : 'Activer l’ambiance animée'}
-                className={`hidden md:flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
-                  ghibliOn
-                    ? 'border-apricot-400/60 bg-apricot-100 text-petrol-900 dark:border-apricot-500/40 dark:bg-apricot-500/20 dark:text-apricot-300'
-                    : 'border-petrol-200 text-petrol-600 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-300'
-                }`}
-              >
-                <CloudSun className="h-4 w-4" />
               </button>
 
               <button
@@ -5059,6 +5034,9 @@ export default function App() {
                       }}
                     />
                   )}
+                  {adminView === 'about' && (
+                    <AboutForslogView onNotify={pushToast} />
+                  )}
                   {adminView === 'settings' && mode === 'admin' && isAdmin && (
                     <SettingsView
                       db={db}
@@ -5264,6 +5242,12 @@ export default function App() {
               card={qrCard}
               club={qrClub}
               currency={db.settings.currency}
+              fallbackName={user?.displayName || user?.email || db.settings.organizationName}
+              fallbackCode={
+                user?.uid
+                  ? `PC-${user.uid.slice(0, 6).toUpperCase()}`
+                  : `PC-${(db.clubs[0]?.id || 'CLUB').slice(0, 6).toUpperCase()}`
+              }
             />
           );
         })()}

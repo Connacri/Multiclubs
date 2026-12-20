@@ -15,7 +15,7 @@ import type {
   PaymentMethod,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
+import { getCreatedDisciplines } from '../../utils/disciplineColors';
 import {
   addDays,
   buildMembersCsv,
@@ -87,7 +87,23 @@ export function MembersView({
   const [phone, setPhone] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [disciplines, setDisciplines] = useState<Discipline[]>(['Musculation']);
+  const [disciplines, setDisciplines] = useState<Discipline[]>(() => {
+    const initialClub = db.clubs[0];
+    const created = getCreatedDisciplines(initialClub ? [initialClub] : db.clubs, db.events);
+    return created.length > 0 ? [created[0]] : [];
+  });
+  const createdDisciplines = useMemo(() => {
+    const selectedClub = db.clubs.find((c) => c.id === clubId);
+    const clubEvents = selectedClub
+      ? db.events.filter((e) => e.clubId === selectedClub.id)
+      : [];
+    const scoped = getCreatedDisciplines(
+      selectedClub ? [selectedClub] : db.clubs,
+      clubEvents,
+      disciplines
+    );
+    return scoped.length > 0 ? scoped : getCreatedDisciplines(db.clubs, db.events, disciplines);
+  }, [db.clubs, db.events, clubId, disciplines]);
   const [planType, setPlanType] = useState<MembershipPlanType>('mensuel');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState(db.prepaidCards[0]?.id || '');
@@ -517,7 +533,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
               Disciplines choisies *
             </span>
             <div className="flex flex-wrap gap-2">
-              {ALL_DISCIPLINES.map((disc) => {
+              {createdDisciplines.map((disc) => {
                 const active = disciplines.includes(disc);
                 return (
                   <button

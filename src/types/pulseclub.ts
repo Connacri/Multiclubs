@@ -990,6 +990,7 @@ export type AdminView =
   | 'coach_hub'
   | 'public_preview'
   | 'governance'
+  | 'about'
   | 'settings';
 
 export type ClientView =
@@ -1010,5 +1011,6 @@ export type ClientView =
   | 'challenges'
   | 'innovation'
   | 'tutorial'
+  | 'about'
   | 'feedback'
   | 'notifications';

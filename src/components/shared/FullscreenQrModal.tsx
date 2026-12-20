@@ -13,6 +13,8 @@ interface FullscreenQrModalProps {
   card?: PrepaidCard;
   club?: Club;
   currency: CurrencyCode;
+  fallbackName?: string;
+  fallbackCode?: string;
 }
 
 export function FullscreenQrModal({
@@ -22,6 +24,8 @@ export function FullscreenQrModal({
   card,
   club,
   currency,
+  fallbackName,
+  fallbackCode,
 }: FullscreenQrModalProps) {
   const { locale } = useI18n();
   const dateLocale = LOCALE_MAP[locale].dateLocale;
@@ -57,13 +61,15 @@ export function FullscreenQrModal({
     };
   }, [open, onClose, dateLocale]);
 
-  if (!open || !member) return null;
+  if (!open) return null;
 
-  const baseCode = card?.code || member.memberCode;
+  const displayName = member?.fullName || fallbackName || 'Pass PulseClub';
+  const baseCode = card?.code || member?.memberCode || fallbackCode || 'PULSECLUB-PASS';
+  const isFallback = !member;
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/92 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/92 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Pass QR tourniquet plein écran"
@@ -80,10 +86,10 @@ export function FullscreenQrModal({
               Pass tourniquet haute visibilité
             </p>
             <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight">
-              {member.fullName}
+              {displayName}
             </h2>
             <p className="text-xs font-medium text-slate-500">
-              {club?.name || 'Réseau PulseClub'} · Code {member.memberCode}
+              {club?.name || 'Réseau PulseClub'} · Code {baseCode}
             </p>
           </div>
           <button
@@ -96,9 +102,15 @@ export function FullscreenQrModal({
           </button>
         </div>
 
-        <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-[#14404E]/15 bg-white p-4">
-          <DynamicQrPass code={baseCode} holderName={member.fullName} size={220} />
+        <div className="flex flex-col items-center justify-center rounded-3xl bg-[#14404E] p-4 shadow-inner">
+          <DynamicQrPass code={baseCode} holderName={displayName} size={220} />
         </div>
+
+        {isFallback && (
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-center text-xs font-semibold text-amber-900">
+            Aucun profil adhérent actif sélectionné — code d’accès temporaire affiché.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-2xl bg-[#14404E]/5 p-3">

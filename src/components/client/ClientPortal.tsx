@@ -13,6 +13,7 @@ import {
   Flame,
   GraduationCap,
   Home,
+  Info,
   MapPin,
   Megaphone,
   MessageSquarePlus,
@@ -54,7 +55,7 @@ import type {
   SeasonEventTheme,
   TrainingPlanItem,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   buildConflictFreeMultiDisciplinePlan,
@@ -88,8 +89,12 @@ import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { ProfileManagerView } from '../shared/ProfileManagerView';
 import { PublicProfilePreview } from '../shared/PublicProfilePreview';
-import { getDisciplineColor } from '../../utils/disciplineColors';
+import {
+  getCreatedDisciplines,
+  getDisciplineColor,
+} from '../../utils/disciplineColors';
 import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
+import { AboutForslogView } from '../shared/AboutForslogView';
 import { DynamicQrPass } from '../shared/DynamicQrPass';
 import { LoyaltyPanel } from '../shared/LoyaltyPanel';
 import { FamilyPanel } from '../shared/FamilyPanel';
@@ -320,6 +325,11 @@ export function ClientPortal({
     [db.events, member]
   );
 
+  const availableDisciplines = useMemo(
+    () => getCreatedDisciplines(db.clubs, db.events, member?.disciplines || []),
+    [db.clubs, db.events, member]
+  );
+
   const conflictFreePlan = useMemo(
     () =>
       member
@@ -430,6 +440,7 @@ export function ClientPortal({
         { id: 'public_preview', label: 'Vue publique', icon: Eye },
         { id: 'profile', label: 'Profil', icon: UserCog },
         { id: 'tutorial', label: 'Aide & Tuto', icon: GraduationCap },
+        { id: 'about', label: 'Forslog & Contact', icon: Info },
       ],
     },
   ];
@@ -1024,7 +1035,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {ALL_DISCIPLINES.map((disc) => {
+                  {availableDisciplines.map((disc) => {
                     const active = member.disciplines.includes(disc);
                     const theme = getDisciplineColor(disc);
                     return (
@@ -1503,6 +1514,10 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
               onBack={() => onChangeView('home')}
               onOpenAds={() => onChangeView('ads')}
             />
+          )}
+
+          {activeView === 'about' && (
+            <AboutForslogView onNotify={onNotify} />
           )}
 
           {activeView === 'profile' && (

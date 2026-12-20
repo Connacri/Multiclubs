@@ -9,6 +9,7 @@ import {
   Compass,
   ExternalLink,
   Home,
+  Info,
   LogIn,
   MapPin,
   Megaphone,
@@ -37,12 +38,13 @@ import { buildAdShareUrl, getAdDaysRemaining, getAdPlacementSpec } from '../../d
 import { getClubLogo } from '../../utils/seasons';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
 import { FreshnessBadge } from '../shared/FreshnessBadge';
-import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
+import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { CatalogView } from '../shared/CatalogView';
 import { AdDetailPage } from '../shared/AdDetailPage';
 import { GhibliBackdrop } from '../shared/GhibliBackdrop';
+import { AboutForslogView } from '../shared/AboutForslogView';
 import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
@@ -129,7 +131,7 @@ export function PublicVisitorShell({
     });
   };
 
-  const ghibliOn = db.settings.ghibliAtmosphere ?? true;
+  const [aboutOpen, setAboutOpen] = useState(false);
   const currency = db.settings.currency;
 
   const publicClubs = useMemo(
@@ -282,7 +284,7 @@ export function PublicVisitorShell({
 
   return (
     <div className="relative min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100">
-      <GhibliBackdrop enabled={ghibliOn} darkMode={Boolean(db.settings.darkMode)} />
+      <GhibliBackdrop enabled darkMode={Boolean(db.settings.darkMode)} />
 
       {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
       <header className="sticky top-0 z-30 h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3.5 sm:px-6">
@@ -913,6 +915,41 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
           </button>
         </div>
       </nav>
+
+      {/* Public Footer with Forslog Ltd & Contact */}
+      <footer className="relative z-10 mt-auto border-t border-petrol-900/8 bg-white/75 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/75 pb-24 lg:pb-0">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-2">
+            <img
+              src={`${import.meta.env.BASE_URL}assets/forslog-avatar.png`}
+              alt="Forslog Ltd"
+              className="h-6 w-6 rounded-lg object-cover ring-1 ring-black/10"
+            />
+            <span>
+              <strong className="text-petrol-900 dark:text-white">{db.settings.organizationName}</strong>
+              {' · '}Édité par <strong className="text-petrol-900 dark:text-white">Forslog Ltd</strong> (Oran, Algérie)
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-petrol-200 bg-white px-3 text-xs font-bold text-petrol-900 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10 cursor-pointer transition-colors"
+          >
+            <Info className="h-3.5 w-3.5 text-apricot-500" />
+            <span>À propos &amp; Contact</span>
+          </button>
+        </div>
+      </footer>
+
+      <Modal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        title="À propos de Forslog Ltd & Contact"
+        subtitle="Éditeur de la plateforme PulseClub — Oran, Algérie"
+        maxWidth="max-w-5xl"
+      >
+        <AboutForslogView onNotify={onToast} />
+      </Modal>
 
       <ShareTicketModal
         ticket={shareTicket}

@@ -50,6 +50,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'governance',
     'settings',
     'tutorial',
+    'about',
   ],
   club: [
     'organizer',
@@ -75,6 +76,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'public_preview',
     'profile',
     'tutorial',
+    'about',
   ],
   coach: [
     'organizer',
@@ -94,6 +96,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'public_preview',
     'profile',
     'tutorial',
+    'about',
   ],
   extra: [
     'ads',
@@ -109,6 +112,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'public_preview',
     'profile',
     'tutorial',
+    'about',
   ],
 };
 

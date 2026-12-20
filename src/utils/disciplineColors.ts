@@ -236,3 +236,29 @@ export function computeMovedSlot(
     endTime: fromMinutes(targetEnd),
   };
 }
+
+/**
+ * Returns only the disciplines already created in the given clubs and/or events
+ * (plus any optional currently selected disciplines so active toggles stay visible),
+ * deduplicated and sorted alphabetically in French.
+ */
+export function getCreatedDisciplines<T extends string>(
+  clubs: { disciplines?: T[] }[] = [],
+  events: { discipline?: T }[] = [],
+  extra: T[] = []
+): T[] {
+  const set = new Set<T>();
+  for (const club of clubs) {
+    for (const d of club.disciplines || []) {
+      if (d) set.add(d);
+    }
+  }
+  for (const ev of events) {
+    if (ev.discipline) set.add(ev.discipline);
+  }
+  for (const d of extra) {
+    if (d) set.add(d);
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+}
+

@@ -28,7 +28,7 @@ import type {
   MembershipPlanType,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
+import { getCreatedDisciplines } from '../../utils/disciplineColors';
 import {
   DOC_SLOTS,
   INSURANCE_PLANS,
@@ -375,8 +375,22 @@ export function EnrollmentView({
   }, [initialClubId, onConsumeInitialClub]);
 
   const [disciplines, setDisciplines] = useState<Discipline[]>(
-    role === 'client' && activeMember ? activeMember.disciplines : ['Musculation']
+    role === 'client' && activeMember ? activeMember.disciplines : []
   );
+
+  const createdDisciplines = useMemo(() => {
+    const selectedClub = db.clubs.find((c) => c.id === clubId);
+    const clubEvents = selectedClub
+      ? db.events.filter((e) => e.clubId === selectedClub.id)
+      : [];
+    const scoped = getCreatedDisciplines(
+      selectedClub ? [selectedClub] : db.clubs,
+      clubEvents,
+      disciplines
+    );
+    if (scoped.length > 0) return scoped;
+    return getCreatedDisciplines(db.clubs, db.events, disciplines);
+  }, [db.clubs, db.events, clubId, disciplines]);
   const [planType, setPlanType] = useState<MembershipPlanType>(
     role === 'client' && activeMember ? activeMember.planType : 'trimestriel'
   );
@@ -798,7 +812,7 @@ export function EnrollmentView({
               <div>
                 <label className="field-label">Disciplines souhaitées *</label>
                 <div className="flex flex-wrap gap-2">
-                  {ALL_DISCIPLINES.map((d) => {
+                  {createdDisciplines.map((d) => {
                     const active = disciplines.includes(d);
                     return (
                       <button

@@ -15,7 +15,7 @@ import type {
   InterestGroup,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
+import { getCreatedDisciplines } from '../../utils/disciplineColors';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   assembleMembersByDemographics,
@@ -90,7 +90,14 @@ export function GroupsView({
   const [maxCapacity, setMaxCapacity] = useState(14);
   const [level, setLevel] = useState<InterestGroup['level']>('Tous niveaux');
   const [scheduleNote, setScheduleNote] = useState('Sam · 10h00 – 11h30');
-  const [disciplines, setDisciplines] = useState<Discipline[]>(['Padel']);
+  const [disciplines, setDisciplines] = useState<Discipline[]>(() => {
+    const created = getCreatedDisciplines(db.clubs, db.events);
+    return created.length > 0 ? [created[0]] : [];
+  });
+  const createdDisciplines = useMemo(
+    () => getCreatedDisciplines(db.clubs, db.events, disciplines),
+    [db.clubs, db.events, disciplines]
+  );
   const [interestsRaw, setInterestsRaw] = useState('compétition, convivialité');
   const [imageUrl, setImageUrl] = useState<string>(THEME_ASSETS.groups);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
@@ -571,7 +578,7 @@ referrerPolicy="no-referrer"                             key={id}
           <div>
             <label className="field-label">Disciplines</label>
             <div className="flex flex-wrap gap-1.5">
-              {ALL_DISCIPLINES.map((d) => {
+              {createdDisciplines.map((d) => {
                 const active = disciplines.includes(d);
                 return (
                   <button

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -18,9 +18,9 @@ import type {
   Holiday,
   ScheduleEvent,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import {
   computeMovedSlot,
+  getCreatedDisciplines,
   getDisciplineColor,
   getWeekDates,
   shiftIsoDate,
@@ -141,11 +141,16 @@ export function WeeklyClubTimetable({
     return map;
   }, [coaches]);
 
-  const visibleDisciplines = useMemo(() => {
-    const set = new Set<string>(ALL_DISCIPLINES);
-    scopedEvents.forEach((e) => set.add(e.discipline));
-    return Array.from(set);
-  }, [scopedEvents]);
+  const visibleDisciplines = useMemo(
+    () => getCreatedDisciplines([], scopedEvents),
+    [scopedEvents]
+  );
+
+  useEffect(() => {
+    if (disciplineFilter !== 'all' && !visibleDisciplines.includes(disciplineFilter as Discipline)) {
+      setDisciplineFilter('all');
+    }
+  }, [disciplineFilter, visibleDisciplines]);
 
   const weekEvents = useMemo(() => {
     return scopedEvents
