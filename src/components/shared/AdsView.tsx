@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -113,7 +113,60 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   revoque: { label: 'Révoquée', cls: 'bg-rose-200 text-rose-900' },
 };
 
-const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client', 'extra'];
+const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client'];
+
+function cropImageForPlacement(
+  source: string,
+  aspectRatio: number,
+  outputWidth: number,
+  outputHeight: number,
+  position: { x: number; y: number },
+  maxSizeKb: number
+): Promise<{ dataUrl: string; sizeKb: number }> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const sourceRatio = image.naturalWidth / image.naturalHeight;
+      let cropWidth = image.naturalWidth;
+      let cropHeight = image.naturalHeight;
+      let sourceX = 0;
+      let sourceY = 0;
+      if (sourceRatio > aspectRatio) {
+        cropWidth = image.naturalHeight * aspectRatio;
+        sourceX = (image.naturalWidth - cropWidth) * (position.x / 100);
+      } else {
+        cropHeight = image.naturalWidth / aspectRatio;
+        sourceY = (image.naturalHeight - cropHeight) * (position.y / 100);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Impossible de préparer le recadrage de la publicité.'));
+        return;
+      }
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image, sourceX, sourceY, cropWidth, cropHeight, 0, 0, outputWidth, outputHeight);
+      let quality = 0.92;
+      let dataUrl = canvas.toDataURL('image/webp', quality);
+      let sizeKb = Math.ceil((dataUrl.length * 3) / 4 / 1024);
+      while (sizeKb > maxSizeKb && quality > 0.5) {
+        quality -= 0.07;
+        dataUrl = canvas.toDataURL('image/webp', quality);
+        sizeKb = Math.ceil((dataUrl.length * 3) / 4 / 1024);
+      }
+      if (sizeKb > maxSizeKb) {
+        reject(new Error(`Le visuel recadré dépasse encore ${maxSizeKb} Ko. Choisissez une image moins lourde.`));
+        return;
+      }
+      resolve({ dataUrl, sizeKb });
+    };
+    image.onerror = () => reject(new Error('Impossible de lire cette image pour le recadrage.'));
+    image.src = source;
+  });
+}
 
 function isSafeTargetUrlInput(raw: string): boolean {
   const trimmed = raw.trim();
@@ -182,6 +235,8 @@ export function AdsView({
   const [imageWidth, setImageWidth] = useState<number>(1200);
   const [imageHeight, setImageHeight] = useState<number>(400);
   const [imageSizeKb, setImageSizeKb] = useState<number>(380);
+  const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
+  const cropDragRef = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(null);
   const [showSafeZone, setShowSafeZone] = useState(true);
   const [formError, setFormError] = useState('');
 
@@ -264,7 +319,9 @@ export function AdsView({
   }, [imageWidth, imageHeight, spec]);
 
   const sizeOk = imageSizeKb <= spec.maxSizeKb;
-  const resOk = imageWidth >= spec.width * 0.7 && imageHeight >= spec.height * 0.7;
+  // A 65% native-resolution threshold avoids rejecting near-miss portraits (e.g. 736px for a 756px minimum).
+  // The crop is exported at the placement dimensions, with an explicit upscale warning in the preview.
+  const resOk = imageWidth >= spec.width * 0.65 && imageHeight >= spec.height * 0.65;
   const ratioOk = ratioDiff <= 0.2;
 
   const filteredAds = useMemo(() => {
@@ -355,7 +412,7 @@ export function AdsView({
     onOpenAdDetail?.(adId);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     if (!canCreateAds) {
@@ -386,6 +443,20 @@ export function AdsView({
       setFormError('Veuillez accepter les conditions de diffusion et de confidentialité.');
       return;
     }
+    let croppedImage: { dataUrl: string; sizeKb: number };
+    try {
+      croppedImage = await cropImageForPlacement(
+        imageUrl,
+        spec.aspectRatioValue,
+        spec.width,
+        spec.height,
+        cropPosition,
+        spec.maxSizeKb
+      );
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Le recadrage du visuel a échoué.');
+      return;
+    }
     const res = onCreateAd({
       title: title.trim(),
       subtitle: subtitle.trim() || 'Annonce partenaire publiée sur le réseau PulseClub.',
@@ -399,11 +470,10 @@ export function AdsView({
       advertiserContact: advertiserContact.trim() || 'Non précisé',
       placement,
       targetAudience,
-      clubId: clubId === 'all' ? undefined : clubId,
-      imageUrl,
-      imageWidth,
-      imageHeight,
-      imageSizeKb,
+      imageUrl: croppedImage.dataUrl,
+      imageWidth: spec.width,
+      imageHeight: spec.height,
+      imageSizeKb: croppedImage.sizeKb,
       durationDays,
       price,
       paymentMethod,
@@ -420,6 +490,11 @@ export function AdsView({
     setLocationNote('');
     setTargetUrl('');
     setTermsAccepted(false);
+    setImageUrl(croppedImage.dataUrl);
+    setImageWidth(spec.width);
+    setImageHeight(spec.height);
+    setImageSizeKb(croppedImage.sizeKb);
+    setCropPosition({ x: 50, y: 50 });
     setTab('gallery');
   };
 
@@ -827,18 +902,10 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                 </div>
                 <div>
                   <label className="field-label">Type de compte</label>
-                  <select
-                    value={advertiserType}
-                    onChange={(e) =>
-                      setAdvertiserType(e.target.value as AdCampaign['advertiserType'])
-                    }
-                    className="field-select"
-                  >
-                    <option value="extra">Utilisateur Extra / Invité</option>
-                    <option value="partenaire">Partenaire / Sponsor externe</option>
-                    <option value="coach">Coach Officiel</option>
-                    <option value="club">Club du réseau</option>
-                  </select>
+                  <div className="field-input flex min-h-[42px] items-center justify-between bg-slate-50 text-sm font-semibold dark:bg-white/5">
+                    <span>{role === 'admin' ? 'Administration' : role === 'club' ? 'Club' : role === 'coach' ? 'Coach' : 'Extra'}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Compte connecté</span>
+                  </div>
                 </div>
               </div>
 
@@ -937,21 +1004,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     className="field-input"
                   />
                 </div>
-                <div>
-                  <label className="field-label">Club ciblé</label>
-                  <select
-                    value={clubId}
-                    onChange={(e) => setClubId(e.target.value)}
-                    className="field-select"
-                  >
-                    <option value="all">Tous les clubs</option>
-                    {db.clubs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name.replace('PulseClub ', '')}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
               </div>
 
               <div>
@@ -1105,7 +1158,24 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
               </label>
 
               <div
-                className="relative w-full overflow-hidden rounded-2xl bg-petrol-950"
+                className="relative w-full overflow-hidden rounded-2xl bg-petrol-950 touch-none cursor-grab active:cursor-grabbing"
+                onPointerDown={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  cropDragRef.current = { pointerX: event.clientX, pointerY: event.clientY, x: cropPosition.x, y: cropPosition.y };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  if (rect.width === 0 || rect.height === 0) cropDragRef.current = null;
+                }}
+                onPointerMove={(event) => {
+                  const start = cropDragRef.current;
+                  if (!start) return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setCropPosition({
+                    x: Math.max(0, Math.min(100, start.x - ((event.clientX - start.pointerX) / rect.width) * 100)),
+                    y: Math.max(0, Math.min(100, start.y - ((event.clientY - start.pointerY) / rect.height) * 100)),
+                  });
+                }}
+                onPointerUp={() => { cropDragRef.current = null; }}
+                onPointerCancel={() => { cropDragRef.current = null; }}
                 style={{
                   aspectRatio:
                     spec.id === 'mobile_story'
@@ -1118,7 +1188,9 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                 <img
 referrerPolicy="no-referrer"                   src={imageUrl}
                   alt="Prévisualisation publicité"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover pointer-events-none select-none"
+                  style={{ objectPosition: `${cropPosition.x}% ${cropPosition.y}%` }}
+                  draggable={false}
                 />
                 {showSafeZone && (
                   <div className="pointer-events-none absolute inset-[10%] rounded-lg border-2 border-dashed border-apricot-400 bg-apricot-500/10 flex items-end justify-center pb-1">
@@ -1129,12 +1201,13 @@ referrerPolicy="no-referrer"                   src={imageUrl}
                 )}
               </div>
 
+              <p className="text-[11px] text-petrol-700 dark:text-slate-300">Faites glisser l’image dans l’aperçu pour choisir précisément la zone à conserver. Le fichier final sera exporté au format {spec.width} × {spec.height} px.</p>
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between rounded-xl bg-petrol-50 px-3 py-2 dark:bg-white/5">
                   <span className="text-petrol-700 dark:text-slate-300">Dimensions détectées</span>
                   <span className={`font-mono font-bold inline-flex items-center gap-1 ${resOk ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
                     {resOk ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                    {imageWidth} × {imageHeight} px
+                    {imageWidth} × {imageHeight} px · export {spec.width} × {spec.height}
                   </span>
                 </div>
                 <div className="flex items-center justify-between rounded-xl bg-petrol-50 px-3 py-2 dark:bg-white/5">
@@ -1151,6 +1224,9 @@ referrerPolicy="no-referrer"                   src={imageUrl}
                     {ratioOk ? 'Optimal' : 'Recadrage auto'}
                   </span>
                 </div>
+                {imageWidth < spec.width * 0.7 || imageHeight < spec.height * 0.7 ? (
+                  <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 pt-1">La créative sera légèrement agrandie à l’export. Le recadrage adapte le format, mais ne recrée pas les détails absents de l’image d’origine.</p>
+                ) : null}
                 <p className="text-[11px] leading-relaxed text-petrol-700/80 dark:text-slate-300 pt-1">
                   <strong>Conseil :</strong> {spec.safeZoneNote}
                 </p>
