@@ -14,12 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  AdminView,
   AppRole,
   ClientView,
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
+import type { WorkspaceView } from '../../utils/roleAccess';
 
 interface CommandItem {
   id: string;
@@ -35,7 +35,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   db: PulseClubDatabase;
   role: AppRole;
-  onNavigateAdmin: (view: AdminView) => void;
+  onNavigateAdmin: (view: WorkspaceView) => void;
   onNavigateClient: (view: ClientView) => void;
   onOpenFullscreenQr: () => void;
 }
@@ -61,7 +61,7 @@ export function CommandPalette({
     }
   }, [open]);
 
-  const goView = (adminTarget: AdminView, clientTarget?: ClientView) => {
+  const goView = (adminTarget: WorkspaceView, clientTarget?: ClientView) => {
     if (role === 'client') {
       if (clientTarget) onNavigateClient(clientTarget);
       else onNavigateClient('home');
@@ -98,7 +98,8 @@ export function CommandPalette({
         title: 'Planning & Liste d’attente',
         subtitle: 'Voir les séances disponibles et places restantes',
         icon: CalendarDays,
-        onSelect: () => goView('schedule', 'schedule'),
+        onSelect: () =>
+          goView(role === 'club' || role === 'coach' ? 'organizer' : 'schedule', 'schedule'),
       },
       {
         id: 'act-training',
@@ -116,14 +117,18 @@ export function CommandPalette({
         icon: Flame,
         onSelect: () => goView('challenges', 'challenges'),
       },
-      {
-        id: 'act-innovation',
-        group: 'Actions rapides',
-        title: 'Labo Innovation (16 expériences)',
-        subtitle: 'Éco-Watts, pactes, chimie duo, récupération, capsules, audio 3D, flash…',
-        icon: Sparkles,
-        onSelect: () => goView('innovation', 'innovation'),
-      },
+      ...(role === 'admin' || role === 'client'
+        ? [
+            {
+              id: 'act-innovation',
+              group: 'Actions rapides',
+              title: 'Labo Innovation (16 expériences)',
+              subtitle: 'Éco-Watts, pactes, chimie duo, récupération, capsules, audio 3D, flash…',
+              icon: Sparkles,
+              onSelect: () => goView('innovation', 'innovation'),
+            },
+          ]
+        : []),
     ];
 
     if (role === 'admin' || role === 'club') {
@@ -147,18 +152,31 @@ export function CommandPalette({
       );
     }
 
-    db.clubs.forEach((c) => {
-      items.push({
-        id: `club-${c.id}`,
-        group: 'Clubs',
-        title: c.name,
-        subtitle: `${c.city} · ${c.openingHours}`,
-        icon: Building2,
-        onSelect: () => goView('map_discovery', 'clubs_map'),
+    if (role === 'admin' || role === 'club') {
+      db.clubs.forEach((c) => {
+        items.push({
+          id: `club-${c.id}`,
+          group: 'Clubs',
+          title: c.name,
+          subtitle: `${c.city} · ${c.openingHours}`,
+          icon: Building2,
+          onSelect: () => goView(role === 'admin' ? 'map_discovery' : 'clubs', 'clubs_map'),
+        });
       });
-    });
+    } else if (role === 'client') {
+      db.clubs.forEach((c) => {
+        items.push({
+          id: `club-${c.id}`,
+          group: 'Clubs',
+          title: c.name,
+          subtitle: `${c.city} · ${c.openingHours}`,
+          icon: Building2,
+          onSelect: () => goView('clubs', 'clubs_map'),
+        });
+      });
+    }
 
-    if (role !== 'client') {
+    if (role === 'admin' || role === 'club') {
       db.members.slice(0, 12).forEach((m) => {
         items.push({
           id: `mem-${m.id}`,
@@ -189,7 +207,8 @@ export function CommandPalette({
         title: ev.title,
         subtitle: `${ev.date} · ${ev.startTime}–${ev.endTime} (${ev.coach})`,
         icon: CalendarDays,
-        onSelect: () => goView('schedule', 'schedule'),
+        onSelect: () =>
+          goView(role === 'club' || role === 'coach' ? 'organizer' : 'schedule', 'schedule'),
       });
     });
 

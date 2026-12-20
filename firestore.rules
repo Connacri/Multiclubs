@@ -2,1620 +2,244 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny safety net
+    // Sécurité par défaut : tout ce qui n'est pas autorisé ci-dessous est bloqué
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // ===============================================================
-    // Global Hardened Primitives
-    // ===============================================================
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
+    // ─── Helpers simples ──────────────────────────────────────────────
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isVerifiedUser() {
+    function isVerified() {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'forslog@gmail.com';
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'ramzy.seattle@gmail.com'
-      );
+      return isPrimaryAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     function canCreateAds() {
       return isAdmin() || (
-        isVerifiedUser() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.preferredRole in ['admin', 'club', 'coach', 'extra']
+        isVerified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.preferredRole in ['admin', 'club', 'coach', 'extra']
       );
     }
 
-    function isSafeUrl(url) {
-      return url is string && url.size() <= 500 && (
-        url.matches('^https://.*') ||
-        url.matches('^http://.*') ||
-        url.matches('^/.*')
-      );
+    function isDocOwner(field) {
+      return isSignedIn() && resource.data[field] == request.auth.uid;
     }
 
-    function isValidStringList(arr, maxSize) {
-      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 60));
+    function setsSelf(field) {
+      return isVerified() && request.resource.data[field] == request.auth.uid;
     }
 
-    function clubExists(clubId) {
-      return isValidId(clubId) && exists(/databases/$(database)/documents/clubs/$(clubId));
-    }
-
-    // ===============================================================
-    // Entity Validation Blueprints (Anti-Update-Gap)
-    // ===============================================================
-    function isValidUserProfile(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'preferredRole', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly([
-          'uid', 'displayName', 'photoURL', 'preferredRole', 'bio', 'city',
-          'clubId', 'companyName', 'disciplines', 'specialties', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.uid) &&
-        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
-        (!('photoURL' in data) || isSafeUrl(data.photoURL)) &&
-        data.preferredRole in ['admin', 'club', 'coach', 'client', 'extra'] &&
-        (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
-        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
-        (!('clubId' in data) || isValidId(data.clubId)) &&
-        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
-        (!('disciplines' in data) || isValidStringList(data.disciplines, 12)) &&
-        (!('specialties' in data) || isValidStringList(data.specialties, 8)) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidUserPrivateInfo(data) {
-      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'email', 'phone', 'emergencyContact', 'address', 'updatedAt']) &&
-        isValidId(data.uid) &&
-        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
-        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
-        (!('emergencyContact' in data) || (data.emergencyContact is string && data.emergencyContact.size() <= 120)) &&
-        (!('address' in data) || (data.address is string && data.address.size() <= 240)) &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidUserLabState(data) {
-      return data.keys().hasAll(['uid', 'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt']) &&
-        isValidId(data.uid) &&
-        data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 24000 &&
-        data.savedKgWaste is number && data.savedKgWaste >= 0 && data.savedKgWaste <= 10000 &&
-        data.graceTokensLeft is number && data.graceTokensLeft >= 0 && data.graceTokensLeft <= 30 &&
-        data.sensoryResetsDone is number && data.sensoryResetsDone >= 0 && data.sensoryResetsDone <= 100000 &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidClub(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'name', 'city', 'address', 'phone', 'capacity',
-          'disciplines', 'openingHours', 'managerName', 'worksOnHolidays',
-          'holidayHours', 'lat', 'lng', 'rating', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'name', 'city', 'address', 'phone', 'capacity',
-          'disciplines', 'openingHours', 'managerName', 'worksOnHolidays',
-          'holidayHours', 'lat', 'lng', 'googlePlaceId', 'rating', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
-        data.city is string && data.city.size() >= 2 && data.city.size() <= 100 &&
-        data.address is string && data.address.size() >= 2 && data.address.size() <= 240 &&
-        data.phone is string && data.phone.size() >= 4 && data.phone.size() <= 40 &&
-        data.capacity is number && data.capacity >= 10 && data.capacity <= 10000 &&
-        isValidStringList(data.disciplines, 12) && data.disciplines.size() >= 1 &&
-        data.openingHours is string && data.openingHours.size() <= 100 &&
-        data.managerName is string && data.managerName.size() <= 120 &&
-        data.worksOnHolidays is bool &&
-        data.holidayHours is string && data.holidayHours.size() <= 100 &&
-        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
-        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
-        (!('googlePlaceId' in data) || (data.googlePlaceId is string && data.googlePlaceId.size() <= 200)) &&
-        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidFeedback(data) {
-      return data.keys().hasAll([
-          'authorUid', 'authorName', 'authorRole', 'kind', 'title',
-          'message', 'priority', 'status', 'clubId', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'authorUid', 'authorName', 'authorRole', 'kind', 'title',
-          'message', 'priority', 'status', 'clubId', 'rating', 'adminNote', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.authorUid) &&
-        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
-        data.authorRole in ['admin', 'club', 'coach', 'client', 'extra'] &&
-        data.kind in ['feedback', 'signalement', 'recommandation', 'suggestion'] &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
-        data.message is string && data.message.size() >= 2 && data.message.size() <= 2000 &&
-        data.priority in ['basse', 'normale', 'haute'] &&
-        data.status in ['nouveau', 'en_cours', 'resolu', 'archive'] &&
-        isValidId(data.clubId) &&
-        (!('rating' in data) || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
-        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000)) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidGroup(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'name', 'description', 'clubId', 'genderPolicy',
-          'minAge', 'maxAge', 'maxCapacity', 'level', 'disciplines',
-          'interests', 'scheduleNote', 'memberCount', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'name', 'description', 'clubId', 'genderPolicy',
-          'minAge', 'maxAge', 'maxCapacity', 'level', 'disciplines',
-          'interests', 'scheduleNote', 'memberCount', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
-        data.description is string && data.description.size() <= 1000 &&
-        isValidId(data.clubId) &&
-        data.genderPolicy in ['mixte', 'hommes', 'femmes'] &&
-        data.minAge is number && data.minAge >= 5 && data.minAge <= 100 &&
-        data.maxAge is number && data.maxAge >= data.minAge && data.maxAge <= 110 &&
-        data.maxCapacity is number && data.maxCapacity >= 2 && data.maxCapacity <= 500 &&
-        data.level is string && data.level.size() <= 60 &&
-        isValidStringList(data.disciplines, 10) &&
-        isValidStringList(data.interests, 10) &&
-        data.scheduleNote is string && data.scheduleNote.size() <= 120 &&
-        data.memberCount is number && data.memberCount >= 0 && data.memberCount <= data.maxCapacity &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidGroupMembership(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'joinedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'joinedAt']) &&
-        isValidId(data.uid) &&
-        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
-        data.joinedAt is timestamp;
-    }
-
-    function isValidAd(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'referenceCode', 'title', 'subtitle', 'ctaLabel',
-          'advertiserName', 'advertiserType', 'placement', 'targetAudience',
-          'durationDays', 'price', 'status', 'impressions', 'clicks',
-          'startsAt', 'endsAt', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'referenceCode', 'title', 'subtitle', 'fullDescription',
-          'promoCode', 'locationNote', 'ctaLabel', 'targetUrl', 'advertiserName',
-          'advertiserType', 'placement', 'targetAudience', 'clubId', 'imageUrl',
-          'durationDays', 'price', 'status', 'rejectionReason', 'impressions',
-          'clicks', 'startsAt', 'endsAt', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40 &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
-        data.subtitle is string && data.subtitle.size() <= 240 &&
-        (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 2500)) &&
-        (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40)) &&
-        (!('locationNote' in data) || (data.locationNote is string && data.locationNote.size() <= 200)) &&
-        data.ctaLabel is string && data.ctaLabel.size() <= 60 &&
-        (!('targetUrl' in data) || isSafeUrl(data.targetUrl)) &&
-        data.advertiserName is string && data.advertiserName.size() >= 1 && data.advertiserName.size() <= 120 &&
-        data.advertiserType in ['admin', 'club', 'coach', 'extra', 'partenaire'] &&
-        data.placement is string && data.placement.size() <= 60 &&
-        isValidStringList(data.targetAudience, 6) && data.targetAudience.size() >= 1 &&
-        (!('clubId' in data) || isValidId(data.clubId)) &&
-        (!('imageUrl' in data) || isSafeUrl(data.imageUrl)) &&
-        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 365 &&
-        data.price is number && data.price >= 0 && data.price <= 10000000 &&
-        data.status in ['en_attente', 'active', 'pause', 'refusee'] &&
-        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 400)) &&
-        data.impressions is number && data.impressions >= 0 &&
-        data.clicks is number && data.clicks >= 0 &&
-        data.startsAt is string && data.startsAt.size() <= 32 &&
-        data.endsAt is string && data.endsAt.size() <= 32 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidEnrollment(data) {
-      return data.keys().hasAll([
-          'applicantUid', 'referenceCode', 'fullName', 'email', 'phone',
-          'clubId', 'planType', 'insuranceIncluded', 'insurancePlan',
-          'insurancePolicyNumber', 'documentCount', 'hasSelfie',
-          'privacyAccepted', 'status', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'applicantUid', 'referenceCode', 'fullName', 'email', 'phone',
-          'clubId', 'planType', 'insuranceIncluded', 'insurancePlan',
-          'insurancePolicyNumber', 'documentCount', 'hasSelfie',
-          'privacyAccepted', 'status', 'attestationNumber', 'rejectionReason',
-          'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.applicantUid) &&
-        data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40 &&
-        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
-        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
-        data.phone is string && data.phone.size() <= 40 &&
-        isValidId(data.clubId) &&
-        data.planType is string && data.planType.size() <= 60 &&
-        data.insuranceIncluded is bool &&
-        data.insurancePlan in ['basique_rc', 'confort_corporelle', 'premium_competition'] &&
-        data.insurancePolicyNumber is string && data.insurancePolicyNumber.size() <= 60 &&
-        data.documentCount is number && data.documentCount >= 0 && data.documentCount <= 20 &&
-        data.hasSelfie is bool &&
-        data.privacyAccepted is bool &&
-        data.status in ['en_attente', 'en_revue', 'valide', 'refuse'] &&
-        (!('attestationNumber' in data) || (data.attestationNumber is string && data.attestationNumber.size() <= 60)) &&
-        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 400)) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidRoleProfile(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'role', 'displayName', 'disciplines', 'specialties',
-          'status', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'role', 'displayName', 'title', 'clubId', 'city', 'bio',
-          'photoURL', 'disciplines', 'specialties', 'companyName', 'membershipPlan',
-          'weeklyHoursTarget', 'hourlyRate', 'performanceScore', 'status',
-          'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.role in ['admin', 'club', 'coach', 'client', 'extra'] &&
-        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
-        (!('title' in data) || (data.title is string && data.title.size() <= 120)) &&
-        (!('clubId' in data) || isValidId(data.clubId)) &&
-        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
-        (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
-        (!('photoURL' in data) || isSafeUrl(data.photoURL)) &&
-        isValidStringList(data.disciplines, 12) &&
-        isValidStringList(data.specialties, 8) &&
-        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 120)) &&
-        (!('membershipPlan' in data) || data.membershipPlan in ['mensuel', 'trimestriel', 'annuel', 'multi_clubs']) &&
-        (!('weeklyHoursTarget' in data) || (data.weeklyHoursTarget is number && data.weeklyHoursTarget >= 0 && data.weeklyHoursTarget <= 80)) &&
-        (!('hourlyRate' in data) || (data.hourlyRate is number && data.hourlyRate >= 0 && data.hourlyRate <= 500000)) &&
-        (!('performanceScore' in data) || (data.performanceScore is number && data.performanceScore >= 0 && data.performanceScore <= 100)) &&
-        data.status in ['actif', 'en_attente', 'suspendu'] &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidCoach(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'name', 'primaryClubId', 'specialties',
-          'weeklyHoursTarget', 'worksOnHolidays', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'name', 'primaryClubId', 'specialties',
-          'weeklyHoursTarget', 'bio', 'worksOnHolidays', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
-        isValidId(data.primaryClubId) &&
-        isValidStringList(data.specialties, 8) &&
-        data.weeklyHoursTarget is number && data.weeklyHoursTarget >= 1 && data.weeklyHoursTarget <= 80 &&
-        (!('bio' in data) || (data.bio is string && data.bio.size() <= 600)) &&
-        data.worksOnHolidays is bool &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidMember(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'memberCode', 'fullName', 'clubId', 'planType', 'status',
-          'disciplines', 'startDate', 'endDate', 'performanceScore',
-          'sessionsGoalPerWeek', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'memberCode', 'fullName', 'clubId', 'planType', 'status',
-          'disciplines', 'startDate', 'endDate', 'performanceScore',
-          'sessionsGoalPerWeek', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.memberCode is string && data.memberCode.size() >= 3 && data.memberCode.size() <= 40 &&
-        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
-        isValidId(data.clubId) &&
-        data.planType in ['mensuel', 'trimestriel', 'annuel', 'multi_clubs'] &&
-        data.status in ['actif', 'expire_bientot', 'suspendu', 'expire'] &&
-        isValidStringList(data.disciplines, 12) &&
-        data.startDate is string && data.startDate.size() <= 32 &&
-        data.endDate is string && data.endDate.size() <= 32 &&
-        data.performanceScore is number && data.performanceScore >= 0 && data.performanceScore <= 100 &&
-        data.sessionsGoalPerWeek is number && data.sessionsGoalPerWeek >= 0 && data.sessionsGoalPerWeek <= 21 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidScheduleEvent(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'title', 'clubId', 'discipline', 'kind', 'coach',
-          'room', 'date', 'startTime', 'endTime', 'capacity', 'extraPrice',
-          'level', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'title', 'clubId', 'discipline', 'kind', 'coach',
-          'room', 'date', 'startTime', 'endTime', 'capacity', 'extraPrice',
-          'level', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
-        isValidId(data.clubId) &&
-        data.discipline is string && data.discipline.size() <= 60 &&
-        data.kind in ['cours', 'libre', 'tournoi'] &&
-        data.coach is string && data.coach.size() <= 120 &&
-        data.room is string && data.room.size() <= 80 &&
-        data.date is string && data.date.size() <= 32 &&
-        data.startTime is string && data.startTime.size() <= 10 &&
-        data.endTime is string && data.endTime.size() <= 10 &&
-        data.capacity is number && data.capacity >= 1 && data.capacity <= 1000 &&
-        data.extraPrice is number && data.extraPrice >= 0 && data.extraPrice <= 1000000 &&
-        data.level is string && data.level.size() <= 40 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidTournament(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'title', 'clubId', 'discipline', 'format',
-          'bracketSize', 'prizePool', 'entryFee', 'startDate',
-          'status', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'title', 'clubId', 'discipline', 'format',
-          'bracketSize', 'prizePool', 'entryFee', 'startDate',
-          'status', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
-        isValidId(data.clubId) &&
-        data.discipline is string && data.discipline.size() <= 60 &&
-        data.format in ['elimination_directe', 'poules_elimination', 'championnat'] &&
-        data.bracketSize in [4, 8, 16] &&
-        data.prizePool is string && data.prizePool.size() <= 120 &&
-        data.entryFee is number && data.entryFee >= 0 && data.entryFee <= 1000000 &&
-        data.startDate is string && data.startDate.size() <= 32 &&
-        data.status in ['inscription', 'en_cours', 'termine'] &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidHoliday(data) {
-      return data.keys().hasAll(['creatorUid', 'date', 'title', 'scope', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['creatorUid', 'date', 'title', 'scope', 'clubId', 'notes', 'createdAt', 'updatedAt']) &&
-        isValidId(data.creatorUid) &&
-        data.date is string && data.date.size() <= 32 &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
-        data.scope in ['national', 'club'] &&
-        (!('clubId' in data) || isValidId(data.clubId)) &&
-        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidPayment(data) {
-      return data.keys().hasAll([
-          'payerUid', 'receiptNumber', 'clubId', 'category',
-          'description', 'amount', 'method', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'payerUid', 'receiptNumber', 'clubId', 'category',
-          'description', 'amount', 'method', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.payerUid) &&
-        data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 &&
-        isValidId(data.clubId) &&
-        data.category in ['abonnement', 'extra', 'recharge_carte', 'tournoi', 'publicite'] &&
-        data.description is string && data.description.size() <= 240 &&
-        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
-        data.method in ['cash', 'carte_prepayee'] &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidCatalogItem(data) {
-      return data.keys().hasAll([
-          'ownerUid', 'creatorName', 'creatorRole', 'clubId', 'title',
-          'category', 'description', 'price', 'currency', 'isAvailable',
-          'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'ownerUid', 'creatorName', 'creatorRole', 'clubId', 'title',
-          'category', 'description', 'price', 'currency', 'stock', 'imageUrl',
-          'isAvailable', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.ownerUid) &&
-        data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 120 &&
-        data.creatorRole in ['admin', 'club', 'coach', 'client', 'extra'] &&
-        isValidId(data.clubId) &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
-        data.category in ['abonnement', 'pack', 'coaching', 'equipement', 'nutrition', 'evenement'] &&
-        data.description is string && data.description.size() >= 2 && data.description.size() <= 1500 &&
-        data.price is number && data.price >= 0 && data.price <= 100000000 &&
-        data.currency in ['DZD', 'EUR', 'MAD', 'CHF', 'CAD'] &&
-        (!('stock' in data) || (data.stock is number && data.stock >= 0 && data.stock <= 100000)) &&
-        (!('imageUrl' in data) || isSafeUrl(data.imageUrl)) &&
-        data.isAvailable is bool &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidCatalogOrder(data) {
-      return data.keys().hasAll([
-          'buyerUid', 'buyerName', 'itemId', 'itemTitle', 'sellerUid',
-          'clubId', 'quantity', 'unitPrice', 'totalPrice', 'currency',
-          'paymentMethod', 'receiptNumber', 'status', 'pointsEarned', 'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'buyerUid', 'buyerName', 'itemId', 'itemTitle', 'sellerUid',
-          'clubId', 'quantity', 'unitPrice', 'totalPrice', 'currency',
-          'paymentMethod', 'receiptNumber', 'status', 'pointsEarned', 'createdAt'
-        ]) &&
-        isValidId(data.buyerUid) &&
-        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120 &&
-        isValidId(data.itemId) &&
-        data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 140 &&
-        isValidId(data.sellerUid) &&
-        isValidId(data.clubId) &&
-        data.quantity is number && data.quantity >= 1 && data.quantity <= 20 &&
-        data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 100000000 &&
-        data.totalPrice is number && data.totalPrice >= 0 && data.totalPrice <= 200000000 &&
-        data.currency in ['DZD', 'EUR', 'MAD', 'CHF', 'CAD'] &&
-        data.paymentMethod in ['cash', 'carte_prepayee'] &&
-        data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 &&
-        data.status in ['confirmee', 'en_attente_cash', 'remise', 'annulee'] &&
-        data.pointsEarned is number && data.pointsEarned >= 0 && data.pointsEarned <= 100000 &&
-        data.createdAt is timestamp;
-    }
-
-    function isValidSocialBeacon(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'memberName', 'clubId', 'zone', 'mode',
-          'durationMin', 'pings', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'memberName', 'clubId', 'zone', 'mode',
-          'durationMin', 'pings', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
-        isValidId(data.clubId) &&
-        data.zone is string && data.zone.size() >= 1 && data.zone.size() <= 80 &&
-        data.mode in ['zen_focus', 'need_spotter', 'open_duo', 'mentor_ready'] &&
-        data.durationMin in [30, 60, 90] &&
-        data.pings is number && data.pings >= 0 && data.pings <= 500 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidKarmaGift(data) {
-      return data.keys().hasAll([
-          'fromUid', 'fromName', 'toMemberId', 'toName', 'clubId',
-          'reason', 'note', 'isPublic', 'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'fromUid', 'fromName', 'toMemberId', 'toName', 'clubId',
-          'reason', 'note', 'isPublic', 'createdAt'
-        ]) &&
-        isValidId(data.fromUid) &&
-        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
-        isValidId(data.toMemberId) &&
-        data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80 &&
-        isValidId(data.clubId) &&
-        data.reason in ['Prêt matériel', 'Encouragement', 'Fair-Play exemplaire', 'Rangement salle'] &&
-        data.note is string && data.note.size() <= 240 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp;
-    }
-
-    function isValidMoonshotIdea(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'title', 'tagline', 'category', 'horizon',
-          'worldFirstReason', 'votes', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'title', 'tagline', 'category', 'horizon',
-          'worldFirstReason', 'votes', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-        data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 240 &&
-        data.category in ['Physique', 'Social', 'Énergie', 'Santé', 'IA & Capteurs'] &&
-        data.horizon in ['6 mois', '12 mois', 'Vision 2030'] &&
-        data.worldFirstReason is string && data.worldFirstReason.size() <= 300 &&
-        data.votes is number && data.votes >= 0 && data.votes <= 100000 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidFrictionPin(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'clubId', 'zone', 'note', 'status',
-          'upvotes', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'clubId', 'zone', 'note', 'status',
-          'upvotes', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        isValidId(data.clubId) &&
-        data.zone in [
-          'Tourniquet', 'Vestiaires', 'Douches', 'Rack Haltères',
-          'Ventilation', 'Courts Padel', 'Fontaine eau', 'Parking'
-        ] &&
-        data.note is string && data.note.size() >= 1 && data.note.size() <= 240 &&
-        data.status in ['signale', 'en_cours', 'corrige'] &&
-        data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 10000 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidClubVote(data) {
-      return data.keys().hasAll(['kind', 'optionId', 'votes', 'isPublic', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['kind', 'optionId', 'votes', 'isPublic', 'createdAt', 'updatedAt']) &&
-        data.kind in ['jukebox', 'season'] &&
-        data.optionId in [
-          'jb-sunset', 'jb-electro', 'jb-calm', 'jb-rai-funk',
-          'st-oranger', 'st-marine', 'st-olivier'
-        ] &&
-        data.votes is number && data.votes >= 1 && data.votes <= 1000000 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidTrustLoanItem(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'clubId', 'itemName', 'category', 'ownerName',
-          'lockerCode', 'status', 'borrowerName', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'clubId', 'itemName', 'category', 'ownerName',
-          'lockerCode', 'status', 'borrowerName', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        isValidId(data.clubId) &&
-        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 80 &&
-        data.category in ['Raquette / Balles', 'Force / Grip', 'Récupération', 'Accessoire'] &&
-        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
-        data.lockerCode is string && data.lockerCode.size() >= 1 && data.lockerCode.size() <= 20 &&
-        data.status in ['disponible', 'emprunte', 'rendu'] &&
-        data.borrowerName is string && data.borrowerName.size() <= 80 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidMinuteOffer(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'sellerMemberId', 'sellerName', 'clubId', 'discipline',
-          'minutes', 'baseValueDzd', 'decayPct', 'expiresInHours', 'reason',
-          'status', 'claimedByName', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'sellerMemberId', 'sellerName', 'clubId', 'discipline',
-          'minutes', 'baseValueDzd', 'decayPct', 'expiresInHours', 'reason',
-          'status', 'claimedByName', 'isPublic', 'createdAt', 'updatedAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        isValidId(data.sellerMemberId) &&
-        data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80 &&
-        isValidId(data.clubId) &&
-        data.discipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
-        data.minutes is number && data.minutes >= 10 && data.minutes <= 300 &&
-        data.baseValueDzd is number && data.baseValueDzd >= 0 && data.baseValueDzd <= 50000 &&
-        data.decayPct is number && data.decayPct >= 0 && data.decayPct <= 65 &&
-        data.expiresInHours is number && data.expiresInHours >= 1 && data.expiresInHours <= 72 &&
-        data.reason in ['Voyage', 'Examens', 'Récupération', 'Imprévu'] &&
-        data.status in ['open', 'claimed'] &&
-        data.claimedByName is string && data.claimedByName.size() <= 80 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidSkillBarterListing(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'memberId', 'memberName', 'clubId', 'offerDiscipline',
-          'offerSkill', 'wantDiscipline', 'durationMinutes', 'status', 'isPublic', 'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'memberId', 'memberName', 'clubId', 'offerDiscipline',
-          'offerSkill', 'wantDiscipline', 'durationMinutes', 'status', 'isPublic', 'createdAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        isValidId(data.memberId) &&
-        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
-        isValidId(data.clubId) &&
-        data.offerDiscipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
-        data.offerSkill is string && data.offerSkill.size() >= 1 && data.offerSkill.size() <= 120 &&
-        data.wantDiscipline in ['Musculation', 'CrossFit', 'Natation', 'Padel', 'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball'] &&
-        data.durationMinutes is number && data.durationMinutes >= 15 && data.durationMinutes <= 180 &&
-        data.status in ['active', 'matched'] &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp;
-    }
-
-    function isValidMoodCheckIn(data) {
-      return data.keys().hasAll([
-          'creatorUid', 'memberId', 'memberName', 'clubId', 'mood', 'energyLevel', 'isPublic', 'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'creatorUid', 'memberId', 'memberName', 'clubId', 'mood', 'energyLevel', 'isPublic', 'createdAt'
-        ]) &&
-        isValidId(data.creatorUid) &&
-        isValidId(data.memberId) &&
-        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
-        isValidId(data.clubId) &&
-        data.mood in ['fire', 'calm', 'tired', 'curious', 'team'] &&
-        data.energyLevel is number && data.energyLevel >= 1 && data.energyLevel <= 10 &&
-        data.isPublic is bool &&
-        data.createdAt is timestamp;
-    }
-
-    // ===============================================================
-    // /admins/{userId} — Read own marker only; zero client writes
-    // ===============================================================
+    // ─── 1. Administrateurs (forslog@gmail.com + délégués) ─────────────
     match /admins/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
-      allow create, update, delete: if false;
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, create, update, delete: if isAdmin();
     }
 
-    // ===============================================================
-    // /users/{userId} — Owner / Admin only (PII isolated)
-    // ===============================================================
+    // ─── 2. Comptes utilisateurs & données privées ────────────────────
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isVerifiedUser() &&
-        isValidId(userId) &&
-        isValidUserProfile(incoming()) &&
-        isOwner(userId) &&
-        incoming().uid == request.auth.uid &&
-        (isAdmin() || incoming().preferredRole in ['club', 'coach', 'client', 'extra']) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(userId) &&
-        isValidUserProfile(incoming()) &&
-        incoming().uid == existing().uid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'photoURL', 'bio', 'city',
-            'clubId', 'companyName', 'disciplines', 'specialties', 'updatedAt'
-          ])) ||
-          isAdmin()
-        );
-      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isVerified() && isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
+        && (isAdmin() || request.resource.data.preferredRole in ['club', 'coach', 'client', 'extra']);
+      allow update: if isAdmin() || (
+        isVerified() && isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.preferredRole == resource.data.preferredRole
+      );
+      allow delete: if isOwner(userId) || isAdmin();
 
-      match /private/info {
-        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow list: if false;
-        allow create: if isVerifiedUser() &&
-          isValidId(userId) &&
-          isValidUserPrivateInfo(incoming()) &&
-          isOwner(userId) &&
-          incoming().uid == request.auth.uid &&
-          incoming().updatedAt == request.time;
-        allow update: if isVerifiedUser() &&
-          isValidId(userId) &&
-          isValidUserPrivateInfo(incoming()) &&
-          incoming().uid == existing().uid &&
-          incoming().updatedAt == request.time &&
-          (isOwner(userId) || isAdmin()) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'emergencyContact', 'address', 'updatedAt']);
-        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      }
-
-      match /private/lab_state {
-        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow list: if false;
-        allow create: if isVerifiedUser() &&
-          isValidId(userId) &&
-          isValidUserLabState(incoming()) &&
-          isOwner(userId) &&
-          incoming().uid == request.auth.uid &&
-          incoming().updatedAt == request.time;
-        allow update: if isVerifiedUser() &&
-          isValidId(userId) &&
-          isValidUserLabState(incoming()) &&
-          incoming().uid == existing().uid &&
-          incoming().updatedAt == request.time &&
-          (isOwner(userId) || isAdmin()) &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'payloadJson', 'savedKgWaste', 'graceTokensLeft', 'sensoryResetsDone', 'updatedAt'
-          ]);
-        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      match /private/{docId} {
+        allow read, write: if isAdmin() || (isVerified() && isOwner(userId));
       }
     }
 
-    // ===============================================================
-    // /clubs/{clubId} — Public catalog, Owner / Admin management
-    // ===============================================================
-    match /clubs/{clubId} {
-      allow get: if isValidId(clubId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(clubId) &&
-        isValidClub(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow update: if isVerifiedUser() &&
-        isValidId(clubId) &&
-        isValidClub(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().ownerUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'city', 'address', 'phone', 'capacity', 'disciplines',
-              'openingHours', 'managerName', 'worksOnHolidays', 'holidayHours',
-              'lat', 'lng', 'googlePlaceId', 'isPublic', 'updatedAt'
-            ])
-          )
+    // ─── 3. Publicités : lecture active publique, création interdite aux adhérents/visiteurs ──
+    match /ads/{adId} {
+      allow read: if resource.data.status == 'active' || isAdmin() || isDocOwner('ownerUid');
+      allow create: if setsSelf('ownerUid')
+        && canCreateAds()
+        && (isAdmin() || request.resource.data.status == 'en_attente');
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('ownerUid') && request.resource.data.status == resource.data.status)
+        || (
+          isVerified() && resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'impressions', 'updatedAt'])
         );
-      allow delete: if isValidId(clubId) && isAdmin();
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
     }
 
-    // ===============================================================
-    // /feedbacks/{feedbackId} — Owner / Admin isolated
-    // ===============================================================
-    match /feedbacks/{feedbackId} {
-      allow get: if isValidId(feedbackId) && (
-        isAdmin() ||
-        (isSignedIn() && existing().authorUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(feedbackId) &&
-        isValidFeedback(incoming()) &&
-        incoming().authorUid == request.auth.uid &&
-        incoming().status == 'nouveau' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(feedbackId) &&
-        isValidFeedback(incoming()) &&
-        incoming().authorUid == existing().authorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().authorUid == request.auth.uid &&
-            existing().status == 'nouveau' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'priority', 'rating', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(feedbackId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().authorUid == request.auth.uid && existing().status == 'nouveau')
-      );
+    // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────
+    match /enrollments/{id} {
+      allow read: if isAdmin() || isDocOwner('applicantUid');
+      allow create: if setsSelf('applicantUid') && request.resource.data.status == 'en_attente';
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('applicantUid') && resource.data.status == 'en_attente');
     }
 
-    // ===============================================================
-    // /groups/{groupId} & atomic memberships subcollection
-    // ===============================================================
+    match /feedbacks/{id} {
+      allow read: if isAdmin() || isDocOwner('authorUid');
+      allow create: if setsSelf('authorUid') && request.resource.data.status == 'nouveau';
+      allow update: if isAdmin() || (isVerified() && isDocOwner('authorUid') && resource.data.status == 'nouveau');
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('authorUid') && resource.data.status == 'nouveau');
+    }
+
+    match /members/{id} {
+      allow read: if isAdmin() || isDocOwner('ownerUid');
+      allow create: if setsSelf('ownerUid');
+      allow update, delete: if isAdmin();
+    }
+
+    match /payments/{id} {
+      allow read: if isAdmin() || isDocOwner('payerUid');
+      allow write: if isAdmin();
+    }
+
+    match /catalog_orders/{id} {
+      allow read: if isAdmin() || isDocOwner('buyerUid') || isDocOwner('sellerUid');
+      allow create: if setsSelf('buyerUid');
+      allow update: if isAdmin() || (isVerified() && isDocOwner('sellerUid') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if isAdmin();
+    }
+
+    // ─── 5. Contenu géré par les admins (lecture publique) ────────────
+    match /clubs/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+    }
+
+    match /schedule_events/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow write: if isAdmin();
+    }
+
+    match /tournaments/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow write: if isAdmin();
+    }
+
+    match /holidays/{id} {
+      allow read: if resource.data.scope == 'national' || isAdmin() || isDocOwner('creatorUid');
+      allow write: if isAdmin();
+    }
+
+    // ─── 6. Contenu public créé par les utilisateurs vérifiés ─────────
+    match /role_profiles/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
+      allow create: if setsSelf('ownerUid') && (isAdmin() || request.resource.data.role != 'admin');
+      allow update: if isAdmin() || (isVerified() && isDocOwner('ownerUid') && request.resource.data.role != 'admin');
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+    }
+
+    match /coaches/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
+      allow create: if setsSelf('ownerUid');
+      allow update, delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+    }
+
+    match /catalog_items/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
+      allow create: if setsSelf('ownerUid');
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('ownerUid'))
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'isAvailable', 'updatedAt']));
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+    }
+
     match /groups/{groupId} {
-      allow get: if isValidId(groupId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(groupId) &&
-        isValidGroup(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().memberCount == 0 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(groupId) &&
-        isValidGroup(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().clubId == existing().clubId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().creatorUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'description', 'genderPolicy', 'minAge', 'maxAge',
-              'maxCapacity', 'level', 'disciplines', 'interests',
-              'scheduleNote', 'isPublic', 'updatedAt'
-            ])
-          ) ||
-          (
-            existing().isPublic == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt']) &&
-            (
-              (
-                incoming().memberCount == existing().memberCount + 1 &&
-                !exists(/databases/$(database)/documents/groups/$(groupId)/memberships/$(request.auth.uid)) &&
-                existsAfter(/databases/$(database)/documents/groups/$(groupId)/memberships/$(request.auth.uid))
-              ) ||
-              (
-                incoming().memberCount == existing().memberCount - 1 &&
-                exists(/databases/$(database)/documents/groups/$(groupId)/memberships/$(request.auth.uid)) &&
-                !existsAfter(/databases/$(database)/documents/groups/$(groupId)/memberships/$(request.auth.uid))
-              )
-            )
-          )
-        );
-      allow delete: if isValidId(groupId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
-      );
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid'))
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt']));
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
 
       match /memberships/{memberUid} {
-        allow get: if isValidId(groupId) && isValidId(memberUid) && (
-          isOwner(memberUid) ||
-          isAdmin() ||
-          get(/databases/$(database)/documents/groups/$(groupId)).data.creatorUid == request.auth.uid
-        );
-        allow list: if isSignedIn() && (
-          isAdmin() ||
-          get(/databases/$(database)/documents/groups/$(groupId)).data.creatorUid == request.auth.uid ||
-          existing().uid == request.auth.uid
-        );
-        allow create: if isVerifiedUser() &&
-          isValidId(groupId) &&
-          isValidId(memberUid) &&
-          isValidGroupMembership(incoming()) &&
-          isOwner(memberUid) &&
-          incoming().uid == request.auth.uid &&
-          incoming().joinedAt == request.time &&
-          get(/databases/$(database)/documents/groups/$(groupId)).data.isPublic == true &&
-          getAfter(/databases/$(database)/documents/groups/$(groupId)).data.memberCount ==
-            get(/databases/$(database)/documents/groups/$(groupId)).data.memberCount + 1;
-        allow update: if false;
-        allow delete: if isVerifiedUser() &&
-          isValidId(groupId) &&
-          isValidId(memberUid) &&
-          (isOwner(memberUid) || isAdmin()) &&
-          getAfter(/databases/$(database)/documents/groups/$(groupId)).data.memberCount ==
-            get(/databases/$(database)/documents/groups/$(groupId)).data.memberCount - 1;
+        allow read: if isOwner(memberUid) || isAdmin()
+          || get(/databases/$(database)/documents/groups/$(groupId)).data.creatorUid == request.auth.uid;
+        allow create: if isVerified() && isOwner(memberUid);
+        allow delete: if isAdmin() || (isVerified() && isOwner(memberUid));
       }
     }
 
-    // ===============================================================
-    // /ads/{adId} — Public active ads, owner edits, admin moderation
-    // ===============================================================
-    match /ads/{adId} {
-      allow get: if isValidId(adId) && (
-        existing().status == 'active' ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if existing().status == 'active' ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(adId) &&
-        isValidAd(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        (isAdmin() || incoming().status == 'en_attente') &&
-        incoming().impressions == 0 &&
-        incoming().clicks == 0 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        canCreateAds();
-      allow update: if isVerifiedUser() &&
-        isValidId(adId) &&
-        isValidAd(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().referenceCode == existing().referenceCode &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().ownerUid == request.auth.uid &&
-            existing().status != 'refusee' &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'subtitle', 'fullDescription', 'promoCode',
-              'locationNote', 'ctaLabel', 'targetUrl', 'imageUrl',
-              'placement', 'targetAudience', 'updatedAt'
-            ])
-          ) ||
-          (
-            existing().status == 'active' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['clicks', 'impressions', 'updatedAt']) &&
-            incoming().clicks >= existing().clicks &&
-            incoming().clicks <= existing().clicks + 1 &&
-            incoming().impressions >= existing().impressions &&
-            incoming().impressions <= existing().impressions + 1
-          )
-        );
-      allow delete: if isValidId(adId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
-      );
+    // ─── 7. Fonctionnalités communautaires (lecture publique, écriture connectée) ──
+    match /club_votes/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin();
+      allow create, update: if isVerified();
+      allow delete: if isAdmin();
     }
 
-    // ===============================================================
-    // /enrollments/{enrollmentId} — Strictly private PII dossiers
-    // ===============================================================
-    match /enrollments/{enrollmentId} {
-      allow get: if isValidId(enrollmentId) && (
-        isAdmin() ||
-        (isSignedIn() && existing().applicantUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || (isSignedIn() && existing().applicantUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(enrollmentId) &&
-        isValidEnrollment(incoming()) &&
-        incoming().applicantUid == request.auth.uid &&
-        incoming().status == 'en_attente' &&
-        incoming().privacyAccepted == true &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(enrollmentId) &&
-        isValidEnrollment(incoming()) &&
-        incoming().applicantUid == existing().applicantUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(enrollmentId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().applicantUid == request.auth.uid && existing().status == 'en_attente')
-      );
+    match /social_beacons/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /role_profiles/{profileId} — Multi-role profile CRUD (no PII)
-    // ===============================================================
-    match /role_profiles/{profileId} {
-      allow get: if isValidId(profileId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(profileId) &&
-        isValidRoleProfile(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        (isAdmin() || (incoming().role != 'admin' && incoming().status != 'suspendu'));
-      allow update: if isVerifiedUser() &&
-        isValidId(profileId) &&
-        isValidRoleProfile(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().ownerUid == request.auth.uid &&
-            incoming().role != 'admin' &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'role', 'displayName', 'title', 'clubId', 'city', 'bio',
-              'photoURL', 'disciplines', 'specialties', 'companyName',
-              'membershipPlan', 'weeklyHoursTarget', 'hourlyRate',
-              'performanceScore', 'isPublic', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isValidId(profileId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
-      );
+    match /karma_gifts/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('fromUid');
+      allow create: if setsSelf('fromUid');
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('fromUid'));
     }
 
-    // ===============================================================
-    // /coaches/{coachId} — Public coach catalog, owner/admin write
-    // ===============================================================
-    match /coaches/{coachId} {
-      allow get: if isValidId(coachId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(coachId) &&
-        isValidCoach(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().primaryClubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(coachId) &&
-        isValidCoach(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().ownerUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'primaryClubId', 'specialties', 'weeklyHoursTarget',
-              'bio', 'worksOnHolidays', 'isPublic', 'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isValidId(coachId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
-      );
+    match /moonshot_votes/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin() || (isVerified() && resource.data.isPublic == true);
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /members/{memberId} — Private member records (owner/admin only)
-    // ===============================================================
-    match /members/{memberId} {
-      allow get: if isValidId(memberId) && (
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(memberId) &&
-        isValidMember(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(memberId) &&
-        isValidMember(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(memberId) && isAdmin();
+    match /friction_pins/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin() || (isVerified() && resource.data.isPublic == true);
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /schedule_events/{eventId} — Public schedule, admin/creator write
-    // ===============================================================
-    match /schedule_events/{eventId} {
-      allow get: if isValidId(eventId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(eventId) &&
-        isValidScheduleEvent(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        isAdmin() &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(eventId) &&
-        isValidScheduleEvent(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(eventId) && isAdmin();
+    match /trust_items/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /tournaments/{tournamentId} — Public catalog, admin write
-    // ===============================================================
-    match /tournaments/{tournamentId} {
-      allow get: if isValidId(tournamentId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(tournamentId) &&
-        isValidTournament(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        isAdmin() &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(tournamentId) &&
-        isValidTournament(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(tournamentId) && isAdmin();
+    match /minute_offers/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /holidays/{holidayId} — Public national/club holidays, admin write
-    // ===============================================================
-    match /holidays/{holidayId} {
-      allow get: if isValidId(holidayId) && (
-        existing().scope == 'national' ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().scope == 'national' ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(holidayId) &&
-        isValidHoliday(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow update: if isVerifiedUser() &&
-        isValidId(holidayId) &&
-        isValidHoliday(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(holidayId) && isAdmin();
+    match /skill_barter/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow update, delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
-    // ===============================================================
-    // /payments/{paymentId} — Private receipts (payer/admin only)
-    // ===============================================================
-    match /payments/{paymentId} {
-      allow get: if isValidId(paymentId) && (
-        isAdmin() ||
-        (isSignedIn() && existing().payerUid == request.auth.uid)
-      );
-      allow list: if isAdmin() || (isSignedIn() && existing().payerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(paymentId) &&
-        isValidPayment(incoming()) &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        isAdmin() &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(paymentId) &&
-        isValidPayment(incoming()) &&
-        incoming().payerUid == existing().payerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        isAdmin();
-      allow delete: if isValidId(paymentId) && isAdmin();
-    }
-
-    // ===============================================================
-    // /catalog_items/{itemId} — Public catalogue, creator/admin CRUD
-    // ===============================================================
-    match /catalog_items/{itemId} {
-      allow get: if isValidId(itemId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().ownerUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(itemId) &&
-        isValidCatalogItem(incoming()) &&
-        incoming().ownerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(itemId) &&
-        isValidCatalogItem(incoming()) &&
-        incoming().ownerUid == existing().ownerUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().ownerUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'category', 'description', 'price', 'currency',
-              'stock', 'imageUrl', 'clubId', 'isAvailable', 'isPublic', 'updatedAt'
-            ])
-          ) ||
-          (
-            existing().isPublic == true &&
-            existing().isAvailable == true &&
-            'stock' in existing() &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'isAvailable', 'updatedAt']) &&
-            incoming().stock is number &&
-            incoming().stock >= 0 &&
-            incoming().stock < existing().stock &&
-            incoming().stock >= existing().stock - 20 &&
-            incoming().isAvailable == (incoming().stock > 0)
-          )
-        );
-      allow delete: if isValidId(itemId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().ownerUid == request.auth.uid)
-      );
-    }
-
-    // ===============================================================
-    // /catalog_orders/{orderId} — Buyer/Seller/Admin private receipts
-    // ===============================================================
-    match /catalog_orders/{orderId} {
-      allow get: if isValidId(orderId) && (
-        isAdmin() ||
-        (isSignedIn() && (existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid))
-      );
-      allow list: if isAdmin() || (
-        isSignedIn() && (existing().buyerUid == request.auth.uid || existing().sellerUid == request.auth.uid)
-      );
-      allow create: if isVerifiedUser() &&
-        isValidId(orderId) &&
-        isValidCatalogOrder(incoming()) &&
-        incoming().buyerUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().totalPrice == incoming().unitPrice * incoming().quantity;
-      allow update: if isVerifiedUser() &&
-        isValidId(orderId) &&
-        isValidCatalogOrder(incoming()) &&
-        incoming().buyerUid == existing().buyerUid &&
-        incoming().sellerUid == existing().sellerUid &&
-        incoming().createdAt == existing().createdAt &&
-        (
-          isAdmin() ||
-          (
-            existing().sellerUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status'])
-          )
-        );
-      allow delete: if isValidId(orderId) && isAdmin();
-    }
-
-    // ===============================================================
-    // /social_beacons/{beaconId} — Live silent social beacons
-    // ===============================================================
-    match /social_beacons/{beaconId} {
-      allow get: if isValidId(beaconId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(beaconId) &&
-        isValidSocialBeacon(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().pings == 0 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(beaconId) &&
-        isValidSocialBeacon(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().isPublic == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['pings', 'updatedAt']) &&
-            incoming().pings == existing().pings + 1 &&
-            incoming().pings <= 500
-          ) ||
-          (
-            existing().creatorUid == request.auth.uid &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['zone', 'mode', 'durationMin', 'isPublic', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(beaconId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
-      );
-    }
-
-    // ===============================================================
-    // /karma_gifts/{giftId} — Peer-to-peer Fair-Play Karma gifts
-    // ===============================================================
-    match /karma_gifts/{giftId} {
-      allow get: if isValidId(giftId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().fromUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().fromUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(giftId) &&
-        isValidKarmaGift(incoming()) &&
-        incoming().fromUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(giftId) &&
-        isValidKarmaGift(incoming()) &&
-        isAdmin() &&
-        incoming().fromUid == existing().fromUid &&
-        incoming().createdAt == existing().createdAt;
-      allow delete: if isValidId(giftId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().fromUid == request.auth.uid)
-      );
-    }
-
-    // ===============================================================
-    // /moonshot_votes/{ideaId} — Community Moonshot ideas & votes
-    // ===============================================================
-    match /moonshot_votes/{ideaId} {
-      allow get: if isValidId(ideaId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(ideaId) &&
-        isValidMoonshotIdea(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().votes == 1 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(ideaId) &&
-        isValidMoonshotIdea(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().isPublic == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'updatedAt']) &&
-            incoming().votes == existing().votes + 1 &&
-            incoming().votes <= 100000
-          )
-        );
-      allow delete: if isValidId(ideaId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
-      );
-    }
-
-    // ===============================================================
-    // /friction_pins/{pinId} — Club micro-friction radar pins
-    // ===============================================================
-    match /friction_pins/{pinId} {
-      allow get: if isValidId(pinId) && (
-        existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid)
-      );
-      allow list: if existing().isPublic == true ||
-        isAdmin() ||
-        (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(pinId) &&
-        isValidFrictionPin(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().status == 'signale' &&
-        incoming().upvotes == 1 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(pinId) &&
-        isValidFrictionPin(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          (
-            isAdmin() &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          ) ||
-          (
-            existing().isPublic == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt']) &&
-            incoming().upvotes == existing().upvotes + 1 &&
-            incoming().upvotes <= 10000
-          )
-        );
-      allow delete: if isValidId(pinId) && (
-        isAdmin() ||
-        (isVerifiedUser() && existing().creatorUid == request.auth.uid)
-      );
-    }
-
-    // ===============================================================
-    // /club_votes/{voteId} — Jukebox & seasonal identity co-creation
-    // ===============================================================
-    match /club_votes/{voteId} {
-      allow get: if isValidId(voteId) && (existing().isPublic == true || isAdmin());
-      allow list: if existing().isPublic == true || isAdmin();
-      allow create: if isVerifiedUser() &&
-        isValidId(voteId) &&
-        isValidClubVote(incoming()) &&
-        voteId == incoming().optionId &&
-        incoming().isPublic == true &&
-        incoming().votes == 1 &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(voteId) &&
-        isValidClubVote(incoming()) &&
-        existing().isPublic == true &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'updatedAt']) &&
-        incoming().votes == existing().votes + 1 &&
-        incoming().votes <= 1000000;
-      allow delete: if isValidId(voteId) && isAdmin();
-    }
-
-    // ===============================================================
-    // /trust_items/{itemId} — Coffre Confiance peer-to-peer gear loans
-    // ===============================================================
-    match /trust_items/{itemId} {
-      allow get: if isValidId(itemId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
-      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(itemId) &&
-        isValidTrustLoanItem(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().status == 'disponible' &&
-        incoming().borrowerName == '' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(itemId) &&
-        isValidTrustLoanItem(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().isPublic == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'borrowerName', 'lockerCode', 'updatedAt']) &&
-            incoming().status in ['emprunte', 'rendu']
-          )
-        );
-      allow delete: if isValidId(itemId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
-    }
-
-    // ===============================================================
-    // /minute_offers/{offerId} — Bourse du Temps last-minute offers
-    // ===============================================================
-    match /minute_offers/{offerId} {
-      allow get: if isValidId(offerId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
-      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(offerId) &&
-        isValidMinuteOffer(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().status == 'open' &&
-        incoming().claimedByName == '' &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(offerId) &&
-        isValidMinuteOffer(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        (
-          isAdmin() ||
-          (
-            existing().isPublic == true &&
-            existing().status == 'open' &&
-            incoming().status == 'claimed' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedByName', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(offerId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
-    }
-
-    // ===============================================================
-    // /skill_barter/{listingId} — Troc Compétences listings
-    // ===============================================================
-    match /skill_barter/{listingId} {
-      allow get: if isValidId(listingId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
-      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(listingId) &&
-        isValidSkillBarterListing(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().status == 'active' &&
-        incoming().createdAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if isVerifiedUser() &&
-        isValidId(listingId) &&
-        isValidSkillBarterListing(incoming()) &&
-        incoming().creatorUid == existing().creatorUid &&
-        incoming().createdAt == existing().createdAt &&
-        (isAdmin() || existing().creatorUid == request.auth.uid);
-      allow delete: if isValidId(listingId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
-    }
-
-    // ===============================================================
-    // /mood_checkins/{checkInId} — Météo Biométrique collective check-ins
-    // ===============================================================
-    match /mood_checkins/{checkInId} {
-      allow get: if isValidId(checkInId) && (existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid));
-      allow list: if existing().isPublic == true || isAdmin() || (isSignedIn() && existing().creatorUid == request.auth.uid);
-      allow create: if isVerifiedUser() &&
-        isValidId(checkInId) &&
-        isValidMoodCheckIn(incoming()) &&
-        incoming().creatorUid == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        clubExists(incoming().clubId);
-      allow update: if false;
-      allow delete: if isValidId(checkInId) && (isAdmin() || (isVerifiedUser() && existing().creatorUid == request.auth.uid));
+    match /mood_checkins/{id} {
+      allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
+      allow create: if setsSelf('creatorUid');
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
   }
 }

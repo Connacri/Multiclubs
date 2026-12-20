@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   Activity,
+  AlertTriangle,
   Dumbbell,
   Flame,
   Plus,
@@ -17,7 +18,8 @@ import type {
   Member,
   ScheduleEvent,
 } from '../../types/pulseclub';
-import { formatCurrency } from '../../utils/logic';
+import { findMemberEventConflicts, formatCurrency } from '../../utils/logic';
+import { getDisciplineColor } from '../../utils/disciplineColors';
 import { EASE_SMOOTH } from './UiPrimitives';
 
 function getDisciplineStyle(discipline: Discipline) {
@@ -47,6 +49,7 @@ function getInitials(name: string) {
 
 interface AnimatedSessionTimelineProps {
   events: ScheduleEvent[];
+  allEvents?: ScheduleEvent[];
   clubs: Club[];
   members: Member[];
   currency: string;
@@ -63,6 +66,7 @@ interface AnimatedSessionTimelineProps {
  */
 export function AnimatedSessionTimeline({
   events,
+  allEvents,
   clubs,
   members,
   currency,
@@ -102,8 +106,14 @@ export function AnimatedSessionTimeline({
         const remaining = Math.max(0, ev.capacity - booked);
         const isFull = remaining === 0;
         const isMine = activeMemberId ? ev.registeredMemberIds.includes(activeMemberId) : false;
+        const conflicts =
+          mode === 'client' && activeMemberId && !isMine
+            ? findMemberEventConflicts(allEvents || events, activeMemberId, ev)
+            : [];
+        const hasConflict = conflicts.length > 0;
         const fillPct = ev.capacity > 0 ? Math.min(100, Math.round((booked / ev.capacity) * 100)) : 0;
         const style = getDisciplineStyle(ev.discipline);
+        const discTheme = getDisciplineColor(ev.discipline);
         const DiscIcon = ev.kind === 'tournoi' ? Trophy : style.icon;
         const avatarNames = ev.registeredMemberIds.slice(0, 3).map((id) => memberMap[id] || 'AD');
         const extraCount = Math.max(0, booked - 3);
@@ -128,7 +138,8 @@ export function AnimatedSessionTimeline({
 
               {/* Event Card: Soft peach (#FFF0DF) for primary card, crisp white for subsequent */}
               <div
-                className={`min-w-0 overflow-hidden rounded-[24px] p-4 sm:p-5 transition-all ${
+                style={discTheme.borderLeftStyle}
+                className={`min-w-0 overflow-hidden rounded-[24px] border-l-4 p-4 sm:p-5 transition-all ${
                   isPeachHighlight
                     ? 'card-peach shadow-sm'
                     : 'card-porcelain hover:border-apricot-400'
@@ -139,9 +150,7 @@ export function AnimatedSessionTimeline({
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                       ev.kind === 'tournoi'
                         ? 'bg-apricot-500 text-petrol-950'
-                        : isPeachHighlight
-                        ? 'bg-petrol-800 text-apricot-400'
-                        : style.bg
+                        : discTheme.badgeClass
                     }`}
                   >
                     <DiscIcon className="h-4.5 w-4.5" />
@@ -150,6 +159,12 @@ export function AnimatedSessionTimeline({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                       <div className="min-w-0 flex-1">
+                        <span
+                          className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${discTheme.badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${discTheme.dotClass}`} />
+                          {ev.discipline}
+                        </span>
                         <h3 className="font-display text-sm sm:text-base font-bold text-petrol-900 dark:text-slate-100 leading-snug">
                           {ev.title}
                         </h3>
@@ -178,11 +193,20 @@ export function AnimatedSessionTimeline({
                           animate={{ width: `${fillPct}%` }}
                           transition={{ duration: 0.45, ease: EASE_SMOOTH }}
                           className={`h-full rounded-full ${
-                            isFull ? 'bg-rose-500' : isPeachHighlight ? 'bg-apricot-500' : 'bg-petrol-800 dark:bg-apricot-400'
+                            isFull ? 'bg-rose-500' : discTheme.barClass
                           }`}
                         />
                       </div>
                     </div>
+
+                    {hasConflict && (
+                      <div className="mt-2.5 flex items-start gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/45 dark:text-rose-200">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          Chevauchement avec « {conflicts[0].title} » ({conflicts[0].discipline}, {conflicts[0].startTime}–{conflicts[0].endTime})
+                        </span>
+                      </div>
+                    )}
 
                     {/* Footer: avatars + CTA */}
                     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
@@ -216,12 +240,14 @@ export function AnimatedSessionTimeline({
 
                       <button
                         type="button"
-                        disabled={mode === 'client' && !isMine && isFull}
+                        disabled={mode === 'client' && !isMine && (isFull || hasConflict)}
                         onClick={() => onAction(ev)}
-                        className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                        className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                           mode === 'client'
                             ? isMine
                               ? 'border border-petrol-800 bg-white text-petrol-900 hover:bg-petrol-50'
+                              : hasConflict
+                              ? 'bg-rose-100 text-rose-700'
                               : isFull
                               ? 'bg-slate-200 text-slate-500'
                               : 'bg-petrol-800 text-white hover:bg-petrol-700'
@@ -231,6 +257,8 @@ export function AnimatedSessionTimeline({
                         {mode === 'client'
                           ? isMine
                             ? 'Annuler'
+                            : hasConflict
+                            ? 'Conflit horaire'
                             : isFull
                             ? 'Complet'
                             : 'Réserver'

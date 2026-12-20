@@ -1291,7 +1291,7 @@
     },
     "AdminMarker": {
       "title": "AdminMarker",
-      "description": "Server-provisioned admin role document (read-only to owner).",
+      "description": "Trusted admin allowlist document managed by the primary verified admin (forslog@gmail.com) or existing admins.",
       "type": "object",
       "properties": {
         "uid": {
@@ -1299,9 +1299,27 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
-      "required": ["uid"]
+      "required": ["uid", "addedByUid", "createdAt"]
     },
     "SocialBeacon": {
       "title": "SocialBeacon",
@@ -1698,7 +1716,7 @@
   "firestore": {
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminMarker" },
-      "description": "Trusted admin allowlist documents managed only outside client SDK."
+      "description": "Trusted admin allowlist documents manageable by primary admin forslog@gmail.com and delegated admins."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },

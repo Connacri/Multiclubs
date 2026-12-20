@@ -1,0 +1,172 @@
+import type { AdminView, AppRole } from '../types/pulseclub';
+
+/**
+ * Publicly selectable roles across switchers, signup, and profile preferences.
+ * The 'admin' role is intentionally excluded (hidden and auto-detected via Firebase).
+ */
+export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = ['client', 'coach', 'club', 'extra'];
+
+export type WorkspaceView = AdminView | 'organizer';
+
+export const ROLE_DEFAULT_VIEW: Record<Exclude<AppRole, 'client'>, WorkspaceView> = {
+  admin: 'dashboard',
+  club: 'organizer',
+  coach: 'organizer',
+  extra: 'ads',
+};
+
+export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
+  Exclude<AppRole, 'client'>,
+  ReadonlyArray<WorkspaceView>
+> = {
+  admin: [
+    'dashboard',
+    'organizer',
+    'kiosk',
+    'members',
+    'enrollments',
+    'clubs',
+    'map_discovery',
+    'payments',
+    'cash_register',
+    'catalog',
+    'extras',
+    'ads',
+    'schedule',
+    'tournaments',
+    'groups',
+    'tracking',
+    'training',
+    'challenges',
+    'badges',
+    'holidays',
+    'prints',
+    'feedback',
+    'notifications',
+    'innovation',
+    'coach_hub',
+    'public_preview',
+    'profile',
+    'settings',
+    'tutorial',
+  ],
+  club: [
+    'organizer',
+    'kiosk',
+    'members',
+    'enrollments',
+    'clubs',
+    'cash_register',
+    'catalog',
+    'extras',
+    'ads',
+    'tournaments',
+    'groups',
+    'tracking',
+    'training',
+    'challenges',
+    'badges',
+    'holidays',
+    'prints',
+    'feedback',
+    'notifications',
+    'coach_hub',
+    'public_preview',
+    'profile',
+    'tutorial',
+  ],
+  coach: [
+    'organizer',
+    'training',
+    'tracking',
+    'prints',
+    'groups',
+    'tournaments',
+    'challenges',
+    'badges',
+    'holidays',
+    'ads',
+    'catalog',
+    'feedback',
+    'notifications',
+    'coach_hub',
+    'public_preview',
+    'profile',
+    'tutorial',
+  ],
+  extra: [
+    'ads',
+    'extras',
+    'schedule',
+    'catalog',
+    'groups',
+    'tournaments',
+    'challenges',
+    'badges',
+    'feedback',
+    'notifications',
+    'public_preview',
+    'profile',
+    'tutorial',
+  ],
+};
+
+export function normalizeEmail(email?: string | null): string {
+  return (email || '').trim().toLowerCase();
+}
+
+export function isPrimaryAdminEmail(
+  email: string | null | undefined,
+  primaryEmail: string
+): boolean {
+  const normalized = normalizeEmail(email);
+  return normalized.length > 0 && normalized === normalizeEmail(primaryEmail);
+}
+
+/**
+ * Only returns true when switching to 'admin' for verified admins.
+ * Every other role is always selectable.
+ */
+export function canSwitchToRole(target: AppRole, isAdmin: boolean): boolean {
+  if (target === 'admin') return Boolean(isAdmin);
+  return SELECTABLE_ROLES.includes(target);
+}
+
+/**
+ * Ensures non-admin sessions can never land on or stay on the hidden 'admin' role.
+ */
+export function resolveEffectiveRole(
+  requested: AppRole | undefined | null,
+  isAdmin: boolean
+): AppRole {
+  if (requested === 'admin') {
+    return isAdmin ? 'admin' : 'client';
+  }
+  if (requested && SELECTABLE_ROLES.includes(requested)) {
+    return requested;
+  }
+  return isAdmin ? 'admin' : 'client';
+}
+
+export function isWorkspaceViewAllowed(
+  role: Exclude<AppRole, 'client'>,
+  view: WorkspaceView
+): boolean {
+  return ROLE_ALLOWED_WORKSPACE_VIEWS[role].includes(view);
+}
+
+export function getSafeWorkspaceView(
+  role: Exclude<AppRole, 'client'>,
+  requested: WorkspaceView
+): WorkspaceView {
+  return isWorkspaceViewAllowed(role, requested) ? requested : ROLE_DEFAULT_VIEW[role];
+}
+
+export function getSelectableRoleOptions(): ReadonlyArray<{ value: AppRole; label: string }> {
+  return [
+    { value: 'club', label: 'Rôle : Club' },
+    { value: 'coach', label: 'Rôle : Coach' },
+    { value: 'client', label: 'Rôle : Adhérent' },
+    { value: 'extra', label: 'Rôle : Extra / Partenaire' },
+  ];
+}

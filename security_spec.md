@@ -2,7 +2,7 @@
 
 ## 1. Data Invariants
 1. **Default Deny**: All unmatched paths (including `/test/connection`) deny reads and writes.
-2. **Admin Trust Source**: `isAdmin()` checks ONLY `exists(/databases/$(database)/documents/admins/$(request.auth.uid))` or the verified bootstrapped admin email (`ramzy.seattle@gmail.com` with `email_verified == true`). Client role fields never grant privileges.
+2. **Admin Trust Source**: `isAdmin()` checks ONLY `exists(/databases/$(database)/documents/admins/$(request.auth.uid))` or the verified bootstrapped admin email (`forslog@gmail.com` with `email_verified == true`). Client role fields never grant privileges.
 3. **PII Isolation**: `users/{userId}`, `users/{userId}/private/info`, `feedbacks/{feedbackId}`, and `enrollments/{enrollmentId}` can never be read or listed by unrelated authenticated users.
 4. **Master Gate & Relational Sync**:
    - `feedbacks`, `groups`, and `enrollments` require `exists(/databases/$(database)/documents/clubs/$(incoming().clubId))` on create.

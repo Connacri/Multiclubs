@@ -19,6 +19,7 @@ import {
   Compass,
   CreditCard,
   Dumbbell,
+  Eye,
   Flag,
   Flame,
   GraduationCap,
@@ -40,6 +41,7 @@ import {
   Ticket,
   Trophy,
   UserCog,
+  UserPlus,
   Users,
   UsersRound,
   Wifi,
@@ -49,7 +51,6 @@ import {
 import type {
   AdCampaign,
   AdStatus,
-  AdminView,
   AppNotification,
   AppRole,
   AppSettings,
@@ -64,6 +65,7 @@ import type {
   DailyClosing,
   Discipline,
   DisciplinePact,
+  ScheduleEvent,
   EcoWattsLog,
   EnrollmentApplication,
   FamilyMember,
@@ -91,6 +93,7 @@ import {
   computeMemberStatus,
   countConsecutiveAbsences,
   detectScheduleConflicts,
+  findMemberEventConflicts,
   formatCurrency,
   generateCode,
   getPlanById,
@@ -175,6 +178,17 @@ import { TrainingLogView } from './components/shared/TrainingLogView';
 import { ChallengesView } from './components/shared/ChallengesView';
 import { InnovationHubView } from './components/innovation/InnovationHubView';
 import { TutorialHubView } from './components/shared/TutorialHubView';
+import { PublicProfilePreview } from './components/shared/PublicProfilePreview';
+import {
+  CoachHubView,
+  type PublishMasterclassPayload,
+  type SubmitCoachApplicationPayload,
+} from './components/panels/CoachHubView';
+import {
+  buildMasterclassAdCampaign,
+  findMatchingClubsForDiscipline,
+  findMatchingMembersForDiscipline,
+} from './utils/coachMarketplace';
 import { PublicVisitorShell } from './components/public/PublicVisitorShell';
 import { LanguageSwitcher } from './components/shared/LanguageSwitcher';
 import { useI18n } from './i18n/I18nContext';
@@ -200,8 +214,16 @@ import {
   playJoyChime,
   saveJoyLabState,
 } from './utils/joyLab';
-
-type WorkspaceView = AdminView | 'organizer';
+import {
+  ROLE_DEFAULT_VIEW,
+  canSwitchToRole,
+  getSafeWorkspaceView,
+  getSelectableRoleOptions,
+  isWorkspaceViewAllowed,
+  resolveEffectiveRole,
+  type WorkspaceView,
+} from './utils/roleAccess';
+import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
 const ADMIN_NAV: {
   id: WorkspaceView;
@@ -231,9 +253,11 @@ const ADMIN_NAV: {
   { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
+  { id: 'coach_hub', label: 'Coachs & Stages', icon: UserPlus },
+  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
+  { id: 'profile', label: 'Profil & Admins', icon: UserCog },
   { id: 'settings', label: 'Paramètres & Offline', icon: Settings },
 ];
 
@@ -243,6 +267,7 @@ const CLUB_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Horaires du club', icon: CalendarClock },
+  { id: 'coach_hub', label: 'Recrutement & Stages', icon: UserPlus },
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'cash_register', label: 'Caisse & Z du jour', icon: Banknote },
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
@@ -253,13 +278,13 @@ const CLUB_NAV: {
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
   { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
-  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'clubs', label: 'Mon club & Carte', icon: Building2 },
+  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -272,9 +297,9 @@ const COACH_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
+  { id: 'coach_hub', label: 'Intégrer club & Stages', icon: UserPlus },
   { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
-  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
@@ -283,6 +308,7 @@ const COACH_NAV: {
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
+  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -300,9 +326,9 @@ const EXTRA_NAV: {
   { id: 'schedule', label: 'Planning & Places', icon: CalendarDays },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
-  { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'tournaments', label: 'Tournois', icon: Trophy },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
+  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -310,13 +336,15 @@ const EXTRA_NAV: {
 ];
 
 export default function App() {
-  const { user, authReady, isAdmin } = useFirebase();
+  useAutoCompactMobileButtons();
+  const { user, authReady, isAdmin, adminResolved } = useFirebase();
   const { locale, isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
-  const [mode, setMode] = useState<AppRole>('admin');
-  const [adminView, setAdminView] = useState<WorkspaceView>('dashboard');
+  const [mode, setMode] = useState<AppRole>('client');
+  const [adminView, setAdminView] = useState<WorkspaceView>('organizer');
   const [clientView, setClientView] = useState<ClientView>('home');
+  const autoAdminAppliedUidRef = useRef<string | null>(null);
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
@@ -375,13 +403,11 @@ export default function App() {
           void saveLocalDatabase(hydrated);
         }
         setDb(hydrated);
-        if (hydrated.settings.activeRole) {
-          setMode(hydrated.settings.activeRole);
-          if (hydrated.settings.activeRole === 'club' || hydrated.settings.activeRole === 'coach') {
-            setAdminView('organizer');
-          } else if (hydrated.settings.activeRole === 'extra') {
-            setAdminView('ads');
-          }
+        // Never restore the hidden 'admin' role from local storage before Firebase confirms admin claims.
+        const initialRole = resolveEffectiveRole(hydrated.settings.activeRole, false);
+        setMode(initialRole);
+        if (initialRole !== 'client') {
+          setAdminView(ROLE_DEFAULT_VIEW[initialRole]);
         }
       }
     });
@@ -389,6 +415,32 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // Auto-detect verified admins once per authenticated session and force non-admins out of 'admin'.
+  useEffect(() => {
+    if (!user) {
+      autoAdminAppliedUidRef.current = null;
+      return;
+    }
+    if (!authReady || !adminResolved) return;
+    if (isAdmin) {
+      if (autoAdminAppliedUidRef.current !== user.uid) {
+        autoAdminAppliedUidRef.current = user.uid;
+        setMode('admin');
+        setAdminView('dashboard');
+      }
+    } else if (mode === 'admin') {
+      setMode('client');
+      setClientView('home');
+    }
+  }, [user, authReady, adminResolved, isAdmin, mode]);
+
+  // Enforce per-role workspace view allowlists so restricted panels can never stay open after a role change.
+  useEffect(() => {
+    if (mode !== 'client' && !isWorkspaceViewAllowed(mode, adminView)) {
+      setAdminView(getSafeWorkspaceView(mode, adminView));
+    }
+  }, [mode, adminView]);
 
   // Sync dark class onto <html>
   useEffect(() => {
@@ -1106,8 +1158,284 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleSwapEvents = (
+    evA: ScheduleEvent,
+    evB: ScheduleEvent
+  ): { ok: boolean; error?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    if (evA.id === evB.id) return { ok: true };
+    const others = db.events.filter((e) => e.id !== evA.id && e.id !== evB.id);
+    const clashesA = detectScheduleConflicts(others, {
+      id: evA.id,
+      clubId: evA.clubId,
+      room: evA.room,
+      coach: evA.coach,
+      date: evB.date,
+      startTime: evB.startTime,
+      endTime: evB.endTime,
+    });
+    if (clashesA.length > 0) {
+      return { ok: false, error: `Permutation bloquée pour « ${evA.title} » : ${clashesA[0].message}` };
+    }
+    const clashesB = detectScheduleConflicts(others, {
+      id: evB.id,
+      clubId: evB.clubId,
+      room: evB.room,
+      coach: evB.coach,
+      date: evA.date,
+      startTime: evA.startTime,
+      endTime: evA.endTime,
+    });
+    if (clashesB.length > 0) {
+      return { ok: false, error: `Permutation bloquée pour « ${evB.title} » : ${clashesB[0].message}` };
+    }
+
+    const updatedA: ScheduleEvent = {
+      ...evA,
+      date: evB.date,
+      startTime: evB.startTime,
+      endTime: evB.endTime,
+    };
+    const updatedB: ScheduleEvent = {
+      ...evB,
+      date: evA.date,
+      startTime: evA.startTime,
+      endTime: evA.endTime,
+    };
+
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      events: prev.events.map((ev) => {
+        if (ev.id === evA.id) return updatedA;
+        if (ev.id === evB.id) return updatedB;
+        return ev;
+      }),
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: 'Permutation d’horaires effectuée',
+          message: `« ${evA.title} » ↔ « ${evB.title} » échangés sans conflit.`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'schedule',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(`Permutation réussie : « ${evA.title} » ↔ « ${evB.title} ».`);
+
+    if (user && user.emailVerified && isAdmin) {
+      const toPayload = (item: ScheduleEvent): SaveEventPayload & { id: string } => ({
+        id: item.id,
+        title: item.title,
+        clubId: item.clubId,
+        discipline: item.discipline,
+        kind: item.kind,
+        coach: item.coach,
+        room: item.room,
+        date: item.date,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        capacity: item.capacity,
+        extraPrice: item.extraPrice,
+        level: item.level,
+        tournamentFormat: item.tournamentFormat,
+        prizePool: item.prizePool,
+      });
+      void Promise.all([
+        saveScheduleEventToCloud(user, toPayload(updatedA), false),
+        saveScheduleEventToCloud(user, toPayload(updatedB), false),
+      ]).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud Firestore atteint pour le planning.', 'error');
+        }
+      });
+    }
+    return { ok: true };
+  };
+
   const handleCreateEvent = (payload: NewEventPayload): { ok: boolean; error?: string } => {
     return handleSaveEvent(payload);
+  };
+
+  const handleSubmitCoachApplication = (
+    payload: SubmitCoachApplicationPayload
+  ): { ok: boolean; error?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const club = db.clubs.find((c) => c.id === payload.clubId);
+    const nowIso = new Date().toISOString();
+    const newApp = {
+      id: `ca-${Date.now()}`,
+      ...payload,
+      status: 'en_attente' as const,
+      createdAt: nowIso,
+    };
+    updateDb((prev) => ({
+      ...prev,
+      coachApplications: [newApp, ...(prev.coachApplications || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Nouvelle candidature coach · ${payload.coachName}`,
+          message: `Demande d’intégration pour ${club?.name || 'club'} (${payload.proposedDisciplines.join(', ')}) · ${payload.dossierFiles.length} pièce(s).`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(`Candidature envoyée à ${club?.name || 'ce club'}.`);
+    return { ok: true };
+  };
+
+  const handleReviewCoachApplication = (
+    appId: string,
+    status: 'acceptee' | 'refusee',
+    reviewNote?: string
+  ) => {
+    if (!db) return;
+    const target = (db.coachApplications || []).find((a) => a.id === appId);
+    if (!target) return;
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => {
+      const nextApps = (prev.coachApplications || []).map((a) =>
+        a.id === appId ? { ...a, status, reviewedAt: nowIso, reviewNote } : a
+      );
+      let nextCoaches = prev.coaches || [];
+      if (
+        status === 'acceptee' &&
+        !nextCoaches.some((c) => c.name.toLowerCase() === target.coachName.toLowerCase())
+      ) {
+        nextCoaches = [
+          ...nextCoaches,
+          {
+            id: `coach-${Date.now()}`,
+            name: target.coachName,
+            email: target.email || `${target.coachName.toLowerCase().replace(/\s+/g, '.')}@pulseclub.dz`,
+            phone: target.phone,
+            primaryClubId: target.clubId,
+            specialties: target.proposedDisciplines,
+            weeklyHoursTarget: 16,
+            bio: target.message || 'Coach intégré via candidature PulseClub.',
+            worksOnHolidays: false,
+          },
+        ];
+      }
+      return {
+        ...prev,
+        coachApplications: nextApps,
+        coaches: nextCoaches,
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title:
+              status === 'acceptee'
+                ? `Candidature acceptée · ${target.coachName}`
+                : `Candidature refusée · ${target.coachName}`,
+            message:
+              status === 'acceptee'
+                ? `Coach ${target.coachName} a été ajouté à l’équipe du club.`
+                : `La demande d’intégration de ${target.coachName} a été refusée.`,
+            category: 'info',
+            severity: 'normal',
+            createdAt: nowIso,
+            read: false,
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
+    pushToast(
+      status === 'acceptee'
+        ? `${target.coachName} est maintenant intégré(e) au club.`
+        : `Candidature de ${target.coachName} refusée.`
+    );
+  };
+
+  const handlePublishMasterclass = (
+    payload: PublishMasterclassPayload
+  ): { ok: boolean; error?: string } => {
+    if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const nowIso = new Date().toISOString();
+    const matchingClubs = findMatchingClubsForDiscipline(db.clubs, payload.discipline);
+    const matchingMembers = findMatchingMembersForDiscipline(db.members, payload.discipline);
+    const proposalId = `mc-${Date.now()}`;
+    const proposal = {
+      id: proposalId,
+      ...payload,
+      targetClubIds: matchingClubs.map((c) => c.id),
+      linkedAdId: `ad-mc-${proposalId}`,
+      interestedClubIds: [],
+      interestedMemberIds: [],
+      status: 'publiee' as const,
+      createdAt: nowIso,
+    };
+    const autoAd = buildMasterclassAdCampaign(
+      proposal,
+      matchingClubs.length,
+      matchingMembers.length
+    );
+
+    updateDb((prev) => ({
+      ...prev,
+      masterclasses: [proposal, ...(prev.masterclasses || [])],
+      ads: [autoAd, ...(prev.ads || [])],
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title: `Nouveau ${payload.format} · ${payload.title}`,
+          message: `${payload.discipline} par Coach ${payload.coachName} — pub Ads activée & suggéré à ${matchingClubs.length} club(s) et ${matchingMembers.length} adhérent(s).`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+        },
+        ...prev.notifications,
+      ],
+    }));
+    pushToast(`Stage publié ! Annonce Ads active & suggéré à ${matchingClubs.length} club(s) et ${matchingMembers.length} adhérent(s).`);
+    return { ok: true };
+  };
+
+  const handleToggleMasterclassInterestClub = (masterclassId: string, clubId: string) => {
+    if (!db || !clubId) return;
+    updateDb((prev) => ({
+      ...prev,
+      masterclasses: (prev.masterclasses || []).map((mc) => {
+        if (mc.id !== masterclassId) return mc;
+        const exists = mc.interestedClubIds.includes(clubId);
+        return {
+          ...mc,
+          interestedClubIds: exists
+            ? mc.interestedClubIds.filter((id) => id !== clubId)
+            : [...mc.interestedClubIds, clubId],
+        };
+      }),
+    }));
+    pushToast('Intérêt club mis à jour pour cette proposition.');
+  };
+
+  const handleToggleMasterclassInterestMember = (masterclassId: string, memberId: string) => {
+    if (!db || !memberId) return;
+    updateDb((prev) => ({
+      ...prev,
+      masterclasses: (prev.masterclasses || []).map((mc) => {
+        if (mc.id !== masterclassId) return mc;
+        const exists = mc.interestedMemberIds.includes(memberId);
+        return {
+          ...mc,
+          interestedMemberIds: exists
+            ? mc.interestedMemberIds.filter((id) => id !== memberId)
+            : [...mc.interestedMemberIds, memberId],
+        };
+      }),
+    }));
+    pushToast('Votre intérêt pour ce stage / masterclass a été enregistré.');
   };
 
   const handleDeleteEvent = (eventId: string) => {
@@ -1140,6 +1468,73 @@ export default function App() {
     pushToast('Créneau supprimé du planning.', 'info');
   };
 
+  const handleUpdateMemberDisciplines = (memberId: string, disciplines: Discipline[]) => {
+    if (!db) return;
+    if (disciplines.length === 0) {
+      pushToast('Sélectionnez au moins une discipline.', 'error');
+      return;
+    }
+    updateDb((prev) => ({
+      ...prev,
+      members: prev.members.map((m) =>
+        m.id === memberId ? { ...m, disciplines } : m
+      ),
+    }));
+    pushToast(`Profil multidiscipline mis à jour (${disciplines.join(', ')}).`);
+  };
+
+  const handleBookConflictFreePack = (memberId: string, eventIds: string[]) => {
+    if (!db || eventIds.length === 0) return;
+    const member = db.members.find((m) => m.id === memberId);
+    if (!member) return;
+    let addedCount = 0;
+    updateDb((prev) => {
+      const bookedEvents = prev.events.filter((e) => e.registeredMemberIds.includes(memberId));
+      const accepted: typeof prev.events = [];
+      const nextEvents = prev.events.map((ev) => {
+        if (!eventIds.includes(ev.id)) return ev;
+        if (ev.registeredMemberIds.includes(memberId)) return ev;
+        if (ev.registeredMemberIds.length >= ev.capacity) return ev;
+        const clash = findMemberEventConflicts(
+          [
+            ...bookedEvents,
+            ...accepted.map((a) => ({ ...a, registeredMemberIds: [...a.registeredMemberIds, memberId] })),
+          ],
+          memberId,
+          ev
+        );
+        if (clash.length > 0) return ev;
+        accepted.push(ev);
+        addedCount += 1;
+        return { ...ev, registeredMemberIds: [...ev.registeredMemberIds, memberId] };
+      });
+      if (addedCount === 0) return prev;
+      return {
+        ...prev,
+        events: nextEvents,
+        notifications: [
+          {
+            id: `nt-multi-${Date.now()}`,
+            title: `Planning multidiscipline confirmé`,
+            message: `${addedCount} séance(s) ajoutée(s) sans chevauchement pour ${member.fullName}.`,
+            category: 'info',
+            severity: 'normal',
+            createdAt: new Date().toISOString(),
+            read: false,
+            targetMemberId: memberId,
+            actionView: 'schedule',
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
+    if (addedCount > 0) {
+      pushToast(`${addedCount} séance(s) multidiscipline réservée(s) sans aucun chevauchement !`);
+    } else {
+      pushToast('Aucune nouvelle séance libre sans chevauchement à ajouter.', 'info');
+    }
+  };
+
   const handleToggleRegister = (eventId: string, memberId: string) => {
     if (!db) return;
     const ev = db.events.find((e) => e.id === eventId);
@@ -1151,7 +1546,16 @@ export default function App() {
     const onWaitlist = waitlist.includes(memberId);
 
     if (!already) {
-      const check = canRegisterForEvent(ev, memberId);
+      const conflicts = findMemberEventConflicts(db.events, memberId, ev);
+      if (conflicts.length > 0) {
+        const c = conflicts[0];
+        pushToast(
+          `Chevauchement bloqué : ${member.fullName} est déjà inscrit(e) à « ${c.title} » (${c.discipline}, ${c.startTime}–${c.endTime}).`,
+          'error'
+        );
+        return;
+      }
+      const check = canRegisterForEvent(ev, memberId, db.events);
       if (!check.ok) {
         // Event is full -> toggle automatic waitlist
         updateDb((prev) => {
@@ -3037,17 +3441,21 @@ export default function App() {
       : 'Espace Client';
 
   const handleRoleSwitch = (nextRole: AppRole) => {
+    if (!canSwitchToRole(nextRole, isAdmin)) {
+      pushToast('Accès réservé à l’administrateur vérifié.', 'error');
+      closeAdDetail();
+      setMode('client');
+      setClientView('home');
+      setMobileMenuOpen(false);
+      return;
+    }
     closeAdDetail();
     setMode(nextRole);
-    handleUpdateSettings({ activeRole: nextRole });
-    if (nextRole === 'club' || nextRole === 'coach') {
-      setAdminView('organizer');
-    } else if (nextRole === 'extra') {
-      setAdminView('ads');
-    } else if (nextRole === 'admin') {
-      setAdminView('dashboard');
-    } else {
+    handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'client' : nextRole });
+    if (nextRole === 'client') {
       setClientView('home');
+    } else {
+      setAdminView(ROLE_DEFAULT_VIEW[nextRole]);
     }
     setMobileMenuOpen(false);
   };
@@ -3197,7 +3605,7 @@ export default function App() {
                   {
                     key: 'suivi',
                     label: 'Suivi & Config',
-                    ids: new Set(['tracking', 'prints', 'feedback', 'notifications', 'profile', 'settings']),
+                    ids: new Set(['coach_hub', 'public_preview', 'tracking', 'prints', 'feedback', 'notifications', 'profile', 'settings']),
                   },
                 ];
 
@@ -3245,7 +3653,7 @@ export default function App() {
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
                       : mode === 'extra'
                       ? 'Partenaire Extra'
-                      : 'Amira Benali'}
+                      : user?.displayName || user?.email || 'Administrateur'}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {mode === 'coach'
@@ -3334,20 +3742,40 @@ export default function App() {
                 <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-2.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/80">
                   <LanguageSwitcher />
                   <select
-                    value={mode}
+                    value={mode === 'admin' ? '__auto__' : mode}
                     onChange={(e) => {
-                      handleRoleSwitch(e.target.value as AppRole);
+                      const next = e.target.value;
+                      if (next === '__auto__') return;
+                      handleRoleSwitch(next as AppRole);
                       setMobileMenuOpen(false);
                     }}
-                    aria-label="Choisir le rôle utilisateur"
+                    aria-label="Choisir la vue utilisateur"
                     className="w-full rounded-xl bg-petrol-800 px-3 py-2.5 text-xs font-bold text-white cursor-pointer focus:outline-none"
                   >
-                    <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
-                    <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
-                    <option value="coach" className="bg-white text-slate-900">Rôle : Coach</option>
-                    <option value="client" className="bg-white text-slate-900">Rôle : Client</option>
-                    <option value="extra" className="bg-white text-slate-900">Rôle : Extra / Partenaire</option>
+                    {mode === 'admin' && (
+                      <option value="__auto__" disabled hidden>
+                        Changer de vue…
+                      </option>
+                    )}
+                    {getSelectableRoleOptions().map((opt) => (
+                      <option key={opt.value} value={opt.value} className="bg-white text-slate-900">
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
+                  {isAdmin && mode !== 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleRoleSwitch('admin');
+                        setMobileMenuOpen(false);
+                      }}
+                      className="w-full flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 cursor-pointer"
+                    >
+                      <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
+                      <span>Retour tableau de bord</span>
+                    </button>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -3417,6 +3845,24 @@ export default function App() {
               >
                 <Search className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline text-[11px] opacity-65 font-mono">Ctrl+K</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  closeAdDetail();
+                  if (mode === 'client') {
+                    setClientView('public_preview');
+                  } else {
+                    setAdminView('public_preview');
+                  }
+                }}
+                aria-label="Comme le public me voit"
+                title="Comme le public me voit"
+                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 transition-colors cursor-pointer shrink-0"
+              >
+                <Eye className="h-4 w-4 shrink-0" />
+                <span className="hidden xl:inline text-[11px] font-bold">Vue publique</span>
               </button>
 
               <button
@@ -3534,17 +3980,39 @@ export default function App() {
                 </span>
               </button>
 
+              {isAdmin && mode !== 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => handleRoleSwitch('admin')}
+                  title="Revenir au tableau de bord principal"
+                  aria-label="Revenir au tableau de bord principal"
+                  className="hidden sm:flex h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden xl:inline">Tableau de bord</span>
+                </button>
+              )}
+
               <select
-                value={mode}
-                onChange={(e) => handleRoleSwitch(e.target.value as AppRole)}
-                aria-label="Choisir le rôle utilisateur"
-                className="hidden sm:block rounded-xl bg-petrol-800 px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[128px] sm:max-w-none"
+                value={mode === 'admin' ? '__auto__' : mode}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (next === '__auto__') return;
+                  handleRoleSwitch(next as AppRole);
+                }}
+                aria-label="Choisir la vue utilisateur"
+                className="hidden sm:block rounded-xl bg-petrol-800 px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer focus:outline-none shrink-0 max-w-[140px] sm:max-w-none"
               >
-                <option value="admin" className="bg-white text-slate-900">Rôle : Administrateur</option>
-                <option value="club" className="bg-white text-slate-900">Rôle : Club</option>
-                <option value="coach" className="bg-white text-slate-900">Rôle : Coach</option>
-                <option value="client" className="bg-white text-slate-900">Rôle : Client</option>
-                <option value="extra" className="bg-white text-slate-900">Rôle : Extra / Partenaire</option>
+                {mode === 'admin' && (
+                  <option value="__auto__" disabled hidden>
+                    Changer de vue…
+                  </option>
+                )}
+                {getSelectableRoleOptions().map((opt) => (
+                  <option key={opt.value} value={opt.value} className="bg-white text-slate-900">
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
           </header>
@@ -3594,7 +4062,7 @@ export default function App() {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2, ease: EASE_SMOOTH }}
                 >
-                  {adminView === 'organizer' && mode !== 'extra' && (
+                  {adminView === 'organizer' && (mode === 'admin' || mode === 'club' || mode === 'coach') && (
                     <ScheduleOrganizerPanel
                       db={db}
                       scopeRole={mode}
@@ -3603,13 +4071,14 @@ export default function App() {
                       onChangeScopedClub={(clubId) => handleUpdateSettings({ activeClubManagerId: clubId })}
                       onChangeScopedCoach={(coachId) => handleUpdateSettings({ activeCoachId: coachId })}
                       onSaveEvent={handleSaveEvent}
+                      onSwapEvents={handleSwapEvents}
                       onDeleteEvent={handleDeleteEvent}
                       onClickAd={handleClickAd}
                       onOpenAdDetail={openAdDetail}
                       onOpenAdsSpace={() => setAdminView('ads')}
                     />
                   )}
-                  {adminView === 'dashboard' && mode === 'admin' && (
+                  {adminView === 'dashboard' && mode === 'admin' && isAdmin && (
                     <DashboardView
                       db={db}
                       selectedClubId={selectedClubId}
@@ -3624,14 +4093,14 @@ export default function App() {
                       onOpenAdDetail={openAdDetail}
                     />
                   )}
-                  {adminView === 'enrollments' && (
+                  {adminView === 'enrollments' && (mode === 'admin' || mode === 'club') && (
                     <EnrollmentView
                       db={db}
                       role={mode}
                       reviewerName={
                         mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
-                          : 'Amira Benali'
+                          : user?.displayName || user?.email || 'Administration'
                       }
                       onSubmitEnrollment={handleSubmitEnrollment}
                       onReviewEnrollment={handleReviewEnrollment}
@@ -3640,13 +4109,13 @@ export default function App() {
                   {adminView === 'badges' && (
                     <BadgesView db={db} role={mode} />
                   )}
-                  {adminView === 'prints' && (
+                  {adminView === 'prints' && mode !== 'extra' && (
                     <PrintableListsView
                       db={db}
                       defaultClubId={mode === 'club' ? db.settings.activeClubManagerId || 'all' : 'all'}
                     />
                   )}
-                  {adminView === 'members' && (
+                  {adminView === 'members' && (mode === 'admin' || mode === 'club') && (
                     <MembersView
                       db={db}
                       onAddMember={handleAddMember}
@@ -3713,7 +4182,7 @@ export default function App() {
                       onAddPerformance={handleAddPerformance}
                     />
                   )}
-                  {adminView === 'payments' && (
+                  {adminView === 'payments' && mode === 'admin' && isAdmin && (
                     <PaymentsView
                       db={db}
                       onCreateCard={handleCreateCard}
@@ -3721,7 +4190,7 @@ export default function App() {
                       onToggleCardStatus={handleToggleCardStatus}
                     />
                   )}
-                  {adminView === 'clubs' && (
+                  {adminView === 'clubs' && (mode === 'admin' || mode === 'club') && (
                     <ClubsView
                       db={db}
                       role={mode}
@@ -3734,7 +4203,7 @@ export default function App() {
                       onConsumePrefillCoords={() => setPendingClubCoords(null)}
                     />
                   )}
-                  {adminView === 'map_discovery' && mode === 'admin' && (
+                  {adminView === 'map_discovery' && mode === 'admin' && isAdmin && (
                     <AdminPlacesDiscoveryView
                       darkMode={db.settings.darkMode}
                       onPrefillAddClub={(coords) => {
@@ -3833,14 +4302,14 @@ export default function App() {
                       onToast={pushToast}
                     />
                   )}
-                  {adminView === 'cash_register' && (
+                  {adminView === 'cash_register' && (mode === 'admin' || mode === 'club') && (
                     <CashRegisterView
                       db={db}
                       actorName={user?.displayName || user?.email?.split('@')[0] || 'Direction'}
                       onSaveDailyClosing={handleSaveDailyClosing}
                     />
                   )}
-                  {adminView === 'training' && (
+                  {adminView === 'training' && mode !== 'extra' && (
                     <TrainingLogView
                       db={db}
                       role={mode}
@@ -3860,7 +4329,7 @@ export default function App() {
                       onClaimChallenge={handleClaimChallenge}
                     />
                   )}
-                  {adminView === 'innovation' && (
+                  {adminView === 'innovation' && mode === 'admin' && isAdmin && (
                     <InnovationHubView
                       db={db}
                       role={mode}
@@ -3897,6 +4366,34 @@ export default function App() {
                       onToast={pushToast}
                     />
                   )}
+                  {adminView === 'coach_hub' && (mode === 'admin' || mode === 'club' || mode === 'coach') && (
+                    <CoachHubView
+                      db={db}
+                      scopeRole={mode}
+                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+                      userEmail={user?.email || undefined}
+                      onSubmitApplication={handleSubmitCoachApplication}
+                      onReviewApplication={handleReviewCoachApplication}
+                      onPublishMasterclass={handlePublishMasterclass}
+                      onToggleMasterclassInterestClub={handleToggleMasterclassInterestClub}
+                      onOpenAdsSpace={() => setAdminView('ads')}
+                    />
+                  )}
+                  {adminView === 'public_preview' && (
+                    <PublicProfilePreview
+                      db={db}
+                      role={mode}
+                      userDisplayName={user?.displayName || undefined}
+                      onBack={() => setAdminView(ROLE_DEFAULT_VIEW[mode])}
+                      onOpenAds={() => setAdminView('ads')}
+                      onOpenCoachHub={
+                        mode === 'admin' || mode === 'club' || mode === 'coach'
+                          ? () => setAdminView('coach_hub')
+                          : undefined
+                      }
+                    />
+                  )}
                   {adminView === 'tutorial' && (
                     <TutorialHubView
                       role={mode}
@@ -3910,7 +4407,7 @@ export default function App() {
                       }}
                     />
                   )}
-                  {adminView === 'settings' && (
+                  {adminView === 'settings' && mode === 'admin' && isAdmin && (
                     <SettingsView
                       db={db}
                       onUpdateSettings={handleUpdateSettings}
@@ -3959,6 +4456,9 @@ export default function App() {
                     onChangeSeasonTheme={handleChangeSeasonTheme}
                     onOpenAuthModal={() => setAccountModalOpen(true)}
                     onSwitchRole={handleRoleSwitch}
+                    onToggleMasterclassInterestMember={handleToggleMasterclassInterestMember}
+                    onUpdateMemberDisciplines={handleUpdateMemberDisciplines}
+                    onBookConflictFreePack={handleBookConflictFreePack}
                     onSaveCatalogItem={handleSaveCatalogItem}
                     onDeleteCatalogItem={handleDeleteCatalogItem}
                     onCompleteCatalogOrder={handleCompleteCatalogOrder}

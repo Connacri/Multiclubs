@@ -45,6 +45,7 @@ import type {
   UserCloudProfile,
 } from '../types/pulseclub';
 import { AD_FORBIDDEN_REASON, canRoleCreateAds } from '../utils/adsPermissions';
+import { isPrimaryAdminEmail } from '../utils/roleAccess';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   firestoreDb,
@@ -72,19 +73,79 @@ function clampString(val: string | undefined, max: number, fallback = ''): strin
   return s.slice(0, max);
 }
 
+export interface CloudAdminEntry {
+  uid: string;
+  email?: string;
+  label?: string;
+  addedByUid?: string;
+  createdAt?: string;
+}
+
 export function isBootstrappedAdmin(user: User | null): boolean {
   if (!user || !user.emailVerified) return false;
-  return user.email === BOOTSTRAPPED_ADMIN_EMAIL;
+  return isPrimaryAdminEmail(user.email, BOOTSTRAPPED_ADMIN_EMAIL);
 }
 
 export async function checkIsAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
-  if (user.email === BOOTSTRAPPED_ADMIN_EMAIL) return true;
+  if (isPrimaryAdminEmail(user.email, BOOTSTRAPPED_ADMIN_EMAIL)) return true;
   try {
     const snap = await getDoc(doc(firestoreDb, 'admins', user.uid));
     return snap.exists();
   } catch {
     return false;
+  }
+}
+
+export async function listCloudAdmins(): Promise<CloudAdminEntry[]> {
+  try {
+    const snap = await getDocs(query(collection(firestoreDb, 'admins'), limit(100)));
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+      return {
+        uid: d.id,
+        email: typeof data.email === 'string' ? data.email : undefined,
+        label: typeof data.label === 'string' ? data.label : undefined,
+        addedByUid: typeof data.addedByUid === 'string' ? data.addedByUid : undefined,
+        createdAt:
+          typeof createdAtRaw?.toDate === 'function'
+            ? createdAtRaw.toDate().toISOString()
+            : undefined,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'admins');
+  }
+}
+
+export async function addCloudAdmin(
+  actor: User,
+  payload: { uid: string; email?: string; label?: string }
+): Promise<void> {
+  const safeUid = sanitizeId(payload.uid);
+  const path = `admins/${safeUid}`;
+  const docPayload: Record<string, unknown> = {
+    uid: safeUid,
+    addedByUid: sanitizeId(actor.uid),
+    createdAt: serverTimestamp(),
+  };
+  if (payload.email?.trim()) docPayload.email = clampString(payload.email, 200);
+  if (payload.label?.trim()) docPayload.label = clampString(payload.label, 120);
+  try {
+    await setDoc(doc(firestoreDb, 'admins', safeUid), docPayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function removeCloudAdmin(uid: string): Promise<void> {
+  const safeUid = sanitizeId(uid);
+  const path = `admins/${safeUid}`;
+  try {
+    await deleteDoc(doc(firestoreDb, 'admins', safeUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

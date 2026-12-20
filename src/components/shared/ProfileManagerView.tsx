@@ -38,6 +38,8 @@ import {
 } from '../../lib/firestoreSync';
 import { Modal } from './UiPrimitives';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { AdminAccessManager } from './AdminAccessManager';
+import { SELECTABLE_ROLES } from '../../utils/roleAccess';
 
 const ALL_DISCIPLINES: Discipline[] = [
   'Musculation',
@@ -219,8 +221,12 @@ export function ProfileManagerView({
     setSavingProfile(true);
     try {
       await updateAuthProfile(profileForm.displayName, profileForm.photoURL);
-      await saveMyUserProfile(user, profileForm);
-      onSwitchRole(profileForm.preferredRole);
+      const safeForm =
+        !isAdmin && profileForm.preferredRole === 'admin'
+          ? { ...profileForm, preferredRole: 'client' as AppRole }
+          : profileForm;
+      await saveMyUserProfile(user, safeForm);
+      onSwitchRole(safeForm.preferredRole);
       onToast('Profil Cloud enregistré avec succès.', 'success');
     } catch (err) {
       onToast(
@@ -427,8 +433,8 @@ export function ProfileManagerView({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {(Object.keys(ROLE_META) as AppRole[]).map((role) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {SELECTABLE_ROLES.map((role) => (
             <div key={role} className="card-porcelain rounded-2xl p-4 space-y-1.5">
               <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${ROLE_META[role].badgeClass}`}>
                 {ROLE_META[role].label}
@@ -586,12 +592,14 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             <select
               id="my-preferred-role"
               className="field-select"
-              value={profileForm.preferredRole}
-              onChange={(e) =>
-                setProfileForm((p) => ({ ...p, preferredRole: e.target.value as AppRole }))
-              }
+              value={SELECTABLE_ROLES.includes(profileForm.preferredRole) ? profileForm.preferredRole : 'client'}
+              onChange={(e) => {
+                const next = e.target.value as AppRole;
+                if (next === 'admin') return;
+                setProfileForm((p) => ({ ...p, preferredRole: next }));
+              }}
             >
-              {(Object.keys(ROLE_META) as AppRole[]).map((r) => (
+              {SELECTABLE_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {ROLE_META[r].label}
                 </option>
@@ -750,6 +758,9 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         </div>
       </form>
 
+      {/* Admin-only Firebase Admin Delegation Panel */}
+      {isAdmin && <AdminAccessManager onToast={onToast} />}
+
       {/* Section B: Multi-Role Profiles Directory CRUD */}
       <div className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -776,7 +787,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         {/* Filters & Search */}
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex flex-wrap gap-1.5">
-            {(['all', 'admin', 'club', 'coach', 'client', 'extra'] as const).map((r) => (
+            {(['all', ...SELECTABLE_ROLES] as ReadonlyArray<'all' | AppRole>).map((r) => (
               <button
                 key={r}
                 type="button"
@@ -944,16 +955,14 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
               <select
                 id="rp-role"
                 className="field-select"
-                value={entryForm.role}
+                value={SELECTABLE_ROLES.includes(entryForm.role) ? entryForm.role : 'coach'}
                 onChange={(e) => setEntryForm((p) => ({ ...p, role: e.target.value as AppRole }))}
               >
-                {(Object.keys(ROLE_META) as AppRole[])
-                  .filter((r) => isAdmin || r !== 'admin')
-                  .map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_META[r].label}
-                    </option>
-                  ))}
+                {SELECTABLE_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_META[r].label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

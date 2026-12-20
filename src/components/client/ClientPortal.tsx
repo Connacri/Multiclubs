@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CreditCard,
   Dumbbell,
+  Eye,
   Flag,
   Flame,
   GraduationCap,
@@ -39,6 +40,7 @@ import type {
   ClientView,
   CoachNote,
   CourtReservation,
+  Discipline,
   EcoWattsLog,
   EnrollmentApplication,
   FamilyMember,
@@ -52,9 +54,10 @@ import type {
   SeasonEventTheme,
   TrainingPlanItem,
 } from '../../types/pulseclub';
-import { CLUB_IMAGES } from '../../data/seedData';
+import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import {
+  buildConflictFreeMultiDisciplinePlan,
   calculateAttendanceRate,
   formatCurrency,
   formatDateShort,
@@ -84,6 +87,8 @@ import { AdsView, type CreateAdPayload, type UpdateAdPayload } from '../shared/A
 import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { ProfileManagerView } from '../shared/ProfileManagerView';
+import { PublicProfilePreview } from '../shared/PublicProfilePreview';
+import { getDisciplineColor } from '../../utils/disciplineColors';
 import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
 import { DynamicQrPass } from '../shared/DynamicQrPass';
 import { LoyaltyPanel } from '../shared/LoyaltyPanel';
@@ -143,6 +148,9 @@ export function ClientPortal({
   onMarkAllNotificationsRead,
   onOpenAuthModal,
   onSwitchRole,
+  onToggleMasterclassInterestMember,
+  onUpdateMemberDisciplines,
+  onBookConflictFreePack,
   onSaveCatalogItem,
   onDeleteCatalogItem,
   onCompleteCatalogOrder,
@@ -216,6 +224,9 @@ export function ClientPortal({
   onMarkAllNotificationsRead: () => void;
   onOpenAuthModal?: () => void;
   onSwitchRole?: (role: AppRole) => void;
+  onToggleMasterclassInterestMember?: (masterclassId: string, memberId: string) => void;
+  onUpdateMemberDisciplines?: (memberId: string, disciplines: Discipline[]) => void;
+  onBookConflictFreePack?: (memberId: string, eventIds: string[]) => void;
   onSaveCatalogItem?: (item: CatalogItem) => void;
   onDeleteCatalogItem?: (itemId: string) => void;
   onCompleteCatalogOrder?: (payload: CatalogOrderPayload) => { ok: boolean; error?: string };
@@ -256,6 +267,7 @@ export function ClientPortal({
 }) {
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
+  const [onlyMyDisciplines, setOnlyMyDisciplines] = useState<boolean>(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pendingJoinClubId, setPendingJoinClubId] = useState<string | null>(null);
   const [pushPerm, setPushPerm] = useState<NotificationPermission | 'unsupported'>(() =>
@@ -308,12 +320,30 @@ export function ClientPortal({
     [db.events, member]
   );
 
+  const conflictFreePlan = useMemo(
+    () =>
+      member
+        ? buildConflictFreeMultiDisciplinePlan(db.events, member.id, member.disciplines)
+        : { recommended: [], skippedConflicts: [] },
+    [db.events, member]
+  );
+
   const timelineEvents = useMemo(
     () =>
       db.events
-        .filter((ev) => selectedDay === 'all' || ev.date === selectedDay)
+        .filter((ev) => {
+          if (selectedDay !== 'all' && ev.date !== selectedDay) return false;
+          if (
+            onlyMyDisciplines &&
+            member &&
+            !member.disciplines.some((d) => d.toLowerCase() === ev.discipline.toLowerCase())
+          ) {
+            return false;
+          }
+          return true;
+        })
         .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)),
-    [db.events, selectedDay]
+    [db.events, selectedDay, onlyMyDisciplines, member]
   );
 
   const selectedHoliday =
@@ -397,6 +427,7 @@ export function ClientPortal({
         { id: 'training', label: 'Carnet', icon: Dumbbell },
         { id: 'progress', label: 'Suivi', icon: Activity },
         { id: 'enrollment', label: 'Dossier', icon: ShieldCheck },
+        { id: 'public_preview', label: 'Vue publique', icon: Eye },
         { id: 'profile', label: 'Profil', icon: UserCog },
         { id: 'tutorial', label: 'Aide & Tuto', icon: GraduationCap },
       ],
@@ -473,6 +504,20 @@ export function ClientPortal({
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => onChangeView('public_preview')}
+              aria-label="Comme le public me voit"
+              title="Comme le public me voit"
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                activeView === 'public_preview'
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200'
+              }`}
+            >
+              <Eye className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Vue publique</span>
+            </button>
             <button
               type="button"
               onClick={() => onChangeView('notifications')}
@@ -784,6 +829,65 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
               />
+
+              {/* Independent Coach Stages & Masterclasses matching member disciplines */}
+              {(db.masterclasses || []).filter(
+                (mc) =>
+                  mc.status === 'publiee' &&
+                  member.disciplines.some((d) => d.toLowerCase() === mc.discipline.toLowerCase())
+              ).length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-base font-bold text-petrol-900 dark:text-white flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-apricot-500" />
+                      Stages & Masterclasses suggérés pour vous
+                    </h2>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {(db.masterclasses || [])
+                      .filter(
+                        (mc) =>
+                          mc.status === 'publiee' &&
+                          member.disciplines.some((d) => d.toLowerCase() === mc.discipline.toLowerCase())
+                      )
+                      .map((mc) => {
+                        const theme = getDisciplineColor(mc.discipline);
+                        const interested = mc.interestedMemberIds.includes(member.id);
+                        return (
+                          <div
+                            key={mc.id}
+                            style={theme.borderLeftStyle}
+                            className="rounded-2xl border border-l-4 border-slate-200 bg-white p-4 space-y-2 dark:border-slate-700 dark:bg-petrol-900/70"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${theme.badgeClass}`}>
+                                {mc.format} · {mc.discipline}
+                              </span>
+                              <span className="font-mono text-xs font-bold text-petrol-900 dark:text-apricot-400">
+                                {formatCurrency(mc.priceDzd, currency)}
+                              </span>
+                            </div>
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">{mc.title}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Coach {mc.coachName} · {formatDateShort(mc.date)} ({mc.startTime}–{mc.endTime})
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => onToggleMasterclassInterestMember?.(mc.id, member.id)}
+                              className={`min-h-[38px] rounded-xl px-3.5 text-xs font-bold cursor-pointer transition ${
+                                interested
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-petrol-800 text-white hover:bg-petrol-700'
+                              }`}
+                            >
+                              {interested ? 'Intéressé(e) ✓' : 'Je suis intéressé(e)'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -878,9 +982,85 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 </div>
               )}
 
+              {/* Multi-Discipline Selector & Conflict-Free Auto-Composer */}
+              <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3 dark:border-slate-800 dark:bg-petrol-900/70">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-petrol-900 dark:text-white flex items-center gap-1.5">
+                      <Sparkles className="h-4 w-4 text-apricot-500" />
+                      Mes disciplines (multidiscipline sans chevauchement)
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {member.disciplines.length} discipline(s) active(s) · {myEvents.length} séance(s) réservée(s) · Les conflits horaires sont bloqués automatiquement.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setOnlyMyDisciplines((v) => !v)}
+                      className={`min-h-[36px] rounded-full border px-3.5 text-xs font-bold cursor-pointer transition ${
+                        onlyMyDisciplines
+                          ? 'border-petrol-800 bg-petrol-800 text-white dark:border-apricot-500 dark:bg-apricot-500 dark:text-petrol-950'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {onlyMyDisciplines ? 'Mes disciplines uniquement ✓' : 'Filtrer mes disciplines'}
+                    </button>
+                    {conflictFreePlan.recommended.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onBookConflictFreePack?.(
+                            member.id,
+                            conflictFreePlan.recommended.map((e) => e.id)
+                          )
+                        }
+                        className="btn-amber min-h-[36px] rounded-full bg-apricot-500 px-3.5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                      >
+                        Auto-réserver {conflictFreePlan.recommended.length} séance(s) sans conflit
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {ALL_DISCIPLINES.map((disc) => {
+                    const active = member.disciplines.includes(disc);
+                    const theme = getDisciplineColor(disc);
+                    return (
+                      <button
+                        key={disc}
+                        type="button"
+                        onClick={() => {
+                          const next = active
+                            ? member.disciplines.filter((d) => d !== disc)
+                            : [...member.disciplines, disc];
+                          onUpdateMemberDisciplines?.(member.id, next);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                          active
+                            ? theme.legendActiveClass
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <span className={`h-2 w-2 rounded-full ${active ? 'bg-white' : theme.dotClass}`} />
+                        <span>{disc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {conflictFreePlan.skippedConflicts.length > 0 && (
+                  <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    {conflictFreePlan.skippedConflicts.length} séance(s) écartée(s) automatiquement pour éviter un chevauchement horaire.
+                  </p>
+                )}
+              </div>
+
               {scheduleMode === 'timeline' ? (
                 <AnimatedSessionTimeline
                   events={timelineEvents}
+                  allEvents={db.events}
                   clubs={db.clubs}
                   members={db.members}
                   currency={currency}
@@ -1313,6 +1493,15 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
             <TutorialHubView
               role="client"
               onNavigateClient={(v) => onChangeView(v)}
+            />
+          )}
+
+          {activeView === 'public_preview' && (
+            <PublicProfilePreview
+              db={db}
+              role="client"
+              onBack={() => onChangeView('home')}
+              onOpenAds={() => onChangeView('ads')}
             />
           )}
 

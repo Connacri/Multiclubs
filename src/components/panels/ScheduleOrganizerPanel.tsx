@@ -2,10 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   CalendarClock,
   CheckCircle2,
   Clock,
   Flag,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   Trash2,
@@ -26,12 +29,14 @@ import {
   suggestFreeSlots,
   validateTimeRange,
 } from '../../utils/logic';
+import { getDisciplineColor } from '../../utils/disciplineColors';
 import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
 import { ProfileHomeAds } from '../shared/AdSlotBanner';
+import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
 export interface SaveEventPayload {
   id?: string;
@@ -65,6 +70,7 @@ export function ScheduleOrganizerPanel({
   onChangeScopedClub,
   onChangeScopedCoach,
   onSaveEvent,
+  onSwapEvents,
   onDeleteEvent,
   onClickAd,
   onOpenAdDetail,
@@ -77,6 +83,7 @@ export function ScheduleOrganizerPanel({
   onChangeScopedClub?: (clubId: string) => void;
   onChangeScopedCoach?: (coachId: string) => void;
   onSaveEvent: (payload: SaveEventPayload) => { ok: boolean; error?: string };
+  onSwapEvents?: (evA: ScheduleEvent, evB: ScheduleEvent) => { ok: boolean; error?: string };
   onDeleteEvent: (eventId: string) => void;
   onClickAd?: (adId: string) => void;
   onOpenAdDetail?: (adId: string) => void;
@@ -90,6 +97,7 @@ export function ScheduleOrganizerPanel({
 
   const today = new Date().toISOString().slice(0, 10);
 
+  const [viewMode, setViewMode] = useState<'grille' | 'liste'>('grille');
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [groupBy, setGroupBy] = useState<'jour' | 'salle'>('jour');
   const [modalOpen, setModalOpen] = useState(false);
@@ -117,8 +125,14 @@ export function ScheduleOrganizerPanel({
     [db.clubs]
   );
 
-  // Visible events scoped strictly by role
-  const visibleEvents = useMemo(() => {
+  const coachByName = useMemo(() => {
+    const map = new Map<string, CoachProfile>();
+    coaches.forEach((c) => map.set(c.name.toLowerCase(), c));
+    return map;
+  }, [coaches]);
+
+  // All events scoped strictly by role (without day filter, for the 7-day weekly timetable)
+  const roleScopedEvents = useMemo(() => {
     return db.events
       .filter((ev) => {
         if (scopeRole === 'club' && activeClub && ev.clubId !== activeClub.id) return false;
@@ -129,11 +143,16 @@ export function ScheduleOrganizerPanel({
         ) {
           return false;
         }
-        if (selectedDay !== 'all' && ev.date !== selectedDay) return false;
         return true;
       })
       .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
-  }, [db.events, scopeRole, activeClub, activeCoach, selectedDay]);
+  }, [db.events, scopeRole, activeClub, activeCoach]);
+
+  // Visible events scoped strictly by role + optional day filter (used in List mode & KPIs)
+  const visibleEvents = useMemo(() => {
+    if (viewMode === 'grille' || selectedDay === 'all') return roleScopedEvents;
+    return roleScopedEvents.filter((ev) => ev.date === selectedDay);
+  }, [roleScopedEvents, viewMode, selectedDay]);
 
   const totalHours = useMemo(
     () =>
@@ -202,13 +221,17 @@ export function ScheduleOrganizerPanel({
     );
   }, [modalOpen, liveConflicts.length, timeValidation.durationMinutes, db.events, editingId, clubId, room, coachName, date]);
 
-  const openCreateModal = (presetDate?: string) => {
+  const openCreateModal = (presetDate?: string, presetStartTime?: string) => {
     const defaultClub = scopeRole === 'club' && activeClub ? activeClub.id : activeCoach?.primaryClubId || db.clubs[0]?.id || '';
     const defaultCoach = scopeRole === 'coach' && activeCoach ? activeCoach.name : coaches[0]?.name || 'Amira Benali';
     const defaultDisc =
       scopeRole === 'coach' && activeCoach?.specialties[0]
         ? activeCoach.specialties[0]
         : 'CrossFit';
+    const startSlot = presetStartTime || '10:00';
+    const startHour = Number(startSlot.split(':')[0] || 10);
+    const endHour = Math.min(23, startHour + 1);
+    const endSlot = `${String(endHour).padStart(2, '0')}:${startSlot.split(':')[1] || '00'}`;
     setEditingId(undefined);
     setTitle('');
     setClubId(defaultClub);
@@ -217,13 +240,67 @@ export function ScheduleOrganizerPanel({
     setKind('cours');
     setRoom(DEFAULT_ROOMS_BY_CLUB[defaultClub]?.[0] || 'Studio Principal');
     setDate(presetDate && presetDate !== 'all' ? presetDate : today);
-    setStartTime('10:00');
-    setEndTime('11:00');
+    setStartTime(startSlot);
+    setEndTime(endSlot);
     setCapacity(14);
     setExtraPrice(1800);
     setLevel('Tous niveaux');
     setSubmitError('');
     setModalOpen(true);
+  };
+
+  const handleMoveEvent = (
+    ev: ScheduleEvent,
+    targetDate: string,
+    targetStartTime: string,
+    targetEndTime: string
+  ): { ok: boolean; error?: string } => {
+    return onSaveEvent({
+      id: ev.id,
+      title: ev.title,
+      clubId: ev.clubId,
+      discipline: ev.discipline,
+      kind: ev.kind,
+      coach: ev.coach,
+      room: ev.room,
+      date: targetDate,
+      startTime: targetStartTime,
+      endTime: targetEndTime,
+      capacity: ev.capacity,
+      extraPrice: ev.extraPrice,
+      level: ev.level,
+      tournamentFormat: ev.tournamentFormat,
+      prizePool: ev.prizePool,
+    });
+  };
+
+  const handleSwapFallback = (
+    evA: ScheduleEvent,
+    evB: ScheduleEvent
+  ): { ok: boolean; error?: string } => {
+    if (onSwapEvents) return onSwapEvents(evA, evB);
+    const others = db.events.filter((e) => e.id !== evA.id && e.id !== evB.id);
+    const clashesA = detectScheduleConflicts(others, {
+      id: evA.id,
+      clubId: evA.clubId,
+      room: evA.room,
+      coach: evA.coach,
+      date: evB.date,
+      startTime: evB.startTime,
+      endTime: evB.endTime,
+    });
+    if (clashesA.length > 0) return { ok: false, error: clashesA[0].message };
+    const clashesB = detectScheduleConflicts(others, {
+      id: evB.id,
+      clubId: evB.clubId,
+      room: evB.room,
+      coach: evB.coach,
+      date: evA.date,
+      startTime: evA.startTime,
+      endTime: evA.endTime,
+    });
+    if (clashesB.length > 0) return { ok: false, error: clashesB[0].message };
+    return { ok: false, error: 'Action de permutation non connectée.' };
   };
 
   const openEditModal = (ev: ScheduleEvent) => {
@@ -443,156 +520,228 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
         onOpenAdsSpace={onOpenAdsSpace}
       />
 
-      {/* Animated Horizontal Pill Calendar with Algerian Holiday markers */}
-      <div className="space-y-4">
-        <HorizontalPillCalendar
-          selectedDate={selectedDay}
-          onSelectDate={setSelectedDay}
-          events={db.events}
-          holidays={db.holidays}
-          clubId={scopeRole === 'club' ? activeClub?.id : undefined}
-          includeAllOption
-        />
+      {/* View Mode Switcher: Horizontal Weekly Timetable vs List */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setViewMode('grille')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              viewMode === 'grille'
+                ? 'bg-petrol-800 text-white shadow-xs dark:bg-apricot-500 dark:text-petrol-950'
+                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+            <span>Grille semaine</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('liste')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+              viewMode === 'liste'
+                ? 'bg-petrol-800 text-white shadow-xs dark:bg-apricot-500 dark:text-petrol-950'
+                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <List className="h-3.5 w-3.5 shrink-0" />
+            <span>Liste</span>
+          </button>
+        </div>
 
-        {selectedHoliday && (
-          <div className="rounded-3xl border border-amber-300 bg-amber-50/90 p-4 dark:border-amber-600/60 dark:bg-amber-950/35 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-100">
-            <Flag className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">
-                {selectedHoliday.title} · {selectedHoliday.scope === 'national' ? 'Jour férié Algérie' : 'Fermeture club'}
-              </p>
-              {activeClub && (
-                <p className="mt-0.5">
-                  {activeClub.name} : {getClubHolidayStatus(activeClub, selectedHoliday).label}
-                </p>
-              )}
-            </div>
+        {viewMode === 'liste' && (
+          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setGroupBy('jour')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                groupBy === 'jour'
+                  ? 'bg-slate-900 text-white dark:bg-petrol-600'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              Par jour
+            </button>
+            <button
+              type="button"
+              onClick={() => setGroupBy('salle')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                groupBy === 'salle'
+                  ? 'bg-slate-900 text-white dark:bg-petrol-600'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              Par salle
+            </button>
           </div>
         )}
-
-        <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={() => setGroupBy('jour')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-              groupBy === 'jour'
-                ? 'bg-slate-900 text-white dark:bg-petrol-600'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            Par jour
-          </button>
-          <button
-            type="button"
-            onClick={() => setGroupBy('salle')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
-              groupBy === 'salle'
-                ? 'bg-slate-900 text-white dark:bg-petrol-600'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            Par salle
-          </button>
-        </div>
       </div>
 
-      {/* Organized Groups */}
-      {grouped.length === 0 ? (
-        <EmptyState
-          icon={CalendarClock}
-          title="Aucun créneau planifié"
-          description="Ajoutez un horaire pour commencer à organiser cette journée sans chevauchement."
-          actionLabel="Créer un créneau"
-          onAction={() => openCreateModal(selectedDay)}
+      {viewMode === 'grille' ? (
+        <WeeklyClubTimetable
+          allEvents={db.events}
+          scopedEvents={roleScopedEvents}
+          coaches={coaches}
+          holidays={db.holidays || []}
+          activeClub={scopeRole === 'club' ? activeClub : undefined}
+          conflictIds={existingConflictIds}
+          canEdit
+          onCreateAtSlot={(slotDate, slotStart) => openCreateModal(slotDate, slotStart)}
+          onEditEvent={openEditModal}
+          onMoveEvent={handleMoveEvent}
+          onSwapEvents={handleSwapFallback}
+          onDeleteEvent={onDeleteEvent}
         />
       ) : (
-        <div className="space-y-5">
-          {grouped.map(([groupKey, items]) => (
-            <section
-              key={groupKey}
-              className="rounded-2xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 flex items-center justify-between">
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {groupBy === 'jour' ? formatDateShort(groupKey) : groupKey}
-                </h2>
-                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                  {items.length} créneau{items.length > 1 ? 'x' : ''}
-                </span>
-              </div>
+        <>
+          {/* Animated Horizontal Pill Calendar with Algerian Holiday markers */}
+          <div className="space-y-4">
+            <HorizontalPillCalendar
+              selectedDate={selectedDay}
+              onSelectDate={setSelectedDay}
+              events={roleScopedEvents}
+              holidays={db.holidays}
+              clubId={scopeRole === 'club' ? activeClub?.id : undefined}
+              includeAllOption
+            />
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((ev) => {
-                  const hasClash = existingConflictIds.has(ev.id);
-                  return (
-                    <motion.div
-                      key={ev.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                      className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
-                    >
-                      <div className="flex items-start gap-4 min-w-0">
-                        <div className="w-24 shrink-0">
-                          <p className="font-mono text-sm font-semibold tabular-nums text-petrol-800 dark:text-apricot-400">
-                            {ev.startTime}
-                          </p>
-                          <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                            → {ev.endTime}
-                          </p>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                            <span>{ev.discipline}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Libre' : 'Cours'}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{(clubMap[ev.clubId] || '').replace('PulseClub ', '')}</span>
-                            {hasClash && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-medium text-red-600 dark:text-red-400 inline-flex items-center gap-1">
-                                  <AlertTriangle className="h-3 w-3" />
-                                  Conflit
+            {selectedHoliday && (
+              <div className="rounded-3xl border border-amber-300 bg-amber-50/90 p-4 dark:border-amber-600/60 dark:bg-amber-950/35 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-100">
+                <Flag className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    {selectedHoliday.title} · {selectedHoliday.scope === 'national' ? 'Jour férié Algérie' : 'Fermeture club'}
+                  </p>
+                  {activeClub && (
+                    <p className="mt-0.5">
+                      {activeClub.name} : {getClubHolidayStatus(activeClub, selectedHoliday).label}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Organized Groups */}
+          {grouped.length === 0 ? (
+            <EmptyState
+              icon={CalendarClock}
+              title="Aucun créneau planifié"
+              description="Ajoutez un horaire pour commencer à organiser cette journée sans chevauchement."
+              actionLabel="Créer un créneau"
+              onAction={() => openCreateModal(selectedDay)}
+            />
+          ) : (
+            <div className="space-y-5">
+              {grouped.map(([groupKey, items]) => (
+                <section
+                  key={groupKey}
+                  className="rounded-2xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40 flex items-center justify-between">
+                    <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {groupBy === 'jour' ? formatDateShort(groupKey) : groupKey}
+                    </h2>
+                    <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                      {items.length} créneau{items.length > 1 ? 'x' : ''}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {items.map((ev) => {
+                      const hasClash = existingConflictIds.has(ev.id);
+                      const theme = getDisciplineColor(ev.discipline);
+                      const coachObj = coachByName.get(ev.coach.toLowerCase());
+                      return (
+                        <motion.div
+                          key={ev.id}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                          style={theme.borderLeftStyle}
+                          className="border-l-4 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/35 transition-colors"
+                        >
+                          <div className="flex items-start gap-3.5 min-w-0">
+                            <img
+                              referrerPolicy="no-referrer"
+                              src={getCoachAvatar(coachObj)}
+                              alt={ev.coach}
+                              className="h-10 w-10 rounded-full object-cover ring-2 ring-white shadow-xs dark:ring-slate-800 shrink-0 bg-white mt-0.5"
+                            />
+                            <div className="w-20 shrink-0">
+                              <p className="font-mono text-sm font-semibold tabular-nums text-petrol-800 dark:text-apricot-400">
+                                {ev.startTime}
+                              </p>
+                              <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                                → {ev.endTime}
+                              </p>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${theme.badgeClass}`}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${theme.dotClass}`} />
+                                  {ev.discipline}
                                 </span>
-                              </>
-                            )}
+                                <span>{ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Libre' : 'Cours'}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{(clubMap[ev.clubId] || '').replace('PulseClub ', '')}</span>
+                                {hasClash && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="font-medium text-red-600 dark:text-red-400 inline-flex items-center gap-1">
+                                      <AlertTriangle className="h-3 w-3" />
+                                      Conflit
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              <h3 className="mt-1 font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">
+                                {ev.title}
+                              </h3>
+                              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                {groupBy === 'salle' ? `${formatDateShort(ev.date)} · ` : ''}
+                                {ev.room} · Coach {ev.coach} · {ev.registeredMemberIds.length}/{ev.capacity} inscrits
+                              </p>
+                            </div>
                           </div>
-                          <h3 className="mt-0.5 font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
-                            {ev.title}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {groupBy === 'salle' ? `${formatDateShort(ev.date)} · ` : ''}
-                            {ev.room} · Coach {ev.coach} · {ev.registeredMemberIds.length}/{ev.capacity} inscrits
-                          </p>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(ev)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span>Modifier / Déplacer</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteEvent(ev.id)}
-                          aria-label={`Supprimer ${ev.title}`}
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:hover:text-red-400 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(ev)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>Modifier</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setViewMode('grille')}
+                              title="Permuter dans la grille semaine"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteEvent(ev.id)}
+                              aria-label={`Supprimer ${ev.title}`}
+                              className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:border-red-200 hover:text-red-600 dark:border-slate-700 dark:hover:text-red-400 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {/* Coaches Overview Strip inside Club & Admin roles */}

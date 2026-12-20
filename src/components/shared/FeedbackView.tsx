@@ -257,7 +257,6 @@ referrerPolicy="no-referrer"             src={THEME_ASSETS.feedback}
             <option value="extra">Extras / Partenaires</option>
             <option value="coach">Coachs</option>
             <option value="club">Clubs</option>
-            <option value="admin">Administrateurs</option>
           </select>
 
           <select

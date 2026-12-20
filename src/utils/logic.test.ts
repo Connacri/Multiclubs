@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildConflictFreeMultiDisciplinePlan,
   calculateAttendanceRate,
   calculateCashChange,
   calculateExtraTotal,
@@ -8,6 +9,7 @@ import {
   computeMemberStatus,
   countConsecutiveAbsences,
   detectScheduleConflicts,
+  findMemberEventConflicts,
   formatCurrency,
   suggestFreeSlots,
   timesOverlap,
@@ -184,4 +186,96 @@ test('detectScheduleConflicts catches room overlap, cross-club coach overlap, an
   });
   assert.ok(free.length >= 2);
   assert.ok(free.every((s) => !timesOverlap(s.startTime, s.endTime, '08:00', '09:30')));
+});
+
+test('multi-discipline member selection blocks cross-discipline overlaps cleanly', () => {
+  const events: ScheduleEvent[] = [
+    {
+      id: 'e1',
+      title: 'CrossFit Matin',
+      clubId: 'c1',
+      discipline: 'CrossFit',
+      kind: 'cours',
+      coach: 'Amira',
+      room: 'A',
+      date: '2026-12-21',
+      startTime: '09:00',
+      endTime: '10:00',
+      capacity: 12,
+      registeredMemberIds: ['m1'],
+      extraPrice: 1200,
+      level: 'Tous niveaux',
+    },
+    {
+      id: 'e2',
+      title: 'Natation Perf',
+      clubId: 'c2',
+      discipline: 'Natation',
+      kind: 'cours',
+      coach: 'Karim',
+      room: 'Bassin',
+      date: '2026-12-21',
+      startTime: '09:30',
+      endTime: '10:30',
+      capacity: 10,
+      registeredMemberIds: [],
+      extraPrice: 1500,
+      level: 'Tous niveaux',
+    },
+    {
+      id: 'e3',
+      title: 'Padel Libre',
+      clubId: 'c2',
+      discipline: 'Padel',
+      kind: 'libre',
+      coach: 'Rami',
+      room: 'Court 1',
+      date: '2026-12-21',
+      startTime: '10:00',
+      endTime: '11:30',
+      capacity: 4,
+      registeredMemberIds: [],
+      extraPrice: 2000,
+      level: 'Tous niveaux',
+    },
+    {
+      id: 'e4',
+      title: 'Boxe Soir',
+      clubId: 'c1',
+      discipline: 'Boxe & MMA',
+      kind: 'cours',
+      coach: 'Yacine',
+      room: 'Ring',
+      date: '2026-12-21',
+      startTime: '11:00',
+      endTime: '12:00',
+      capacity: 14,
+      registeredMemberIds: [],
+      extraPrice: 1200,
+      level: 'Tous niveaux',
+    },
+  ];
+
+  // e2 overlaps e1 across different disciplines & clubs
+  assert.equal(findMemberEventConflicts(events, 'm1', events[1]).length, 1);
+  assert.equal(canRegisterForEvent(events[1], 'm1', events).ok, false);
+  // e3 starts exactly when e1 ends (10:00) -> allowed!
+  assert.equal(findMemberEventConflicts(events, 'm1', events[2]).length, 0);
+  assert.equal(canRegisterForEvent(events[2], 'm1', events).ok, true);
+
+  // Conflict-free planner picks e3 and skips both e2 (conflicts e1) and e4 (conflicts e3)
+  const plan = buildConflictFreeMultiDisciplinePlan(events, 'm1', [
+    'CrossFit',
+    'Natation',
+    'Padel',
+    'Boxe & MMA',
+  ]);
+  assert.deepEqual(
+    plan.recommended.map((e) => e.id),
+    ['e3']
+  );
+  assert.deepEqual(
+    plan.skippedConflicts.map((s) => s.event.id),
+    ['e2', 'e4']
+  );
 });

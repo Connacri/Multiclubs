@@ -162,12 +162,37 @@ export function calculateExtraTotal(unitPrice: number, quantity: number): number
   return Math.round(safePrice * safeQty * 100) / 100;
 }
 
+export function findMemberEventConflicts(
+  events: ScheduleEvent[],
+  memberId: string,
+  candidate: Pick<ScheduleEvent, 'id' | 'date' | 'startTime' | 'endTime'>
+): ScheduleEvent[] {
+  return events.filter((ev) => {
+    if (ev.id === candidate.id) return false;
+    if (!ev.registeredMemberIds.includes(memberId)) return false;
+    if (ev.date !== candidate.date) return false;
+    return timesOverlap(candidate.startTime, candidate.endTime, ev.startTime, ev.endTime);
+  });
+}
+
 export function canRegisterForEvent(
   event: ScheduleEvent,
-  memberId: string
-): { ok: boolean; reason?: string } {
+  memberId: string,
+  allEvents?: ScheduleEvent[]
+): { ok: boolean; reason?: string; conflictEvent?: ScheduleEvent } {
   if (event.registeredMemberIds.includes(memberId)) {
     return { ok: false, reason: 'Déjà inscrit à ce créneau.' };
+  }
+  if (allEvents && allEvents.length > 0) {
+    const conflicts = findMemberEventConflicts(allEvents, memberId, event);
+    if (conflicts.length > 0) {
+      const c = conflicts[0];
+      return {
+        ok: false,
+        conflictEvent: c,
+        reason: `Chevauchement horaire avec « ${c.title} » (${c.discipline}, ${c.startTime}–${c.endTime}).`,
+      };
+    }
   }
   if (event.registeredMemberIds.length >= event.capacity) {
     return { ok: false, reason: 'Créneau complet.' };
@@ -482,4 +507,49 @@ export function computeEventHours(startTime: string, endTime: string): number {
   const check = validateTimeRange(startTime, endTime);
   if (!check.ok || !check.durationMinutes) return 0;
   return Math.round((check.durationMinutes / 60) * 100) / 100;
+}
+
+export interface ConflictFreePlanResult {
+  recommended: ScheduleEvent[];
+  skippedConflicts: { event: ScheduleEvent; conflictsWith: ScheduleEvent }[];
+}
+
+/**
+ * Picks non-overlapping available sessions across all disciplines chosen by an adhérent,
+ * taking into account both already-booked sessions and earlier picks.
+ */
+export function buildConflictFreeMultiDisciplinePlan(
+  events: ScheduleEvent[],
+  memberId: string,
+  selectedDisciplines: Discipline[]
+): ConflictFreePlanResult {
+  const discSet = new Set(selectedDisciplines.map((d) => d.toLowerCase()));
+  const booked: ScheduleEvent[] = events.filter((e) =>
+    e.registeredMemberIds.includes(memberId)
+  );
+  const candidates = events
+    .filter(
+      (e) =>
+        discSet.has(e.discipline.toLowerCase()) &&
+        !e.registeredMemberIds.includes(memberId) &&
+        e.registeredMemberIds.length < e.capacity
+    )
+    .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+
+  const recommended: ScheduleEvent[] = [];
+  const skippedConflicts: { event: ScheduleEvent; conflictsWith: ScheduleEvent }[] = [];
+
+  for (const ev of candidates) {
+    const clash = [...booked, ...recommended].find(
+      (other) =>
+        other.date === ev.date &&
+        timesOverlap(other.startTime, other.endTime, ev.startTime, ev.endTime)
+    );
+    if (clash) {
+      skippedConflicts.push({ event: ev, conflictsWith: clash });
+    } else {
+      recommended.push(ev);
+    }
+  }
+  return { recommended, skippedConflicts };
 }

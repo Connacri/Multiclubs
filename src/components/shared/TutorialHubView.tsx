@@ -1081,11 +1081,13 @@ export function TutorialHubView({
             onChange={(e) => setRoleFilter(e.target.value as 'all' | AppRole)}
             className="field-select text-sm"
           >
-            {(Object.keys(ROLE_LABELS) as ('all' | AppRole)[]).map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABELS[r]}
-              </option>
-            ))}
+            {(Object.keys(ROLE_LABELS) as ('all' | AppRole)[])
+              .filter((r) => r !== 'admin')
+              .map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
           </select>
         </div>
 

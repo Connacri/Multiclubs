@@ -17,7 +17,7 @@ import {
   googleProvider,
   testFirestoreConnection,
 } from '../lib/firebase';
-import { checkIsAdmin, syncUserProfileOnLogin } from '../lib/firestoreSync';
+import { checkIsAdmin, isBootstrappedAdmin, syncUserProfileOnLogin } from '../lib/firestoreSync';
 import type { AppRole } from '../types/pulseclub';
 
 function formatAuthErrorFr(err: unknown): string {
@@ -57,6 +57,8 @@ interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  adminResolved: boolean;
   firestoreOnline: boolean;
   authError: string | null;
   signingIn: boolean;
@@ -83,6 +85,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
+  const [adminResolved, setAdminResolved] = useState(false);
   const [firestoreOnline, setFirestoreOnline] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
@@ -95,9 +99,22 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
-        void checkIsAdmin(nextUser).then((flag) => setIsAdmin(flag));
+        const primary = isBootstrappedAdmin(nextUser);
+        setIsPrimaryAdmin(primary);
+        if (primary) {
+          setIsAdmin(true);
+          setAdminResolved(true);
+        } else {
+          setAdminResolved(false);
+          void checkIsAdmin(nextUser).then((flag) => {
+            setIsAdmin(flag);
+            setAdminResolved(true);
+          });
+        }
       } else {
+        setIsPrimaryAdmin(false);
         setIsAdmin(false);
+        setAdminResolved(true);
       }
     });
     return unsubscribe;
@@ -282,6 +299,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         user,
         authReady,
         isAdmin,
+        isPrimaryAdmin,
+        adminResolved,
         firestoreOnline,
         authError,
         signingIn,

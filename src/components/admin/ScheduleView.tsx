@@ -20,6 +20,8 @@ import {
   getCoachHolidayStatus,
   getHolidayForDate,
 } from '../../utils/holidays';
+import { getDisciplineColor } from '../../utils/disciplineColors';
+import { getCoachAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { AvailableSessionsTable } from '../shared/AvailableSessionsTable';
@@ -343,13 +345,18 @@ export function ScheduleView({
           {filteredEvents.map((ev) => {
             const isTournament = ev.kind === 'tournoi';
             const fillPct = Math.min(100, Math.round((ev.registeredMemberIds.length / ev.capacity) * 100));
+            const theme = getDisciplineColor(ev.discipline);
+            const coachObj = (db.coaches || []).find(
+              (c) => c.name.toLowerCase() === ev.coach.toLowerCase()
+            );
             return (
               <motion.div
                 key={ev.id}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.24, ease: EASE_SMOOTH }}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
+                style={theme.borderLeftStyle}
+                className="overflow-hidden rounded-2xl border border-l-4 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
               >
                 {isTournament && (
                   <div className="relative h-32 w-full">
@@ -371,11 +378,19 @@ export function ScheduleView({
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div>
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Séance libre' : 'Cours collectif'} · {ev.discipline} · {ev.level}
-                        </p>
-                        <h3 className="mt-1 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${theme.badgeClass}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${theme.dotClass}`} />
+                            {ev.discipline}
+                          </span>
+                          <span>
+                            {ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Séance libre' : 'Cours collectif'} · {ev.level}
+                          </span>
+                        </div>
+                        <h3 className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                           {ev.title}
                         </h3>
                       </div>
@@ -384,9 +399,17 @@ export function ScheduleView({
                       </span>
                     </div>
 
-                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                      {formatDateShort(ev.date)} · {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room} · Coach {ev.coach}
-                    </p>
+                    <div className="mt-2.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <img
+                        referrerPolicy="no-referrer"
+                        src={getCoachAvatar(coachObj)}
+                        alt={ev.coach}
+                        className="h-6 w-6 rounded-full object-cover ring-2 ring-white shadow-xs dark:ring-slate-800 shrink-0 bg-white"
+                      />
+                      <span className="truncate">
+                        {formatDateShort(ev.date)} · {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room} · Coach {ev.coach}
+                      </span>
+                    </div>
                     {ev.prizePool && (
                       <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
                         Dotation : {ev.prizePool}
@@ -408,7 +431,7 @@ export function ScheduleView({
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${isTournament ? 'bg-amber-500' : 'bg-petrol-800'}`}
+                          className={`h-full rounded-full ${isTournament ? 'bg-amber-500' : theme.barClass}`}
                           style={{ width: `${fillPct}%` }}
                         />
                       </div>

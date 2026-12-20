@@ -14,7 +14,9 @@ import type {
   ScheduleEvent,
 } from '../../types/pulseclub';
 import { ALL_DISCIPLINES } from '../../data/seedData';
-import { formatCurrency, formatDateShort } from '../../utils/logic';
+import { findMemberEventConflicts, formatCurrency, formatDateShort } from '../../utils/logic';
+import { getDisciplineColor } from '../../utils/disciplineColors';
+import { getCoachAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH } from './UiPrimitives';
 
 interface AvailableSessionsTableProps {
@@ -53,7 +55,12 @@ export function AvailableSessionsTable({
         const isFull = remaining === 0;
         const isLow = !isFull && remaining <= Math.max(2, Math.floor(ev.capacity * 0.25));
         const isMine = activeMemberId ? ev.registeredMemberIds.includes(activeMemberId) : false;
-        return { ev, booked, remaining, ratio, isFull, isLow, isMine };
+        const conflicts =
+          mode === 'client' && activeMemberId && !isMine
+            ? findMemberEventConflicts(db.events, activeMemberId, ev)
+            : [];
+        const conflictEvent = conflicts[0];
+        return { ev, booked, remaining, ratio, isFull, isLow, isMine, conflictEvent };
       })
       .filter(({ ev, isFull }) => {
         if (onlyAvailable && isFull) return false;
@@ -191,7 +198,7 @@ export function AvailableSessionsTable({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                {rows.map(({ ev, booked, remaining, ratio, isFull, isLow, isMine }) => (
+                {rows.map(({ ev, booked, remaining, ratio, isFull, isLow, isMine, conflictEvent }) => (
                   <motion.tr
                     key={ev.id}
                     initial={{ opacity: 0 }}
@@ -215,9 +222,17 @@ export function AvailableSessionsTable({
                         )}
                         <span>{ev.title}</span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {ev.discipline} · {ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Séance libre' : 'Cours collectif'} · {ev.level}
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${getDisciplineColor(ev.discipline).badgeClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${getDisciplineColor(ev.discipline).dotClass}`} />
+                          {ev.discipline}
+                        </span>
+                        <span>
+                          {ev.kind === 'tournoi' ? 'Tournoi' : ev.kind === 'libre' ? 'Séance libre' : 'Cours collectif'} · {ev.level}
+                        </span>
+                      </div>
                     </td>
 
                     <td className="px-5 py-4">
@@ -228,7 +243,17 @@ export function AvailableSessionsTable({
                     </td>
 
                     <td className="px-5 py-4 text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {ev.coach}
+                      <div className="flex items-center gap-2">
+                        <img
+                          referrerPolicy="no-referrer"
+                          src={getCoachAvatar(
+                            (db.coaches || []).find((c) => c.name.toLowerCase() === ev.coach.toLowerCase())
+                          )}
+                          alt={ev.coach}
+                          className="h-6 w-6 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 bg-white"
+                        />
+                        <span>{ev.coach}</span>
+                      </div>
                     </td>
 
                     <td className="px-5 py-4">
@@ -274,20 +299,34 @@ export function AvailableSessionsTable({
 
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       {mode === 'client' ? (
-                        <button
-                          type="button"
-                          disabled={!isMine && isFull}
-                          onClick={() => onAction(ev)}
-                          className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                            isMine
-                              ? 'border border-petrol-800 text-petrol-800 hover:bg-petrol-50 dark:text-apricot-300 dark:hover:bg-petrol-900/40'
-                              : isFull
-                              ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                              : 'btn-ghibli bg-petrol-800 text-white hover:bg-petrol-700'
-                          }`}
-                        >
-                          {isMine ? 'Annuler' : isFull ? 'Complet' : 'Réserver'}
-                        </button>
+                        <div className="flex flex-col items-end gap-1">
+                          <button
+                            type="button"
+                            disabled={!isMine && (isFull || Boolean(conflictEvent))}
+                            onClick={() => onAction(ev)}
+                            title={
+                              conflictEvent
+                                ? `Conflit avec ${conflictEvent.title} (${conflictEvent.startTime}–${conflictEvent.endTime})`
+                                : undefined
+                            }
+                            className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                              isMine
+                                ? 'border border-petrol-800 text-petrol-800 hover:bg-petrol-50 dark:text-apricot-300 dark:hover:bg-petrol-900/40'
+                                : conflictEvent
+                                ? 'bg-rose-100 text-rose-700'
+                                : isFull
+                                ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                : 'btn-ghibli bg-petrol-800 text-white hover:bg-petrol-700'
+                            }`}
+                          >
+                            {isMine ? 'Annuler' : conflictEvent ? 'Conflit' : isFull ? 'Complet' : 'Réserver'}
+                          </button>
+                          {conflictEvent && (
+                            <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                              Chevauche {conflictEvent.startTime}–{conflictEvent.endTime}
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <button
                           type="button"
@@ -306,8 +345,11 @@ export function AvailableSessionsTable({
 
           {/* Mobile Responsive Cards (no horizontal clipping, >= 44px CTAs) */}
           <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.map(({ ev, remaining, ratio, isFull, isLow, isMine }) => (
-              <div key={ev.id} className="p-4 space-y-3">
+            {rows.map(({ ev, remaining, ratio, isFull, isLow, isMine, conflictEvent }) => {
+              const discTheme = getDisciplineColor(ev.discipline);
+              const coachObj = (db.coaches || []).find((c) => c.name.toLowerCase() === ev.coach.toLowerCase());
+              return (
+              <div key={ev.id} style={discTheme.borderLeftStyle} className="border-l-4 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-petrol-800 dark:text-apricot-400">
@@ -317,12 +359,24 @@ export function AvailableSessionsTable({
                       {ev.kind === 'tournoi' && <Trophy className="h-4 w-4 text-amber-500 shrink-0" />}
                       <span className="truncate">{ev.title}</span>
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {ev.discipline} · {(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Coach {ev.coach} · {ev.level}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${discTheme.badgeClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${discTheme.dotClass}`} />
+                        {ev.discipline}
+                      </span>
+                      <span>{(clubMap[ev.clubId] || '').replace('PulseClub ', '')} · {ev.room}</span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <img
+                        referrerPolicy="no-referrer"
+                        src={getCoachAvatar(coachObj)}
+                        alt={ev.coach}
+                        className="h-5 w-5 rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700 shrink-0 bg-white"
+                      />
+                      <span>Coach {ev.coach} · {ev.level}</span>
+                    </div>
                   </div>
                   <span className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
                     {formatCurrency(ev.extraPrice, currency)}
@@ -357,14 +411,22 @@ export function AvailableSessionsTable({
                   </div>
                 </div>
 
+                {conflictEvent && (
+                  <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/45 dark:text-rose-200">
+                    Chevauchement avec « {conflictEvent.title} » ({conflictEvent.discipline}, {conflictEvent.startTime}–{conflictEvent.endTime})
+                  </p>
+                )}
+
                 <button
                   type="button"
-                  disabled={mode === 'client' && !isMine && isFull}
+                  disabled={mode === 'client' && !isMine && (isFull || Boolean(conflictEvent))}
                   onClick={() => onAction(ev)}
                   className={`w-full min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                     mode === 'client'
                       ? isMine
                         ? 'border border-petrol-800 text-petrol-800 dark:text-apricot-300'
+                        : conflictEvent
+                        ? 'bg-rose-100 text-rose-700'
                         : isFull
                         ? 'bg-slate-200 text-slate-500 dark:bg-slate-800'
                         : 'btn-ghibli bg-petrol-800 text-white'
@@ -374,13 +436,16 @@ export function AvailableSessionsTable({
                   {mode === 'client'
                     ? isMine
                       ? 'Annuler ma réservation'
+                      : conflictEvent
+                      ? 'Conflit horaire détecté'
                       : isFull
                       ? 'Séance complète'
                       : 'Réserver ma place'
                     : 'Gérer les inscrits'}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

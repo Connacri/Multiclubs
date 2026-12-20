@@ -82,7 +82,7 @@ export const DIRTY_DOZEN_CASES = [
     name: 'ID Poisoning (invalid characters)',
     path: '/clubs/bad..id$poison',
     operation: 'create',
-    auth: { uid: 'admin', email: 'ramzy.seattle@gmail.com', email_verified: true },
+    auth: { uid: 'admin', email: 'forslog@gmail.com', email_verified: true },
     payload: { name: 'Poison' },
     expected: 'PERMISSION_DENIED',
   },
@@ -276,6 +276,19 @@ export const DIRTY_DOZEN_CASES = [
     payload: {
       preferredRole: 'coach',
       updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 16,
+    name: 'Unverified Primary Admin Email Spoof on /admins',
+    path: '/admins/spoof-uid',
+    operation: 'create',
+    auth: { uid: 'spoofer', email: 'forslog@gmail.com', email_verified: false },
+    payload: {
+      uid: 'spoof-uid',
+      addedByUid: 'spoofer',
+      createdAt: 'SERVER_TIMESTAMP',
     },
     expected: 'PERMISSION_DENIED',
   },

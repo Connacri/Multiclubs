@@ -111,7 +111,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
 };
 
-const AUDIENCE_LIST: AdAudience[] = ['all', 'admin', 'club', 'coach', 'client', 'extra'];
+const AUDIENCE_LIST: AdAudience[] = ['all', 'club', 'coach', 'client', 'extra'];
 
 function isSafeTargetUrlInput(raw: string): boolean {
   const trimmed = raw.trim();

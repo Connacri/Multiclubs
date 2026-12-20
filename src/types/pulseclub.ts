@@ -212,6 +212,59 @@ export interface CoachProfile {
   worksOnHolidays?: boolean;
 }
 
+export interface CoachDossierFile {
+  name: string;
+  type: string;
+  sizeKb: number;
+  dataUrl?: string;
+}
+
+export type CoachApplicationStatus = 'en_attente' | 'acceptee' | 'refusee';
+
+export interface CoachClubApplication {
+  id: string;
+  coachName: string;
+  email: string;
+  phone: string;
+  clubId: string;
+  proposedDisciplines: Discipline[];
+  experienceYears: number;
+  hourlyRateDzd: number;
+  message: string;
+  preferredDate?: string;
+  preferredStartTime?: string;
+  preferredEndTime?: string;
+  dossierFiles: CoachDossierFile[];
+  status: CoachApplicationStatus;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+}
+
+export interface CoachMasterclassProposal {
+  id: string;
+  coachName: string;
+  email: string;
+  phone: string;
+  title: string;
+  discipline: Discipline;
+  format: 'stage' | 'masterclass';
+  date: string; // ISO YYYY-MM-DD
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  priceDzd: number;
+  capacity: number;
+  locationNote: string;
+  description: string;
+  imageUrl?: string;
+  targetClubIds: string[];
+  linkedAdId?: string;
+  interestedClubIds: string[];
+  interestedMemberIds: string[];
+  status: 'publiee' | 'archivee';
+  createdAt: string;
+}
+
 export type HolidayScope = 'national' | 'club';
 
 export interface Holiday {
@@ -510,6 +563,8 @@ export interface PulseClubDatabase {
   feedbacks?: FeedbackItem[];
   groups?: InterestGroup[];
   enrollments?: EnrollmentApplication[];
+  coachApplications?: CoachClubApplication[];
+  masterclasses?: CoachMasterclassProposal[];
   ads?: AdCampaign[];
   attendance: AttendanceRecord[];
   performances: PerformanceEntry[];
@@ -858,11 +913,14 @@ export type AdminView =
   | 'challenges'
   | 'innovation'
   | 'tutorial'
+  | 'coach_hub'
+  | 'public_preview'
   | 'settings';
 
 export type ClientView =
   | 'home'
   | 'profile'
+  | 'public_preview'
   | 'catalog'
   | 'schedule'
   | 'clubs_map'
