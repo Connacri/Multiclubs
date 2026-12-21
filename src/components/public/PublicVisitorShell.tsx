@@ -293,16 +293,16 @@ export function PublicVisitorShell({
       <GhibliBackdrop enabled darkMode={Boolean(db.settings.darkMode)} />
 
       {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
-      <header className="sticky top-0 z-30 h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3.5 sm:px-6">
-        <div className="max-w-[1440px] mx-auto h-full flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3 sm:px-6">
+        <div className="max-w-[1440px] mx-auto h-full flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <button
             type="button"
             onClick={() => openTab('home')}
-            className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink"
             aria-label="PulseClub — Accueil"
           >
-            <div className="min-w-0 text-left">
-              <PulseClubLogo className="h-[20px] min-[420px]:h-[23px] sm:h-[26px] lg:h-[28px] w-auto" />
+            <div className="min-w-0 text-start">
+              <PulseClubLogo className="h-[19px] min-[390px]:h-[22px] sm:h-[26px] lg:h-[28px] w-auto max-w-full" />
               <span className="hidden sm:block text-[10px] font-semibold text-petrol-600 dark:text-apricot-300 leading-none mt-1 truncate">
                 Espace visiteur public
               </span>
@@ -338,7 +338,7 @@ export function PublicVisitorShell({
             <button
               type="button"
               onClick={onRequestAuth}
-              className="btn-amber inline-flex h-9 items-center gap-1.5 rounded-xl bg-apricot-500 px-3 sm:px-4 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
+              className="btn-amber inline-flex h-9 items-center gap-1.5 rounded-xl bg-apricot-500 px-2.5 sm:px-4 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
             >
               <LogIn className="h-3.5 w-3.5 shrink-0" />
               <span>Connexion</span>

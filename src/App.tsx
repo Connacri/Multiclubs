@@ -29,6 +29,7 @@ import {
   Megaphone,
   Menu,
   MessageSquarePlus,
+  MoreVertical,
   Printer,
   QrCode,
   RefreshCw,
@@ -216,6 +217,7 @@ import {
 import { PublicVisitorShell } from './components/public/PublicVisitorShell';
 import { LanguageSwitcher } from './components/shared/LanguageSwitcher';
 import { useI18n } from './i18n/I18nContext';
+import { LOCALES } from './i18n/types';
 import { CommandPalette } from './components/shared/CommandPalette';
 import { FullscreenQrModal } from './components/shared/FullscreenQrModal';
 import { IntuitiveAssistantBar } from './components/shared/IntuitiveAssistantBar';
@@ -444,7 +446,7 @@ export default function App() {
     userPreferredRole,
     userPreferredRoleResolved,
   } = useFirebase();
-  const { locale, isRtl } = useI18n();
+  const { locale, setLocale, isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('visiteur');
@@ -453,6 +455,8 @@ export default function App() {
   const autoRoleAppliedUidRef = useRef<string | null>(null);
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileHeaderMenuOpen, setMobileHeaderMenuOpen] = useState(false);
+  const mobileHeaderMenuRef = useRef<HTMLDivElement | null>(null);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
@@ -627,6 +631,29 @@ export default function App() {
       }
     }
   }, [mode, adminView, isPrimaryAdmin]);
+
+  // Close mobile header overflow menu on navigation, Escape, or outside click.
+  useEffect(() => {
+    setMobileHeaderMenuOpen(false);
+  }, [mode, adminView, clientView, mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileHeaderMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (mobileHeaderMenuRef.current && !mobileHeaderMenuRef.current.contains(e.target as Node)) {
+        setMobileHeaderMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileHeaderMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileHeaderMenuOpen]);
 
   // Automatic dark/light theme based on local time (dark: 19:00–06:59)
   const [autoDarkMode, setAutoDarkMode] = useState<boolean>(() => isAutoDarkMode());
@@ -5441,22 +5468,25 @@ export default function App() {
 
         {/* Main Column */}
         <div className="relative z-10 flex-1 flex flex-col min-w-0">
-          {/* Clean Top Bar (Single Row) */}
-          <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/8 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 min-w-0 max-w-full">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          {/* Clean Top Bar (Single Row, uncluttered on mobile) */}
+          <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/8 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0 max-w-full">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
               {mode !== 'client' && (
                 <button
                   type="button"
-                  onClick={() => setMobileMenuOpen(true)}
+                  onClick={() => {
+                    setMobileHeaderMenuOpen(false);
+                    setMobileMenuOpen(true);
+                  }}
                   aria-label="Ouvrir le menu"
-                  className="lg:hidden flex h-10 w-10 items-center justify-center rounded-xl text-petrol-800 hover:bg-petrol-50 dark:text-slate-200 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+                  className="lg:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-petrol-800 hover:bg-petrol-50 dark:text-slate-200 dark:hover:bg-white/10 shrink-0 cursor-pointer"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
               )}
               {mode === 'client' ? (
                 <div className="flex items-center min-w-0">
-                  <PulseClubLogo className="h-[20px] min-[420px]:h-[23px] sm:h-[26px] lg:h-[28px] w-auto" alt={db.settings.organizationName} />
+                  <PulseClubLogo className="h-[20px] min-[390px]:h-[22px] sm:h-[26px] lg:h-[28px] w-auto max-w-full" alt={db.settings.organizationName} />
                 </div>
               ) : (
                 <span className="text-xs sm:text-sm font-semibold text-petrol-800 dark:text-slate-200 truncate">
@@ -5471,9 +5501,9 @@ export default function App() {
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label="Recherche rapide (Ctrl+K)"
                 title="Recherche rapide (Ctrl+K)"
-                className="flex h-9 items-center gap-1.5 rounded-xl border border-petrol-200 px-2.5 text-xs font-bold text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                className="hidden sm:flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 text-xs font-bold text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
-                <Search className="h-3.5 w-3.5" />
+                <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden xl:inline text-[11px] opacity-65 font-mono">Ctrl+K</span>
               </button>
 
@@ -5489,13 +5519,15 @@ export default function App() {
                 }}
                 aria-label="Comme le public me voit"
                 title="Comme le public me voit"
-                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 transition-colors cursor-pointer shrink-0"
+                className="hidden md:flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 transition-colors cursor-pointer shrink-0"
               >
                 <Eye className="h-4 w-4 shrink-0" />
                 <span className="hidden xl:inline text-[11px] font-bold">Vue publique</span>
               </button>
 
-              <LanguageSwitcher compact />
+              <div className="hidden md:block shrink-0">
+                <LanguageSwitcher compact />
+              </div>
 
               {(mode === 'admin' || mode === 'club' || mode === 'client') && (
                 <button
@@ -5503,7 +5535,7 @@ export default function App() {
                   onClick={() => setFullscreenQrOpen(true)}
                   aria-label="Afficher le Pass QR plein écran"
                   title="Pass QR tourniquet plein écran"
-                  className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
+                  className="hidden sm:flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
                 >
                   <QrCode className="h-4 w-4 shrink-0" />
                   <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
@@ -5515,6 +5547,7 @@ export default function App() {
                 unreadNotificationsCount={unreadCount}
                 onSelectItem={handleSelectPendingApproval}
                 onOpenNotifications={() => {
+                  setMobileHeaderMenuOpen(false);
                   closeAdDetail();
                   if (mode === 'client') {
                     setClientView('notifications');
@@ -5541,7 +5574,7 @@ export default function App() {
                       : 'En ligne'
                     : 'Hors-ligne'
                 }
-                className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-petrol-50 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl hover:bg-petrol-50 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <span
                   className={`h-2.5 w-2.5 rounded-full ${
@@ -5559,17 +5592,20 @@ export default function App() {
                 onClick={() => setPrivacyModalOpen(true)}
                 aria-label="Clauses de confidentialité"
                 title="Confidentialité & Loi 18-07"
-                className="hidden md:flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <Lock className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
-                onClick={() => setAccountModalOpen(true)}
+                onClick={() => {
+                  setMobileHeaderMenuOpen(false);
+                  setAccountModalOpen(true);
+                }}
                 aria-label={user ? 'Compte Cloud connecté' : 'Connexion Google / Cloud'}
                 title={user ? `Connecté : ${user.email || user.displayName}` : 'Synchronisation Cloud'}
-                className={`flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                className={`flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
                   user
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200'
                     : 'border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10'
@@ -5580,7 +5616,7 @@ export default function App() {
                 ) : (
                   <Cloud className="h-4 w-4 shrink-0" />
                 )}
-                <span className="hidden md:inline max-w-[90px] truncate">
+                <span className="hidden xl:inline max-w-[90px] truncate">
                   {user ? (user.displayName?.split(' ')[0] || 'Cloud') : 'Cloud'}
                 </span>
               </button>
@@ -5591,7 +5627,7 @@ export default function App() {
                   onClick={() => handleRoleSwitch('admin')}
                   title="Revenir au tableau de bord principal"
                   aria-label="Revenir au tableau de bord principal"
-                  className="hidden sm:flex h-9 items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
+                  className="hidden md:flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden xl:inline">Tableau de bord</span>
@@ -5602,11 +5638,213 @@ export default function App() {
                 type="button"
                 onClick={() => setRoleAssistantOpen(true)}
                 aria-label="Assistant de statut et changement de rôle"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-petrol-800 px-3 py-2 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer shrink-0"
+                className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-xl bg-petrol-800 px-3 text-[11px] sm:text-xs font-bold text-white hover:bg-petrol-700 transition-colors cursor-pointer shrink-0"
               >
                 <UserCog className="h-3.5 w-3.5 text-apricot-400 shrink-0" />
-                <span className="max-w-[130px] truncate">{roleLabel}</span>
+                <span className="max-w-[96px] xl:max-w-[130px] truncate">{roleLabel}</span>
               </button>
+
+              {/* Mobile / Narrow-Tablet Overflow Actions Menu */}
+              <div ref={mobileHeaderMenuRef} className="relative md:hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileHeaderMenuOpen((prev) => !prev)}
+                  aria-label="Plus d'actions"
+                  aria-expanded={mobileHeaderMenuOpen}
+                  aria-haspopup="menu"
+                  title="Plus d'actions"
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                    mobileHeaderMenuOpen
+                      ? 'border-petrol-800 bg-petrol-800 text-white dark:border-apricot-500 dark:bg-apricot-500 dark:text-petrol-950'
+                      : 'border-petrol-200 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {mobileHeaderMenuOpen ? <X className="h-4 w-4" /> : <MoreVertical className="h-4 w-4" />}
+                </button>
+
+                <AnimatePresence>
+                  {mobileHeaderMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.14, ease: EASE_SMOOTH }}
+                      role="menu"
+                      aria-label="Actions rapides"
+                      className="fixed inset-x-3 top-[60px] sm:top-[68px] z-50 rounded-2xl border border-petrol-900/12 bg-white p-3 shadow-2xl dark:border-white/12 dark:bg-[#0F262F] space-y-2.5 max-w-[380px] ms-auto"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-white/10">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Actions rapides
+                          </p>
+                          <p className="text-xs font-bold text-petrol-950 dark:text-white truncate">
+                            {roleLabel}
+                          </p>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shrink-0 ${
+                            !isOnline
+                              ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                              : (db.syncQueue?.length || 0) > 0
+                              ? 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200'
+                              : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              !isOnline
+                                ? 'bg-amber-500'
+                                : (db.syncQueue?.length || 0) > 0
+                                ? 'bg-sky-500 animate-pulse'
+                                : 'bg-emerald-500'
+                            }`}
+                          />
+                          {!isOnline
+                            ? 'Hors-ligne'
+                            : (db.syncQueue?.length || 0) > 0
+                            ? `${db.syncQueue?.length} en att.`
+                            : 'En ligne'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            setCommandPaletteOpen(true);
+                          }}
+                          className="flex min-h-[42px] items-center gap-2 rounded-xl border border-petrol-200 bg-petrol-50/50 px-3 text-xs font-bold text-petrol-900 hover:bg-petrol-100 dark:border-white/12 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          <Search className="h-4 w-4 shrink-0 text-petrol-700 dark:text-apricot-300" />
+                          <span className="truncate">Recherche</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            closeAdDetail();
+                            if (mode === 'client') {
+                              setClientView('public_preview');
+                            } else {
+                              setAdminView('public_preview');
+                            }
+                          }}
+                          className="flex min-h-[42px] items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 cursor-pointer"
+                        >
+                          <Eye className="h-4 w-4 shrink-0" />
+                          <span className="truncate">Vue publique</span>
+                        </button>
+
+                        {(mode === 'admin' || mode === 'club' || mode === 'client') && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMobileHeaderMenuOpen(false);
+                              setFullscreenQrOpen(true);
+                            }}
+                            className="flex min-h-[42px] items-center gap-2 rounded-xl border border-petrol-200 bg-petrol-50/70 px-3 text-xs font-bold text-petrol-900 hover:border-apricot-500 dark:border-white/12 dark:bg-white/5 dark:text-apricot-300 cursor-pointer"
+                          >
+                            <QrCode className="h-4 w-4 shrink-0" />
+                            <span className="truncate">Pass QR</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            setSyncModalOpen(true);
+                          }}
+                          className="flex min-h-[42px] items-center gap-2 rounded-xl border border-petrol-200 bg-white px-3 text-xs font-bold text-petrol-900 hover:bg-petrol-50 dark:border-white/12 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          {isOnline ? (
+                            <Wifi className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <WifiOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                          )}
+                          <span className="truncate">Synchronisation</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            setPrivacyModalOpen(true);
+                          }}
+                          className="flex min-h-[42px] items-center gap-2 rounded-xl border border-petrol-200 bg-white px-3 text-xs font-bold text-petrol-900 hover:bg-petrol-50 dark:border-white/12 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          <Lock className="h-4 w-4 shrink-0" />
+                          <span className="truncate">Confidentialité</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            setRoleAssistantOpen(true);
+                          }}
+                          className="flex min-h-[42px] items-center gap-2 rounded-xl bg-petrol-800 px-3 text-xs font-bold text-white hover:bg-petrol-700 cursor-pointer"
+                        >
+                          <UserCog className="h-4 w-4 shrink-0 text-apricot-400" />
+                          <span className="truncate">Rôle</span>
+                        </button>
+                      </div>
+
+                      {isAdmin && mode !== 'admin' && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMobileHeaderMenuOpen(false);
+                            handleRoleSwitch('admin');
+                          }}
+                          className="w-full flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200 cursor-pointer"
+                        >
+                          <LayoutDashboard className="h-4 w-4 shrink-0" />
+                          <span>Revenir au tableau de bord</span>
+                        </button>
+                      )}
+
+                      <div
+                        role="group"
+                        aria-label="Langue"
+                        data-no-translate="true"
+                        className="grid grid-cols-5 gap-1 rounded-xl bg-petrol-50 p-1 dark:bg-white/10"
+                      >
+                        {LOCALES.map((loc) => {
+                          const active = locale === loc.code;
+                          return (
+                            <button
+                              key={loc.code}
+                              type="button"
+                              onClick={() => {
+                                setLocale(loc.code);
+                                setMobileHeaderMenuOpen(false);
+                              }}
+                              className={`min-h-[34px] rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-petrol-900 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                                  : 'text-petrol-800 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              {loc.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </header>
 

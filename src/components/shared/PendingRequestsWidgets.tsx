@@ -123,7 +123,7 @@ export function PendingRequestsHeaderBell({
         aria-expanded={open}
         aria-haspopup="menu"
         title={label}
-        className={`relative flex h-9 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+        className={`relative flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl border px-2 sm:px-2.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
           hasUrgent
             ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/45 dark:text-rose-200'
             : hasAction
