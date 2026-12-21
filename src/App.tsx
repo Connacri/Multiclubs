@@ -2598,7 +2598,7 @@ export default function App() {
           id: `att-chrono-${Date.now()}`,
           memberId: member.id,
           clubId: member.clubId,
-          discipline: member.disciplines[0] || 'Musculation',
+          discipline,
           date: now.toISOString().slice(0, 10),
           checkInTime: now.toTimeString().slice(0, 5),
           status: 'present',
