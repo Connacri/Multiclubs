@@ -70,16 +70,12 @@ function startCatalogSubscription() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  listener();
   startCatalogSubscription();
+  listener();
+  // Keep the single session-level listener alive across route changes.
+  // This prevents each screen remount from triggering another catalogue read.
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) {
-      stopCatalog?.();
-      stopCatalog = undefined;
-      stopAuth?.();
-      stopAuth = undefined;
-    }
   };
 }
 
