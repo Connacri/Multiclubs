@@ -1,11 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AdvancedMarker,
-  InfoWindow,
-  Map as GoogleMap,
-  Pin,
-  useMap,
-} from '@vis.gl/react-google-maps';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Car,
@@ -55,70 +48,6 @@ const DISTANCE_OPTIONS: { label: string; km: number | null }[] = [
   { label: '≤ 10 km', km: 10 },
   { label: '≤ 25 km', km: 25 },
 ];
-
-function MapFocusController({
-  center,
-  zoom,
-}: {
-  center: LatLngPoint;
-  zoom?: number;
-}) {
-  const map = useMap();
-  useEffect(() => {
-    if (!map) return;
-    map.panTo(center);
-    if (typeof zoom === 'number') {
-      map.setZoom(zoom);
-    }
-  }, [map, center.lat, center.lng, zoom]);
-  return null;
-}
-
-function ClubRadiusCircleOverlay({
-  center,
-  radiusKm,
-}: {
-  center: LatLngPoint;
-  radiusKm: number | null;
-}) {
-  const map = useMap();
-  const circleRef = useRef<google.maps.Circle | null>(null);
-
-  useEffect(() => {
-    if (!map) return;
-    if (radiusKm === null) {
-      circleRef.current?.setMap(null);
-      return;
-    }
-    const radiusMeters = radiusKm * 1000;
-    if (!circleRef.current) {
-      circleRef.current = new google.maps.Circle({
-        map,
-        center,
-        radius: radiusMeters,
-        strokeColor: '#F5AA46',
-        strokeOpacity: 0.9,
-        strokeWeight: 2,
-        fillColor: '#F5AA46',
-        fillOpacity: 0.1,
-        clickable: false,
-      });
-    } else {
-      circleRef.current.setCenter(center);
-      circleRef.current.setRadius(radiusMeters);
-      circleRef.current.setMap(map);
-    }
-    const bounds = circleRef.current.getBounds();
-    if (bounds) {
-      map.fitBounds(bounds, 28);
-    }
-    return () => {
-      circleRef.current?.setMap(null);
-    };
-  }, [map, center.lat, center.lng, radiusKm]);
-
-  return null;
-}
 
 export function ClubsMapView({
   db,
@@ -347,7 +276,7 @@ export function ClubsMapView({
             {enrichedClubs.length} club{enrichedClubs.length > 1 ? 's' : ''} ·{' '}
             {userLabel
               ? `Depuis : ${userLabel}`
-              : 'Référence : Alger Centre — activez le GPS, choisissez une ville ou cliquez sur la carte.'}
+              : 'Référence : Alger Centre — activez le GPS ou recherchez une adresse.'}
           </p>
         </div>
       </div>
@@ -356,119 +285,36 @@ export function ClubsMapView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
         <div className="xl:col-span-7 min-w-0">
           <div className="h-[340px] sm:h-[440px] lg:h-[520px] xl:h-[560px] w-full overflow-hidden rounded-[26px] border border-petrol-900/10 shadow-sm dark:border-white/10">
-            <GoogleMap
-              mapId="DEMO_MAP_ID"
-              internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-              defaultCenter={referencePoint}
-              defaultZoom={12}
-              gestureHandling="greedy"
-              streetViewControl={false}
-              onClick={(e) => {
-                const ll = e.detail.latLng;
-                if (!ll) return;
-                const pt = {
-                  lat: Number(ll.lat.toFixed(6)),
-                  lng: Number(ll.lng.toFixed(6)),
-                };
-                setUserPoint(pt);
-                setUserLabel(`${pt.lat.toFixed(4)}, ${pt.lng.toFixed(4)}`);
-              }}
-            >
-              <MapFocusController center={focusTarget.pt} zoom={focusTarget.zoom} />
-              <ClubRadiusCircleOverlay center={referencePoint} radiusKm={maxKm} />
-
-              {/* User reference point marker */}
-              {userPoint && (
-                <AdvancedMarker position={userPoint} title="Votre position">
-                  <Pin
-                    background="#F5AA46"
-                    borderColor="#14404E"
-                    glyphColor="#14404E"
-                    scale={1.05}
-                  />
-                </AdvancedMarker>
-              )}
-
-              {/* Registered club circular logo markers */}
-              {enrichedClubs.map(({ club, coords }) => {
-                const isSelected = club.id === selectedClubId;
-                return (
-                  <AdvancedMarker
-                    key={club.id}
-                    position={coords}
-                    title={club.name}
-                    zIndex={isSelected ? 50 : 10}
-                    onClick={() => {
-                      setSelectedClubId(club.id);
-                      setFocusTarget({ pt: coords, zoom: 14 });
-                    }}
-                  >
-                    <div
-                      className={`h-11 w-11 rounded-full border-2 bg-white p-0.5 shadow-lg transition-transform ${
-                        isSelected
-                          ? 'scale-125 border-apricot-500 ring-4 ring-apricot-400/35'
-                          : 'border-petrol-800'
-                      }`}
-                    >
-                      <img
-referrerPolicy="no-referrer"                         src={getClubLogo(club)}
-                        alt={club.name}
-                        className="h-full w-full rounded-full object-cover"
-                      />
-                    </div>
-                  </AdvancedMarker>
-                );
-              })}
-
-              {selectedEntry && (
-                <InfoWindow
-                  position={selectedEntry.coords}
-                  pixelOffset={[0, -44]}
-                  onCloseClick={() => setSelectedClubId(null)}
-                >
-                  <div className="max-w-[230px] p-1 space-y-1.5 text-slate-900">
-                    <div className="flex items-center gap-2">
-                      <img
-referrerPolicy="no-referrer"                         src={getClubLogo(selectedEntry.club)}
-                        alt=""
-                        className="h-8 w-8 rounded-full object-cover shrink-0 border border-slate-200"
-                      />
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm leading-tight truncate">
-                          {selectedEntry.club.name}
-                        </p>
-                        <p className="text-[11px] text-slate-600 truncate">
-                          {userPoint ? `${formatDistance(selectedEntry.distanceKm)} de vous` : selectedEntry.club.city}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-snug">
-                      {selectedEntry.club.address}
-                    </p>
-                    <p className="text-[11px] font-medium text-teal-800">
-                      {selectedEntry.liveStatus.label} · {selectedEntry.liveStatus.hours}
-                    </p>
-                    <p className="text-[11px] font-semibold text-amber-700">
-                      Affluence : {selectedEntry.occupancy.percent}% ({selectedEntry.occupancy.label})
-                    </p>
-                    <p className="text-[11px] text-slate-600 flex items-center gap-2">
-                      <span>À pied : {selectedEntry.travel.walkLabel}</span>
-                      <span>·</span>
-                      <span>Voiture : {selectedEntry.travel.driveLabel}</span>
-                    </p>
-                    {onSelectClubToJoin && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectClubToJoin(selectedEntry.club)}
-                        className="w-full mt-1 rounded-full bg-[#14404E] px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
-                      >
-                        {primaryActionLabel}
-                      </button>
-                    )}
-                  </div>
-                </InfoWindow>
-              )}
-            </GoogleMap>
+            {(() => {
+            const mapPoint = selectedEntry?.coords || focusTarget.pt || referencePoint;
+            const delta = maxKm ? Math.max(0.025, maxKm / 55) : 0.035;
+            const bbox = [
+              mapPoint.lng - delta,
+              mapPoint.lat - delta,
+              mapPoint.lng + delta,
+              mapPoint.lat + delta,
+            ].join('%2C');
+            const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${mapPoint.lat}%2C${mapPoint.lng}`;
+            const openUrl = `https://www.openstreetmap.org/?mlat=${mapPoint.lat}&mlon=${mapPoint.lng}#map=14/${mapPoint.lat}/${mapPoint.lng}`;
+            return (
+              <div className="relative h-full w-full">
+                <iframe
+                  title={selectedEntry ? `Carte OpenStreetMap — ${selectedEntry.club.name}` : 'Carte OpenStreetMap des clubs'}
+                  src={src}
+                  className="h-full w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+                <a href={openUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-2 text-[11px] font-bold text-petrol-900 shadow-md">
+                  Ouvrir la carte OSM
+                </a>
+                <div className="absolute left-3 top-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-petrol-900 shadow-md">
+                  {selectedEntry?.club.name || 'Position de référence'}
+                  <div className="font-mono text-[10px] font-normal">{mapPoint.lat.toFixed(5)}, {mapPoint.lng.toFixed(5)}</div>
+                </div>
+              </div>
+            );
+          })()}
           </div>
         </div>
 
@@ -497,7 +343,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(selectedEn
               const active = club.id === selectedClubId;
               const isNearest = index === 0;
               const hasExactPin = hasCustomCoords(club);
-              const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
+              const directionsUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${referencePoint.lat}%2C${referencePoint.lng}%3B${coords.lat}%2C${coords.lng}`;
               return (
                 <article
                   key={club.id}
