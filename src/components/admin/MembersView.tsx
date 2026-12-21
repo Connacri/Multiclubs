@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { THEME_ASSETS } from '../../data/themeAssets';
+import { DEFAULT_PLANS } from '../../data/seedData';
 import { motion } from 'framer-motion';
 import {
   Download,
@@ -118,7 +119,18 @@ export function MembersView({
     [db.clubs]
   );
 
-  const selectedPlanDef = getPlanById(db.plans, planType) || db.plans[0];
+  // Les anciennes bases locales peuvent ne pas encore contenir de formules.
+  // Valider les entrées et fournir un catalogue de secours pour éviter price sur undefined.
+  const planOptions = (Array.isArray(db.plans) ? db.plans : []).filter((plan) =>
+    Boolean(plan && plan.id && plan.label &&
+      Number.isFinite(Number(plan.price)) && Number(plan.price) >= 0 &&
+      Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0)
+  );
+  const availablePlans = planOptions.length > 0 ? planOptions : DEFAULT_PLANS;
+  const effectivePlanType = availablePlans.some((plan) => plan.id === planType)
+    ? planType
+    : availablePlans[0].id;
+  const selectedPlanDef = getPlanById(availablePlans, effectivePlanType) || availablePlans[0];
   const selectedMember = db.members.find((m) => m.id === selectedMemberId) || null;
   const activeCards = db.prepaidCards.filter((c) => c.status === 'active');
 
@@ -153,6 +165,10 @@ export function MembersView({
       setFormError('Le nom complet et le téléphone sont obligatoires.');
       return;
     }
+    if (!selectedPlanDef || !Number.isFinite(Number(selectedPlanDef.price))) {
+      setFormError('Aucune formule d’abonnement valide n’est disponible. Vérifiez les formules du club ou réessayez après leur initialisation.');
+      return;
+    }
     if (disciplines.length === 0) {
       setFormError('Sélectionnez au moins une discipline.');
       return;
@@ -179,7 +195,7 @@ export function MembersView({
       emergencyContact: emergencyContact.trim() || 'Non renseigné',
       clubId,
       disciplines,
-      planType,
+      planType: selectedPlanDef.id,
       paymentMethod,
       prepaidCardId: paymentMethod === 'carte_prepayee' ? prepaidCardId : undefined,
       cashReceived: paymentMethod === 'cash' ? Number(cashReceived) : undefined,
@@ -210,7 +226,7 @@ export function MembersView({
     e.preventDefault();
     if (!selectedMember) return;
     setRenewError('');
-    const plan = getPlanById(db.plans, renewPlan);
+    const plan = getPlanById(availablePlans, renewPlan);
     if (!plan) return;
     const res = onRenewMember(
       selectedMember.id,
@@ -226,7 +242,7 @@ export function MembersView({
     }
   };
 
-  const cashPreview = calculateCashChange(selectedPlanDef.price, Number(cashReceived));
+  const cashPreview = selectedPlanDef ? calculateCashChange(selectedPlanDef.price, Number(cashReceived)) : { ok: false, change: 0 };
 
   return (
     <div className="space-y-6">
@@ -558,8 +574,8 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
               Formule d’abonnement
             </span>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {db.plans.map((p) => {
-                const selected = planType === p.id;
+              {availablePlans.map((p) => {
+                const selected = effectivePlanType === p.id;
                 return (
                   <button
                     key={p.id}
@@ -567,6 +583,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                     onClick={() => {
                       setPlanType(p.id);
                       setCashReceived(String(p.price));
+                      setFormError('');
                     }}
                     className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
                       selected
@@ -759,7 +776,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                   aria-label="Formule de renouvellement"
                   className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
-                  {db.plans.map((p) => (
+                  {availablePlans.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.label} — {formatCurrency(p.price, currency)}
                     </option>
