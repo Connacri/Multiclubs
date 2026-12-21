@@ -1,43 +1,93 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, firestoreDb } from '../lib/firebase';
 
-/** Source unique des disciplines actives : aucune liste métier locale de secours. */
-export function useDisciplineCatalog(): string[] {
-  const [disciplines, setDisciplines] = useState<string[]>([]);
+const CACHE_KEY = 'pulseclub:catalog:disciplines:v1';
+let activeDisciplines: string[] = [];
+let listeners = new Set<() => void>();
+let stopAuth: (() => void) | undefined;
+let stopCatalog: (() => void) | undefined;
 
-  useEffect(() => {
-    let stopCatalog: (() => void) | undefined;
-    const stopAuth = onAuthStateChanged(auth, (user) => {
+function readCache(): string[] {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function publish(values: string[], persist = false) {
+  activeDisciplines = Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  if (persist) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(activeDisciplines)); } catch { /* cache facultatif */ }
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function startCatalogSubscription() {
+  if (stopAuth) return;
+  stopAuth = onAuthStateChanged(auth, (user) => {
+    stopCatalog?.();
+    stopCatalog = undefined;
+    const cached = readCache();
+    if (cached.length) publish(cached);
+    if (!user) return;
+
+    // Une seule écoute partagée entre tous les écrans, puis cache local
+    // pour éviter de relire le catalogue à chaque navigation.
+    const catalogQuery = query(
+      collection(firestoreDb, 'platform_catalogs', 'disciplines', 'items'),
+      where('active', '==', true)
+    );
+    stopCatalog = onSnapshot(
+      catalogQuery,
+      (snapshot) => {
+        const values = snapshot.docs
+          .map((item) => {
+            const data = item.data();
+            return {
+              label: typeof data.label === 'string' ? data.label.trim() : '',
+              sortOrder: Number.isFinite(Number(data.sortOrder)) ? Number(data.sortOrder) : 0,
+            };
+          })
+          .filter((item) => item.label.length > 0)
+          .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, 'fr'))
+          .map((item) => item.label);
+        publish(values, true);
+      },
+      () => {
+        // En cas de refus réseau/droits, le dernier cache reste disponible.
+        if (!cached.length) publish([]);
+      }
+    );
+  });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  listener();
+  startCatalogSubscription();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
       stopCatalog?.();
       stopCatalog = undefined;
-      setDisciplines([]);
-      if (!user) return;
+      stopAuth?.();
+      stopAuth = undefined;
+    }
+  };
+}
 
-      const catalogQuery = query(
-        collection(firestoreDb, 'platform_catalogs', 'disciplines', 'items'),
-        where('active', '==', true),
-        orderBy('sortOrder', 'asc')
-      );
-      stopCatalog = onSnapshot(
-        catalogQuery,
-        (snapshot) => {
-          const labels = snapshot.docs
-            .map((item) => item.data().label)
-            .filter((label): label is string => typeof label === 'string' && label.trim().length > 0)
-            .map((label) => label.trim());
-          setDisciplines(Array.from(new Set(labels)));
-        },
-        () => setDisciplines([])
-      );
-    });
+function getSnapshot() {
+  return activeDisciplines;
+}
 
-    return () => {
-      stopCatalog?.();
-      stopAuth();
-    };
-  }, []);
-
-  return disciplines;
+/** Catalogue central partagé et mis en cache localement entre les écrans. */
+export function useDisciplineCatalog(): string[] {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
