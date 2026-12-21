@@ -224,7 +224,7 @@ export async function fetchPublicClubs(maxCount = 50): Promise<Club[]> {
         address: String(data.address || ''),
         phone: String(data.phone || ''),
         capacity: Number(data.capacity || 100),
-        disciplines: Array.isArray(data.disciplines) ? data.disciplines : ['Musculation'],
+        disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
         openingHours: String(data.openingHours || '07h00 – 22h00'),
         imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
         managerName: String(data.managerName || 'Responsable'),
