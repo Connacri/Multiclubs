@@ -17,6 +17,7 @@ import {
   Cloud,
   Compass,
   CreditCard,
+  Database,
   Dumbbell,
   Eye,
   Flag,
@@ -239,6 +240,7 @@ import {
   getFreshnessMeta,
 } from './utils/governance';
 import { GovernanceView } from './components/admin/GovernanceView';
+import { FounderDataManagerView } from './components/admin/FounderDataManagerView';
 import { FreshnessBadge } from './components/shared/FreshnessBadge';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
@@ -249,6 +251,7 @@ const ADMIN_NAV: {
 }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { id: 'governance', label: 'Gouvernance & Alertes', icon: ShieldCheck },
+  { id: 'founder_data', label: 'Données & Référentiels', icon: Database },
   { id: 'organizer', label: 'Horaires & Coachs', icon: CalendarClock },
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
@@ -4092,7 +4095,7 @@ export default function App() {
       ? EXTRA_NAV
       : mode === 'visiteur'
       ? VISITOR_NAV
-      : ADMIN_NAV;
+      : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
   const roleLabel =
     mode === 'admin'
       ? 'Administration'
@@ -4815,6 +4818,9 @@ export default function App() {
                       onClickAd={handleClickAd}
                       onOpenAdDetail={openAdDetail}
                     />
+                  )}
+                  {adminView === 'founder_data' && mode === 'admin' && isPrimaryAdmin && (
+                    <FounderDataManagerView />
                   )}
                   {adminView === 'governance' && mode === 'admin' && isAdmin && (
                     <GovernanceView
