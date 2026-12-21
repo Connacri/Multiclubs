@@ -252,9 +252,17 @@ import {
   buildGovernanceSummary,
   getFreshnessMeta,
 } from './utils/governance';
-import { GovernanceView } from './components/admin/GovernanceView';
+import { GovernanceView, type GovernanceTab } from './components/admin/GovernanceView';
 import { FounderDataManagerView } from './components/admin/FounderDataManagerView';
 import { FreshnessBadge } from './components/shared/FreshnessBadge';
+import {
+  PendingRequestsHeaderBell,
+  PendingRequestsHomeBanner,
+} from './components/shared/PendingRequestsWidgets';
+import {
+  buildPendingApprovalsSummary,
+  type PendingApprovalItem,
+} from './utils/pendingApprovals';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
 function getSafeMembershipPlan(
@@ -438,6 +446,13 @@ export default function App() {
   const [membershipModalOpen, setMembershipModalOpen] = useState(false);
   const [pendingPublicCoachId, setPendingPublicCoachId] = useState<string | null>(null);
   const [pendingRequestCoachId, setPendingRequestCoachId] = useState<string | null>(null);
+  const [governanceInitialTab, setGovernanceInitialTab] = useState<GovernanceTab | null>(null);
+  const [coachHubInitialManagerTab, setCoachHubInitialManagerTab] = useState<
+    'applications' | 'suggestions' | 'requests' | null
+  >(null);
+  const [coachHubInitialCoachTab, setCoachHubInitialCoachTab] = useState<
+    'join' | 'profile' | 'slots' | 'masterclass' | 'requests' | null
+  >(null);
   const [essentialNavOnly, setEssentialNavOnly] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('pulseclub_essential_nav_v1') !== '0';
@@ -3714,6 +3729,7 @@ export default function App() {
       pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle club.`, 'error');
       return;
     }
+    const targetReq = (db?.clubRoleRequests || []).find((r) => r.id === requestId);
     const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
@@ -3728,6 +3744,26 @@ export default function App() {
             }
           : r
       ),
+      notifications: [
+        {
+          id: `nt-${Date.now()}`,
+          title:
+            status === 'valide'
+              ? `Rôle club validé · ${targetReq?.clubName || 'Club'}`
+              : `Demande de rôle club · ${status}`,
+          message:
+            status === 'valide'
+              ? `La demande de ${targetReq?.applicantName || 'le responsable'} pour ${targetReq?.clubName || 'le club'} a été acceptée par ${PRIMARY_ADMIN_EMAIL}.`
+              : reason ||
+                `La demande de ${targetReq?.applicantName || 'le responsable'} (${targetReq?.clubName || 'club'}) a été passée à « ${status} ».`,
+          category: 'info',
+          severity: status === 'valide' ? 'normal' : 'warning',
+          createdAt: nowIso,
+          read: false,
+          actionView: 'governance',
+        },
+        ...prev.notifications,
+      ],
     }));
     pushToast(`Rôle club : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
@@ -4606,6 +4642,37 @@ export default function App() {
   }
 
   const unreadCount = db.notifications.filter((n) => !n.read).length;
+  const activeClientMember =
+    db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+  const pendingApprovals = buildPendingApprovalsSummary(db, {
+    role: mode,
+    isAdmin,
+    isPrimaryAdmin,
+    activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
+    activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+    activeMemberId: activeClientMember?.id,
+    userId: user?.uid,
+    userEmail: user?.email,
+  });
+  const handleSelectPendingApproval = (item: PendingApprovalItem) => {
+    closeAdDetail();
+    if (mode === 'client') {
+      setClientView(item.targetClientView || 'home');
+      return;
+    }
+    if (item.targetAdminView === 'governance' && item.governanceTab) {
+      setGovernanceInitialTab(item.governanceTab);
+    }
+    if (item.targetAdminView === 'coach_hub') {
+      if (item.coachHubManagerTab) setCoachHubInitialManagerTab(item.coachHubManagerTab);
+      if (item.coachHubCoachTab) setCoachHubInitialCoachTab(item.coachHubCoachTab);
+    }
+    if (item.targetAdminView) {
+      setAdminView(item.targetAdminView);
+    } else {
+      setAdminView('notifications');
+    }
+  };
   const activeNav =
     mode === 'club'
       ? CLUB_NAV
@@ -4781,6 +4848,21 @@ export default function App() {
                           {fbNewCount}
                         </span>
                       )}
+                      {item.id !== 'notifications' &&
+                        item.id !== 'feedback' &&
+                        (pendingApprovals.byAdminView[item.id] || 0) > 0 && (
+                          <span
+                            className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${
+                              active
+                                ? 'bg-apricot-500 text-petrol-950'
+                                : item.id === 'governance' && pendingApprovals.urgentCount > 0
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200'
+                            }`}
+                          >
+                            {pendingApprovals.byAdminView[item.id]}
+                          </span>
+                        )}
                     </button>
                   );
                 };
@@ -4943,6 +5025,18 @@ export default function App() {
                         {item.id === 'notifications' && unreadCount > 0 && (
                           <span className={`font-mono text-xs font-bold ${active ? 'text-apricot-400' : 'text-petrol-800'}`}>{unreadCount}</span>
                         )}
+                        {item.id !== 'notifications' &&
+                          (pendingApprovals.byAdminView[item.id] || 0) > 0 && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                                active
+                                  ? 'bg-apricot-500 text-petrol-950'
+                                  : 'bg-rose-600 text-white'
+                              }`}
+                            >
+                              {pendingApprovals.byAdminView[item.id]}
+                            </span>
+                          )}
                       </button>
                     );
                   })}
@@ -5060,6 +5154,20 @@ export default function App() {
                 <QrCode className="h-4 w-4 shrink-0" />
                 <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
               </button>
+
+              <PendingRequestsHeaderBell
+                summary={pendingApprovals}
+                unreadNotificationsCount={unreadCount}
+                onSelectItem={handleSelectPendingApproval}
+                onOpenNotifications={() => {
+                  closeAdDetail();
+                  if (mode === 'client') {
+                    setClientView('notifications');
+                  } else {
+                    setAdminView('notifications');
+                  }
+                }}
+              />
 
               <button
                 type="button"
@@ -5263,6 +5371,21 @@ export default function App() {
                 </div>
               );
             })()}
+            {mode !== 'client' &&
+              adminView === ROLE_DEFAULT_VIEW[mode] &&
+              pendingApprovals.totalCount > 0 && (
+                <div className="mb-5">
+                  <PendingRequestsHomeBanner
+                    summary={pendingApprovals}
+                    roleLabel={
+                      mode === 'admin' && isPrimaryAdmin
+                        ? 'Fondateur'
+                        : roleLabel
+                    }
+                    onSelectItem={handleSelectPendingApproval}
+                  />
+                </div>
+              )}
             {adminView !== 'kiosk' && (
               <IntuitiveAssistantBar
                 db={db}
@@ -5345,6 +5468,8 @@ export default function App() {
                       db={db}
                       isPrimaryAdmin={isPrimaryAdmin}
                       actorEmail={user?.email}
+                      initialTab={governanceInitialTab}
+                      onConsumeInitialTab={() => setGovernanceInitialTab(null)}
                       actions={{
                         onModerateClub: handleModerateClub,
                         onEditClub: handleUpdateClub,
@@ -5707,6 +5832,12 @@ export default function App() {
                       activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
                       activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
                       userEmail={user?.email || undefined}
+                      initialManagerTab={coachHubInitialManagerTab}
+                      initialCoachTab={coachHubInitialCoachTab}
+                      onConsumeInitialTab={() => {
+                        setCoachHubInitialManagerTab(null);
+                        setCoachHubInitialCoachTab(null);
+                      }}
                       onSubmitApplication={handleSubmitCoachApplication}
                       onReviewApplication={handleReviewCoachApplication}
                       onPublishMasterclass={handlePublishMasterclass}
@@ -5856,6 +5987,8 @@ export default function App() {
                       setPendingRequestCoachId(coachId);
                       setMembershipModalOpen(true);
                     }}
+                    pendingSummary={pendingApprovals}
+                    onSelectPendingItem={handleSelectPendingApproval}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
@@ -5896,27 +6029,59 @@ export default function App() {
                     { id: 'dashboard', label: 'Accueil', icon: LayoutDashboard },
                     { id: 'schedule', label: 'Planning', icon: CalendarDays },
                     { id: 'feedback', label: 'Feedbacks', icon: MessageSquarePlus },
-                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                    {
+                      id: '__menu__',
+                      label: 'Menu',
+                      icon: Menu,
+                      badgeCount:
+                        pendingApprovals.toValidateCount > 0
+                          ? pendingApprovals.toValidateCount
+                          : unreadCount,
+                    },
                   ]
                 : mode === 'club'
                 ? [
                     { id: 'organizer', label: 'Horaires', icon: CalendarClock },
                     { id: 'groups', label: 'Groupes', icon: UsersRound },
                     { id: 'holidays', label: 'Fériés', icon: Flag },
-                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                    {
+                      id: '__menu__',
+                      label: 'Menu',
+                      icon: Menu,
+                      badgeCount:
+                        pendingApprovals.toValidateCount > 0
+                          ? pendingApprovals.toValidateCount
+                          : unreadCount,
+                    },
                   ]
                 : mode === 'extra'
                 ? [
                     { id: 'ads', label: 'Ads', icon: Megaphone },
                     { id: 'extras', label: 'Extras', icon: Ticket },
                     { id: 'schedule', label: 'Planning', icon: CalendarDays },
-                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                    {
+                      id: '__menu__',
+                      label: 'Menu',
+                      icon: Menu,
+                      badgeCount:
+                        pendingApprovals.totalCount > 0
+                          ? pendingApprovals.totalCount
+                          : unreadCount,
+                    },
                   ]
                 : [
                     { id: 'organizer', label: 'Horaires', icon: CalendarClock },
                     { id: 'groups', label: 'Groupes', icon: UsersRound },
                     { id: 'tracking', label: 'Suivi', icon: Activity },
-                    { id: '__menu__', label: 'Menu', icon: Menu, badgeCount: unreadCount },
+                    {
+                      id: '__menu__',
+                      label: 'Menu',
+                      icon: Menu,
+                      badgeCount:
+                        pendingApprovals.toValidateCount > 0
+                          ? pendingApprovals.toValidateCount
+                          : unreadCount,
+                    },
                   ]
             }
           />

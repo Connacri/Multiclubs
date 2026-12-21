@@ -113,6 +113,11 @@ import { ChallengesView } from '../shared/ChallengesView';
 import { InnovationHubView } from '../innovation/InnovationHubView';
 import { TutorialHubView } from '../shared/TutorialHubView';
 import { SeasonBanner } from '../shared/SeasonBanner';
+import { PendingRequestsHomeBanner } from '../shared/PendingRequestsWidgets';
+import type {
+  PendingApprovalItem,
+  PendingApprovalsSummary,
+} from '../../utils/pendingApprovals';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import {
   BentoScheduleWidget,
@@ -196,6 +201,8 @@ export function ClientPortal({
   initialPublicCoachId,
   onConsumeInitialPublicCoach,
   onRequestCoach,
+  pendingSummary,
+  onSelectPendingItem,
 }: {
   db: PulseClubDatabase;
   activeView: ClientView;
@@ -277,6 +284,8 @@ export function ClientPortal({
   initialPublicCoachId?: string | null;
   onConsumeInitialPublicCoach?: () => void;
   onRequestCoach?: (coachId: string) => void;
+  pendingSummary?: PendingApprovalsSummary;
+  onSelectPendingItem?: (item: PendingApprovalItem) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
   const [selectedDay, setSelectedDay] = useState<string>('all');
@@ -512,6 +521,20 @@ export function ClientPortal({
             >
               <Bell className={`h-4 w-4 shrink-0 ${activeView === 'notifications' ? 'text-apricot-400' : ''}`} />
               <span>Alertes</span>
+              {pendingSummary && pendingSummary.totalCount > 0 && (
+                <span
+                  data-icon-badge="true"
+                  className={`inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums ${
+                    pendingSummary.urgentCount > 0
+                      ? 'bg-rose-600 text-white'
+                      : pendingSummary.toValidateCount > 0
+                      ? 'bg-apricot-500 text-petrol-950'
+                      : 'bg-sky-600 text-white'
+                  }`}
+                >
+                  {pendingSummary.totalCount}
+                </span>
+              )}
             </button>
           </nav>
 
@@ -547,13 +570,27 @@ export function ClientPortal({
               onClick={() => onChangeView('notifications')}
               aria-label="Voir les alertes"
               aria-current={activeView === 'notifications' ? 'page' : undefined}
-              className={`md:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+              className={`md:hidden relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer ${
                 activeView === 'notifications'
                   ? 'border-petrol-800 bg-petrol-800 text-apricot-400'
                   : 'border-petrol-900/12 bg-white text-petrol-800 dark:border-white/12 dark:bg-petrol-900 dark:text-slate-200'
               }`}
             >
               <Bell className="h-5 w-5" />
+              {pendingSummary && pendingSummary.totalCount > 0 && (
+                <span
+                  data-icon-badge="true"
+                  className={`absolute -top-1 -end-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold tabular-nums ${
+                    pendingSummary.urgentCount > 0
+                      ? 'bg-rose-600 text-white'
+                      : pendingSummary.toValidateCount > 0
+                      ? 'bg-apricot-500 text-petrol-950'
+                      : 'bg-sky-600 text-white'
+                  }`}
+                >
+                  {pendingSummary.totalCount}
+                </span>
+              )}
             </button>
             <PWAInstallButton compact />
           </div>
@@ -599,6 +636,14 @@ export function ClientPortal({
         >
           {activeView === 'home' && (
             <div className="space-y-6">
+              {pendingSummary && onSelectPendingItem && pendingSummary.totalCount > 0 && (
+                <PendingRequestsHomeBanner
+                  summary={pendingSummary}
+                  roleLabel="votre espace adhérent"
+                  onSelectItem={onSelectPendingItem}
+                />
+              )}
+
               {/* All Active Matching Ads at the top of Client Homepage */}
               <ProfileHomeAds
                 ads={db.ads}

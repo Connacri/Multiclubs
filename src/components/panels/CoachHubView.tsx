@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Briefcase,
@@ -119,6 +119,9 @@ interface CoachHubViewProps {
     decision: 'valide' | 'refusee',
     reason?: string
   ) => void;
+  initialManagerTab?: 'applications' | 'suggestions' | 'requests' | null;
+  initialCoachTab?: 'join' | 'profile' | 'slots' | 'masterclass' | 'requests' | null;
+  onConsumeInitialTab?: () => void;
 }
 
 const MAX_INLINE_FILE_BYTES = 250 * 1024; // Keep localStorage safe
@@ -148,6 +151,9 @@ export function CoachHubView({
   onOpenCoachPublicProfile,
   onClubReviewMembershipRequest,
   onCoachReviewMembershipRequest,
+  initialManagerTab,
+  initialCoachTab,
+  onConsumeInitialTab,
 }: CoachHubViewProps) {
   const disciplineOptions = useDisciplineCatalog();
   const coaches: CoachProfile[] = db.settings.isClearedEmpty
@@ -161,10 +167,24 @@ export function CoachHubView({
 
   const isCoach = scopeRole === 'coach';
 
-  const [coachTab, setCoachTab] = useState<'join' | 'profile' | 'slots' | 'masterclass' | 'requests'>('join');
-  const [managerTab, setManagerTab] = useState<'applications' | 'suggestions' | 'requests'>(
-    'applications'
+  const [coachTab, setCoachTab] = useState<'join' | 'profile' | 'slots' | 'masterclass' | 'requests'>(
+    initialCoachTab || 'join'
   );
+  const [managerTab, setManagerTab] = useState<'applications' | 'suggestions' | 'requests'>(
+    initialManagerTab || 'applications'
+  );
+  useEffect(() => {
+    if (initialManagerTab) {
+      setManagerTab(initialManagerTab);
+      onConsumeInitialTab?.();
+    }
+  }, [initialManagerTab, onConsumeInitialTab]);
+  useEffect(() => {
+    if (initialCoachTab) {
+      setCoachTab(initialCoachTab);
+      onConsumeInitialTab?.();
+    }
+  }, [initialCoachTab, onConsumeInitialTab]);
 
   // Target club selector for coach timetable viewing & application
   const [targetClubId, setTargetClubId] = useState<string>(activeClub?.id || db.clubs[0]?.id || '');

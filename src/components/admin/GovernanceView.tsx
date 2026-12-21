@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -90,7 +90,7 @@ export interface GovernanceActions {
   onUpdateThresholdDays: (days: number) => void;
 }
 
-type GovernanceTab = 'validations' | 'freshness' | 'people' | 'content';
+export type GovernanceTab = 'validations' | 'freshness' | 'people' | 'content';
 
 interface PendingActionModal {
   kind: GovernableEntityKind;
@@ -116,11 +116,15 @@ export function GovernanceView({
   isPrimaryAdmin,
   actorEmail,
   actions,
+  initialTab,
+  onConsumeInitialTab,
 }: {
   db: PulseClubDatabase;
   isPrimaryAdmin: boolean;
   actorEmail?: string | null;
   actions: GovernanceActions;
+  initialTab?: GovernanceTab | null;
+  onConsumeInitialTab?: () => void;
 }) {
   const thresholdDays = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
   const summary = useMemo(
@@ -128,7 +132,13 @@ export function GovernanceView({
     [db, thresholdDays]
   );
 
-  const [tab, setTab] = useState<GovernanceTab>('validations');
+  const [tab, setTab] = useState<GovernanceTab>(initialTab || 'validations');
+  useEffect(() => {
+    if (initialTab) {
+      setTab(initialTab);
+      onConsumeInitialTab?.();
+    }
+  }, [initialTab, onConsumeInitialTab]);
   const [warningMessage, setWarningMessage] = useState(
     'Rappel mensuel : veuillez vérifier et mettre à jour vos données et votre planning (horaires, coachs, tarifs) pour garantir leur exactitude auprès des adhérents et du public.'
   );
