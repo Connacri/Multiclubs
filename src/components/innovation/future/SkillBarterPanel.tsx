@@ -15,16 +15,7 @@ import {
   type SkillBarterListing,
 } from '../../../utils/worldFirstLab';
 
-const DISCIPLINES: Discipline[] = [
-  'Padel',
-  'Tennis',
-  'Natation',
-  'CrossFit',
-  'Musculation',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-];
-
+import { useDisciplineCatalog } from '../../../hooks/useDisciplineCatalog';
 interface SkillBarterPanelProps {
   listings: SkillBarterListing[];
   validatedSwapCodes: string[];
@@ -42,8 +33,9 @@ export function SkillBarterPanel({
   onAddListing,
   onValidateSwapCode,
 }: SkillBarterPanelProps) {
-  const [offerDiscipline, setOfferDiscipline] = useState<Discipline>('Musculation');
-  const [wantDiscipline, setWantDiscipline] = useState<Discipline>('Padel');
+  const disciplineOptions = useDisciplineCatalog();
+  const [offerDiscipline, setOfferDiscipline] = useState<Discipline>('');
+  const [wantDiscipline, setWantDiscipline] = useState<Discipline>('');
   const [offerSkill, setOfferSkill] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(30);
 
@@ -52,7 +44,7 @@ export function SkillBarterPanel({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!offerSkill.trim()) return;
+    if (!offerSkill.trim() || !offerDiscipline || !wantDiscipline) return;
     onAddListing({
       memberId: activeMember?.id || 'guest',
       memberName: activeMember ? activeMember.fullName : 'Membre PulseClub',
@@ -174,7 +166,7 @@ export function SkillBarterPanel({
               onChange={(e) => setOfferDiscipline(e.target.value as Discipline)}
               className="field-select text-sm"
             >
-              {DISCIPLINES.map((d) => (
+              {disciplineOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -200,7 +192,7 @@ export function SkillBarterPanel({
                 onChange={(e) => setWantDiscipline(e.target.value as Discipline)}
                 className="field-select text-sm"
               >
-                {DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
