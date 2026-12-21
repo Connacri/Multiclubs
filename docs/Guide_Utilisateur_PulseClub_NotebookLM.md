@@ -1453,3 +1453,6 @@ Si aucune formule exploitable n'est disponible, l'utilisateur reçoit un message
 ## Vocabulaire de l'interface
 
 Tous les textes destinés à l'utilisateur (boutons, titres, descriptions, toasts, erreurs, aides et tutoriels intégrés) doivent parler du **Cloud** : « Enregistrer dans le Cloud », « Synchronisation Cloud », « Compte Cloud », « Espace Cloud ». Les noms des SDK, imports, fichiers et services internes restent des détails techniques de développement et ne doivent pas apparaître dans l'interface.
+
+
+**Terminologie complémentaire :** le gestionnaire des référentiels et les écrans de présentation emploient maintenant « Cloud » dans les libellés, boutons et messages d'erreur. Les erreurs techniques brutes sont normalisées avant affichage.
