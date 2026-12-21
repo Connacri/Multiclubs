@@ -33,6 +33,10 @@ Les cartes OSM intégrées affichent un marqueur de position unique. Elles ne re
 
 Si l'usage réel exige plusieurs marqueurs et un placement direct par clic, prévoir une évolution Leaflet avec tuiles OSM, après choix d'un mode d'intégration et de gestion de dépendances cohérent avec le lockfile Bun.
 
+### Correction technique du 21 décembre 2026
+
+Le prédicat de recherche textuelle des résultats Overpass a été corrigé : le filtre nom + tags utilise désormais une expression booléenne valide. La compilation complète reste à confirmer par le workflow après cette correction.
+
 ## 5. Validation restante
 
 - [ ] Vérifier les cartes et recherches sur mobile, desktop et GitHub Pages `/Pulseclub/`.
