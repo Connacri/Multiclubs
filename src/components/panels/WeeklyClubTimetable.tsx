@@ -20,7 +20,6 @@ import type {
 } from '../../types/pulseclub';
 import {
   computeMovedSlot,
-  getCreatedDisciplines,
   getDisciplineColor,
   getWeekDates,
   shiftIsoDate,
@@ -34,6 +33,7 @@ import {
 import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
 import { getCoachAvatar } from '../../utils/seasons';
 import { Modal } from '../shared/UiPrimitives';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 
 const HOURS = Array.from({ length: 15 }, (_, i) => i + 7); // 07:00 .. 21:00
@@ -111,6 +111,7 @@ export function WeeklyClubTimetable({
   onSwapEvents,
   onDeleteEvent,
 }: WeeklyClubTimetableProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const today = new Date().toISOString().slice(0, 10);
   const initialAnchor = scopedEvents[0]?.date || today;
 
@@ -142,8 +143,8 @@ export function WeeklyClubTimetable({
   }, [coaches]);
 
   const visibleDisciplines = useMemo(
-    () => getCreatedDisciplines([], scopedEvents),
-    [scopedEvents]
+    () => Array.from(new Set([...disciplineOptions, ...scopedEvents.map((event) => event.discipline)])),
+    [disciplineOptions, scopedEvents]
   );
 
   useEffect(() => {
