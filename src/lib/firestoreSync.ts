@@ -950,7 +950,7 @@ export function subscribePublicClubs(
           address: String(data.address || ''),
           phone: String(data.phone || ''),
           capacity: Number(data.capacity || 100),
-          disciplines: Array.isArray(data.disciplines) ? data.disciplines : ['Musculation'],
+          disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
           openingHours: String(data.openingHours || '07h00 – 22h00'),
           imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
           managerName: String(data.managerName || 'Responsable'),
@@ -1597,7 +1597,7 @@ export async function saveScheduleEventToCloud(
   const payload: Record<string, unknown> = {
     title: clampString(ev.title, 140, 'Séance'),
     clubId: sanitizeId(ev.clubId || 'club-centre'),
-    discipline: clampString(ev.discipline, 60, 'Musculation'),
+    discipline: clampString(ev.discipline, 60, ''),
     kind,
     coach: clampString(ev.coach, 120, 'Coach'),
     room: clampString(ev.room, 80, 'Salle A'),
@@ -1728,7 +1728,7 @@ export function subscribePublicTournaments(
           id: d.id,
           title: String(data.title || 'Tournoi'),
           clubId: String(data.clubId || 'club-centre'),
-          discipline: String(data.discipline || 'Padel') as Discipline,
+          discipline: String(data.discipline || '') as Discipline,
           format,
           bracketSize,
           includeThirdPlace: false,
@@ -1773,7 +1773,7 @@ export async function saveTournamentToCloud(
   const payload: Record<string, unknown> = {
     title: clampString(t.title, 140, 'Tournoi'),
     clubId: sanitizeId(t.clubId || 'club-centre'),
-    discipline: clampString(t.discipline, 60, 'Padel'),
+    discipline: clampString(t.discipline, 60, ''),
     format,
     bracketSize,
     prizePool: clampString(t.prizePool, 120, 'Trophée'),
@@ -2557,32 +2557,13 @@ export async function updateTrustItemStatusInCloud(
   }
 }
 
-const VALID_DISCIPLINES = new Set<string>([
-  'Musculation',
-  'CrossFit',
-  'Natation',
-  'Padel',
-  'Tennis',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-  'Basket-ball',
-]);
-
 export interface CloudMinuteOffer {
   id: string;
   creatorUid: string;
   sellerMemberId: string;
   sellerName: string;
   clubId: string;
-  discipline:
-    | 'Musculation'
-    | 'CrossFit'
-    | 'Natation'
-    | 'Padel'
-    | 'Tennis'
-    | 'Boxe & MMA'
-    | 'Yoga & Pilates'
-    | 'Basket-ball';
+  discipline: Discipline;
   minutes: number;
   baseValueDzd: number;
   decayPct: number;
@@ -2608,9 +2589,7 @@ export function subscribePublicMinuteOffers(
       const items: CloudMinuteOffer[] = snap.docs
         .map((d) => {
           const data = d.data();
-          const disc = VALID_DISCIPLINES.has(String(data.discipline))
-            ? (String(data.discipline) as CloudMinuteOffer['discipline'])
-            : 'Padel';
+          const disc = clampString(data.discipline, 60, '') as Discipline;
           const reason: CloudMinuteOffer['reason'] =
             data.reason === 'Voyage' ||
             data.reason === 'Examens' ||
@@ -2719,12 +2698,8 @@ export function subscribePublicSkillBarter(
       const items: CloudSkillBarterListing[] = snap.docs
         .map((d) => {
           const data = d.data();
-          const offerDisc = VALID_DISCIPLINES.has(String(data.offerDiscipline))
-            ? (String(data.offerDiscipline) as CloudMinuteOffer['discipline'])
-            : 'Musculation';
-          const wantDisc = VALID_DISCIPLINES.has(String(data.wantDiscipline))
-            ? (String(data.wantDiscipline) as CloudMinuteOffer['discipline'])
-            : 'Padel';
+          const offerDisc = clampString(data.offerDiscipline, 60, '') as Discipline;
+          const wantDisc = clampString(data.wantDiscipline, 60, '') as Discipline;
           return {
             id: d.id,
             creatorUid: String(data.creatorUid || ''),
