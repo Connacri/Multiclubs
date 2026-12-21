@@ -578,3 +578,62 @@ Règles de portée et de gouvernance :
 **Règle de compatibilité :** ne pas réécrire les tarifs ou les formules historiques des dossiers existants ; le fallback sert à permettre la saisie et l'affichage, pas à modifier rétroactivement les données métier.
 
 - [x] Aligner la validation métier centrale de création et de renouvellement sur les formules valides affichées, avec fallback standard lorsque le catalogue local est absent ou vide.
+
+---
+
+## 8. Directive de réalisation — ordre de clôture
+
+**Directive validée le 21 décembre 2026 :** réaliser tous les chantiers fonctionnels, données, expérience, documentation, qualité, PWA et cartographie avant de reprendre le chantier sécurité. La sécurité reste ouverte et constitue la dernière phase ; ne pas modifier les règles de sécurité en parallèle sauf correction urgente bloquant une fonctionnalité ou exposant immédiatement des données.
+
+- [ ] Reprendre l'audit fonctionnel et convertir chaque constat en tâche vérifiable.
+- [ ] Achever la console Founder et les référentiels Firestore centralisés.
+- [ ] Remplacer les listes métier codées en dur par des référentiels Firestore lorsque leur nature est administrable.
+- [ ] Généraliser l'autocomplétion dans les champs pertinents : suggestions d'abord depuis Firestore/cache local ; requêtes Firestore bornées uniquement en cache miss ; création contrôlée si aucun résultat et si le rôle l'autorise.
+- [ ] Mettre en place un cache partagé, persistant et invalidable : TTL, version, déduplication, pagination, limite de résultats, invalidation après mutation et mode hors ligne. Éviter les lectures répétées à chaque frappe ou ouverture de formulaire.
+- [ ] Préserver les champs libres qui correspondent à une vraie saisie libre ; ne pas transformer chaque texte en référentiel.
+- [ ] Produire et intégrer des illustrations originales cohérentes avec l'identité PulseClub dans les états vides, onboarding, aide, catégories et pages publiques où elles améliorent l'expérience.
+- [ ] Ouvrir et terminer le chantier OpenStreetMap décrit dans docs/chantiers/OSM_Migration.md.
+- [ ] Après chaque évolution, mettre à jour README, guides concernés, tutoriels et guide NotebookLM dans le même lot.
+- [ ] Exécuter build, lint, tests et contrôles de déploiement après chaque lot ; consigner les preuves.
+- [ ] Quand tous les chantiers non sécurité sont vérifiés, reprendre l'audit sécurité complet, règles Firestore, Firebase Emulator et contrôles CI. La sécurité est la dernière phase et reste un prérequis à toute déclaration de mise en production sûre.
+
+### 8.1 Chantier cartographique OpenStreetMap
+
+- [ ] Inventorier tous les usages Google Maps/Places.
+- [ ] Implémenter Leaflet/React-Leaflet et tuiles OSM avec attribution.
+- [ ] Implémenter un adaptateur de géocodage conforme à la politique du fournisseur.
+- [ ] Implémenter cache persistant, TTL, temporisation, déduplication et limitation de fréquence.
+- [ ] Migrer cartes des clubs, formulaires de localisation et découverte de lieux.
+- [ ] Préserver les coordonnées existantes et supprimer la dépendance runtime à googlePlaceId.
+- [ ] Supprimer dépendances, clés et configuration Google devenues inutiles.
+- [ ] Mettre à jour README, guides, tutoriels et NotebookLM.
+- [ ] Tester mobile, desktop, GitHub Pages, cache/hors ligne, erreurs réseau et parcours cartographiques.
+- [ ] Clôturer uniquement après build, lint, tests et recherche globale sans dépendance Google Maps/Places.
+
+### 8.2 Autocomplétion et cache Firestore transversaux
+
+- [ ] Cartographier les champs correspondant à des entités/référentiels (club, discipline, coach, adhérent, catégorie, formule, moyen de paiement, lieu, etc.).
+- [ ] Construire un composant d'autocomplétion réutilisable, accessible clavier et mobile.
+- [ ] Lire d'abord cache local et données déjà chargées ; interroger Firestore uniquement en cache miss.
+- [ ] Borner les lectures avec filtres, limit et curseurs ; éviter les getDocs complets et listeners superflus.
+- [ ] Mettre en cache par club et portée réseau, avec séparation stricte des données de chaque club.
+- [ ] Invalider après création/modification/archivage et changement de club/session.
+- [ ] Autoriser la création de valeur manquante uniquement aux rôles permis, avec traçabilité et validation du référentiel.
+- [ ] Tester cache hit/miss, TTL, invalidation, hors ligne, pagination et isolation entre clubs.
+
+### 8.3 Illustrations et identité visuelle
+
+- [ ] Auditer les illustrations existantes et les écrans sans visuel.
+- [ ] Définir une direction artistique cohérente avec l'identité PulseClub et les composants existants.
+- [ ] Produire des assets optimisés, responsives et accessibles, avec poids maîtrisé et textes alternatifs.
+- [ ] Intégrer les visuels dans états vides, onboarding, tutoriels, catégories et pages publiques pertinents.
+- [ ] Éviter les illustrations décoratives dans les écrans financiers/denses si elles nuisent à la lisibilité.
+- [ ] Mettre à jour le guide de style et les tutoriels concernés.
+
+### 8.4 Dernière phase — sécurité reportée
+
+- [ ] Reprendre l'intégralité de P0.2 et des scénarios Dirty Dozen.
+- [ ] Réconcilier firestore.rules, security_spec.md et firestore.rules.test.ts.
+- [ ] Tester les rôles et l'isolation multi-clubs avec Firebase Emulator.
+- [ ] Vérifier permissions, données privées, mutations financières, modération et transitions d'état.
+- [ ] Exécuter tests positifs/négatifs, intégrer les contrôles CI et documenter les résultats.
