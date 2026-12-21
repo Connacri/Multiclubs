@@ -466,7 +466,7 @@ const TUTORIALS: TutorialEntry[] = [
       'Importez les coordonnées en 1 clic vers le formulaire de création de club.',
     ],
     proTip: 'Idéal pour repérer de nouveaux partenaires Padel ou piscines lors d’une expansion.',
-    pitfall: 'Si la clé Google Maps n’est pas configurée, la recherche peut être limitée.',
+    pitfall: 'La recherche dépend de la disponibilité de Nominatim/Overpass ; les résultats déjà consultés restent disponibles dans le cache local.',
   },
   {
     id: 'holidays',
