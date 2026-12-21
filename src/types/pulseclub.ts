@@ -1,14 +1,6 @@
 export type CurrencyCode = 'DZD' | 'EUR' | 'MAD' | 'CHF' | 'CAD';
 
-export type Discipline =
-  | 'Musculation'
-  | 'CrossFit'
-  | 'Natation'
-  | 'Padel'
-  | 'Tennis'
-  | 'Boxe & MMA'
-  | 'Yoga & Pilates'
-  | 'Basket-ball';
+export type Discipline = string;
 
 export type MembershipPlanType = 'mensuel' | 'trimestriel' | 'annuel' | 'multi_clubs';
 
