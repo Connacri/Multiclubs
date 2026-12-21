@@ -121,14 +121,23 @@ export function MembersView({
 
   // Les anciennes bases locales peuvent ne pas encore contenir de formules.
   // Valider les entrées et fournir un catalogue de secours pour éviter price sur undefined.
-  const planOptions = (Array.isArray(db.plans) ? db.plans : []).filter((plan) =>
-    Boolean(plan && plan.id && plan.label &&
-      Number.isFinite(Number(plan.price)) && Number(plan.price) >= 0 &&
-      Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0)
-  );
+  const planOptions = (Array.isArray(db.plans) ? db.plans : [])
+    .filter((plan) =>
+      Boolean(plan && plan.id && plan.label &&
+        Number.isFinite(Number(plan.price)) && Number(plan.price) >= 0 &&
+        Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0)
+    )
+    .map((plan) => ({
+      ...plan,
+      price: Number(plan.price),
+      durationDays: Number(plan.durationDays),
+    }));
   const availablePlans = planOptions.length > 0 ? planOptions : DEFAULT_PLANS;
   const effectivePlanType = availablePlans.some((plan) => plan.id === planType)
     ? planType
+    : availablePlans[0].id;
+  const effectiveRenewPlan = availablePlans.some((plan) => plan.id === renewPlan)
+    ? renewPlan
     : availablePlans[0].id;
   const selectedPlanDef = getPlanById(availablePlans, effectivePlanType) || availablePlans[0];
   const selectedMember = db.members.find((m) => m.id === selectedMemberId) || null;
@@ -226,7 +235,7 @@ export function MembersView({
     e.preventDefault();
     if (!selectedMember) return;
     setRenewError('');
-    const plan = getPlanById(availablePlans, renewPlan) || availablePlans[0];
+    const plan = getPlanById(availablePlans, effectiveRenewPlan) || availablePlans[0];
     if (!plan) return;
     const res = onRenewMember(
       selectedMember.id,
@@ -771,7 +780,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
               )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <select
-                  value={renewPlan}
+                  value={effectiveRenewPlan}
                   onChange={(e) => setRenewPlan(e.target.value as MembershipPlanType)}
                   aria-label="Formule de renouvellement"
                   className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -810,7 +819,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                   type="number"
                   value={renewCash}
                   onChange={(e) => setRenewCash(e.target.value)}
-                  placeholder={`Montant reçu (défaut ${getPlanById(availablePlans, renewPlan)?.price || 4500})`}
+                  placeholder={`Montant reçu (défaut ${getPlanById(availablePlans, effectiveRenewPlan)?.price ?? availablePlans[0].price})`}
                   className="field-input font-mono tabular-nums"
                 />
               )}
