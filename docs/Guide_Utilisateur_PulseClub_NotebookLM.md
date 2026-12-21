@@ -1458,3 +1458,14 @@ Tous les textes destinés à l'utilisateur (boutons, titres, descriptions, toast
 **Terminologie complémentaire :** le gestionnaire des référentiels et les écrans de présentation emploient maintenant « Cloud » dans les libellés, boutons et messages d'erreur. Les erreurs techniques brutes sont normalisées avant affichage.
 
 **Protection des messages UI :** les erreurs d'authentification et de profil sont maintenant normalisées avant affichage afin de remplacer toute mention accidentelle du nom des fournisseurs par « Cloud ». La présentation publique utilise également « Cloud synchronisation ».
+
+
+---
+
+# Correctif — Sécurisation des formules dans Inscriptions & Assurance (21 décembre 2026)
+
+Le formulaire d'inscription utilise désormais une liste de formules vérifiée avant affichage et envoi. Les formules sans identifiant, libellé, prix numérique valide ou durée positive sont écartées. Si la liste locale est absente ou vide, les formules standard PulseClub servent de solution de secours. La sélection affichée est recalée sur une formule réellement disponible, y compris lorsque l'ancien dossier contient une sélection devenue indisponible.
+
+Avant l'envoi, l'écran vérifie qu'une formule exploitable existe. Le dossier conserve alors l'identifiant de la formule effective. L'attestation retrouve également le libellé de la formule dans la liste sécurisée et reste consultable même si une ancienne base ne contient plus son catalogue local.
+
+Ce mécanisme évite de confondre une formule manquante avec un prix nul et ne déclenche aucune modification du tarif historique des dossiers déjà enregistrés.
