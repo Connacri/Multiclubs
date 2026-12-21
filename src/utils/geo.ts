@@ -184,13 +184,3 @@ export function getClubLiveStatus(
   };
 }
 
-export function isMapsQuotaError(err: unknown): boolean {
-  const msg = String(err || '');
-  return (
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('OVER_QUERY_LIMIT') ||
-    msg.includes('QuotaExceededError') ||
-    msg.includes('OverQuotaMapError') ||
-    msg.includes('429')
-  );
-}
