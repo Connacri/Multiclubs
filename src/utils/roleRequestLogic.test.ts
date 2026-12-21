@@ -472,4 +472,47 @@ describe('applyRoleRequestModeration & authorization', () => {
     );
     assert.equal(synced[0].status, 'valide');
   });
+
+  it('never creates a pending approval request or requires moderation for the visiteur role', () => {
+    const res = upsertSingleRoleRequest([], [], {
+      userId: 'u-vis',
+      applicantName: 'Nadia',
+      email: 'nadia@pulseclub.dz',
+      currentRole: 'client',
+      requestedRole: 'visiteur',
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(res.roleRequests.length, 0);
+    assert.equal(res.request.status, 'valide');
+    assert.equal(res.request.requestedRole, 'visiteur');
+
+    const db = makeDb({
+      roleRequests: [
+        {
+          id: 'rr-vis-legacy',
+          userId: 'u-vis',
+          applicantName: 'Nadia',
+          email: 'nadia@pulseclub.dz',
+          currentRole: 'client',
+          requestedRole: 'visiteur',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+    });
+    const mod = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-vis-legacy',
+      status: 'valide',
+      actor: {
+        userId: 'admin-1',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(mod.ok, false);
+  });
 });

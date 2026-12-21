@@ -15,9 +15,13 @@ import {
   type QueryDocumentSnapshot,
   type DocumentData,
 } from 'firebase/firestore';
+import { Database, ScrollText } from 'lucide-react';
 import { auth, firestoreDb } from '../../lib/firebase';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { DEFAULT_PLANS } from '../../data/seedData';
+import type { AuditLogEntry, Club } from '../../types/pulseclub';
+import type { CreateAuditLogInput } from '../../utils/auditLog';
+import { FounderAuditLogView } from './FounderAuditLogView';
 
 type CatalogCategory = {
   id: string;
@@ -139,7 +143,24 @@ function toEntry(id: string, data: DocumentData): CatalogEntry {
   };
 }
 
-export function FounderDataManagerView() {
+export interface FounderDataManagerViewProps {
+  auditLogs?: AuditLogEntry[];
+  clubs?: Club[];
+  isPrimaryAdmin?: boolean;
+  initialTab?: 'referentiels' | 'journal';
+  onLogAuditEvent?: (
+    input: Omit<CreateAuditLogInput, 'actorUid' | 'actorEmail' | 'actorName' | 'actorRole'>
+  ) => void;
+}
+
+export function FounderDataManagerView({
+  auditLogs = [],
+  clubs = [],
+  isPrimaryAdmin = false,
+  initialTab = 'referentiels',
+  onLogAuditEvent,
+}: FounderDataManagerViewProps = {}) {
+  const [activeTab, setActiveTab] = useState<'referentiels' | 'journal'>(initialTab);
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
   const [items, setItems] = useState<CatalogEntry[]>([]);
   const [cursor, setCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -224,6 +245,16 @@ export function FounderDataManagerView() {
           categoryId, itemId: editingId, action: 'update', actorUid: actor.uid,
           actorEmail: actor.email || '', label: cleanLabel, createdAt: serverTimestamp(),
         });
+        onLogAuditEvent?.({
+          category: 'catalog',
+          severity: 'info',
+          action: 'Référentiel modifié',
+          summary: `Élément « ${cleanLabel} » mis à jour dans « ${category.label} ».`,
+          targetType: 'catalog_ref',
+          targetId: editingId,
+          targetLabel: cleanLabel,
+          metadata: { categoryId, sortOrder: payload.sortOrder },
+        });
         setNotice('Élément modifié.');
       } else {
         const created = await addDoc(itemsPath, {
@@ -232,6 +263,16 @@ export function FounderDataManagerView() {
         await addDoc(collection(firestoreDb, 'platform_catalog_audit'), {
           categoryId, itemId: created.id, action: 'create', actorUid: actor.uid,
           actorEmail: actor.email || '', label: cleanLabel, createdAt: serverTimestamp(),
+        });
+        onLogAuditEvent?.({
+          category: 'catalog',
+          severity: 'info',
+          action: 'Référentiel créé',
+          summary: `Élément « ${cleanLabel} » ajouté dans « ${category.label} ».`,
+          targetType: 'catalog_ref',
+          targetId: created.id,
+          targetLabel: cleanLabel,
+          metadata: { categoryId, sortOrder: payload.sortOrder },
         });
         setNotice('Élément créé dans le référentiel global.');
       }
@@ -269,6 +310,16 @@ export function FounderDataManagerView() {
         categoryId, itemId: entry.id, action: entry.active ? 'archive' : 'restore',
         actorUid: actor.uid, actorEmail: actor.email || '', label: entry.label,
         createdAt: serverTimestamp(),
+      });
+      onLogAuditEvent?.({
+        category: 'catalog',
+        severity: entry.active ? 'warning' : 'info',
+        action: entry.active ? 'Référentiel désactivé' : 'Référentiel réactivé',
+        summary: `Élément « ${entry.label} » ${entry.active ? 'désactivé (historique conservé)' : 'réactivé'} dans « ${category.label} ».`,
+        targetType: 'catalog_ref',
+        targetId: entry.id,
+        targetLabel: entry.label,
+        metadata: { categoryId, active: !entry.active },
       });
       setItems((previous) => previous.map((item) => item.id === entry.id ? { ...item, active: !entry.active } : item));
       setNotice(entry.active ? 'Élément désactivé (historique conservé).' : 'Élément réactivé.');
@@ -317,6 +368,14 @@ export function FounderDataManagerView() {
         });
         createdCount += 1;
       }
+      onLogAuditEvent?.({
+        category: 'data',
+        severity: createdCount > 0 ? 'info' : 'info',
+        action: 'Import initial des référentiels',
+        summary: `${createdCount} élément(s) créé(s), ${existingCount} déjà présent(s) conservé(s).`,
+        targetType: 'platform_catalogs',
+        metadata: { createdCount, existingCount },
+      });
       setNotice(`Import terminé : ${createdCount} élément(s) créé(s), ${existingCount} déjà présent(s) conservé(s). Aucune donnée existante n’a été écrasée.`);
       setItems([]);
       setCursor(null);
@@ -336,6 +395,46 @@ export function FounderDataManagerView() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-[#102630]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('referentiels')}
+          className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-extrabold transition sm:flex-none ${
+            activeTab === 'referentiels'
+              ? 'bg-[#102F3A] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'
+          }`}
+        >
+          <Database className="h-4 w-4" />
+          Données & Référentiels
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('journal')}
+          className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-extrabold transition sm:flex-none ${
+            activeTab === 'journal'
+              ? 'bg-[#102F3A] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'
+          }`}
+        >
+          <ScrollText className="h-4 w-4" />
+          Journal des événements
+          {auditLogs.length > 0 && (
+            <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950 tabular-nums">
+              {auditLogs.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'journal' ? (
+        <FounderAuditLogView
+          localLogs={auditLogs}
+          clubs={clubs}
+          isPrimaryAdmin={isPrimaryAdmin}
+        />
+      ) : (
+        <>
       <header className="rounded-3xl bg-gradient-to-br from-[#102F3A] to-[#1D5360] p-6 text-white shadow-lg">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F6B85A]">Founder · gouvernance globale</p>
         <h1 className="mt-2 text-2xl font-black sm:text-3xl">Référentiels & données métier</h1>
@@ -407,6 +506,8 @@ export function FounderDataManagerView() {
           <p className="mt-4 text-[11px] leading-relaxed text-slate-500">Portée : globale PulseClub. Les données des clubs et les opérations financières ne sont pas modifiables depuis ce formulaire générique.</p>
         </aside>
       </div>
+        </>
+      )}
     </div>
   );
 }

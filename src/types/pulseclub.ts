@@ -713,6 +713,51 @@ export interface MembershipCoachingRequest {
   coachReviewedBy?: string;
 }
 
+export type AuditLogCategory =
+  | 'auth'
+  | 'role'
+  | 'club'
+  | 'coach'
+  | 'member'
+  | 'enrollment'
+  | 'payment'
+  | 'cash'
+  | 'ad'
+  | 'schedule'
+  | 'tournament'
+  | 'catalog'
+  | 'governance'
+  | 'feedback'
+  | 'data'
+  | 'settings'
+  | 'security'
+  | 'other';
+
+export type AuditLogSeverity = 'info' | 'warning' | 'critical';
+
+export type AuditLogValue = string | number | boolean | null;
+
+export interface AuditLogEntry {
+  id: string;
+  timestamp: string;
+  category: AuditLogCategory;
+  severity: AuditLogSeverity;
+  action: string;
+  summary: string;
+  reason?: string;
+  actorUid?: string;
+  actorEmail?: string;
+  actorName: string;
+  actorRole: AppRole | 'system';
+  targetType?: string;
+  targetId?: string;
+  targetLabel?: string;
+  clubId?: string;
+  clubName?: string;
+  source?: 'local' | 'cloud' | 'catalog_cloud';
+  metadata?: Record<string, AuditLogValue>;
+}
+
 export interface PulseClubDatabase {
   version: number;
   clubs: Club[];
@@ -761,6 +806,7 @@ export interface PulseClubDatabase {
   clubRoleRequests?: ClubRoleRequest[];
   roleRequests?: RoleChangeRequest[];
   membershipCoachingRequests?: MembershipCoachingRequest[];
+  auditLogs?: AuditLogEntry[];
   settings: AppSettings;
 }
 

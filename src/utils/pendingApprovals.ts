@@ -295,7 +295,12 @@ export function buildPendingApprovalsSummary(
 
     // 3. Other role change requests (deduplicated against clubRoleRequests & already-validated roles)
     const pendingOtherRoles = roleRequests.filter(
-      (r) => r.status === 'en_attente' && r.requestedRole !== 'club' && !isRoleRequestStale(r)
+      (r) =>
+        r.status === 'en_attente' &&
+        r.requestedRole !== 'club' &&
+        r.requestedRole !== 'visiteur' &&
+        r.requestedRole !== 'admin' &&
+        !isRoleRequestStale(r)
     );
     if (pendingOtherRoles.length > 0) {
       items.push({
@@ -666,6 +671,8 @@ export function buildPendingApprovalsSummary(
       (r) =>
         r.status === 'en_attente' &&
         r.requestedRole !== 'club' &&
+        r.requestedRole !== 'visiteur' &&
+        r.requestedRole !== 'admin' &&
         !isRoleRequestStale(r) &&
         r.targetType === 'club' &&
         Boolean(ctx.activeClubId && r.targetId === ctx.activeClubId)
@@ -943,6 +950,8 @@ export function buildPendingApprovalsSummary(
       (r) =>
         r.status === 'en_attente' &&
         r.requestedRole !== 'club' &&
+        r.requestedRole !== 'visiteur' &&
+        r.requestedRole !== 'admin' &&
         !isRoleRequestStale(r) &&
         matchesIdentity(r, memberIdentity)
     );
@@ -1001,6 +1010,8 @@ export function buildPendingApprovalsSummary(
       (r) =>
         r.status === 'en_attente' &&
         r.requestedRole !== 'club' &&
+        r.requestedRole !== 'visiteur' &&
+        r.requestedRole !== 'admin' &&
         !isRoleRequestStale(r) &&
         matchesIdentity(r, ctx)
     );

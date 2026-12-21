@@ -268,9 +268,59 @@ service cloud.firestore {
       allow create, update, delete: if isPrimaryAdmin();
     }
 
-    // Journal append-only des actions Founder.
+    // Journal append-only des actions Founder (référentiels).
     match /platform_catalog_audit/{auditId} {
       allow read, create: if isPrimaryAdmin();
+      allow update, delete: if false;
+    }
+
+    // ─── 8. Journal d'audit global (visible UNIQUEMENT par le Founder principal) ──
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFounderAuditLog(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'category', 'severity', 'action', 'summary', 'actorUid', 'actorName', 'actorRole', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'timestamp', 'category', 'severity', 'action', 'summary', 'reason',
+          'actorUid', 'actorEmail', 'actorName', 'actorRole',
+          'targetType', 'targetId', 'targetLabel', 'clubId', 'clubName', 'metadata', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.timestamp is string && data.timestamp.size() >= 10 && data.timestamp.size() <= 40
+        && data.category in [
+          'auth', 'role', 'club', 'coach', 'member', 'enrollment', 'payment', 'cash',
+          'ad', 'schedule', 'tournament', 'catalog', 'governance', 'feedback',
+          'data', 'settings', 'security', 'other'
+        ]
+        && data.severity in ['info', 'warning', 'critical']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 500))
+        && data.actorUid is string && data.actorUid == request.auth.uid && data.actorUid.size() <= 128
+        && (!('actorEmail' in data) || (
+          data.actorEmail is string
+          && data.actorEmail.size() <= 200
+          && (data.actorEmail == '' || (request.auth.token.email is string && data.actorEmail.lower() == request.auth.token.email.lower()))
+        ))
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actorRole in ['admin', 'club', 'coach', 'client', 'extra', 'visiteur', 'system']
+        && (!('targetType' in data) || (data.targetType is string && data.targetType.size() <= 60))
+        && (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128))
+        && (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 160))
+        && (!('clubId' in data) || (data.clubId is string && data.clubId.size() <= 128))
+        && (!('clubName' in data) || (data.clubName is string && data.clubName.size() <= 120))
+        && (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 16))
+        && data.createdAt == request.time;
+    }
+
+    match /founder_audit_logs/{logId} {
+      allow get: if isValidId(logId) && isPrimaryAdmin();
+      allow list: if isPrimaryAdmin();
+      allow create: if isVerified()
+        && isValidId(logId)
+        && request.resource.data.id == logId
+        && isValidFounderAuditLog(request.resource.data);
       allow update, delete: if false;
     }
   }

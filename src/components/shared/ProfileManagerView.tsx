@@ -30,6 +30,7 @@ import { isQuotaExceededError } from '../../lib/firebase';
 import {
   deleteMyUserProfile,
   deleteRoleProfileFromCloud,
+  fetchAccessibleClubs,
   fetchMyUserProfile,
   fetchRoleProfiles,
   saveMyUserProfile,
@@ -143,10 +144,20 @@ export function ProfileManagerView({
     signOutUser,
   } = useFirebase();
 
+  const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
+  const availableClubs = useMemo(() => {
+    const byId = new Map<string, Club>();
+    clubs.forEach((c) => byId.set(c.id, c));
+    cloudClubs.forEach((c) => {
+      if (!byId.has(c.id)) byId.set(c.id, c);
+    });
+    return Array.from(byId.values());
+  }, [clubs, cloudClubs]);
+
   const canManageRoleDirectory = Boolean(isPrimaryAdmin && currentRole === 'admin');
   const isClubScope = currentRole === 'club';
-  const scopedClubId = activeClubId || db.settings.activeClubManagerId || clubs[0]?.id || 'club-centre';
-  const defaultClubId = isClubScope ? scopedClubId : clubs[0]?.id || 'club-centre';
+  const scopedClubId = activeClubId || db.settings.activeClubManagerId || availableClubs[0]?.id || '';
+  const defaultClubId = isClubScope ? scopedClubId : availableClubs[0]?.id || '';
   const visibleDirectoryRoles = useMemo(
     () => getVisibleDirectoryRoles(currentRole),
     [currentRole]
@@ -210,10 +221,15 @@ export function ProfileManagerView({
     setLoadError(null);
     const minePromise = fetchMyUserProfile(user);
     const listPromise = canManageRoleDirectory ? fetchRoleProfiles(user, isAdmin, 50) : null;
-    const [mineResult, listResult] = await Promise.allSettled([
+    const clubsPromise = fetchAccessibleClubs(user, isAdmin, 50);
+    const [mineResult, listResult, clubsResult] = await Promise.allSettled([
       minePromise,
       listPromise ?? Promise.resolve(null),
+      clubsPromise,
     ]);
+    if (clubsResult.status === 'fulfilled' && Array.isArray(clubsResult.value)) {
+      setCloudClubs(clubsResult.value);
+    }
     if (mineResult.status === 'fulfilled' && mineResult.value) {
       setProfileForm(mineResult.value);
     }
@@ -366,11 +382,15 @@ export function ProfileManagerView({
     }
     setSavingEntry(true);
     try {
-      const savedId = await saveRoleProfileToCloud(user, entryForm, editingIsNew, isAdmin);
+      const normalizedForm: RoleProfileEntry =
+        entryForm.role === 'visiteur' && entryForm.status === 'en_attente'
+          ? { ...entryForm, status: 'actif' }
+          : entryForm;
+      const savedId = await saveRoleProfileToCloud(user, normalizedForm, editingIsNew, isAdmin);
       const nextEntry: RoleProfileEntry = {
-        ...entryForm,
+        ...normalizedForm,
         id: savedId,
-        ownerUid: editingIsNew ? user.uid : entryForm.ownerUid,
+        ownerUid: editingIsNew ? user.uid : normalizedForm.ownerUid,
       };
       setRoleEntries((prev) =>
         editingIsNew
@@ -471,7 +491,7 @@ export function ProfileManagerView({
   }, [roleEntries, roleFilter, searchTerm, currentRole, isClubScope, scopedClubId]);
 
   const clubName = (id?: string) =>
-    clubs.find((c) => c.id === id)?.name || 'Non rattaché';
+    availableClubs.find((c) => c.id === id)?.name || (id ? id : 'Non rattaché');
 
   if (!user) {
     return (
@@ -694,6 +714,28 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             </div>
           </div>
           <div>
+            <label className="field-label" htmlFor="my-club">
+              Club rattaché
+            </label>
+            <select
+              id="my-club"
+              className="field-select"
+              value={profileForm.clubId || ''}
+              onChange={(e) => setProfileForm((p) => ({ ...p, clubId: e.target.value }))}
+            >
+              <option value="">Aucun club (Indépendant)</option>
+              {availableClubs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {c.moderationStatus === 'en_attente' ? ' (En attente)' : ''}
+                </option>
+              ))}
+              {profileForm.clubId && !availableClubs.some((c) => c.id === profileForm.clubId) && (
+                <option value={profileForm.clubId}>{clubName(profileForm.clubId)}</option>
+              )}
+            </select>
+          </div>
+          <div>
             <label className="field-label" htmlFor="my-phone">
               Téléphone (privé)
             </label>
@@ -908,7 +950,11 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             {filteredEntries.map((entry) => {
               const canManage = isAdmin || entry.ownerUid === user.uid;
               const roleInfo = ROLE_META[entry.role] || ROLE_META.client;
-              const statusInfo = STATUS_META[entry.status] || STATUS_META.actif;
+              const effectiveStatus =
+                entry.role === 'visiteur' && entry.status === 'en_attente'
+                  ? 'actif'
+                  : entry.status;
+              const statusInfo = STATUS_META[effectiveStatus] || STATUS_META.actif;
               return (
                 <div
                   key={entry.id}
@@ -1034,7 +1080,13 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                     <button
                       key={r}
                       type="button"
-                      onClick={() => setEntryForm((p) => ({ ...p, role: r }))}
+                      onClick={() =>
+                        setEntryForm((p) => ({
+                          ...p,
+                          role: r,
+                          status: r === 'visiteur' && p.status === 'en_attente' ? 'actif' : p.status,
+                        }))
+                      }
                       className={`rounded-full px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         active
                           ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
@@ -1064,7 +1116,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                 }
               >
                 <option value="actif">Actif</option>
-                <option value="en_attente">En attente</option>
+                {entryForm.role !== 'visiteur' && <option value="en_attente">En attente</option>}
                 {isAdmin && <option value="suspendu">Suspendu</option>}
               </select>
             </div>
@@ -1096,7 +1148,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
             </div>
             <div>
               <label className="field-label" htmlFor="rp-club">
-                Club rattaché
+                Club rattaché ({availableClubs.length})
               </label>
               <select
                 id="rp-club"
@@ -1105,12 +1157,22 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                 value={isClubScope && !isAdmin ? scopedClubId : entryForm.clubId || ''}
                 onChange={(e) => setEntryForm((p) => ({ ...p, clubId: e.target.value }))}
               >
-                {clubs.map((c) => (
+                <option value="">Aucun club (Indépendant)</option>
+                {availableClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
+                    {c.moderationStatus === 'en_attente' ? ' (En attente)' : ''}
                   </option>
                 ))}
+                {entryForm.clubId && !availableClubs.some((c) => c.id === entryForm.clubId) && (
+                  <option value={entryForm.clubId}>{clubName(entryForm.clubId)}</option>
+                )}
               </select>
+              {availableClubs.length === 0 && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                  Aucun club trouvé. Vérifiez la synchronisation Cloud ou créez un club.
+                </p>
+              )}
             </div>
             <div>
               <label className="field-label" htmlFor="rp-city">

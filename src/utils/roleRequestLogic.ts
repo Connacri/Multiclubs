@@ -115,6 +115,35 @@ export function upsertSingleRoleRequest(
   const safeRequestedRole: AppRole =
     input.requestedRole === 'admin' ? 'visiteur' : input.requestedRole;
 
+  if (safeRequestedRole === 'visiteur') {
+    const cleanedRoleRequests = prevRoleRequests.filter(
+      (r) => !(r.requestedRole === 'visiteur' && matchesRoleRequestUser(r, identity))
+    );
+    const activeVisitor: RoleChangeRequest = {
+      id: existing?.id || `rr-${Date.now()}`,
+      userId: input.userId || existing?.userId,
+      applicantName: input.applicantName,
+      email: input.email,
+      phone: input.phone,
+      currentRole: input.currentRole,
+      requestedRole: 'visiteur',
+      targetType: undefined,
+      targetId: undefined,
+      targetName: undefined,
+      discipline: undefined,
+      message: input.message,
+      status: 'valide',
+      requestedAt: input.nowIso,
+      reviewedAt: input.nowIso,
+    };
+    return {
+      roleRequests: cleanedRoleRequests,
+      clubRoleRequests: prevClubRoleRequests,
+      request: activeVisitor,
+      isUpdate,
+    };
+  }
+
   const request: RoleChangeRequest = existing
     ? {
         ...existing,
@@ -237,6 +266,13 @@ export function canActorReviewRoleRequest(
     };
   }
 
+  if (req.requestedRole === 'visiteur') {
+    return {
+      allowed: false,
+      reason: 'Le rôle visiteur est actif immédiatement et ne nécessite aucune approbation.',
+    };
+  }
+
   const isSelf = matchesRoleRequestUser(req, {
     userId: actor.userId,
     email: actor.email,
@@ -346,6 +382,13 @@ export function applyRoleRequestModeration(
   }
 
   const effectiveRole: AppRole = clubTarget ? 'club' : roleTarget!.requestedRole;
+  if (effectiveRole === 'visiteur') {
+    return {
+      ok: false,
+      error: 'Le rôle visiteur est actif immédiatement et ne nécessite aucune approbation.',
+      next: prev,
+    };
+  }
   const identity: RoleRequestIdentity = {
     userId: clubTarget?.userId || roleTarget?.userId,
     email: clubTarget?.email || roleTarget?.email,

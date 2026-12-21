@@ -7,13 +7,17 @@ import {
   increment,
   limit,
   onSnapshot,
+  orderBy,
   query,
   runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type {
@@ -22,6 +26,9 @@ import type {
   AdPlacementId,
   AdStatus,
   AppRole,
+  AuditLogCategory,
+  AuditLogEntry,
+  AuditLogSeverity,
   CatalogCategory,
   CatalogItem,
   CatalogOrder,
@@ -272,6 +279,44 @@ export async function fetchPublicClubs(maxCount = 50): Promise<Club[]> {
     const q = query(collection(firestoreDb, path), where('isPublic', '==', true), limit(maxCount));
     const snap = await getDocs(q);
     return snap.docs.map((d) => mapClubDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAccessibleClubs(
+  user: User | null,
+  isAdmin: boolean,
+  maxCount = 50
+): Promise<Club[]> {
+  const path = 'clubs';
+  const safeMax = Math.max(1, Math.min(100, Math.round(maxCount)));
+  try {
+    const mainQuery =
+      user && isAdmin
+        ? query(collection(firestoreDb, path), limit(safeMax))
+        : query(collection(firestoreDb, path), where('isPublic', '==', true), limit(safeMax));
+    const snap = await getDocs(mainQuery);
+    const byId = new Map<string, Club>();
+    snap.docs.forEach((d) => byId.set(d.id, mapClubDoc(d.id, d.data() as Record<string, unknown>)));
+
+    if (user && !isAdmin) {
+      try {
+        const ownSnap = await getDocs(
+          query(
+            collection(firestoreDb, path),
+            where('ownerUid', '==', sanitizeId(user.uid)),
+            limit(25)
+          )
+        );
+        ownSnap.docs.forEach((d) =>
+          byId.set(d.id, mapClubDoc(d.id, d.data() as Record<string, unknown>))
+        );
+      } catch {
+        // Keep public clubs visible even if own-club query fails.
+      }
+    }
+    return Array.from(byId.values());
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -2991,6 +3036,169 @@ export async function saveUserLabStateToCloud(
   }
 }
 
+export async function saveAuditLogToCloud(
+  user: User,
+  entry: AuditLogEntry
+): Promise<void> {
+  if (!user.emailVerified) return;
+  const safeId = sanitizeId(entry.id);
+  const path = `founder_audit_logs/${safeId}`;
+  const payload: Record<string, unknown> = {
+    id: safeId,
+    timestamp: clampString(entry.timestamp, 40, new Date().toISOString()),
+    category: entry.category,
+    severity: entry.severity,
+    action: clampString(entry.action, 120, 'Action'),
+    summary: clampString(entry.summary, 500, 'Événement enregistré.'),
+    actorUid: sanitizeId(user.uid),
+    actorName: clampString(entry.actorName || user.displayName || user.email?.split('@')[0], 120, 'Utilisateur'),
+    actorRole: entry.actorRole,
+    createdAt: serverTimestamp(),
+  };
+  const verifiedEmail = user.email ? clampString(user.email, 200).toLowerCase() : '';
+  if (verifiedEmail) payload.actorEmail = verifiedEmail;
+  if (entry.reason?.trim()) payload.reason = clampString(entry.reason, 500);
+  if (entry.targetType?.trim()) payload.targetType = clampString(entry.targetType, 60);
+  if (entry.targetId?.trim()) payload.targetId = clampString(entry.targetId, 128);
+  if (entry.targetLabel?.trim()) payload.targetLabel = clampString(entry.targetLabel, 160);
+  if (entry.clubId?.trim()) payload.clubId = clampString(entry.clubId, 128);
+  if (entry.clubName?.trim()) payload.clubName = clampString(entry.clubName, 120);
+  if (entry.metadata && typeof entry.metadata === 'object' && Object.keys(entry.metadata).length > 0) {
+    const cleanMeta: Record<string, string | number | boolean | null> = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(entry.metadata)) {
+      if (count >= 16) break;
+      cleanMeta[k.slice(0, 48)] = typeof v === 'string' ? v.slice(0, 240) : v;
+      count += 1;
+    }
+    payload.metadata = cleanMeta;
+  }
 
+  try {
+    await setDoc(doc(firestoreDb, 'founder_audit_logs', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
 
+export interface FounderAuditPageResult {
+  items: AuditLogEntry[];
+  cursor: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}
 
+export async function fetchFounderAuditLogsPage(
+  cursor: QueryDocumentSnapshot<DocumentData> | null = null,
+  pageSize = 50
+): Promise<FounderAuditPageResult> {
+  const safeSize = Math.max(10, Math.min(100, Math.round(pageSize)));
+  try {
+    const q = cursor
+      ? query(
+          collection(firestoreDb, 'founder_audit_logs'),
+          orderBy('createdAt', 'desc'),
+          startAfter(cursor),
+          limit(safeSize)
+        )
+      : query(
+          collection(firestoreDb, 'founder_audit_logs'),
+          orderBy('createdAt', 'desc'),
+          limit(safeSize)
+        );
+    const snap = await getDocs(q);
+    const items: AuditLogEntry[] = snap.docs.map((d) => {
+      const data = d.data();
+      const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+      const iso =
+        typeof data.timestamp === 'string' && data.timestamp
+          ? data.timestamp
+          : typeof createdAtRaw?.toDate === 'function'
+          ? createdAtRaw.toDate().toISOString()
+          : new Date().toISOString();
+      const severityRaw = data.severity;
+      const severity: AuditLogSeverity =
+        severityRaw === 'critical' || severityRaw === 'warning' ? severityRaw : 'info';
+      const entry: AuditLogEntry = {
+        id: d.id,
+        timestamp: iso,
+        category: (data.category as AuditLogCategory) || 'other',
+        severity,
+        action: String(data.action || 'Action'),
+        summary: String(data.summary || ''),
+        actorUid: typeof data.actorUid === 'string' ? data.actorUid : undefined,
+        actorEmail: typeof data.actorEmail === 'string' ? data.actorEmail : undefined,
+        actorName: String(data.actorName || 'Utilisateur'),
+        actorRole: (data.actorRole as AppRole | 'system') || 'visiteur',
+        source: 'cloud',
+      };
+      if (typeof data.reason === 'string' && data.reason) entry.reason = data.reason;
+      if (typeof data.targetType === 'string' && data.targetType) entry.targetType = data.targetType;
+      if (typeof data.targetId === 'string' && data.targetId) entry.targetId = data.targetId;
+      if (typeof data.targetLabel === 'string' && data.targetLabel) entry.targetLabel = data.targetLabel;
+      if (typeof data.clubId === 'string' && data.clubId) entry.clubId = data.clubId;
+      if (typeof data.clubName === 'string' && data.clubName) entry.clubName = data.clubName;
+      if (data.metadata && typeof data.metadata === 'object' && !Array.isArray(data.metadata)) {
+        entry.metadata = data.metadata as AuditLogEntry['metadata'];
+      }
+      return entry;
+    });
+    return {
+      items,
+      cursor: snap.docs.length ? snap.docs[snap.docs.length - 1] : cursor,
+      hasMore: snap.docs.length === safeSize,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'founder_audit_logs');
+  }
+}
+
+export async function fetchPlatformCatalogAuditLogs(maxCount = 50): Promise<AuditLogEntry[]> {
+  try {
+    const q = query(
+      collection(firestoreDb, 'platform_catalog_audit'),
+      orderBy('createdAt', 'desc'),
+      limit(Math.max(10, Math.min(100, Math.round(maxCount))))
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const createdAtRaw = data.createdAt as { toDate?: () => Date } | undefined;
+      const iso =
+        typeof createdAtRaw?.toDate === 'function'
+          ? createdAtRaw.toDate().toISOString()
+          : new Date().toISOString();
+      const act = String(data.action || 'update');
+      const label = String(data.label || data.itemId || 'Élément');
+      const categoryId = String(data.categoryId || 'referentiel');
+      const actionMap: Record<string, string> = {
+        create: 'Référentiel créé',
+        update: 'Référentiel modifié',
+        archive: 'Référentiel désactivé',
+        restore: 'Référentiel restauré',
+        seed_import: 'Import référentiel initial',
+      };
+      return {
+        id: `cat-audit-${d.id}`,
+        timestamp: iso,
+        category: 'catalog',
+        severity: act === 'archive' ? 'warning' : 'info',
+        action: actionMap[act] || `Référentiel (${act})`,
+        summary: `${label} dans la famille « ${categoryId} ».`,
+        actorUid: typeof data.actorUid === 'string' ? data.actorUid : undefined,
+        actorEmail: typeof data.actorEmail === 'string' ? data.actorEmail : undefined,
+        actorName: typeof data.actorEmail === 'string' && data.actorEmail ? data.actorEmail : 'Founder',
+        actorRole: 'admin',
+        targetType: 'catalog_ref',
+        targetId: typeof data.itemId === 'string' ? data.itemId : undefined,
+        targetLabel: label,
+        source: 'catalog_cloud',
+        metadata: {
+          categoryId,
+          catalogAction: act,
+        },
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'platform_catalog_audit');
+  }
+}

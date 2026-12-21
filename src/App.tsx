@@ -176,6 +176,7 @@ import {
   deleteScheduleEventFromCloud,
   deleteTournamentFromCloud,
   saveAdToCloud,
+  saveAuditLogToCloud,
   saveClubToCloud,
   saveEnrollmentMetadataToCloud,
   saveFeedbackToCloud,
@@ -191,6 +192,11 @@ import {
   updateCatalogOrderStatusCloud,
   updateUserPreferredRoleByAdmin,
 } from './lib/firestoreSync';
+import {
+  appendAuditLogEntry,
+  createAuditLogEntry,
+  type CreateAuditLogInput,
+} from './utils/auditLog';
 import { AuthModal } from './components/shared/AuthModal';
 import { ProfileManagerView } from './components/shared/ProfileManagerView';
 import { CatalogView, type CatalogOrderPayload } from './components/shared/CatalogView';
@@ -749,6 +755,51 @@ export default function App() {
     });
   }, []);
 
+  // Append-only Founder audit event (StrictMode-safe: side-effect outside setDb updater)
+  const emitAudit = useCallback(
+    (
+      input: Omit<CreateAuditLogInput, 'actorUid' | 'actorEmail' | 'actorName' | 'actorRole'>
+    ) => {
+      const actorName =
+        user?.displayName ||
+        user?.email?.split('@')[0] ||
+        (isPrimaryAdmin
+          ? 'Founder'
+          : mode === 'club'
+          ? 'Responsable Club'
+          : mode === 'coach'
+          ? 'Coach'
+          : mode === 'client'
+          ? 'Adhérent'
+          : mode === 'extra'
+          ? 'Membre Extra'
+          : 'Visiteur');
+      const clubName =
+        input.clubName ||
+        (input.clubId ? db?.clubs.find((c) => c.id === input.clubId)?.name : undefined);
+      const entry = createAuditLogEntry({
+        ...input,
+        clubName,
+        actorUid: user?.uid,
+        actorEmail: user?.email || undefined,
+        actorName,
+        actorRole: mode,
+      });
+      setDb((prev) => {
+        if (!prev) return prev;
+        const next = appendAuditLogEntry(prev, entry);
+        void saveLocalDatabase(next);
+        return next;
+      });
+      if (user && user.emailVerified) {
+        void saveAuditLogToCloud(user, entry).catch(() => {
+          // Best-effort cloud replication; local audit entry is already saved.
+        });
+      }
+    },
+    [db?.clubs, isPrimaryAdmin, mode, user]
+  );
+
   const dbHydrated = Boolean(db);
   // Real-time Firestore listener for public clubs (read-only, bounded limit)
   useEffect(() => {
@@ -1132,6 +1183,22 @@ export default function App() {
       ],
     }));
 
+    emitAudit({
+      category: 'member',
+      severity: 'info',
+      action: 'Nouvel adhérent inscrit',
+      summary: `${payload.fullName} inscrit(e) avec la formule ${plan.label} (${formatCurrency(plan.price, db.settings.currency)}).`,
+      targetType: 'member',
+      targetId: memberId,
+      targetLabel: payload.fullName,
+      clubId: payload.clubId,
+      metadata: {
+        plan: plan.id,
+        amount: plan.price,
+        paymentMethod: payload.paymentMethod,
+        receiptNumber,
+      },
+    });
     pushToast(`${payload.fullName} enregistré(e) · Reçu ${receiptNumber}`);
     return { ok: true };
   };
@@ -1207,11 +1274,24 @@ export default function App() {
       ],
     }));
 
+    emitAudit({
+      category: 'payment',
+      severity: 'info',
+      action: 'Abonnement renouvelé',
+      summary: `Abonnement de ${member.fullName} renouvelé (${receiptNumber}).`,
+      targetType: 'member',
+      targetId: member.id,
+      targetLabel: member.fullName,
+      clubId: member.clubId,
+      metadata: { receiptNumber },
+    });
     pushToast(`Abonnement de ${member.fullName} renouvelé (${receiptNumber}).`);
     return { ok: true };
   };
 
   const handleToggleSuspend = (memberId: string) => {
+    const targetMember = db?.members.find((m) => m.id === memberId);
+    const willSuspend = targetMember ? targetMember.status !== 'suspendu' : undefined;
     updateDb((prev) => ({
       ...prev,
       members: prev.members.map((m) => {
@@ -1223,6 +1303,17 @@ export default function App() {
         };
       }),
     }));
+    emitAudit({
+      category: 'member',
+      severity: willSuspend ? 'warning' : 'info',
+      action: willSuspend ? 'Adhérent suspendu' : 'Suspension adhérent levée',
+      summary: `Statut d’adhésion modifié pour ${targetMember?.fullName || memberId}.`,
+      targetType: 'member',
+      targetId: memberId,
+      targetLabel: targetMember?.fullName,
+      clubId: targetMember?.clubId,
+      metadata: { suspended: Boolean(willSuspend) },
+    });
     pushToast('Statut d’adhésion mis à jour.', 'info');
   };
 
@@ -2319,6 +2410,20 @@ export default function App() {
     } else if (user && !user.emailVerified) {
       pushToast('Vérifiez votre e-mail pour synchroniser ce club dans le Cloud.', 'info');
     }
+    emitAudit({
+      category: 'club',
+      severity: autoApproved ? 'info' : 'warning',
+      action: autoApproved ? 'Club créé et validé' : 'Club soumis pour validation',
+      summary: autoApproved
+        ? `Club « ${clubData.name} » ajouté et publié immédiatement.`
+        : `Club « ${clubData.name} » créé en attente de validation Founder.`,
+      targetType: 'club',
+      targetId: newClub.id,
+      targetLabel: clubData.name,
+      clubId: newClub.id,
+      clubName: clubData.name,
+      metadata: { city: clubData.city, autoApproved },
+    });
     pushToast(
       autoApproved
         ? `Club ${clubData.name} validé et ajouté au réseau public.`
@@ -2349,6 +2454,18 @@ export default function App() {
         }
       });
     }
+    emitAudit({
+      category: 'club',
+      severity: 'info',
+      action: 'Club modifié',
+      summary: `Fiche du club « ${updatedClub.name} » mise à jour.`,
+      targetType: 'club',
+      targetId: clubId,
+      targetLabel: updatedClub.name,
+      clubId,
+      clubName: updatedClub.name,
+      metadata: { fields: Object.keys(patch).join(', ') },
+    });
     pushToast(`Club ${updatedClub.name} mis à jour.`);
   };
 
@@ -2368,6 +2485,17 @@ export default function App() {
         pushToast('Suppression Cloud impossible (vérifiez vos droits).', 'error');
       });
     }
+    emitAudit({
+      category: 'club',
+      severity: 'critical',
+      action: 'Club supprimé',
+      summary: `Club « ${target?.name || clubId} » retiré définitivement du réseau.`,
+      targetType: 'club',
+      targetId: clubId,
+      targetLabel: target?.name,
+      clubId,
+      clubName: target?.name,
+    });
     pushToast(`Club ${target?.name || ''} retiré du réseau.`, 'info');
   };
 
@@ -3388,6 +3516,21 @@ export default function App() {
           ]
         : prev.syncQueue,
     }));
+    emitAudit({
+      category: 'cash',
+      severity: 'info',
+      action: 'Clôture Z archivée',
+      summary: `Clôture journalière du ${closing.date} : ${closing.grandTotal} (${closing.transactionsCount} transactions).`,
+      targetType: 'daily_closing',
+      targetId: entry.id,
+      targetLabel: `Clôture ${closing.date}`,
+      clubId: closing.clubId,
+      metadata: {
+        date: closing.date,
+        grandTotal: closing.grandTotal,
+        transactionsCount: closing.transactionsCount,
+      },
+    });
     pushToast(`Clôture Z du ${closing.date} archivée.`, 'success');
   };
 
@@ -3677,6 +3820,23 @@ export default function App() {
       };
     });
 
+    emitAudit({
+      category: 'enrollment',
+      severity: decision === 'refuse' ? 'warning' : 'info',
+      action:
+        decision === 'valide'
+          ? 'Dossier d’inscription validé'
+          : decision === 'refuse'
+          ? 'Dossier d’inscription refusé'
+          : 'Dossier placé en revue',
+      summary: `Décision « ${decision} » pour le dossier ${targetEnrollment.referenceCode} (${targetEnrollment.fullName}).`,
+      reason: decision === 'refuse' ? reason : undefined,
+      targetType: 'enrollment',
+      targetId: targetEnrollment.id,
+      targetLabel: targetEnrollment.fullName,
+      clubId: targetEnrollment.clubId,
+      metadata: { referenceCode: targetEnrollment.referenceCode, decision },
+    });
     if (decision === 'valide') {
       setCelebrationTrigger((c) => c + 1);
       pushToast(`Dossier validé ! Attestation officielle ${attSeq} disponible.`);
@@ -3834,6 +3994,19 @@ export default function App() {
     if (user && isAdmin) {
       void updateAdStatusInCloud(adId, status, reason).catch(() => {});
     }
+    const targetAd = db?.ads?.find((a) => a.id === adId);
+    emitAudit({
+      category: 'ad',
+      severity: status === 'refusee' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération publicité (${status})`,
+      summary: `Annonce « ${targetAd?.title || adId} » passée au statut « ${status} ».`,
+      reason,
+      targetType: 'ad',
+      targetId: adId,
+      targetLabel: targetAd?.title,
+      clubId: targetAd?.clubId,
+      metadata: { previousStatus: targetAd?.status || '', nextStatus: status },
+    });
     pushToast(
       status === 'active'
         ? 'Annonce validée et activée sur le réseau.'
@@ -3898,6 +4071,7 @@ export default function App() {
   };
 
   const handleDeleteAd = (adId: string) => {
+    const targetAd = db?.ads?.find((a) => a.id === adId);
     updateDb((prev) => ({
       ...prev,
       ads: (prev.ads || []).filter((a) => a.id !== adId),
@@ -3908,6 +4082,16 @@ export default function App() {
     if (selectedAdId === adId) {
       closeAdDetail();
     }
+    emitAudit({
+      category: 'ad',
+      severity: 'critical',
+      action: 'Annonce supprimée',
+      summary: `Annonce « ${targetAd?.title || adId} » supprimée définitivement.`,
+      targetType: 'ad',
+      targetId: adId,
+      targetLabel: targetAd?.title,
+      clubId: targetAd?.clubId,
+    });
     pushToast('Annonce supprimée définitivement.', 'info');
   };
 
@@ -4017,6 +4201,22 @@ export default function App() {
         }
       });
     }
+    emitAudit({
+      category: 'governance',
+      severity: status === 'suspendu' || status === 'revoque' ? 'critical' : status === 'valide' ? 'info' : 'warning',
+      action: `Modération club (${status})`,
+      summary: `Statut du club « ${existingForCloud?.name || clubId} » modifié en « ${status} ».`,
+      reason,
+      targetType: 'club',
+      targetId: clubId,
+      targetLabel: existingForCloud?.name,
+      clubId,
+      clubName: existingForCloud?.name,
+      metadata: {
+        previousStatus: existingForCloud?.moderationStatus || '',
+        nextStatus: status,
+      },
+    });
     pushToast(`Statut du club mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
 
@@ -4120,6 +4320,18 @@ export default function App() {
       });
       setAdminView(ROLE_DEFAULT_VIEW.club);
     }
+    emitAudit({
+      category: 'role',
+      severity: status === 'valide' ? 'info' : 'warning',
+      action: `Décision rôle Club (${status})`,
+      summary: `Demande de rôle Club de ${result.targetName || requestId} passée à « ${status} ».`,
+      reason,
+      targetType: 'club_role_request',
+      targetId: requestId,
+      targetLabel: result.targetName,
+      clubId: result.targetClubId,
+      metadata: { status, targetEmail: result.targetEmail || '' },
+    });
     pushToast(
       status === 'valide'
         ? `Rôle Club accepté pour ${result.targetName || 'le demandeur'}.`
@@ -4133,12 +4345,38 @@ export default function App() {
       pushToast('Action réservée à l’administration.', 'error');
       return;
     }
+    const targetReq = (db?.clubRoleRequests || []).find((r) => r.id === requestId);
     updateDb((prev) => deleteLinkedRoleRequest(prev, { source: 'club_role', requestId }));
+    emitAudit({
+      category: 'role',
+      severity: 'warning',
+      action: 'Demande rôle Club supprimée',
+      summary: `Demande de rôle Club (${targetReq?.applicantName || requestId}) supprimée.`,
+      targetType: 'club_role_request',
+      targetId: requestId,
+      targetLabel: targetReq?.applicantName,
+      clubId: targetReq?.clubId,
+    });
     pushToast('Demande de rôle club supprimée.', 'info');
   };
 
   const handleSubmitRoleRequest = (payload: RoleRequestPayload) => {
     if (!db) return;
+    if (payload.requestedRole === 'visiteur' || payload.requestedRole === 'admin') {
+      const normalizedEmail = (payload.email || user?.email || '').trim().toLowerCase();
+      setMode('visiteur');
+      updateDb((prev) => ({
+        ...prev,
+        roleRequests: (prev.roleRequests || []).filter((r) => {
+          if (r.requestedRole !== 'visiteur') return true;
+          if (user?.uid && r.userId === user.uid) return false;
+          if (normalizedEmail && r.email.trim().toLowerCase() === normalizedEmail) return false;
+          return true;
+        }),
+      }));
+      pushToast('Le rôle Visiteur est actif immédiatement, aucune approbation nécessaire.', 'success');
+      return;
+    }
     const nowIso = new Date().toISOString();
     const applicantName = payload.applicantName || user?.displayName || 'Utilisateur PulseClub';
     const email = payload.email || user?.email || '';
@@ -4195,6 +4433,17 @@ export default function App() {
           ...prev.notifications,
         ],
       };
+    });
+    emitAudit({
+      category: 'role',
+      severity: 'info',
+      action: wasUpdate ? 'Demande de rôle modifiée' : 'Demande de rôle soumise',
+      summary: `${applicantName} demande le rôle « ${payload.requestedRole} »${payload.targetName ? ` (${payload.targetName})` : ''}.`,
+      reason: payload.message,
+      targetType: 'role_request',
+      targetLabel: payload.targetName || payload.requestedRole,
+      clubId: payload.targetType === 'club' ? payload.targetId : undefined,
+      metadata: { requestedRole: payload.requestedRole, previousRole: mode, wasUpdate },
     });
     pushToast(
       wasUpdate
@@ -4340,6 +4589,22 @@ export default function App() {
         setAdminView(ROLE_DEFAULT_VIEW[grantedRole]);
       }
     }
+    emitAudit({
+      category: 'role',
+      severity: status === 'valide' ? 'info' : 'warning',
+      action: status === 'valide' ? 'Demande de rôle acceptée' : `Demande de rôle (${status})`,
+      summary: `Demande de ${targetReq?.applicantName || result.targetName || requestId} pour le rôle « ${targetReq?.requestedRole || grantedRole || ''} » passée à « ${status} ».`,
+      reason,
+      targetType: 'role_request',
+      targetId: requestId,
+      targetLabel: targetReq?.applicantName || result.targetName,
+      clubId: result.targetClubId,
+      metadata: {
+        requestedRole: targetReq?.requestedRole || '',
+        grantedRole: grantedRole || '',
+        targetEmail: result.targetEmail || targetReq?.email || '',
+      },
+    });
     pushToast(
       status === 'valide' && grantedRole
         ? `Demande acceptée : rôle ${grantedRole} attribué.`
@@ -4353,7 +4618,17 @@ export default function App() {
       pushToast('Action réservée à l’administration.', 'error');
       return;
     }
+    const targetReq = (db?.roleRequests || []).find((r) => r.id === requestId);
     updateDb((prev) => deleteLinkedRoleRequest(prev, { source: 'role_request', requestId }));
+    emitAudit({
+      category: 'role',
+      severity: 'warning',
+      action: 'Demande de statut supprimée',
+      summary: `Demande de ${targetReq?.applicantName || requestId} (${targetReq?.requestedRole || ''}) supprimée.`,
+      targetType: 'role_request',
+      targetId: requestId,
+      targetLabel: targetReq?.applicantName,
+    });
     pushToast('Demande de statut supprimée.', 'info');
   };
 
@@ -4786,6 +5061,18 @@ export default function App() {
             : prev.roleRequests || [],
       };
     });
+    emitAudit({
+      category: 'coach',
+      severity: status === 'suspendu' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération coach (${status})`,
+      summary: `Statut du coach « ${targetCoach?.name || coachId} » mis à jour en « ${status} ».`,
+      reason,
+      targetType: 'coach',
+      targetId: coachId,
+      targetLabel: targetCoach?.name,
+      clubId: targetCoach?.primaryClubId,
+      metadata: { previousStatus: targetCoach?.status || '', nextStatus: status },
+    });
     pushToast(`Statut coach mis à jour : ${status}.`, 'info');
   };
 
@@ -4801,10 +5088,21 @@ export default function App() {
   };
 
   const handleDeleteCoach = (coachId: string) => {
+    const targetCoach = (db?.coaches || []).find((co) => co.id === coachId);
     updateDb((prev) => ({
       ...prev,
       coaches: (prev.coaches || []).filter((co) => co.id !== coachId),
     }));
+    emitAudit({
+      category: 'coach',
+      severity: 'critical',
+      action: 'Coach supprimé',
+      summary: `Profil coach « ${targetCoach?.name || coachId} » supprimé.`,
+      targetType: 'coach',
+      targetId: coachId,
+      targetLabel: targetCoach?.name,
+      clubId: targetCoach?.primaryClubId,
+    });
     pushToast('Coach supprimé.', 'info');
   };
 
@@ -4879,6 +5177,18 @@ export default function App() {
             : prev.roleRequests || [],
       };
     });
+    emitAudit({
+      category: 'member',
+      severity: status === 'suspendu' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération adhérent (${status})`,
+      summary: `Statut de l’adhérent « ${targetMember?.fullName || memberId} » mis à jour en « ${status} ».`,
+      reason,
+      targetType: 'member',
+      targetId: memberId,
+      targetLabel: targetMember?.fullName,
+      clubId: targetMember?.clubId,
+      metadata: { nextStatus: status },
+    });
     pushToast(`Statut adhérent mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
 
@@ -4894,10 +5204,21 @@ export default function App() {
   };
 
   const handleDeleteMember = (memberId: string) => {
+    const targetMember = db?.members.find((m) => m.id === memberId);
     updateDb((prev) => ({
       ...prev,
       members: prev.members.filter((m) => m.id !== memberId),
     }));
+    emitAudit({
+      category: 'member',
+      severity: 'critical',
+      action: 'Adhérent supprimé',
+      summary: `Adhérent « ${targetMember?.fullName || memberId} » supprimé définitivement.`,
+      targetType: 'member',
+      targetId: memberId,
+      targetLabel: targetMember?.fullName,
+      clubId: targetMember?.clubId,
+    });
     pushToast('Adhérent supprimé définitivement.', 'info');
   };
 
@@ -4915,6 +5236,15 @@ export default function App() {
           : ev
       ),
     }));
+    emitAudit({
+      category: 'schedule',
+      severity: status === 'suspendu' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération créneau (${status})`,
+      summary: `Créneau ${eventId} passé au statut « ${status} ».`,
+      reason,
+      targetType: 'schedule_event',
+      targetId: eventId,
+    });
     pushToast(`Créneau : ${status}.`, 'info');
   };
 
@@ -4941,6 +5271,15 @@ export default function App() {
         t.id === id ? { ...t, moderationStatus: status, moderationReason: status === 'actif' ? undefined : reason, updatedAt: nowIso } : t
       ),
     }));
+    emitAudit({
+      category: 'tournament',
+      severity: status === 'suspendu' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération tournoi (${status})`,
+      summary: `Tournoi ${id} passé au statut « ${status} ».`,
+      reason,
+      targetType: 'tournament',
+      targetId: id,
+    });
     pushToast(`Tournoi : ${status}.`, 'info');
   };
 
@@ -5002,6 +5341,15 @@ export default function App() {
           : item
       ),
     }));
+    emitAudit({
+      category: 'catalog',
+      severity: status === 'suspendu' || status === 'revoque' ? 'warning' : 'info',
+      action: `Modération catalogue (${status})`,
+      summary: `Article catalogue ${id} passé au statut « ${status} ».`,
+      reason,
+      targetType: 'catalog_item',
+      targetId: id,
+    });
     pushToast(`Article catalogue : ${status}.`, 'info');
   };
 
@@ -5106,6 +5454,15 @@ export default function App() {
         ...prev.notifications,
       ],
     }));
+    emitAudit({
+      category: 'governance',
+      severity: 'warning',
+      action: 'Mise en garde mensuelle envoyée',
+      summary: `Alerte de mise à jour envoyée à ${target.kind} (${target.id}).`,
+      reason: msg,
+      targetType: target.kind,
+      targetId: target.id,
+    });
     pushToast('Mise en garde envoyée avec succès.', 'success');
   };
 
@@ -5170,27 +5527,76 @@ export default function App() {
 
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
     updateDb((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+    const changedKeys = Object.keys(patch).filter((k) => k !== 'activeRole');
+    if (changedKeys.length > 0) {
+      emitAudit({
+        category: 'settings',
+        severity: 'info',
+        action: 'Paramètres mis à jour',
+        summary: `Modification des réglages : ${changedKeys.join(', ')}.`,
+        targetType: 'settings',
+        metadata: { changedKeys: changedKeys.join(', ') },
+      });
+    }
   };
 
   const handleClearAllEmpty = async () => {
+    const previousLogs = db?.auditLogs || [];
     const empty = await clearLocalDatabase(db?.settings);
-    setDb(empty);
+    const entry = createAuditLogEntry({
+      category: 'data',
+      severity: 'critical',
+      action: 'Effacement des données locales',
+      summary: 'Toutes les données locales de travail ont été effacées.',
+      actorUid: user?.uid,
+      actorEmail: user?.email || undefined,
+      actorName: user?.displayName || user?.email?.split('@')[0] || 'Admin',
+      actorRole: mode,
+      targetType: 'local_database',
+    });
+    const nextDb = appendAuditLogEntry({ ...empty, auditLogs: previousLogs }, entry);
+    void saveLocalDatabase(nextDb);
+    setDb(nextDb);
+    if (user && user.emailVerified) {
+      void saveAuditLogToCloud(user, entry).catch(() => {});
+    }
     pushToast('Toutes les données locales et offres ont été effacées.', 'info');
   };
 
   const handleReset = async () => {
+    const previousLogs = db?.auditLogs || [];
     const fresh = await resetLocalDatabase();
-    setDb({
-      ...fresh,
-      enrollments:
-        fresh.enrollments && fresh.enrollments.length > 0
-          ? fresh.enrollments
-          : buildDefaultEnrollments(fresh.members),
-      ads:
-        fresh.ads && fresh.ads.length > 0
-          ? fresh.ads
-          : buildDefaultAds(),
+    const entry = createAuditLogEntry({
+      category: 'data',
+      severity: 'critical',
+      action: 'Réinitialisation démo',
+      summary: 'Les données de démonstration locales ont été restaurées.',
+      actorUid: user?.uid,
+      actorEmail: user?.email || undefined,
+      actorName: user?.displayName || user?.email?.split('@')[0] || 'Admin',
+      actorRole: mode,
+      targetType: 'local_database',
     });
+    const nextDb = appendAuditLogEntry(
+      {
+        ...fresh,
+        auditLogs: previousLogs,
+        enrollments:
+          fresh.enrollments && fresh.enrollments.length > 0
+            ? fresh.enrollments
+            : buildDefaultEnrollments(fresh.members),
+        ads:
+          fresh.ads && fresh.ads.length > 0
+            ? fresh.ads
+            : buildDefaultAds(),
+      },
+      entry
+    );
+    void saveLocalDatabase(nextDb);
+    setDb(nextDb);
+    if (user && user.emailVerified) {
+      void saveAuditLogToCloud(user, entry).catch(() => {});
+    }
     pushToast('Données de démonstration restaurées.', 'info');
   };
 
@@ -5347,6 +5753,15 @@ export default function App() {
 
   const handleRoleSwitch = (nextRole: AppRole) => {
     if (!canSwitchToRole(nextRole, isAdmin)) {
+      emitAudit({
+        category: 'security',
+        severity: 'warning',
+        action: 'Tentative d’accès refusée',
+        summary: `Bascule refusée vers le rôle « ${nextRole} » (droits insuffisants).`,
+        targetType: 'role',
+        targetLabel: nextRole,
+        metadata: { currentRole: mode, requestedRole: nextRole },
+      });
       pushToast('Accès réservé à l’administrateur vérifié.', 'error');
       closeAdDetail();
       setMode('visiteur');
@@ -6168,6 +6583,7 @@ export default function App() {
               const normalizedEmail = (user?.email || '').trim().toLowerCase();
               const pendingCount = (db.roleRequests || []).filter((r) => {
                 if (r.status !== 'en_attente') return false;
+                if (r.requestedRole === 'visiteur' || r.requestedRole === 'admin') return false;
                 if (user?.uid && r.userId === user.uid) return true;
                 return Boolean(normalizedEmail && r.email.trim().toLowerCase() === normalizedEmail);
               }).length;
@@ -6369,7 +6785,12 @@ export default function App() {
                     />
                   )}
                   {adminView === 'founder_data' && mode === 'admin' && isPrimaryAdmin && (
-                    <FounderDataManagerView />
+                    <FounderDataManagerView
+                      auditLogs={db.auditLogs || []}
+                      clubs={db.clubs}
+                      isPrimaryAdmin={isPrimaryAdmin}
+                      onLogAuditEvent={emitAudit}
+                    />
                   )}
                   {adminView === 'governance' && mode === 'admin' && isAdmin && (
                     <GovernanceView

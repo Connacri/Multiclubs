@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,10 +19,13 @@ import {
 } from 'lucide-react';
 import type {
   AppRole,
+  Club,
   ModerationStatus,
   PulseClubDatabase,
   RoleChangeRequest,
 } from '../../types/pulseclub';
+import { useFirebase } from '../../contexts/FirebaseContext';
+import { fetchAccessibleClubs } from '../../lib/firestoreSync';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { formatDateShort } from '../../utils/logic';
@@ -175,6 +178,7 @@ export function RoleAssistantModal({
   onOpenAds,
   onOpenMembershipRequest,
 }: RoleAssistantModalProps) {
+  const { user } = useFirebase();
   const disciplineOptions = useDisciplineCatalog();
   const [selectedRole, setSelectedRole] = useState<Exclude<AppRole, 'admin'> | null>(null);
   const [targetType, setTargetType] = useState<'admin' | 'club' | 'coach'>('club');
@@ -184,17 +188,41 @@ export function RoleAssistantModal({
   const [applicantName, setApplicantName] = useState(userName || '');
   const [email, setEmail] = useState(userEmail || '');
   const [phone, setPhone] = useState('');
+  const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void fetchAccessibleClubs(user, isAdmin, 50)
+      .then((list) => {
+        if (active && list.length > 0) setCloudClubs(list);
+      })
+      .catch(() => {
+        // Keep local db.clubs if offline or quota exceeded.
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, user, isAdmin]);
 
   const createdDisciplines = disciplineOptions;
 
   const activeClubId = db.settings.activeClubManagerId;
   const activeCoachId = db.settings.activeCoachId;
+  const allClubs = useMemo(() => {
+    const byId = new Map<string, Club>();
+    db.clubs.forEach((c) => byId.set(c.id, c));
+    cloudClubs.forEach((c) => {
+      if (!byId.has(c.id)) byId.set(c.id, c);
+    });
+    return Array.from(byId.values());
+  }, [db.clubs, cloudClubs]);
   const joinableClubs = useMemo(
     () =>
-      db.clubs.filter(
-        (c) => c.moderationStatus !== 'en_attente' && c.moderationStatus !== 'refusee'
+      allClubs.filter(
+        (c) => c.moderationStatus !== 'refusee' && c.moderationStatus !== 'revoque'
       ),
-    [db.clubs]
+    [allClubs]
   );
 
   const allRoleRequests: RoleChangeRequest[] = db.roleRequests || [];
@@ -205,7 +233,7 @@ export function RoleAssistantModal({
     // Admin accounts validate requests; never show a personal pending role-change banner in admin mode.
     if (currentRole === 'admin' && isAdmin) return undefined;
     const direct = findUserRoleRequest(allRoleRequests, { userId, email: userEmail });
-    if (direct) {
+    if (direct && direct.requestedRole !== 'visiteur' && direct.requestedRole !== 'admin') {
       // Only show the request inside the profile/role context where it belongs
       const matchesRoleContext =
         direct.currentRole === currentRole ||
@@ -241,18 +269,18 @@ export function RoleAssistantModal({
   }, [existingRequest]);
 
   const incomingRequests = useMemo(() => {
+    const approvable = allRoleRequests.filter(
+      (r) => r.status === 'en_attente' && r.requestedRole !== 'visiteur' && r.requestedRole !== 'admin'
+    );
     if (currentRole === 'admin' && isAdmin) {
       return isPrimaryAdmin
-        ? allRoleRequests.filter((r) => r.status === 'en_attente')
-        : allRoleRequests.filter(
-            (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
-          );
+        ? approvable
+        : approvable.filter((r) => r.requestedRole !== 'club');
     }
     if (currentRole === 'club') {
       if (!activeClubId) return [];
-      return allRoleRequests.filter(
+      return approvable.filter(
         (r) =>
-          r.status === 'en_attente' &&
           (r.requestedRole === 'coach' || r.requestedRole === 'client') &&
           r.targetType === 'club' &&
           r.targetId === activeClubId
@@ -260,9 +288,8 @@ export function RoleAssistantModal({
     }
     if (currentRole === 'coach') {
       if (!activeCoachId) return [];
-      return allRoleRequests.filter(
+      return approvable.filter(
         (r) =>
-          r.status === 'en_attente' &&
           r.requestedRole === 'client' &&
           r.targetType === 'coach' &&
           r.targetId === activeCoachId
@@ -290,7 +317,7 @@ export function RoleAssistantModal({
     setMessage(sameExisting?.message || '');
     if (role === 'client') {
       setTargetType(sameExisting?.targetType === 'coach' ? 'coach' : 'club');
-      setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
+      setTargetId(sameExisting?.targetId || allClubs[0]?.id || '');
     } else if (role === 'coach') {
       const preferIndependent =
         sameExisting?.targetType === 'admin' || (!sameExisting && joinableClubs.length === 0);
@@ -298,7 +325,7 @@ export function RoleAssistantModal({
       setTargetId(preferIndependent ? '' : sameExisting?.targetId || joinableClubs[0]?.id || '');
     } else if (role === 'club') {
       setTargetType('admin');
-      setTargetId('');
+      setTargetId(sameExisting?.targetId || '');
     }
   };
 
@@ -331,9 +358,8 @@ export function RoleAssistantModal({
       resolvedTargetType = 'admin';
       resolvedTargetName = `Coach Indépendant · Validation Admin`;
     } else if (targetType === 'club') {
-      const club =
-        (selectedRole === 'coach' ? joinableClubs : db.clubs).find((c) => c.id === targetId) ||
-        (selectedRole === 'coach' ? joinableClubs[0] : db.clubs[0]);
+      const pool = selectedRole === 'coach' ? joinableClubs : allClubs;
+      const club = pool.find((c) => c.id === targetId) || pool[0];
       if (selectedRole === 'coach' && !club) {
         resolvedTargetType = 'admin';
         resolvedTargetName = `Coach Indépendant · Validation Admin`;
@@ -472,9 +498,11 @@ export function RoleAssistantModal({
               {ROLE_CARDS.map((card) => {
                 const Icon = card.icon;
                 const isCurrent = currentRole === card.role;
-                const hasPending = myRequests.some(
-                  (r) => r.requestedRole === card.role && r.status === 'en_attente'
-                );
+                const hasPending =
+                  card.role !== 'visiteur' &&
+                  myRequests.some(
+                    (r) => r.requestedRole === card.role && r.status === 'en_attente'
+                  );
                 return (
                   <button
                     key={card.role}
@@ -737,7 +765,7 @@ export function RoleAssistantModal({
                         onClick={() => {
                           setTargetType('club');
                           const firstClub =
-                            activeCard.role === 'coach' ? joinableClubs[0] : db.clubs[0];
+                            activeCard.role === 'coach' ? joinableClubs[0] : allClubs[0];
                           setTargetId(firstClub?.id || '');
                         }}
                         className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
@@ -805,11 +833,11 @@ export function RoleAssistantModal({
 
                     {targetType === 'club' && (() => {
                       const clubsToDisplay =
-                        activeCard.role === 'coach' ? joinableClubs : db.clubs;
+                        activeCard.role === 'coach' ? joinableClubs : allClubs;
                       if (clubsToDisplay.length === 0) {
                         return (
                           <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2">
-                            <span>Aucun club validé n’est encore disponible dans le réseau.</span>
+                            <span>Aucun club n’est encore disponible dans le réseau.</span>
                             {activeCard.role === 'coach' && (
                               <button
                                 type="button"
@@ -829,6 +857,7 @@ export function RoleAssistantModal({
                         <div className="flex flex-wrap gap-1.5 pt-1">
                           {clubsToDisplay.map((c) => {
                             const active = targetId === c.id;
+                            const label = c.name.replace(/^PulseClub\s+/i, '').trim() || c.name;
                             return (
                               <button
                                 key={c.id}
@@ -840,7 +869,8 @@ export function RoleAssistantModal({
                                     : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
                                 }`}
                               >
-                                {c.name.replace('PulseClub ', '')}
+                                {label}
+                                {c.moderationStatus === 'en_attente' ? ' · En attente' : ''}
                               </button>
                             );
                           })}
@@ -869,6 +899,46 @@ export function RoleAssistantModal({
                         })}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {activeCard.role === 'club' && allClubs.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="field-label">
+                      Club concerné (nouveau club ou rattachement existant)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTargetId('')}
+                        className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                          !targetId
+                            ? 'bg-petrol-800 text-white'
+                            : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                        }`}
+                      >
+                        Nouveau club
+                      </button>
+                      {allClubs.map((c) => {
+                        const active = targetId === c.id;
+                        const label = c.name.replace(/^PulseClub\s+/i, '').trim() || c.name;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setTargetId(c.id)}
+                            className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-apricot-500 text-petrol-950'
+                                : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                            }`}
+                          >
+                            {label}
+                            {c.moderationStatus === 'en_attente' ? ' · En attente' : ''}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 

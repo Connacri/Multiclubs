@@ -1748,6 +1748,54 @@
         "reviewedByEmail": { "type": "string", "maxLength": 200 }
       },
       "required": ["userId", "displayName", "status", "requestedAt"]
+    },
+    "FounderAuditLog": {
+      "title": "FounderAuditLog",
+      "description": "Immutable append-only platform audit event strictly readable and listable by the verified Founder (forslog@gmail.com).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 40 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "auth",
+            "role",
+            "club",
+            "coach",
+            "member",
+            "enrollment",
+            "payment",
+            "cash",
+            "ad",
+            "schedule",
+            "tournament",
+            "catalog",
+            "governance",
+            "feedback",
+            "data",
+            "settings",
+            "security",
+            "other"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["admin", "club", "coach", "client", "extra", "visiteur", "system"] },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 160 },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "clubName": { "type": "string", "maxLength": 120 },
+        "metadata": { "type": "object", "description": "Flat sanitized key-value map (max 16 entries, no secrets or base64)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "timestamp", "category", "severity", "action", "summary", "actorUid", "actorName", "actorRole", "createdAt"]
     }
   },
   "firestore": {
@@ -1866,6 +1914,10 @@
     "/club_role_requests/{requestId}": {
       "schema": { "$ref": "#/entities/ClubRoleRequest" },
       "description": "Club role activation requests validated exclusively by primary admin forslog@gmail.com."
+    },
+    "/founder_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FounderAuditLog" },
+      "description": "Immutable append-only audit journal strictly readable and listable by the verified Founder (forslog@gmail.com)."
     }
   }
 }

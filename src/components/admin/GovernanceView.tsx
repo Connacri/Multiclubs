@@ -386,7 +386,11 @@ export function GovernanceView({
                   summary.pendingPrimaryAdminClubs +
                   summary.pendingPrimaryAdminAds
                 : roleRequests.filter(
-                    (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+                    (r) =>
+                      r.status === 'en_attente' &&
+                      r.requestedRole !== 'club' &&
+                      r.requestedRole !== 'visiteur' &&
+                      r.requestedRole !== 'admin'
                   ).length}
             </p>
             <p className="text-xs text-white/80">
@@ -439,7 +443,11 @@ export function GovernanceView({
                   summary.pendingPrimaryAdminClubs +
                   summary.pendingPrimaryAdminAds
                 : roleRequests.filter(
-                    (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+                    (r) =>
+                      r.status === 'en_attente' &&
+                      r.requestedRole !== 'club' &&
+                      r.requestedRole !== 'visiteur' &&
+                      r.requestedRole !== 'admin'
                   ).length,
               icon: ShieldCheck,
             },
@@ -602,6 +610,7 @@ export function GovernanceView({
               clubRoleRequests.map((cr) => (cr.userId || cr.email || '').trim().toLowerCase()).filter(Boolean)
             );
             const dedupedRoleReqs = roleRequests.filter((req) => {
+              if (req.requestedRole === 'visiteur' || req.requestedRole === 'admin') return false;
               if (req.requestedRole !== 'club') return true;
               if (!isPrimaryAdmin) return false;
               const key = (req.userId || req.email || '').trim().toLowerCase();
