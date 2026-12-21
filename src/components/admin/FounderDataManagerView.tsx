@@ -17,7 +17,7 @@ import {
 } from 'firebase/firestore';
 import { auth, firestoreDb } from '../../lib/firebase';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
-import { ALL_DISCIPLINES, DEFAULT_PLANS } from '../../data/seedData';
+import { DEFAULT_PLANS } from '../../data/seedData';
 
 type CatalogCategory = {
   id: string;
@@ -85,14 +85,6 @@ type InitialCatalogSeed = {
  * s'il est absent : une configuration déjà gérée par Founder n'est jamais écrasée.
  */
 const INITIAL_CATALOG_SEED: InitialCatalogSeed[] = [
-  ...ALL_DISCIPLINES.map((label, index) => ({
-    categoryId: 'disciplines',
-    id: label.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-    label,
-    description: 'Discipline sportive initiale PulseClub.',
-    sortOrder: index + 1,
-  })),
   ...DEFAULT_PLANS.map((plan, index) => ({
     categoryId: 'membership_plans',
     id: plan.id,
