@@ -322,6 +322,63 @@ describe('applyRoleRequestModeration & authorization', () => {
     assert.deepEqual(rightClub.next.coaches?.[0].specialties, ['Padel']);
   });
 
+  it('creates an unaffiliated Coach Indépendant profile when admin approves a coach request without club', () => {
+    const db = makeDb({
+      roleRequests: [
+        {
+          id: 'rr-indep-coach',
+          userId: 'u-indep',
+          applicantName: 'Nassim Free',
+          email: 'nassim@coach.dz',
+          phone: '0559',
+          currentRole: 'visiteur',
+          requestedRole: 'coach',
+          targetType: 'admin',
+          targetName: 'Coach Indépendant · Validation Admin',
+          discipline: 'CrossFit',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T09:00:00.000Z',
+        },
+      ],
+    });
+
+    const clubAttempt = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-indep-coach',
+      status: 'valide',
+      actor: {
+        userId: 'mgr-1',
+        email: 'karim@club.dz',
+        mode: 'club',
+        isAdmin: false,
+        isPrimaryAdmin: false,
+        activeClubId: 'club-1',
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(clubAttempt.ok, false);
+
+    const adminApproved = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-indep-coach',
+      status: 'valide',
+      actor: {
+        userId: 'admin-1',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(adminApproved.ok, true);
+    assert.equal(adminApproved.grantedRole, 'coach');
+    assert.equal(adminApproved.next.coaches?.length, 1);
+    assert.equal(adminApproved.next.coaches?.[0].affiliationType, 'independant');
+    assert.equal(adminApproved.next.coaches?.[0].primaryClubId, '');
+    assert.equal(adminApproved.next.coaches?.[0].validatedByClubId, undefined);
+  });
+
   it('creates a validated Member with personalCoachId when a coach approves a direct client request', () => {
     const db = makeDb({
       roleRequests: [

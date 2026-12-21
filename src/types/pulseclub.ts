@@ -203,7 +203,12 @@ export interface AppNotification {
   severity: 'normal' | 'warning' | 'urgent';
   createdAt: string; // ISO datetime
   read: boolean;
+  targetRoles?: AppRole[];
   targetMemberId?: string;
+  targetClubId?: string;
+  targetCoachId?: string;
+  targetUserId?: string;
+  targetEmail?: string;
   actionView?: AdminView | ClientView;
 }
 

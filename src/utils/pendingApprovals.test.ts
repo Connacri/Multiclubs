@@ -331,4 +331,219 @@ describe('buildPendingApprovalsSummary', () => {
     assert.equal(clientSummary.awaitingCount, 1);
     assert.equal(clientSummary.toValidateItems[0].kind, 'match_proposal');
   });
+
+  it('deduplicates legacy pending clubRoleRequests and suppresses stale validated requests across Founder, Admin, and Club', () => {
+    const db = makeBaseDb();
+    // Duplicate pending clubRoleRequests for the same applicant and club (one with clubId, one with clubName only)
+    db.clubRoleRequests = [
+      {
+        id: 'cr-dup-1',
+        applicantName: 'Karim',
+        email: 'karim@oran.dz',
+        clubId: 'club-oran',
+        clubName: 'PulseClub Oran',
+        status: 'en_attente',
+        requestedAt: '2026-12-20T10:00:00Z',
+      },
+      {
+        id: 'cr-dup-2',
+        applicantName: 'Karim',
+        email: 'karim@oran.dz',
+        clubName: 'PulseClub Oran',
+        status: 'en_attente',
+        requestedAt: '2026-12-20T10:05:00Z',
+      },
+      // Already validated club request + stale pending duplicate for same club
+      {
+        id: 'cr-val-1',
+        applicantName: 'Sonia',
+        email: 'sonia@marina.dz',
+        clubId: 'club-b',
+        clubName: 'PulseClub Marina',
+        status: 'valide',
+        requestedAt: '2026-12-18T10:00:00Z',
+      },
+      {
+        id: 'cr-stale-1',
+        applicantName: 'Sonia',
+        email: 'sonia@marina.dz',
+        clubId: 'club-b',
+        clubName: 'PulseClub Marina',
+        status: 'en_attente',
+        requestedAt: '2026-12-19T10:00:00Z',
+      },
+    ];
+    // Stale pending coach roleRequest where same user already has validated coach roleRequest
+    db.roleRequests = [
+      {
+        id: 'rr-coach-val',
+        applicantName: 'Lina',
+        email: 'lina@dz.com',
+        currentRole: 'visiteur',
+        requestedRole: 'coach',
+        status: 'valide',
+        requestedAt: '2026-12-18T10:00:00Z',
+      },
+      {
+        id: 'rr-coach-stale',
+        applicantName: 'Lina',
+        email: 'lina@dz.com',
+        currentRole: 'visiteur',
+        requestedRole: 'coach',
+        status: 'en_attente',
+        requestedAt: '2026-12-19T10:00:00Z',
+      },
+      // Linked club mirror should never be counted separately
+      {
+        id: 'rr-club-mirror',
+        applicantName: 'Karim',
+        email: 'karim@oran.dz',
+        currentRole: 'visiteur',
+        requestedRole: 'club',
+        status: 'en_attente',
+        requestedAt: '2026-12-20T10:00:00Z',
+      },
+    ];
+    // Stale coach application for already validated coach-a
+    db.coachApplications = [
+      {
+        id: 'ca-stale',
+        coachName: 'Coach Karim',
+        email: 'karim.coach@dz.com',
+        phone: '0550111111',
+        clubId: 'club-a',
+        proposedDisciplines: ['Padel'],
+        experienceYears: 5,
+        hourlyRateDzd: 2500,
+        message: '',
+        dossierFiles: [],
+        status: 'en_attente',
+        createdAt: '2026-12-19T10:00:00Z',
+      },
+    ];
+    // Stale enrollment for already validated member mb-1
+    db.enrollments = [
+      {
+        id: 'enr-stale',
+        referenceCode: 'INS-2026-0001',
+        clubId: 'club-a',
+        memberId: 'mb-1',
+        fullName: 'Amine Benali',
+        email: 'amine@dz.com',
+        phone: '0550333333',
+        birthDate: '1995-05-10',
+        age: 31,
+        gender: 'homme',
+        emergencyContact: '0550333334',
+        disciplines: ['Padel'],
+        planType: 'mensuel',
+        insuranceIncluded: true,
+        insurancePlan: 'basique_rc',
+        insurancePolicyNumber: 'POL-1',
+        documents: [],
+        privacyConsents: {
+          dataProcessing: true,
+          biometricSelfie: true,
+          medicalInsurance: true,
+          clubRules: true,
+          acceptedAt: '2026-12-19T10:00:00Z',
+        },
+        status: 'en_attente',
+        submittedAt: '2026-12-19T10:00:00Z',
+      },
+      // Validated enrollment for member still marked en_attente
+      {
+        id: 'enr-val',
+        referenceCode: 'INS-2026-0002',
+        clubId: 'club-a',
+        memberId: 'mb-stale',
+        fullName: 'Yasmine',
+        email: 'yasmine@dz.com',
+        phone: '0550999999',
+        birthDate: '1996-08-20',
+        age: 30,
+        gender: 'femme',
+        emergencyContact: '0550999998',
+        disciplines: ['Padel'],
+        planType: 'mensuel',
+        insuranceIncluded: true,
+        insurancePlan: 'basique_rc',
+        insurancePolicyNumber: 'POL-2',
+        documents: [],
+        privacyConsents: {
+          dataProcessing: true,
+          biometricSelfie: true,
+          medicalInsurance: true,
+          clubRules: true,
+          acceptedAt: '2026-12-18T10:00:00Z',
+        },
+        status: 'valide',
+        submittedAt: '2026-12-18T10:00:00Z',
+      },
+    ];
+    db.members.push({
+      id: 'mb-stale',
+      memberCode: 'MB-1003',
+      fullName: 'Yasmine',
+      email: 'yasmine@dz.com',
+      phone: '0550999999',
+      emergencyContact: '0550999998',
+      clubId: 'club-a',
+      disciplines: ['Padel'],
+      planType: 'mensuel',
+      startDate: '2026-12-01',
+      endDate: '2027-01-01',
+      status: 'en_attente',
+      approvalStatus: 'en_attente',
+      performanceScore: 70,
+      sessionsGoalPerWeek: 2,
+      createdAt: '2026-12-18',
+    });
+
+    const founder = buildPendingApprovalsSummary(db, {
+      role: 'admin',
+      isAdmin: true,
+      isPrimaryAdmin: true,
+    });
+    assert.equal(founder.toValidateCount, 1); // only deduplicated Karim -> PulseClub Oran
+    assert.equal(founder.toValidateItems[0].kind, 'club_role');
+
+    const delegated = buildPendingApprovalsSummary(db, {
+      role: 'admin',
+      isAdmin: true,
+      isPrimaryAdmin: false,
+    });
+    assert.equal(delegated.toValidateCount, 0);
+    assert.equal(delegated.awaitingCount, 1); // only deduplicated Karim -> PulseClub Oran
+
+    const club = buildPendingApprovalsSummary(db, {
+      role: 'club',
+      activeClubId: 'club-a',
+    });
+    assert.equal(club.toValidateCount, 0);
+  });
+
+  it('does not double-count pending club moderationStatus together with its matching clubRoleRequest', () => {
+    const db = makeBaseDb();
+    db.clubs[0].moderationStatus = 'en_attente';
+    db.clubRoleRequests = [
+      {
+        id: 'cr-own',
+        applicantName: 'Ali',
+        email: 'ali@centre.dz',
+        clubId: 'club-a',
+        clubName: 'PulseClub Centre',
+        status: 'en_attente',
+        requestedAt: '2026-12-20T10:00:00Z',
+      },
+    ];
+
+    const clubSummary = buildPendingApprovalsSummary(db, {
+      role: 'club',
+      activeClubId: 'club-a',
+      userEmail: 'ali@centre.dz',
+    });
+    assert.equal(clubSummary.awaitingCount, 1);
+    assert.equal(clubSummary.awaitingItems[0].kind, 'my_club_pending');
+  });
 });

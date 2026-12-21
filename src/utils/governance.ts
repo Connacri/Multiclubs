@@ -320,16 +320,88 @@ export function buildGovernanceSummary(
   const overdueClubs = allFreshness.filter((x) => x.kind === 'club' && x.isOverdue);
   const overdueCoaches = allFreshness.filter((x) => x.kind === 'coach' && x.isOverdue);
 
-  const pendingPrimaryAdminClubs = clubs.filter((c) => c.moderationStatus === 'en_attente').length;
-  const pendingPrimaryAdminClubRoles = roleRequests.filter((r) => r.status === 'en_attente').length;
-  const pendingPrimaryAdminAds = ads.filter((a) => a.status === 'en_attente').length;
+  const norm = (val?: string | null) => (val || '').trim().toLowerCase();
+  const clubRoleRequests = db.clubRoleRequests || [];
+  const validatedClubRoleKeys = new Set<string>();
+  for (const r of clubRoleRequests) {
+    if (r.status !== 'valide') continue;
+    const idKey = r.userId || norm(r.email);
+    if (!idKey) continue;
+    if (r.clubId) validatedClubRoleKeys.add(`${idKey}::id::${norm(r.clubId)}`);
+    if (r.clubName) validatedClubRoleKeys.add(`${idKey}::name::${norm(r.clubName)}`);
+  }
+  const seenPendingClubRoleKeys = new Set<string>();
+  const pendingPrimaryAdminClubRoles = roleRequests.filter((r) => {
+    if (r.status !== 'en_attente') return false;
+    const idKey = r.userId || norm(r.email);
+    const idPair = idKey && r.clubId ? `${idKey}::id::${norm(r.clubId)}` : '';
+    const namePair = idKey && r.clubName ? `${idKey}::name::${norm(r.clubName)}` : '';
+    if ((idPair && validatedClubRoleKeys.has(idPair)) || (namePair && validatedClubRoleKeys.has(namePair))) {
+      return false;
+    }
+    if ((idPair && seenPendingClubRoleKeys.has(idPair)) || (namePair && seenPendingClubRoleKeys.has(namePair))) {
+      return false;
+    }
+    if (idPair) seenPendingClubRoleKeys.add(idPair);
+    if (namePair) seenPendingClubRoleKeys.add(namePair);
+    return true;
+  }).length;
 
+  const validatedCoachKeys = new Set<string>();
+  for (const co of coaches) {
+    if (co.status !== 'valide') continue;
+    const email = norm(co.email);
+    const name = norm(co.name);
+    if (email) validatedCoachKeys.add(`${co.primaryClubId || '*'}::${email}`);
+    if (name) validatedCoachKeys.add(`${co.primaryClubId || '*'}::${name}`);
+  }
   const pendingClubCoaches =
     coaches.filter((c) => c.status === 'en_attente').length +
-    coachApps.filter((a) => a.status === 'en_attente').length;
+    coachApps.filter((a) => {
+      if (a.status !== 'en_attente') return false;
+      const email = norm(a.email);
+      const name = norm(a.coachName);
+      const cid = a.clubId || '*';
+      return !(
+        (email && (validatedCoachKeys.has(`${cid}::${email}`) || validatedCoachKeys.has(`*::${email}`))) ||
+        (name && (validatedCoachKeys.has(`${cid}::${name}`) || validatedCoachKeys.has(`*::${name}`)))
+      );
+    }).length;
+
+  const validatedMemberIds = new Set<string>();
+  const validatedMemberKeys = new Set<string>();
+  for (const m of members) {
+    if (m.approvalStatus !== 'valide') continue;
+    validatedMemberIds.add(m.id);
+    const email = norm(m.email);
+    if (email) validatedMemberKeys.add(`${m.clubId || '*'}::${email}`);
+  }
+  const validatedEnrollmentMemberIds = new Set<string>();
+  const validatedEnrollmentKeys = new Set<string>();
+  for (const e of enrollments) {
+    if (e.status !== 'valide') continue;
+    if (e.memberId) validatedEnrollmentMemberIds.add(e.memberId);
+    const email = norm(e.email);
+    if (email) validatedEnrollmentKeys.add(`${e.clubId || '*'}::${email}`);
+  }
   const pendingClubMembers =
-    members.filter((m) => m.status === 'en_attente' || m.approvalStatus === 'en_attente').length +
-    enrollments.filter((e) => e.status === 'en_attente' || e.status === 'en_revue').length;
+    members.filter((m) => {
+      if (m.status !== 'en_attente' && m.approvalStatus !== 'en_attente') return false;
+      if (validatedEnrollmentMemberIds.has(m.id)) return false;
+      const email = norm(m.email);
+      const cid = m.clubId || '*';
+      return !(email && (validatedEnrollmentKeys.has(`${cid}::${email}`) || validatedEnrollmentKeys.has(`*::${email}`)));
+    }).length +
+    enrollments.filter((e) => {
+      if (e.status !== 'en_attente' && e.status !== 'en_revue') return false;
+      if (e.memberId && validatedMemberIds.has(e.memberId)) return false;
+      const email = norm(e.email);
+      const cid = e.clubId || '*';
+      return !(email && (validatedMemberKeys.has(`${cid}::${email}`) || validatedMemberKeys.has(`*::${email}`)));
+    }).length;
+
+  const pendingPrimaryAdminClubs = clubs.filter((c) => c.moderationStatus === 'en_attente').length;
+  const pendingPrimaryAdminAds = ads.filter((a) => a.status === 'en_attente').length;
 
   const suspendedOrRevokedCount =
     clubs.filter((c) => c.moderationStatus === 'pause' || c.moderationStatus === 'suspendu' || c.moderationStatus === 'revoque').length +

@@ -499,10 +499,8 @@ export function applyRoleRequestModeration(
         return c;
       });
     } else if (effectiveRole === 'coach') {
-      const resolvedClubId =
-        roleTarget?.targetType === 'club' && roleTarget.targetId
-          ? roleTarget.targetId
-          : prev.clubs[0]?.id || '';
+      const isClubCoach = roleTarget?.targetType === 'club' && Boolean(roleTarget.targetId);
+      const resolvedClubId = isClubCoach ? roleTarget!.targetId! : '';
       const emailNorm = normEmail(applicantEmail);
       const nameNorm = normText(applicantName);
       const existingCoach = nextCoaches.find(
@@ -518,17 +516,14 @@ export function applyRoleRequestModeration(
                 ...c,
                 status: 'valide',
                 isPublic: true,
-                primaryClubId:
-                  roleTarget?.targetType === 'club' && roleTarget.targetId
-                    ? roleTarget.targetId
-                    : c.primaryClubId,
+                primaryClubId: isClubCoach ? resolvedClubId : c.primaryClubId,
+                affiliationType: isClubCoach ? 'club' : c.affiliationType || 'independant',
                 specialties:
                   roleTarget?.discipline &&
                   !c.specialties.includes(roleTarget.discipline)
                     ? [...c.specialties, roleTarget.discipline]
                     : c.specialties,
-                validatedByClubId:
-                  roleTarget?.targetType === 'club' ? roleTarget.targetId : c.validatedByClubId,
+                validatedByClubId: isClubCoach ? resolvedClubId : c.validatedByClubId,
                 validatedBy: reviewerLabel,
                 validatedAt: nowIso,
                 moderationReason: undefined,
@@ -544,17 +539,19 @@ export function applyRoleRequestModeration(
           email: applicantEmail,
           phone: applicantPhone,
           primaryClubId: resolvedClubId,
-          affiliationType:
-            roleTarget?.targetType === 'club' ? 'club' : 'independant',
+          affiliationType: isClubCoach ? 'club' : 'independant',
           specialties: roleTarget?.discipline ? [roleTarget.discipline] : [],
           weeklyHoursTarget: 16,
-          bio: roleTarget?.message || 'Coach validé via demande de rôle PulseClub.',
+          bio:
+            roleTarget?.message ||
+            (isClubCoach
+              ? 'Coach validé via demande de rôle PulseClub.'
+              : 'Coach Indépendant validé via demande de rôle PulseClub.'),
           worksOnHolidays: false,
           acceptsNewClients: true,
           status: 'valide',
           isPublic: true,
-          validatedByClubId:
-            roleTarget?.targetType === 'club' ? roleTarget.targetId : undefined,
+          validatedByClubId: isClubCoach ? resolvedClubId : undefined,
           validatedBy: reviewerLabel,
           validatedAt: nowIso,
           lastUpdatedAt: nowIso,

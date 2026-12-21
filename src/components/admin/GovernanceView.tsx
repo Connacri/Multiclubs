@@ -485,149 +485,249 @@ export function GovernanceView({
       {tab === 'validations' && (
         <div className="space-y-6">
           {/* Club Role Requests */}
-          <section className="card-porcelain rounded-3xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-5 w-5 text-apricot-600" />
-                <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
-                  Demandes de rôle Club ({clubRoleRequests.length})
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Validation obligatoire par {PRIMARY_ADMIN_EMAIL}
-              </span>
-            </div>
+          {(() => {
+            const seenClubReqKeys = new Set<string>();
+            const dedupedClubReqs = clubRoleRequests.filter((r) => {
+              const key = `${(r.userId || r.email || '').trim().toLowerCase()}::${(r.clubId || r.clubName || '').trim().toLowerCase()}`;
+              if (key !== '::' && seenClubReqKeys.has(key)) return false;
+              if (key !== '::') seenClubReqKeys.add(key);
+              return true;
+            });
+            const pendingClubReqs = dedupedClubReqs.filter((r) => r.status === 'en_attente');
+            const processedClubReqs = dedupedClubReqs.filter((r) => r.status !== 'en_attente');
 
-            {clubRoleRequests.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-petrol-200 p-4 text-xs text-slate-500 dark:border-white/15">
-                Aucune demande de rôle club enregistrée pour le moment. Toute nouvelle demande d’accès Club apparaîtra ici avant d’être publique.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {clubRoleRequests.map((req) => (
-                  <div
-                    key={req.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-bold text-sm text-petrol-950 dark:text-white">
-                          {req.clubName}
-                        </p>
-                        <ModerationStatusPill status={req.status} />
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        Demandeur : <strong>{req.applicantName}</strong> ({req.email})
-                        {req.city ? ` · ${req.city}` : ''} · Demandé le {formatDateShort(req.requestedAt)}
-                      </p>
-                      {req.moderationReason && (
-                        <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                          Motif : {req.moderationReason}
-                        </p>
-                      )}
-                    </div>
-                    {renderModerationButtons('club_role', req.id, req.clubName, req.status, {
-                      requirePrimaryForApprove: true,
-                      onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
-                    })}
+            return (
+              <section className="card-porcelain rounded-3xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <UserCheck className="h-5 w-5 text-apricot-600" />
+                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
+                      Demandes de rôle Club en attente ({pendingClubReqs.length})
+                    </h2>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    Validation obligatoire par {PRIMARY_ADMIN_EMAIL}
+                  </span>
+                </div>
 
-          {/* General Role Change Requests (Visiteur -> Coach / Adhérent / Club) */}
-          <section className="card-porcelain rounded-3xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-apricot-600" />
-                <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
-                  Demandes de changement de statut ({roleRequests.length})
-                </h2>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                Coach · Adhérent · Club
-              </span>
-            </div>
-
-            {roleRequests.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-petrol-200 p-4 text-xs text-slate-500 dark:border-white/15">
-                Aucune demande de changement de statut en cours. Les visiteurs souhaitant devenir Coach, Adhérent ou Club apparaîtront ici.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {roleRequests.map((req) => (
-                  <div
-                    key={req.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-bold text-sm text-petrol-950 dark:text-white">
-                          {req.applicantName} → {req.requestedRole.toUpperCase()}
-                        </p>
-                        <ModerationStatusPill status={req.status} />
+                {pendingClubReqs.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-petrol-200 p-4 text-xs text-slate-500 dark:border-white/15">
+                    Aucune demande de rôle club en attente. Toute nouvelle demande d’accès Club apparaîtra ici avant d’être publique.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingClubReqs.map((req) => (
+                      <div
+                        key={req.id}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-sm text-petrol-950 dark:text-white">
+                              {req.clubName}
+                            </p>
+                            <ModerationStatusPill status={req.status} />
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            Demandeur : <strong>{req.applicantName}</strong> ({req.email})
+                            {req.city ? ` · ${req.city}` : ''} · Demandé le {formatDateShort(req.requestedAt)}
+                          </p>
+                          {req.moderationReason && (
+                            <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                              Motif : {req.moderationReason}
+                            </p>
+                          )}
+                        </div>
+                        {renderModerationButtons('club_role', req.id, req.clubName, req.status, {
+                          requirePrimaryForApprove: true,
+                          onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
+                        })}
                       </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {req.email}
-                        {req.targetName ? ` · Cible : ${req.targetName}` : ''}
-                        {req.discipline ? ` · ${req.discipline}` : ''} · {formatDateShort(req.requestedAt)}
-                      </p>
-                      {req.message && (
-                        <p className="text-xs italic text-slate-600 dark:text-slate-300">
-                          « {req.message} »
-                        </p>
-                      )}
-                      {req.moderationReason && (
-                        <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                          Motif : {req.moderationReason}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {req.requestedRole === 'club' && !canPubliclyApproveClubOrAd && req.status !== 'valide' && (
-                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">
-                          Validation réservée à {PRIMARY_ADMIN_EMAIL}
-                        </span>
-                      )}
-                      {req.status !== 'valide' &&
-                        actions.onModerateRoleRequest &&
-                        (req.requestedRole !== 'club' || canPubliclyApproveClubOrAd) && (
-                          <button
-                            type="button"
-                            onClick={() => actions.onModerateRoleRequest?.(req.id, 'valide')}
-                            className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
-                          </button>
-                        )}
-                      {req.status === 'en_attente' && actions.onModerateRoleRequest && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            actions.onModerateRoleRequest?.(req.id, 'refusee', 'Demande refusée par l’administration.')
-                          }
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-rose-100 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-200 cursor-pointer"
-                        >
-                          <Ban className="h-3.5 w-3.5" /> Refuser
-                        </button>
-                      )}
-                      {actions.onDeleteRoleRequest && (
-                        <button
-                          type="button"
-                          onClick={() => actions.onDeleteRoleRequest?.(req.id)}
-                          aria-label="Supprimer la demande"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-rose-600 cursor-pointer dark:border-white/10 dark:bg-white/5"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                )}
+
+                {processedClubReqs.length > 0 && (
+                  <details className="rounded-2xl border border-slate-200/80 bg-white/60 p-3 dark:border-white/10 dark:bg-white/5">
+                    <summary className="cursor-pointer text-xs font-bold text-slate-600 dark:text-slate-300">
+                      Historique traité ({processedClubReqs.length})
+                    </summary>
+                    <div className="mt-3 space-y-2">
+                      {processedClubReqs.map((req) => (
+                        <div
+                          key={req.id}
+                          className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold text-xs text-petrol-950 dark:text-white">
+                                {req.clubName}
+                              </p>
+                              <ModerationStatusPill status={req.status} />
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {req.applicantName} ({req.email})
+                              {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
+                            </p>
+                          </div>
+                          {renderModerationButtons('club_role', req.id, req.clubName, req.status, {
+                            requirePrimaryForApprove: true,
+                            onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </section>
+            );
+          })()}
+
+          {/* General Role Change Requests (deduplicated against clubRoleRequests) */}
+          {(() => {
+            const clubReqIdentityKeys = new Set(
+              clubRoleRequests.map((cr) => (cr.userId || cr.email || '').trim().toLowerCase()).filter(Boolean)
+            );
+            const dedupedRoleReqs = roleRequests.filter((req) => {
+              if (req.requestedRole !== 'club') return true;
+              const key = (req.userId || req.email || '').trim().toLowerCase();
+              return !key || !clubReqIdentityKeys.has(key);
+            });
+            const pendingRoleReqs = dedupedRoleReqs.filter((r) => r.status === 'en_attente');
+            const processedRoleReqs = dedupedRoleReqs.filter((r) => r.status !== 'en_attente');
+
+            return (
+              <section className="card-porcelain rounded-3xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-5 w-5 text-apricot-600" />
+                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
+                      Demandes de changement de statut en attente ({pendingRoleReqs.length})
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    Coach · Adhérent · Extra
+                  </span>
+                </div>
+
+                {pendingRoleReqs.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-petrol-200 p-4 text-xs text-slate-500 dark:border-white/15">
+                    Aucune demande de changement de statut en attente. Les nouvelles demandes apparaîtront ici.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {pendingRoleReqs.map((req) => (
+                      <div
+                        key={req.id}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-bold text-sm text-petrol-950 dark:text-white">
+                              {req.applicantName} → {req.requestedRole.toUpperCase()}
+                            </p>
+                            <ModerationStatusPill status={req.status} />
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {req.email}
+                            {req.targetName ? ` · Cible : ${req.targetName}` : ''}
+                            {req.discipline ? ` · ${req.discipline}` : ''} · {formatDateShort(req.requestedAt)}
+                          </p>
+                          {req.message && (
+                            <p className="text-xs italic text-slate-600 dark:text-slate-300">
+                              « {req.message} »
+                            </p>
+                          )}
+                          {req.moderationReason && (
+                            <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                              Motif : {req.moderationReason}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {req.requestedRole === 'club' && !canPubliclyApproveClubOrAd && (
+                            <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                              Validation réservée à {PRIMARY_ADMIN_EMAIL}
+                            </span>
+                          )}
+                          {actions.onModerateRoleRequest &&
+                            (req.requestedRole !== 'club' || canPubliclyApproveClubOrAd) && (
+                              <button
+                                type="button"
+                                onClick={() => actions.onModerateRoleRequest?.(req.id, 'valide')}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                              </button>
+                            )}
+                          {actions.onModerateRoleRequest && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                actions.onModerateRoleRequest?.(req.id, 'refusee', 'Demande refusée par l’administration.')
+                              }
+                              className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-rose-100 px-3.5 text-xs font-bold text-rose-800 hover:bg-rose-200 cursor-pointer"
+                            >
+                              <Ban className="h-3.5 w-3.5" /> Refuser
+                            </button>
+                          )}
+                          {actions.onDeleteRoleRequest && (
+                            <button
+                              type="button"
+                              onClick={() => actions.onDeleteRoleRequest?.(req.id)}
+                              aria-label="Supprimer la demande"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-rose-600 cursor-pointer dark:border-white/10 dark:bg-white/5"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {processedRoleReqs.length > 0 && (
+                  <details className="rounded-2xl border border-slate-200/80 bg-white/60 p-3 dark:border-white/10 dark:bg-white/5">
+                    <summary className="cursor-pointer text-xs font-bold text-slate-600 dark:text-slate-300">
+                      Historique traité ({processedRoleReqs.length})
+                    </summary>
+                    <div className="mt-3 space-y-2">
+                      {processedRoleReqs.map((req) => (
+                        <div
+                          key={req.id}
+                          className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-semibold text-xs text-petrol-950 dark:text-white">
+                                {req.applicantName} → {req.requestedRole.toUpperCase()}
+                              </p>
+                              <ModerationStatusPill status={req.status} />
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {req.email}
+                              {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
+                            </p>
+                          </div>
+                          {actions.onDeleteRoleRequest && (
+                            <button
+                              type="button"
+                              onClick={() => actions.onDeleteRoleRequest?.(req.id)}
+                              aria-label="Supprimer la demande"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-rose-600 cursor-pointer dark:border-white/10 dark:bg-white/5 self-start lg:self-center"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Clubs */}
           <section className="card-porcelain rounded-3xl p-5 space-y-4">
@@ -875,7 +975,10 @@ export function GovernanceView({
                       <ModerationStatusPill status={coach.status || 'valide'} />
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {clubMap[coach.primaryClubId] || coach.primaryClubId} · {coach.specialties.join(', ')} · {coach.phone}
+                      {coach.primaryClubId
+                        ? clubMap[coach.primaryClubId] || coach.primaryClubId
+                        : 'Coach Indépendant'}{' '}
+                      · {coach.specialties.join(', ')} · {coach.phone}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       <FreshnessBadge label="Données" dateIso={coach.lastUpdatedAt} thresholdDays={thresholdDays} />

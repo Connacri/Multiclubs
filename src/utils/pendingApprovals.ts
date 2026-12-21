@@ -121,6 +121,114 @@ export function buildPendingApprovalsSummary(
     return !targetClubId || targetClubId === ctx.activeClubId;
   };
 
+  const normText = (val?: string | null) => (val || '').trim().toLowerCase();
+
+  // Deduplicate legacy pending clubRoleRequests (by applicant + clubId or clubName)
+  const seenPendingClubReqKeys = new Set<string>();
+  const dedupedPendingClubRoles = clubRoleRequests.filter((r) => {
+    if (r.status !== 'en_attente') return false;
+    const idKey = r.userId || normEmail(r.email);
+    const idPair = idKey && r.clubId ? `${idKey}::id::${normText(r.clubId)}` : '';
+    const namePair = idKey && r.clubName ? `${idKey}::name::${normText(r.clubName)}` : '';
+    if ((idPair && seenPendingClubReqKeys.has(idPair)) || (namePair && seenPendingClubReqKeys.has(namePair))) {
+      return false;
+    }
+    if (idPair) seenPendingClubReqKeys.add(idPair);
+    if (namePair) seenPendingClubReqKeys.add(namePair);
+    return true;
+  });
+
+  // Track already-validated role approvals so stale duplicate pending requests never resurface
+  const validatedRoleKeys = new Set<string>();
+  const validatedClubRoleKeys = new Set<string>();
+  for (const r of roleRequests) {
+    if (r.status !== 'valide') continue;
+    const idKey = r.userId || normEmail(r.email);
+    if (idKey) validatedRoleKeys.add(`${idKey}::${r.requestedRole}`);
+  }
+  for (const cr of clubRoleRequests) {
+    if (cr.status !== 'valide') continue;
+    const idKey = cr.userId || normEmail(cr.email);
+    if (!idKey) continue;
+    if (cr.clubId) validatedClubRoleKeys.add(`${idKey}::id::${normText(cr.clubId)}`);
+    if (cr.clubName) validatedClubRoleKeys.add(`${idKey}::name::${normText(cr.clubName)}`);
+  }
+
+  const isClubRoleRequestStale = (r: {
+    userId?: string;
+    email?: string;
+    clubId?: string;
+    clubName?: string;
+  }) => {
+    const idKey = r.userId || normEmail(r.email);
+    if (!idKey) return false;
+    const idPair = r.clubId ? `${idKey}::id::${normText(r.clubId)}` : '';
+    const namePair = r.clubName ? `${idKey}::name::${normText(r.clubName)}` : '';
+    return Boolean(
+      (idPair && validatedClubRoleKeys.has(idPair)) ||
+        (namePair && validatedClubRoleKeys.has(namePair))
+    );
+  };
+
+  // Track already-validated coaches and members to suppress stale duplicate applications/enrollments
+  const validatedCoachKeys = new Set<string>();
+  for (const co of coaches) {
+    if (co.status !== 'valide') continue;
+    const email = normEmail(co.email);
+    const name = normText(co.name);
+    if (email) validatedCoachKeys.add(`${co.primaryClubId || '*'}::${email}`);
+    if (name) validatedCoachKeys.add(`${co.primaryClubId || '*'}::${name}`);
+  }
+  const validatedMemberIds = new Set<string>();
+  const validatedMemberKeys = new Set<string>();
+  for (const m of members) {
+    if (m.approvalStatus !== 'valide') continue;
+    validatedMemberIds.add(m.id);
+    const email = normEmail(m.email);
+    if (email) validatedMemberKeys.add(`${m.clubId || '*'}::${email}`);
+  }
+  const validatedEnrollmentMemberIds = new Set<string>();
+  const validatedEnrollmentKeys = new Set<string>();
+  for (const e of enrollments) {
+    if (e.status !== 'valide') continue;
+    if (e.memberId) validatedEnrollmentMemberIds.add(e.memberId);
+    const email = normEmail(e.email);
+    if (email) validatedEnrollmentKeys.add(`${e.clubId || '*'}::${email}`);
+  }
+
+  const isCoachAppAlreadyValidated = (a: { clubId?: string; email?: string; coachName?: string }) => {
+    const email = normEmail(a.email);
+    const name = normText(a.coachName);
+    const cid = a.clubId || '*';
+    return Boolean(
+      (email && (validatedCoachKeys.has(`${cid}::${email}`) || validatedCoachKeys.has(`*::${email}`))) ||
+        (name && (validatedCoachKeys.has(`${cid}::${name}`) || validatedCoachKeys.has(`*::${name}`)))
+    );
+  };
+
+  const isEnrollmentAlreadyValidated = (e: { memberId?: string; clubId?: string; email?: string }) => {
+    if (e.memberId && validatedMemberIds.has(e.memberId)) return true;
+    const email = normEmail(e.email);
+    const cid = e.clubId || '*';
+    return Boolean(
+      email && (validatedMemberKeys.has(`${cid}::${email}`) || validatedMemberKeys.has(`*::${email}`))
+    );
+  };
+
+  const isMemberAlreadyValidatedViaEnrollment = (m: { id: string; clubId?: string; email?: string }) => {
+    if (validatedEnrollmentMemberIds.has(m.id)) return true;
+    const email = normEmail(m.email);
+    const cid = m.clubId || '*';
+    return Boolean(
+      email && (validatedEnrollmentKeys.has(`${cid}::${email}`) || validatedEnrollmentKeys.has(`*::${email}`))
+    );
+  };
+
+  const isRoleRequestStale = (r: { userId?: string; email?: string; requestedRole: AppRole }) => {
+    const idKey = r.userId || normEmail(r.email);
+    return Boolean(idKey && validatedRoleKeys.has(`${idKey}::${r.requestedRole}`));
+  };
+
   if (ctx.role === 'admin') {
     const canFounderApprove = Boolean(ctx.isPrimaryAdmin);
     const founderDirection: PendingApprovalItem['direction'] = canFounderApprove
@@ -157,8 +265,10 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 2. Club role requests (new club manager access requests)
-    const pendingClubRoles = clubRoleRequests.filter((r) => r.status === 'en_attente');
+    // 2. Club role requests (deduplicated against duplicate entries & already-validated records)
+    const pendingClubRoles = dedupedPendingClubRoles.filter(
+      (r) => !isClubRoleRequestStale(r)
+    );
     if (pendingClubRoles.length > 0) {
       items.push({
         id: 'club_role',
@@ -183,9 +293,9 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 3. Other role change requests (deduplicated against clubRoleRequests)
+    // 3. Other role change requests (deduplicated against clubRoleRequests & already-validated roles)
     const pendingOtherRoles = roleRequests.filter(
-      (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+      (r) => r.status === 'en_attente' && r.requestedRole !== 'club' && !isRoleRequestStale(r)
     );
     if (pendingOtherRoles.length > 0) {
       items.push({
@@ -233,8 +343,10 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 5. Coach applications (club validates, admin supervises)
-    const pendingCoachApps = coachApps.filter((a) => a.status === 'en_attente');
+    // 5. Coach applications (skip if matching coach profile is already validated)
+    const pendingCoachApps = coachApps.filter(
+      (a) => a.status === 'en_attente' && !isCoachAppAlreadyValidated(a)
+    );
     if (pendingCoachApps.length > 0) {
       items.push({
         id: 'coach_application',
@@ -277,9 +389,9 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 7. Enrollments awaiting review
+    // 7. Enrollments awaiting review (skip if matching member is already validated)
     const pendingEnrollments = enrollments.filter(
-      (e) => e.status === 'en_attente' || e.status === 'en_revue'
+      (e) => (e.status === 'en_attente' || e.status === 'en_revue') && !isEnrollmentAlreadyValidated(e)
     );
     if (pendingEnrollments.length > 0) {
       items.push({
@@ -300,9 +412,11 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 8. Members awaiting approval
+    // 8. Members awaiting approval (skip if matching enrollment is already validated)
     const pendingMembers = members.filter(
-      (m) => m.status === 'en_attente' || m.approvalStatus === 'en_attente'
+      (m) =>
+        (m.status === 'en_attente' || m.approvalStatus === 'en_attente') &&
+        !isMemberAlreadyValidatedViaEnrollment(m)
     );
     if (pendingMembers.length > 0) {
       items.push({
@@ -422,9 +536,12 @@ export function buildPendingApprovalsSummary(
       : clubs[0];
     const activeClubLabel = activeClub?.name || 'Votre club';
 
-    // Club's own items to validate
+    // Club's own items to validate (deduplicated against already-validated profiles)
     const clubCoachApps = coachApps.filter(
-      (a) => a.status === 'en_attente' && isClubScoped(a.clubId)
+      (a) =>
+        a.status === 'en_attente' &&
+        isClubScoped(a.clubId) &&
+        !isCoachAppAlreadyValidated(a)
     );
     if (clubCoachApps.length > 0) {
       items.push({
@@ -475,7 +592,8 @@ export function buildPendingApprovalsSummary(
     const clubEnrollments = enrollments.filter(
       (e) =>
         (e.status === 'en_attente' || e.status === 'en_revue') &&
-        isClubScoped(e.clubId)
+        isClubScoped(e.clubId) &&
+        !isEnrollmentAlreadyValidated(e)
     );
     if (clubEnrollments.length > 0) {
       items.push({
@@ -499,7 +617,8 @@ export function buildPendingApprovalsSummary(
     const clubPendingMembers = members.filter(
       (m) =>
         (m.status === 'en_attente' || m.approvalStatus === 'en_attente') &&
-        isClubScoped(m.clubId)
+        isClubScoped(m.clubId) &&
+        !isMemberAlreadyValidatedViaEnrollment(m)
     );
     if (clubPendingMembers.length > 0) {
       items.push({
@@ -546,6 +665,8 @@ export function buildPendingApprovalsSummary(
     const clubRoleChangeReqs = roleRequests.filter(
       (r) =>
         r.status === 'en_attente' &&
+        r.requestedRole !== 'club' &&
+        !isRoleRequestStale(r) &&
         r.targetType === 'club' &&
         (!r.targetId || !ctx.activeClubId || r.targetId === ctx.activeClubId)
     );
@@ -592,12 +713,20 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // Club items awaiting Founder validation
+    // Club items awaiting Founder validation (do NOT double-count club + matching clubRoleRequest)
+    const myPendingClubRoleReqs = dedupedPendingClubRoles.filter(
+      (r) => matchesIdentity(r, ctx) && !isClubRoleRequestStale(r)
+    );
+    const activeClubPending = activeClub?.moderationStatus === 'en_attente';
+    const hasMatchingClubReqForActive =
+      Boolean(activeClub) &&
+      myPendingClubRoleReqs.some(
+        (r) =>
+          r.clubId === activeClub?.id ||
+          (activeClub?.name && r.clubName.trim().toLowerCase() === activeClub.name.trim().toLowerCase())
+      );
     const awaitingFounderClub =
-      (activeClub?.moderationStatus === 'en_attente' ? 1 : 0) +
-      clubRoleRequests.filter(
-        (r) => r.status === 'en_attente' && matchesIdentity(r, ctx)
-      ).length;
+      myPendingClubRoleReqs.length + (activeClubPending && !hasMatchingClubReqForActive ? 1 : 0);
     if (awaitingFounderClub > 0) {
       items.push({
         id: 'my_club_pending',
@@ -673,7 +802,7 @@ export function buildPendingApprovalsSummary(
 
     // Coach's own submitted applications awaiting club validation
     const myPendingApps = coachApps.filter((a) => {
-      if (a.status !== 'en_attente') return false;
+      if (a.status !== 'en_attente' || isCoachAppAlreadyValidated(a)) return false;
       const sameEmail = normEmail(ctx.userEmail) && normEmail(a.email) === normEmail(ctx.userEmail);
       const sameName = activeCoach?.name && a.coachName === activeCoach.name;
       return Boolean(sameEmail || sameName);
@@ -785,6 +914,7 @@ export function buildPendingApprovalsSummary(
     const myPendingEnrollments = enrollments.filter(
       (e) =>
         (e.status === 'en_attente' || e.status === 'en_revue') &&
+        !isEnrollmentAlreadyValidated(e) &&
         matchesIdentity({ email: e.email, memberId: e.memberId }, memberIdentity)
     );
     if (myPendingEnrollments.length > 0) {
@@ -804,13 +934,14 @@ export function buildPendingApprovalsSummary(
     }
 
     // Pending role/club requests by this user
-    const myPendingClubRoles = clubRoleRequests.filter(
-      (r) => r.status === 'en_attente' && matchesIdentity(r, memberIdentity)
+    const myPendingClubRoles = dedupedPendingClubRoles.filter(
+      (r) => !isClubRoleRequestStale(r) && matchesIdentity(r, memberIdentity)
     );
     const myPendingOtherRoles = roleRequests.filter(
       (r) =>
         r.status === 'en_attente' &&
         r.requestedRole !== 'club' &&
+        !isRoleRequestStale(r) &&
         matchesIdentity(r, memberIdentity)
     );
     if (myPendingClubRoles.length > 0) {
@@ -845,8 +976,8 @@ export function buildPendingApprovalsSummary(
     }
   } else {
     // 'extra' or 'visiteur'
-    const myPendingClubRoles = clubRoleRequests.filter(
-      (r) => r.status === 'en_attente' && matchesIdentity(r, ctx)
+    const myPendingClubRoles = dedupedPendingClubRoles.filter(
+      (r) => !isClubRoleRequestStale(r) && matchesIdentity(r, ctx)
     );
     if (myPendingClubRoles.length > 0) {
       items.push({
@@ -868,6 +999,7 @@ export function buildPendingApprovalsSummary(
       (r) =>
         r.status === 'en_attente' &&
         r.requestedRole !== 'club' &&
+        !isRoleRequestStale(r) &&
         matchesIdentity(r, ctx)
     );
     if (myPendingOtherRoles.length > 0) {

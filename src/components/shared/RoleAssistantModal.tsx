@@ -106,12 +106,12 @@ const ROLE_CARDS: RoleCardInfo[] = [
   {
     role: 'coach',
     title: 'Coach',
-    subtitle: 'Encadrer des séances, suivre les adhérents et publier des stages',
-    badge: 'Validation Admin / Club',
+    subtitle: 'Intégrer un club existant ou exercer en Coach Indépendant (sans club / freelance)',
+    badge: 'Club ou Indépendant',
     badgeCls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200',
     icon: Dumbbell,
     approvalSummary:
-      'Votre demande de statut Coach est examinée et validée par l’administrateur ou par le club de votre choix.',
+      'Choisissez d’intégrer un club existant (validé par ce club) ou de démarrer en Coach Indépendant sans club (validé par l’admin). Vous pourrez toujours rejoindre un club plus tard dès sa création ou rester indépendant.',
     screens: ['Mes horaires', 'Carnet entraînement', 'Présences & Perf.', 'Stages & Recrutement', 'Publicités'],
     instant: false,
   },
@@ -203,6 +203,13 @@ export function RoleAssistantModal({
 
   const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
   const activeCoachId = db.settings.activeCoachId || db.coaches?.[0]?.id;
+  const joinableClubs = useMemo(
+    () =>
+      db.clubs.filter(
+        (c) => c.moderationStatus !== 'en_attente' && c.moderationStatus !== 'refusee'
+      ),
+    [db.clubs]
+  );
 
   const allRoleRequests: RoleChangeRequest[] = db.roleRequests || [];
   const allClubRoleRequests = db.clubRoleRequests || [];
@@ -285,8 +292,10 @@ export function RoleAssistantModal({
       setTargetType(sameExisting?.targetType === 'coach' ? 'coach' : 'club');
       setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
     } else if (role === 'coach') {
-      setTargetType(sameExisting?.targetType === 'admin' ? 'admin' : 'club');
-      setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
+      const preferIndependent =
+        sameExisting?.targetType === 'admin' || (!sameExisting && joinableClubs.length === 0);
+      setTargetType(preferIndependent ? 'admin' : 'club');
+      setTargetId(preferIndependent ? '' : sameExisting?.targetId || joinableClubs[0]?.id || '');
     } else if (role === 'club') {
       setTargetType('admin');
       setTargetId('');
@@ -326,9 +335,19 @@ export function RoleAssistantModal({
     if (selectedRole === 'club') {
       resolvedTargetType = 'admin';
       resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
+    } else if (selectedRole === 'coach' && targetType === 'admin') {
+      resolvedTargetType = 'admin';
+      resolvedTargetName = `Coach Indépendant · Validation Admin`;
     } else if (targetType === 'club') {
-      const club = db.clubs.find((c) => c.id === targetId) || db.clubs[0];
-      resolvedTargetName = club?.name || 'Club du réseau';
+      const club =
+        (selectedRole === 'coach' ? joinableClubs : db.clubs).find((c) => c.id === targetId) ||
+        (selectedRole === 'coach' ? joinableClubs[0] : db.clubs[0]);
+      if (selectedRole === 'coach' && !club) {
+        resolvedTargetType = 'admin';
+        resolvedTargetName = `Coach Indépendant · Validation Admin`;
+      } else {
+        resolvedTargetName = club?.name || 'Club du réseau';
+      }
     } else if (targetType === 'coach') {
       const coach = (db.coaches || []).find((c) => c.id === targetId) || db.coaches?.[0];
       resolvedTargetName = coach?.name || 'Coach PulseClub';
@@ -734,9 +753,34 @@ export function RoleAssistantModal({
                     <p className="field-label">
                       {activeCard.role === 'client'
                         ? 'À qui souhaitez-vous demander votre adhésion ?'
-                        : 'Qui doit valider votre profil Coach ?'}
+                        : 'Souhaitez-vous intégrer un club maintenant ?'}
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTargetType('club');
+                          const firstClub =
+                            activeCard.role === 'coach' ? joinableClubs[0] : db.clubs[0];
+                          setTargetId(firstClub?.id || '');
+                        }}
+                        className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
+                          targetType === 'club'
+                            ? 'border-petrol-800 bg-petrol-800 text-white'
+                            : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                        }`}
+                      >
+                        <p className="font-bold">
+                          {activeCard.role === 'client'
+                            ? 'Un club du réseau'
+                            : 'Intégrer un club existant'}
+                        </p>
+                        <p className="opacity-75 mt-0.5">
+                          {activeCard.role === 'client'
+                            ? 'Rejoindre un établissement précis'
+                            : 'Rattaché et validé par le club choisi'}
+                        </p>
+                      </button>
                       {activeCard.role === 'coach' && (
                         <button
                           type="button"
@@ -750,29 +794,12 @@ export function RoleAssistantModal({
                               : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
                           }`}
                         >
-                          <p className="font-bold">Administrateur PulseClub</p>
-                          <p className="opacity-75 mt-0.5">Validation globale sur tout le réseau</p>
+                          <p className="font-bold">Coach Indépendant (sans club)</p>
+                          <p className="opacity-75 mt-0.5">
+                            Libre / freelance — ou en attente d’un futur club (validé par l’admin)
+                          </p>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTargetType('club');
-                          setTargetId(db.clubs[0]?.id || '');
-                        }}
-                        className={`rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
-                          targetType === 'club'
-                            ? 'border-petrol-800 bg-petrol-800 text-white'
-                            : 'border-petrol-200 bg-white text-petrol-900 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
-                        }`}
-                      >
-                        <p className="font-bold">Un club du réseau</p>
-                        <p className="opacity-75 mt-0.5">
-                          {activeCard.role === 'client'
-                            ? 'Rejoindre un établissement précis'
-                            : 'Être rattaché et validé par un club'}
-                        </p>
-                      </button>
                       {activeCard.role === 'client' && (
                         <button
                           type="button"
@@ -792,27 +819,58 @@ export function RoleAssistantModal({
                       )}
                     </div>
 
-                    {targetType === 'club' && db.clubs.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {db.clubs.map((c) => {
-                          const active = targetId === c.id;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => setTargetId(c.id)}
-                              className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
-                                active
-                                  ? 'bg-apricot-500 text-petrol-950'
-                                  : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
-                              }`}
-                            >
-                              {c.name.replace('PulseClub ', '')}
-                            </button>
-                          );
-                        })}
+                    {activeCard.role === 'coach' && targetType === 'admin' && (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-indigo-100 leading-relaxed">
+                        Vous démarrerez en <strong>Coach Indépendant</strong> (sans club rattaché).
+                        Vous pourrez rester libre ou intégrer n’importe quel club existant ou nouvellement
+                        créé plus tard depuis <strong>Coach Hub → Rejoindre un club</strong>.
                       </div>
                     )}
+
+                    {targetType === 'club' && (() => {
+                      const clubsToDisplay =
+                        activeCard.role === 'coach' ? joinableClubs : db.clubs;
+                      if (clubsToDisplay.length === 0) {
+                        return (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2">
+                            <span>Aucun club validé n’est encore disponible dans le réseau.</span>
+                            {activeCard.role === 'coach' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTargetType('admin');
+                                  setTargetId('');
+                                }}
+                                className="rounded-full bg-petrol-900 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                              >
+                                Continuer en Coach Indépendant
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {clubsToDisplay.map((c) => {
+                            const active = targetId === c.id;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => setTargetId(c.id)}
+                                className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-apricot-500 text-petrol-950'
+                                    : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                                }`}
+                              >
+                                {c.name.replace('PulseClub ', '')}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
 
                     {targetType === 'coach' && (db.coaches || []).length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">

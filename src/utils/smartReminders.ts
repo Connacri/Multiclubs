@@ -47,7 +47,9 @@ export function generateSmartReminders(
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['client'],
           targetMemberId: m.id,
+          targetClubId: m.clubId,
           actionView: 'home',
         });
       }
@@ -73,7 +75,9 @@ export function generateSmartReminders(
           severity: gentle ? 'normal' : daysLeft <= 1 ? 'urgent' : 'warning',
           createdAt: nowIso,
           read: false,
+          targetRoles: gentle ? ['client'] : ['client', 'club', 'admin'],
           targetMemberId: m.id,
+          targetClubId: m.clubId,
           actionView: 'members',
         });
       }
@@ -98,7 +102,9 @@ export function generateSmartReminders(
             severity: 'normal',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['client'],
             targetMemberId: m.id,
+            targetClubId: m.clubId,
             actionView: 'schedule',
           });
         }
@@ -124,7 +130,9 @@ export function generateSmartReminders(
         severity: diff === 0 ? 'warning' : 'normal',
         createdAt: nowIso,
         read: false,
+        targetRoles: targetMemberId ? ['client'] : ['club', 'coach', 'admin'],
         targetMemberId,
+        targetClubId: ev.clubId,
         actionView: 'schedule',
       });
     }
@@ -152,6 +160,8 @@ export function generateSmartReminders(
         severity: 'normal',
         createdAt: nowIso,
         read: false,
+        targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+        targetClubId: t.clubId,
         actionView: 'tournaments',
       });
     }
@@ -172,6 +182,7 @@ export function generateSmartReminders(
         severity: 'warning',
         createdAt: nowIso,
         read: false,
+        targetRoles: ['client'],
         targetMemberId: card.memberId,
         actionView: 'card',
       });

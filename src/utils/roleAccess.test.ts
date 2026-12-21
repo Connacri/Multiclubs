@@ -114,6 +114,61 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     );
   });
 
+  it('strictly isolates notifications per role, club, coach, member, and user even when isAdmin is true', () => {
+    const sample = [
+      { title: 'Admin only', targetRoles: ['admin' as const], actionView: 'governance', category: 'info' },
+      { title: 'Club Centre', targetRoles: ['club' as const], targetClubId: 'club-centre', actionView: 'enrollments', category: 'abonnement' },
+      { title: 'Club Marina', targetRoles: ['club' as const], targetClubId: 'club-marina', actionView: 'enrollments', category: 'abonnement' },
+      { title: 'Coach Karim', targetRoles: ['coach' as const], targetCoachId: 'coach-1', actionView: 'coach_hub', category: 'info' },
+      { title: 'Coach Lina', targetRoles: ['coach' as const], targetCoachId: 'coach-2', actionView: 'coach_hub', category: 'info' },
+      { title: 'Member Amine', targetRoles: ['client' as const], targetMemberId: 'm-1', actionView: 'schedule', category: 'info' },
+      { title: 'Member Sara', targetRoles: ['client' as const], targetMemberId: 'm-2', actionView: 'schedule', category: 'info' },
+      { title: 'Personal User A', targetRoles: ['extra' as const], targetEmail: 'a@dz.com', actionView: 'profile', category: 'info' },
+      { title: 'Personal User B', targetRoles: ['extra' as const], targetEmail: 'b@dz.com', actionView: 'profile', category: 'info' },
+      { title: 'Public Tournament', targetRoles: ['admin' as const, 'club' as const, 'coach' as const, 'client' as const, 'extra' as const, 'visiteur' as const], actionView: 'tournaments', category: 'tournoi' },
+      { title: 'Legacy member alert', targetMemberId: 'm-9', actionView: 'schedule', category: 'info' },
+    ];
+
+    // Non-admin cannot inspect admin channel
+    assert.deepEqual(filterNotificationsForRole(sample, 'admin', false), []);
+
+    // Admin sees only admin-targeted + untagged legacy items (not private club/coach/client/extra items)
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'admin', true).map((n) => n.title),
+      ['Admin only', 'Public Tournament', 'Legacy member alert']
+    );
+
+    // Admin switched into Club Centre sees ONLY Club Centre + Public
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'club', true, { activeClubId: 'club-centre' }).map((n) => n.title),
+      ['Club Centre', 'Public Tournament', 'Legacy member alert']
+    );
+
+    // Admin switched into Coach 1 sees ONLY Coach Karim + Public
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'coach', true, { activeCoachId: 'coach-1' }).map((n) => n.title),
+      ['Coach Karim', 'Public Tournament', 'Legacy member alert']
+    );
+
+    // Client m-1 sees ONLY Member Amine + Public
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'client', true, { activeMemberId: 'm-1' }).map((n) => n.title),
+      ['Member Amine', 'Public Tournament']
+    );
+
+    // Extra a@dz.com sees ONLY Personal User A + Public
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'extra', true, { userEmail: 'a@dz.com' }).map((n) => n.title),
+      ['Personal User A', 'Public Tournament']
+    );
+
+    // Visiteur (even if admin switched to visiteur) sees ONLY Public Tournament
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'visiteur', true).map((n) => n.title),
+      ['Public Tournament']
+    );
+  });
+
   it('scopes the club role directory strictly to linked admins and coaches', () => {
     assert.deepEqual([...getVisibleDirectoryRoles('club')], ['admin', 'coach']);
     assert.deepEqual([...getVisibleDirectoryRoles('admin')], [...SELECTABLE_ROLES]);

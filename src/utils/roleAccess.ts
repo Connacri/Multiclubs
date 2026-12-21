@@ -178,18 +178,76 @@ export function canActivateRoleDirectly(
   return false;
 }
 
+export interface NotificationFilterScope {
+  activeClubId?: string;
+  activeCoachId?: string;
+  activeMemberId?: string;
+  userId?: string;
+  userEmail?: string | null;
+}
+
 /**
- * Filters notifications so non-admin roles never see internal Founder/governance alerts
- * or private admin actions intended for another role.
+ * Strictly isolates notifications for the active role (even when an admin switches
+ * into another role workspace). Explicit targetRoles take precedence, followed by
+ * club/coach/member/user scoping and tight legacy fallbacks for untagged items.
  */
 export function filterNotificationsForRole<
-  T extends { actionView?: string; category?: string; title?: string; message?: string }
->(notifications: ReadonlyArray<T>, role: AppRole, isAdmin: boolean): T[] {
-  if (isAdmin || role === 'admin') return [...notifications];
-  const adminOnlyViews = new Set(['governance', 'founder_data', 'settings', 'payments', 'map_discovery', 'innovation']);
+  T extends {
+    actionView?: string;
+    category?: string;
+    title?: string;
+    message?: string;
+    targetRoles?: ReadonlyArray<AppRole>;
+    targetMemberId?: string;
+    targetClubId?: string;
+    targetCoachId?: string;
+    targetUserId?: string;
+    targetEmail?: string;
+  }
+>(
+  notifications: ReadonlyArray<T>,
+  role: AppRole,
+  isAdmin: boolean,
+  scope?: NotificationFilterScope
+): T[] {
+  // Non-admins can never read the admin notification channel
+  if (role === 'admin' && !isAdmin) return [];
+
+  const adminOnlyViews = new Set([
+    'governance',
+    'founder_data',
+    'settings',
+    'payments',
+    'map_discovery',
+    'innovation',
+  ]);
+  const publicVisitorViews = new Set(['', 'schedule', 'tournaments', 'ads', 'catalog', 'holidays']);
+  const userEmailNorm = normalizeEmail(scope?.userEmail);
+
+  const matchesPersonalIdentity = (n: T): boolean => {
+    if (!n.targetUserId && !n.targetEmail) return true;
+    if (n.targetUserId && scope?.userId && n.targetUserId === scope.userId) return true;
+    if (n.targetEmail && userEmailNorm && normalizeEmail(n.targetEmail) === userEmailNorm) {
+      return true;
+    }
+    return false;
+  };
+
   return notifications.filter((n) => {
     const view = n.actionView || '';
     const title = (n.title || '').toLowerCase();
+    const hasPersonalTarget = Boolean(n.targetUserId || n.targetEmail);
+
+    // 1. Admin mode: only notifications intended for 'admin' (or untagged legacy admin/ops items)
+    if (role === 'admin') {
+      if (n.targetRoles && n.targetRoles.length > 0) {
+        if (!n.targetRoles.includes('admin')) return false;
+      }
+      if (hasPersonalTarget && !matchesPersonalIdentity(n)) return false;
+      return true;
+    }
+
+    // 2. Non-admin active role: NEVER leak admin/governance views or founder-only titles
     if (adminOnlyViews.has(view)) return false;
     if (
       title.includes('demande de rôle club') ||
@@ -198,35 +256,103 @@ export function filterNotificationsForRole<
     ) {
       return false;
     }
-    if (role === 'visiteur') {
-      if (view === 'members' || view === 'cash_register' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
-        return false;
-      }
-      if (n.category === 'paiement' || n.category === 'absence' || n.category === 'abonnement') {
-        return false;
-      }
+
+    // 3. Explicit targetRoles must include the active role
+    const hasExplicitRoles = Boolean(n.targetRoles && n.targetRoles.length > 0);
+    if (hasExplicitRoles && !n.targetRoles!.includes(role)) {
+      return false;
     }
-    if (role === 'extra') {
-      if (view === 'members' || view === 'cash_register' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
-        return false;
-      }
-      if (n.category === 'absence' || n.category === 'paiement') {
-        return false;
-      }
+
+    // 4. Personal identity isolation (if targeted to a specific user/email)
+    if (hasPersonalTarget) {
+      if (!matchesPersonalIdentity(n)) return false;
     }
+
+    // 5. Entity scoping per role (applies to both tagged and untagged notifications)
+    if (role === 'club') {
+      if (n.targetClubId && scope?.activeClubId && n.targetClubId !== scope.activeClubId) {
+        return false;
+      }
+      if (!hasExplicitRoles) {
+        if (view === 'card') return false;
+        if (n.category === 'carte' && n.targetMemberId) return false;
+      }
+      return true;
+    }
+
     if (role === 'coach') {
-      if (view === 'cash_register' || view === 'members' || view === 'kiosk') {
+      if (n.targetCoachId && scope?.activeCoachId && n.targetCoachId !== scope.activeCoachId) {
         return false;
       }
-      if (n.category === 'paiement') {
+      if (n.targetClubId && scope?.activeClubId && n.targetClubId !== scope.activeClubId) {
         return false;
       }
+      if (!hasExplicitRoles) {
+        if (view === 'cash_register' || view === 'members' || view === 'kiosk' || view === 'enrollments') {
+          return false;
+        }
+        if (n.category === 'paiement' || n.category === 'carte' || n.category === 'abonnement') {
+          return false;
+        }
+      }
+      return true;
     }
+
     if (role === 'client') {
-      if (view === 'cash_register' || view === 'members' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
+      if (n.targetMemberId && scope?.activeMemberId && n.targetMemberId !== scope.activeMemberId) {
         return false;
       }
-      if (n.category === 'absence') {
+      if (!hasExplicitRoles) {
+        if (
+          view === 'cash_register' ||
+          view === 'members' ||
+          view === 'enrollments' ||
+          view === 'coach_hub' ||
+          view === 'kiosk' ||
+          view === 'tracking'
+        ) {
+          return false;
+        }
+        if (n.category === 'absence') {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (role === 'extra') {
+      if (!hasExplicitRoles) {
+        if (
+          view === 'members' ||
+          view === 'cash_register' ||
+          view === 'enrollments' ||
+          view === 'coach_hub' ||
+          view === 'kiosk' ||
+          view === 'tracking' ||
+          view === 'training' ||
+          view === 'card'
+        ) {
+          return false;
+        }
+        if (
+          !hasPersonalTarget &&
+          (n.category === 'absence' || n.category === 'paiement' || n.category === 'carte' || n.category === 'abonnement')
+        ) {
+          return false;
+        }
+        if (n.targetMemberId && !hasPersonalTarget) return false;
+        if (n.targetCoachId && !hasPersonalTarget) return false;
+      }
+      return true;
+    }
+
+    // 'visiteur'
+    if (!hasExplicitRoles) {
+      if (n.targetMemberId || n.targetCoachId) return false;
+      if (!publicVisitorViews.has(view) && !(hasPersonalTarget && view === 'profile')) {
+        return false;
+      }
+      if (!hasPersonalTarget && n.category !== 'tournoi' && n.category !== 'info') {
         return false;
       }
     }

@@ -44,6 +44,7 @@ export function DashboardView({
   onChangeSeasonTheme,
   onClickAd,
   onOpenAdDetail,
+  notifications,
 }: {
   db: PulseClubDatabase;
   selectedClubId: string;
@@ -53,6 +54,7 @@ export function DashboardView({
   onChangeSeasonTheme?: (theme: SeasonEventTheme) => void;
   onClickAd?: (adId: string) => void;
   onOpenAdDetail?: (adId: string) => void;
+  notifications?: PulseClubDatabase['notifications'];
 }) {
   const metrics = computeDashboardMetrics(db, selectedClubId);
   const currency = db.settings.currency;
@@ -63,7 +65,9 @@ export function DashboardView({
   const tooltipBg = dark ? '#0F172A' : '#FFFFFF';
   const tooltipBorder = dark ? '#334155' : '#E2E8F0';
 
-  const urgentAlerts = db.notifications.filter((n) => !n.read).slice(0, 4);
+  const roleNotifications = notifications ?? db.notifications;
+  const unreadRoleNotifications = roleNotifications.filter((n) => !n.read);
+  const urgentAlerts = unreadRoleNotifications.slice(0, 4);
   const tournaments = db.events.filter((e) => e.kind === 'tournoi').slice(0, 3);
 
   const kpis = [
@@ -515,7 +519,7 @@ referrerPolicy="no-referrer"               src={THEME_ASSETS.analytics}
               onClick={() => onNavigate('notifications')}
               className="text-xs font-medium text-petrol-800 hover:text-petrol-900 dark:text-apricot-400 cursor-pointer"
             >
-              Tout voir ({metrics.unreadNotifications})
+              Tout voir ({unreadRoleNotifications.length})
             </button>
           </div>
           {urgentAlerts.length === 0 ? (

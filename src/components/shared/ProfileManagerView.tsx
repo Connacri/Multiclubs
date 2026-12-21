@@ -135,12 +135,14 @@ export function ProfileManagerView({
     user,
     authReady,
     isAdmin,
+    isPrimaryAdmin,
     sendPasswordReset,
     updateAuthProfile,
     deleteAuthAccount,
     signOutUser,
   } = useFirebase();
 
+  const canManageRoleDirectory = Boolean(isPrimaryAdmin && currentRole === 'admin');
   const isClubScope = currentRole === 'club';
   const scopedClubId = activeClubId || db.settings.activeClubManagerId || clubs[0]?.id || 'club-centre';
   const defaultClubId = isClubScope ? scopedClubId : clubs[0]?.id || 'club-centre';
@@ -203,21 +205,26 @@ export function ProfileManagerView({
   const loadAll = useCallback(async () => {
     if (!authReady || !user) return;
     setLoadingProfile(true);
-    setLoadingRoles(true);
+    setLoadingRoles(canManageRoleDirectory);
     setLoadError(null);
-    const results = await Promise.allSettled([
-      fetchMyUserProfile(user),
-      fetchRoleProfiles(user, isAdmin, 50),
+    const minePromise = fetchMyUserProfile(user);
+    const listPromise = canManageRoleDirectory ? fetchRoleProfiles(user, isAdmin, 50) : null;
+    const [mineResult, listResult] = await Promise.allSettled([
+      minePromise,
+      listPromise ?? Promise.resolve(null),
     ]);
-    const mineResult = results[0];
-    const listResult = results[1];
     if (mineResult.status === 'fulfilled' && mineResult.value) {
       setProfileForm(mineResult.value);
     }
-    if (listResult.status === 'fulfilled') {
+    if (!canManageRoleDirectory) {
+      setRoleEntries([]);
+    } else if (listResult.status === 'fulfilled' && Array.isArray(listResult.value)) {
       setRoleEntries(listResult.value);
     }
-    if (mineResult.status === 'rejected' || listResult.status === 'rejected') {
+    if (
+      mineResult.status === 'rejected' ||
+      (canManageRoleDirectory && listResult.status === 'rejected')
+    ) {
       const err =
         mineResult.status === 'rejected'
           ? mineResult.reason
@@ -232,7 +239,7 @@ export function ProfileManagerView({
     }
     setLoadingProfile(false);
     setLoadingRoles(false);
-  }, [authReady, user, isAdmin]);
+  }, [authReady, user, isAdmin, canManageRoleDirectory]);
 
   useEffect(() => {
     if (authReady && user) {
@@ -241,7 +248,7 @@ export function ProfileManagerView({
       setRoleEntries([]);
       setLoadError(null);
     }
-  }, [authReady, user, isAdmin, loadAll]);
+  }, [authReady, user, isAdmin, canManageRoleDirectory, loadAll]);
 
   useEffect(() => {
     if (roleFilter !== 'all' && !visibleDirectoryRoles.includes(roleFilter)) {
@@ -317,6 +324,7 @@ export function ProfileManagerView({
   };
 
   const openCreateRoleProfile = (role?: AppRole) => {
+    if (!canManageRoleDirectory) return;
     if (!user) {
       onOpenAuthModal();
       return;
@@ -342,6 +350,7 @@ export function ProfileManagerView({
   };
 
   const openEditRoleProfile = (entry: RoleProfileEntry) => {
+    if (!canManageRoleDirectory) return;
     setEditingIsNew(false);
     setEntryForm({ ...entry });
     setEditorOpen(true);
@@ -349,7 +358,7 @@ export function ProfileManagerView({
 
   const handleSaveRoleEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || !canManageRoleDirectory) return;
     if (entryForm.displayName.trim().length < 2) {
       onToast('Veuillez indiquer un nom (minimum 2 caractères).', 'error');
       return;
@@ -387,7 +396,7 @@ export function ProfileManagerView({
   };
 
   const handleConfirmDeleteEntry = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !canManageRoleDirectory) return;
     try {
       await deleteRoleProfileFromCloud(deleteTarget.id);
       setRoleEntries((prev) => prev.filter((item) => item.id !== deleteTarget.id));
@@ -804,8 +813,10 @@ referrerPolicy="no-referrer"               src={user.photoURL}
       {/* Admin-only Cloud Admin Delegation Panel */}
       {isAdmin && <AdminAccessManager onToast={onToast} />}
 
-      {/* Section B: Multi-Role Profiles Directory CRUD */}
-      <div className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-5">
+      {/* Section B: Multi-Role Profiles Directory CRUD (Founder only) */}
+      {canManageRoleDirectory && (
+        <>
+          <div className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white flex items-center gap-2">
@@ -1292,6 +1303,8 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
           </div>
         </div>
       </Modal>
+        </>
+      )}
 
       {/* Delete My Own Profile Confirmation */}
       <Modal

@@ -1,4 +1,5 @@
 import type {
+  AppRole,
   Club,
   CoachProfile,
   Discipline,
@@ -680,7 +681,9 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'urgent' as const,
       createdAt: ts(0, '08:15'),
       read: false,
+      targetRoles: ['admin', 'club'] as const as AppRole[],
       targetMemberId: 'm-07',
+      targetClubId: 'club-centre',
       actionView: 'members' as const,
     },
     {
@@ -691,6 +694,7 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'warning' as const,
       createdAt: ts(0, '09:00'),
       read: false,
+      targetRoles: ['admin', 'client'] as const as AppRole[],
       targetMemberId: 'm-03',
       actionView: 'payments' as const,
     },
@@ -702,7 +706,9 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'warning' as const,
       createdAt: ts(-1, '16:40'),
       read: false,
+      targetRoles: ['admin', 'club', 'client'] as const as AppRole[],
       targetMemberId: 'm-04',
+      targetClubId: 'club-marina',
       actionView: 'members' as const,
     },
     {
@@ -713,6 +719,7 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'normal' as const,
       createdAt: ts(-1, '11:20'),
       read: true,
+      targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'] as const as AppRole[],
       actionView: 'schedule' as const,
     },
     {
@@ -723,6 +730,7 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'normal' as const,
       createdAt: ts(0, '09:32'),
       read: true,
+      targetRoles: ['admin', 'club'] as const as AppRole[],
       actionView: 'payments' as const,
     },
   ];

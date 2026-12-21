@@ -154,6 +154,8 @@ export function ClientPortal({
   onNotify,
   onChangeSeasonTheme,
   onMarkAllNotificationsRead,
+  notifications,
+  onMarkNotificationRead,
   onOpenAuthModal,
   onSwitchRole,
   onOpenRoleAssistant,
@@ -237,6 +239,8 @@ export function ClientPortal({
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
   onChangeSeasonTheme: (theme: SeasonEventTheme) => void;
   onMarkAllNotificationsRead: () => void;
+  notifications?: PulseClubDatabase['notifications'];
+  onMarkNotificationRead?: (id: string) => void;
   onOpenAuthModal?: () => void;
   onSwitchRole?: (role: AppRole) => void;
   onOpenRoleAssistant?: () => void;
@@ -1484,13 +1488,42 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                 </div>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:divide-slate-800">
-                {db.notifications.map((n) => (
-                  <div key={n.id} className="p-4">
-                    <p className="text-xs text-slate-500 font-mono">{formatDateTime(n.createdAt)}</p>
-                    <p className="font-medium text-sm text-slate-900 dark:text-slate-100 mt-0.5">{n.title}</p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{n.message}</p>
-                  </div>
-                ))}
+                {(() => {
+                  const clientNotifications = [...(notifications ?? [])].sort((a, b) =>
+                    b.createdAt.localeCompare(a.createdAt)
+                  );
+                  if (clientNotifications.length === 0) {
+                    return (
+                      <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                        <Bell className="h-6 w-6 mx-auto mb-2 opacity-40" />
+                        Aucune notification pour votre espace adhérent.
+                      </div>
+                    );
+                  }
+                  return clientNotifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        n.read ? 'opacity-75' : 'bg-petrol-50/30 dark:bg-petrol-900/15'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500 font-mono">{formatDateTime(n.createdAt)}</p>
+                        <p className="font-medium text-sm text-slate-900 dark:text-slate-100 mt-0.5">{n.title}</p>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{n.message}</p>
+                      </div>
+                      {!n.read && onMarkNotificationRead && (
+                        <button
+                          type="button"
+                          onClick={() => onMarkNotificationRead(n.id)}
+                          className="shrink-0 self-start sm:self-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
+                        >
+                          Marquer lu
+                        </button>
+                      )}
+                    </div>
+                  ));
+                })()}
               </div>
             </div>
           )}

@@ -1118,7 +1118,9 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['admin', 'club', 'client'],
           targetMemberId: memberId,
+          targetClubId: payload.clubId,
           actionView: 'members',
         },
         ...prev.notifications,
@@ -1347,6 +1349,8 @@ export default function App() {
             severity: 'normal',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'coach', 'client'],
+            targetClubId: payload.clubId,
             actionView: 'schedule',
           },
           ...prev.notifications,
@@ -1395,6 +1399,8 @@ export default function App() {
                   severity: 'normal',
                   createdAt: nowIso,
                   read: false,
+                  targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+                  targetClubId: payload.clubId,
                   actionView: 'schedule',
                 },
                 ...prev.notifications,
@@ -1488,6 +1494,8 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['admin', 'club', 'coach'],
+          targetClubId: evA.clubId,
           actionView: 'schedule',
         },
         ...prev.notifications,
@@ -1553,6 +1561,9 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['admin', 'club'],
+          targetClubId: payload.clubId,
+          actionView: 'coach_hub',
         },
         ...prev.notifications,
       ],
@@ -1728,6 +1739,10 @@ export default function App() {
             severity: 'normal',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'coach'],
+            targetClubId: target.clubId,
+            targetEmail: target.email,
+            actionView: 'coach_hub',
           },
           ...prev.notifications,
         ],
@@ -1780,6 +1795,8 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['admin', 'club', 'coach', 'client', 'extra'],
+          actionView: 'coach_hub',
         },
         ...prev.notifications,
       ],
@@ -1853,6 +1870,8 @@ export default function App() {
               severity: 'warning',
               createdAt: nowIso,
               read: false,
+              targetRoles: ['admin', 'club', 'coach', 'client'],
+              targetClubId: ev.clubId,
               actionView: 'schedule',
             },
             ...prev.notifications,
@@ -1920,7 +1939,9 @@ export default function App() {
             severity: 'normal',
             createdAt: new Date().toISOString(),
             read: false,
+            targetRoles: ['client'],
             targetMemberId: memberId,
+            targetClubId: member.clubId,
             actionView: 'schedule',
           },
           ...prev.notifications,
@@ -1980,6 +2001,9 @@ export default function App() {
                     severity: 'normal',
                     createdAt: new Date().toISOString(),
                     read: false,
+                    targetRoles: ['client', 'club', 'admin'],
+                    targetMemberId: memberId,
+                    targetClubId: ev.clubId,
                     actionView: 'schedule',
                   },
                   ...prev.notifications,
@@ -2028,6 +2052,9 @@ export default function App() {
                 severity: 'urgent',
                 createdAt: new Date().toISOString(),
                 read: false,
+                targetRoles: ['client', 'club', 'coach', 'admin'],
+                targetMemberId: promotedMember.id,
+                targetClubId: ev.clubId,
                 actionView: 'schedule',
               },
               ...prev.notifications,
@@ -2092,7 +2119,9 @@ export default function App() {
                 severity: 'warning',
                 createdAt: now.toISOString(),
                 read: false,
+                targetRoles: ['admin', 'club', 'coach'],
                 targetMemberId: memberId,
+                targetClubId: member.clubId,
                 actionView: 'tracking',
               },
               ...prev.notifications,
@@ -2268,6 +2297,7 @@ export default function App() {
               severity: 'warning',
               createdAt: nowIso,
               read: false,
+              targetRoles: ['admin'],
               actionView: 'governance',
             },
             ...prev.notifications,
@@ -2452,7 +2482,10 @@ export default function App() {
             severity: 'normal',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'client'],
             targetMemberId: payload.memberId,
+            targetClubId: payload.order.clubId,
+            actionView: 'catalog',
           },
           ...prev.notifications,
         ],
@@ -2503,6 +2536,7 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles: ['client'],
           targetMemberId: memberId,
         },
         ...prev.notifications,
@@ -2616,6 +2650,12 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles:
+            mode === 'club'
+              ? ['club', 'coach', 'client']
+              : ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+          targetClubId:
+            mode === 'club' ? prev.settings.activeClubManagerId || prev.clubs[0]?.id : undefined,
         },
         ...prev.notifications,
       ],
@@ -2640,6 +2680,8 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+          targetClubId: tournament.clubId,
           actionView: 'tournaments',
         },
         ...prev.notifications,
@@ -2691,6 +2733,8 @@ export default function App() {
                 severity: 'normal',
                 createdAt: new Date().toISOString(),
                 read: false,
+                targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+                targetClubId: updated.clubId,
                 actionView: 'tournaments',
               },
               ...prev.notifications,
@@ -3318,6 +3362,8 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles: ['admin', 'club'],
+          targetClubId: closing.clubId,
           actionView: 'payments',
         },
         ...prev.notifications,
@@ -3353,6 +3399,8 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+          targetClubId: holiday.clubId,
           actionView: 'holidays',
         },
         ...prev.notifications,
@@ -3418,6 +3466,8 @@ export default function App() {
           severity: item.kind === 'signalement' && item.priority === 'haute' ? 'urgent' : 'normal',
           createdAt: new Date().toISOString(),
           read: false,
+          targetRoles: ['admin', 'club'],
+          targetClubId: item.clubId,
           actionView: 'feedback',
         },
         ...prev.notifications,
@@ -3520,6 +3570,8 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: ['admin', 'club'],
+          targetClubId: payload.clubId,
           actionView: 'enrollments',
         },
         ...prev.notifications,
@@ -3564,30 +3616,57 @@ export default function App() {
     const nowIso = new Date().toISOString();
     const attSeq = `ATT-DZ-2026-${String(420 + (db.enrollments?.length || 0)).padStart(5, '0')}`;
 
-    updateDb((prev) => ({
-      ...prev,
-      enrollments: (prev.enrollments || []).map((e) => {
-        if (e.id !== id) return e;
-        return {
-          ...e,
-          status: decision,
-          reviewedAt: nowIso,
-          reviewedBy: reviewer,
-          rejectionReason: decision === 'refuse' ? reason : undefined,
-          attestationNumber: decision === 'valide' ? e.attestationNumber || attSeq : e.attestationNumber,
-        };
-      }),
-      roleRequests:
-        decision === 'valide'
-          ? markMatchingPendingRoleRequestValidated(
-              prev.roleRequests || [],
-              { email: targetEnrollment.email },
-              'client',
-              reviewer,
-              nowIso
-            )
-          : prev.roleRequests,
-    }));
+    updateDb((prev) => {
+      const targetEmailNorm = (targetEnrollment.email || '').trim().toLowerCase();
+      return {
+        ...prev,
+        enrollments: (prev.enrollments || []).map((e) => {
+          if (e.id !== id) return e;
+          return {
+            ...e,
+            status: decision,
+            reviewedAt: nowIso,
+            reviewedBy: reviewer,
+            rejectionReason: decision === 'refuse' ? reason : undefined,
+            attestationNumber: decision === 'valide' ? e.attestationNumber || attSeq : e.attestationNumber,
+          };
+        }),
+        members:
+          decision === 'valide'
+            ? prev.members.map((m) => {
+                const matchesId = Boolean(targetEnrollment.memberId && m.id === targetEnrollment.memberId);
+                const matchesEmail = Boolean(
+                  targetEmailNorm &&
+                    (m.email || '').trim().toLowerCase() === targetEmailNorm &&
+                    (!targetEnrollment.clubId || m.clubId === targetEnrollment.clubId)
+                );
+                if ((matchesId || matchesEmail) && (m.status === 'en_attente' || m.approvalStatus === 'en_attente')) {
+                  return {
+                    ...m,
+                    approvalStatus: 'valide',
+                    status: computeMemberStatus(m.endDate, prev.settings.expiryAlertDays, false),
+                    validatedByClubId: targetEnrollment.clubId || m.clubId,
+                    validatedBy: reviewer,
+                    validatedAt: nowIso,
+                    moderationReason: undefined,
+                    updatedAt: nowIso,
+                  };
+                }
+                return m;
+              })
+            : prev.members,
+        roleRequests:
+          decision === 'valide'
+            ? markMatchingPendingRoleRequestValidated(
+                prev.roleRequests || [],
+                { email: targetEnrollment.email },
+                'client',
+                reviewer,
+                nowIso
+              )
+            : prev.roleRequests,
+      };
+    });
 
     if (decision === 'valide') {
       setCelebrationTrigger((c) => c + 1);
@@ -3704,6 +3783,8 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles: canAutoActivateAd ? ['admin', 'club', 'extra'] : ['admin'],
+          targetClubId: payload.clubId,
           actionView: 'ads',
         },
         ...prev.notifications,
@@ -3833,34 +3914,87 @@ export default function App() {
       return;
     }
     const nowIso = new Date().toISOString();
-    updateDb((prev) => ({
-      ...prev,
-      clubs: prev.clubs.map((c) =>
-        c.id === clubId
-          ? {
-              ...c,
-              moderationStatus: status,
-              isPublic: status === 'valide',
-              validatedBy: status === 'valide' ? PRIMARY_ADMIN_EMAIL : c.validatedBy,
-              validatedAt: status === 'valide' ? nowIso : c.validatedAt,
-              moderationReason: status === 'valide' ? undefined : reason,
-            }
-          : c
-      ),
-      notifications: [
-        {
-          id: `nt-${Date.now()}`,
-          title: `Statut club mis à jour (${status})`,
-          message: reason || `Le statut du club a été changé en « ${status} » par l’administration.`,
-          category: 'info',
-          severity: status === 'valide' ? 'normal' : 'warning',
-          createdAt: nowIso,
-          read: false,
-          actionView: 'clubs',
-        },
-        ...prev.notifications,
-      ],
-    }));
+    updateDb((prev) => {
+      const targetClub = prev.clubs.find((c) => c.id === clubId);
+      const wasPending = targetClub?.moderationStatus === 'en_attente';
+      const targetNameNorm = (targetClub?.name || '').trim().toLowerCase();
+      const matchedClubReqUsers = new Set<string>();
+
+      const nextClubRoleRequests =
+        status === 'valide' && wasPending
+          ? (prev.clubRoleRequests || []).map((cr) => {
+              const matchesId = cr.clubId === clubId;
+              const matchesName = Boolean(
+                targetNameNorm && (cr.clubName || '').trim().toLowerCase() === targetNameNorm
+              );
+              if (cr.status === 'en_attente' && (matchesId || matchesName)) {
+                if (cr.userId) matchedClubReqUsers.add(cr.userId);
+                if (cr.email) matchedClubReqUsers.add(cr.email.trim().toLowerCase());
+                return {
+                  ...cr,
+                  status: 'valide' as ModerationStatus,
+                  reviewedAt: nowIso,
+                  reviewedBy: PRIMARY_ADMIN_EMAIL,
+                  moderationReason: undefined,
+                };
+              }
+              return cr;
+            })
+          : prev.clubRoleRequests || [];
+
+      const nextRoleRequests =
+        status === 'valide' && matchedClubReqUsers.size > 0
+          ? (prev.roleRequests || []).map((rr) => {
+              const matchesUser = Boolean(
+                (rr.userId && matchedClubReqUsers.has(rr.userId)) ||
+                  (rr.email && matchedClubReqUsers.has(rr.email.trim().toLowerCase()))
+              );
+              if (rr.status === 'en_attente' && rr.requestedRole === 'club' && matchesUser) {
+                return {
+                  ...rr,
+                  status: 'valide' as ModerationStatus,
+                  reviewedAt: nowIso,
+                  reviewedBy: PRIMARY_ADMIN_EMAIL,
+                  moderationReason: undefined,
+                };
+              }
+              return rr;
+            })
+          : prev.roleRequests || [];
+
+      return {
+        ...prev,
+        clubs: prev.clubs.map((c) =>
+          c.id === clubId
+            ? {
+                ...c,
+                moderationStatus: status,
+                isPublic: status === 'valide',
+                validatedBy: status === 'valide' ? PRIMARY_ADMIN_EMAIL : c.validatedBy,
+                validatedAt: status === 'valide' ? nowIso : c.validatedAt,
+                moderationReason: status === 'valide' ? undefined : reason,
+              }
+            : c
+        ),
+        clubRoleRequests: nextClubRoleRequests,
+        roleRequests: nextRoleRequests,
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title: `Statut club mis à jour (${status})`,
+            message: reason || `Le statut du club a été changé en « ${status} » par l’administration.`,
+            category: 'info',
+            severity: status === 'valide' ? 'normal' : 'warning',
+            createdAt: nowIso,
+            read: false,
+            targetRoles: ['admin', 'club'],
+            targetClubId: clubId,
+            actionView: 'clubs',
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
     pushToast(`Statut du club mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
 
@@ -3924,6 +4058,10 @@ export default function App() {
             severity: status === 'valide' ? 'normal' : 'warning',
             createdAt: nowIso,
             read: false,
+            targetRoles: status === 'valide' ? ['admin', 'club'] : ['admin', 'visiteur', 'client', 'coach', 'extra'],
+            targetClubId: result.targetClubId || targetReq?.clubId,
+            targetUserId: status === 'valide' ? undefined : result.targetUserId,
+            targetEmail: status === 'valide' ? undefined : result.targetEmail,
             actionView: 'governance',
           },
           ...baseNext.notifications,
@@ -4012,6 +4150,16 @@ export default function App() {
             severity: 'warning',
             createdAt: nowIso,
             read: false,
+            targetRoles:
+              payload.requestedRole === 'club'
+                ? ['admin']
+                : payload.targetType === 'club'
+                ? ['admin', 'club']
+                : payload.targetType === 'coach'
+                ? ['admin', 'coach']
+                : ['admin'],
+            targetClubId: payload.targetType === 'club' ? payload.targetId : undefined,
+            targetCoachId: payload.targetType === 'coach' ? payload.targetId : undefined,
             actionView: payload.requestedRole === 'club' ? 'governance' : 'profile',
           },
           ...prev.notifications,
@@ -4091,6 +4239,14 @@ export default function App() {
             severity: status === 'valide' ? 'normal' : 'warning',
             createdAt: nowIso,
             read: false,
+            targetRoles:
+              grantedRole === 'club'
+                ? ['admin', 'club']
+                : grantedRole
+                ? ['admin', grantedRole]
+                : ['admin', targetReq?.currentRole || 'visiteur'],
+            targetUserId: result.targetUserId,
+            targetEmail: result.targetEmail,
             actionView: grantedRole === 'club' ? 'governance' : 'profile',
           },
           ...baseNext.notifications,
@@ -4199,6 +4355,10 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
+          targetRoles:
+            payload.requestKind === 'direct_coach' ? ['admin', 'coach'] : ['admin', 'club'],
+          targetClubId: payload.clubId,
+          targetCoachId: payload.requestedCoachId,
           actionView:
             payload.requestKind === 'direct_coach' ? 'coach_hub' : 'enrollments',
         },
@@ -4261,6 +4421,11 @@ export default function App() {
             severity: 'warning',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'client'],
+            targetClubId: target.clubId,
+            targetMemberId: target.memberId,
+            targetUserId: target.userId,
+            targetEmail: target.email,
             actionView: 'enrollments',
           },
           ...prev.notifications,
@@ -4300,6 +4465,11 @@ export default function App() {
               severity: 'normal',
               createdAt: nowIso,
               read: false,
+              targetRoles: ['admin', 'club', 'client'],
+              targetClubId: target.clubId,
+              targetMemberId: target.memberId,
+              targetUserId: target.userId,
+              targetEmail: target.email,
               actionView: 'schedule',
             },
             ...res.next.notifications,
@@ -4377,6 +4547,12 @@ export default function App() {
               severity: 'normal',
               createdAt: nowIso,
               read: false,
+              targetRoles: requireCoachConfirmation
+                ? ['admin', 'club', 'coach']
+                : ['admin', 'club', 'coach', 'client'],
+              targetClubId: target.clubId,
+              targetCoachId: assignedCoachId,
+              targetMemberId: memberId,
               actionView: 'coach_hub',
             },
             ...prev.notifications,
@@ -4450,6 +4626,10 @@ export default function App() {
             severity: 'warning',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'coach', 'client'],
+            targetClubId: target.clubId,
+            targetCoachId: coachId,
+            targetMemberId: target.memberId,
             actionView: 'coach_hub',
           },
           ...prev.notifications,
@@ -4488,6 +4668,10 @@ export default function App() {
             severity: 'normal',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'coach', 'client'],
+            targetClubId: target.clubId,
+            targetCoachId: coachId,
+            targetMemberId: target.memberId,
             actionView: 'coach_hub',
           },
           ...prev.notifications,
@@ -4511,21 +4695,52 @@ export default function App() {
       return;
     }
     const nowIso = new Date().toISOString();
-    updateDb((prev) => ({
-      ...prev,
-      coaches: (prev.coaches || []).map((co) =>
-        co.id === coachId
-          ? {
-              ...co,
-              status,
-              isPublic: status === 'valide',
-              validatedBy: status === 'valide' ? user?.email || 'Club/Admin' : co.validatedBy,
-              validatedAt: status === 'valide' ? nowIso : co.validatedAt,
-              moderationReason: status === 'valide' ? undefined : reason,
-            }
-          : co
-      ),
-    }));
+    const reviewerLabel = status === 'valide' ? user?.email || 'Club/Admin' : undefined;
+    updateDb((prev) => {
+      const coachEmailNorm = (targetCoach?.email || '').trim().toLowerCase();
+      const coachNameNorm = (targetCoach?.name || '').trim().toLowerCase();
+      return {
+        ...prev,
+        coaches: (prev.coaches || []).map((co) =>
+          co.id === coachId
+            ? {
+                ...co,
+                status,
+                isPublic: status === 'valide',
+                validatedBy: status === 'valide' ? reviewerLabel : co.validatedBy,
+                validatedAt: status === 'valide' ? nowIso : co.validatedAt,
+                moderationReason: status === 'valide' ? undefined : reason,
+              }
+            : co
+        ),
+        coachApplications:
+          status === 'valide' && targetCoach
+            ? (prev.coachApplications || []).map((app) => {
+                const sameEmail = Boolean(
+                  coachEmailNorm && (app.email || '').trim().toLowerCase() === coachEmailNorm
+                );
+                const sameName = Boolean(
+                  coachNameNorm && (app.coachName || '').trim().toLowerCase() === coachNameNorm
+                );
+                const sameClub = !targetCoach.primaryClubId || !app.clubId || app.clubId === targetCoach.primaryClubId;
+                if (app.status === 'en_attente' && sameClub && (sameEmail || sameName)) {
+                  return { ...app, status: 'acceptee', reviewedAt: nowIso };
+                }
+                return app;
+              })
+            : prev.coachApplications || [],
+        roleRequests:
+          status === 'valide' && targetCoach
+            ? markMatchingPendingRoleRequestValidated(
+                prev.roleRequests || [],
+                { email: targetCoach.email },
+                'coach',
+                reviewerLabel || 'Club/Admin',
+                nowIso
+              )
+            : prev.roleRequests || [],
+      };
+    });
     pushToast(`Statut coach mis à jour : ${status}.`, 'info');
   };
 
@@ -4561,29 +4776,64 @@ export default function App() {
       return;
     }
     const nowIso = new Date().toISOString();
-    updateDb((prev) => ({
-      ...prev,
-      members: prev.members.map((m) => {
-        if (m.id !== memberId) return m;
-        const override = status === 'revoque' ? 'revoque' : status === 'en_attente' ? 'en_attente' : undefined;
-        return {
-          ...m,
-          approvalStatus: status,
-          status: computeMemberStatus(
-            m.endDate,
-            prev.settings.expiryAlertDays,
-            status === 'suspendu' || status === 'pause',
-            undefined,
-            override
-          ),
-          validatedByClubId: status === 'valide' ? m.clubId : m.validatedByClubId,
-          validatedBy: status === 'valide' ? (mode === 'club' ? 'Direction Club' : user?.email || 'Admin') : m.validatedBy,
-          validatedAt: status === 'valide' ? nowIso : m.validatedAt,
-          moderationReason: status === 'valide' ? undefined : reason,
-          updatedAt: nowIso,
-        };
-      }),
-    }));
+    const reviewerLabel = mode === 'club' ? 'Direction Club' : user?.email || 'Admin';
+    updateDb((prev) => {
+      const memberEmailNorm = (targetMember?.email || '').trim().toLowerCase();
+      return {
+        ...prev,
+        members: prev.members.map((m) => {
+          if (m.id !== memberId) return m;
+          const override = status === 'revoque' ? 'revoque' : status === 'en_attente' ? 'en_attente' : undefined;
+          return {
+            ...m,
+            approvalStatus: status,
+            status: computeMemberStatus(
+              m.endDate,
+              prev.settings.expiryAlertDays,
+              status === 'suspendu' || status === 'pause',
+              undefined,
+              override
+            ),
+            validatedByClubId: status === 'valide' ? m.clubId : m.validatedByClubId,
+            validatedBy: status === 'valide' ? reviewerLabel : m.validatedBy,
+            validatedAt: status === 'valide' ? nowIso : m.validatedAt,
+            moderationReason: status === 'valide' ? undefined : reason,
+            updatedAt: nowIso,
+          };
+        }),
+        enrollments:
+          status === 'valide' && targetMember
+            ? (prev.enrollments || []).map((en) => {
+                const matchesId = Boolean(en.memberId && en.memberId === memberId);
+                const matchesEmail = Boolean(
+                  memberEmailNorm &&
+                    (en.email || '').trim().toLowerCase() === memberEmailNorm &&
+                    (!targetMember.clubId || !en.clubId || en.clubId === targetMember.clubId)
+                );
+                if ((matchesId || matchesEmail) && (en.status === 'en_attente' || en.status === 'en_revue')) {
+                  return {
+                    ...en,
+                    status: 'valide',
+                    reviewedAt: nowIso,
+                    reviewedBy: reviewerLabel,
+                    rejectionReason: undefined,
+                  };
+                }
+                return en;
+              })
+            : prev.enrollments || [],
+        roleRequests:
+          status === 'valide' && targetMember
+            ? markMatchingPendingRoleRequestValidated(
+                prev.roleRequests || [],
+                { email: targetMember.email },
+                'client',
+                reviewerLabel,
+                nowIso
+              )
+            : prev.roleRequests || [],
+      };
+    });
     pushToast(`Statut adhérent mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
 
@@ -4763,6 +5013,7 @@ export default function App() {
             severity: 'urgent',
             createdAt: nowIso,
             read: false,
+            targetRoles: ['admin', 'club', 'coach'],
             actionView: 'clubs',
           },
           ...prev.notifications,
@@ -4799,6 +5050,12 @@ export default function App() {
           severity: 'warning',
           createdAt: nowIso,
           read: false,
+          targetRoles: target.kind === 'club' ? ['admin', 'club'] : ['admin', 'coach'],
+          targetClubId:
+            target.kind === 'club'
+              ? target.id
+              : (prev.coaches || []).find((co) => co.id === target.id)?.primaryClubId,
+          targetCoachId: target.kind === 'coach' ? target.id : undefined,
           actionView: target.kind === 'club' ? 'clubs' : 'coach_hub',
         },
         ...prev.notifications,
@@ -4981,10 +5238,16 @@ export default function App() {
     );
   }
 
-  const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin);
-  const unreadCount = visibleNotifications.filter((n) => !n.read).length;
   const activeClientMember =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+  const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin, {
+    activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
+    activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+    activeMemberId: activeClientMember?.id,
+    userId: user?.uid,
+    userEmail: user?.email,
+  });
+  const unreadCount = visibleNotifications.filter((n) => !n.read).length;
   const pendingApprovals = buildPendingApprovalsSummary(db, {
     role: mode,
     isAdmin,
@@ -5099,6 +5362,7 @@ export default function App() {
                   severity: 'warning',
                   createdAt: nowIso,
                   read: false,
+                  targetRoles: ['admin'],
                   actionView: 'governance',
                 },
                 ...prev.notifications,
@@ -6055,6 +6319,7 @@ export default function App() {
                       }}
                       onChangeSeasonTheme={handleChangeSeasonTheme}
                       onClickAd={handleClickAd}
+                      notifications={visibleNotifications}
                       onOpenAdDetail={openAdDetail}
                     />
                   )}
@@ -6352,12 +6617,15 @@ export default function App() {
                   {adminView === 'notifications' && (
                     <NotificationsView
                       notifications={visibleNotifications}
-                      onMarkAllRead={() =>
+                      onMarkAllRead={() => {
+                        const visibleIds = new Set(visibleNotifications.map((n) => n.id));
                         updateDb((prev) => ({
                           ...prev,
-                          notifications: prev.notifications.map((n) => ({ ...n, read: true })),
-                        }))
-                      }
+                          notifications: prev.notifications.map((n) =>
+                            visibleIds.has(n.id) ? { ...n, read: true } : n
+                          ),
+                        }));
+                      }}
                       onMarkRead={(id) =>
                         updateDb((prev) => ({
                           ...prev,
@@ -6629,12 +6897,24 @@ export default function App() {
                     }}
                     pendingSummary={pendingApprovals}
                     onSelectPendingItem={handleSelectPendingApproval}
-                    onMarkAllNotificationsRead={() =>
+                    notifications={visibleNotifications}
+                    onMarkNotificationRead={(id) =>
                       updateDb((prev) => ({
                         ...prev,
-                        notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+                        notifications: prev.notifications.map((n) =>
+                          n.id === id ? { ...n, read: true } : n
+                        ),
                       }))
                     }
+                    onMarkAllNotificationsRead={() => {
+                      const visibleIds = new Set(visibleNotifications.map((n) => n.id));
+                      updateDb((prev) => ({
+                        ...prev,
+                        notifications: prev.notifications.map((n) =>
+                          visibleIds.has(n.id) ? { ...n, read: true } : n
+                        ),
+                      }));
+                    }}
                   />
                 </motion.div>
               )}
