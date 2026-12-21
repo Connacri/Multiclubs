@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Camera,
@@ -273,8 +274,10 @@ export function KioskView({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-40 overflow-y-auto bg-gradient-to-br from-[#0D2B35] via-[#14404E] to-[#0B1E25] text-white p-4 sm:p-8 flex flex-col">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[55] overflow-y-auto bg-gradient-to-br from-[#0D2B35] via-[#14404E] to-[#0B1E25] text-white p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8 flex flex-col">
       {/* Top Bar */}
       <header className="flex flex-wrap items-center justify-between gap-4 max-w-6xl w-full mx-auto pb-6">
         <div className="flex items-center gap-3.5 min-w-0">
@@ -560,6 +563,7 @@ referrerPolicy="no-referrer"                     src={getMemberAvatar(matchedMem
           )}
         </aside>
       </main>
-    </div>
+    </div>,
+    document.body
   );
 }

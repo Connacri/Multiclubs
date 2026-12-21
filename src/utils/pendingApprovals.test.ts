@@ -212,7 +212,7 @@ describe('buildPendingApprovalsSummary', () => {
       isPrimaryAdmin: false,
     });
     assert.equal(delegated.toValidateCount, 1); // only rr-2
-    assert.equal(delegated.awaitingCount, 3); // new_club + club_role + ad reserved to Founder
+    assert.equal(delegated.awaitingCount, 0); // Founder-only items are hidden from delegated admins
     assert.equal(delegated.urgentCount, 0);
   });
 
@@ -514,7 +514,7 @@ describe('buildPendingApprovalsSummary', () => {
       isPrimaryAdmin: false,
     });
     assert.equal(delegated.toValidateCount, 0);
-    assert.equal(delegated.awaitingCount, 1); // only deduplicated Karim -> PulseClub Oran
+    assert.equal(delegated.awaitingCount, 0); // Founder-only club_role is hidden from delegated admins
 
     const club = buildPendingApprovalsSummary(db, {
       role: 'club',
@@ -545,5 +545,99 @@ describe('buildPendingApprovalsSummary', () => {
     });
     assert.equal(clubSummary.awaitingCount, 1);
     assert.equal(clubSummary.awaitingItems[0].kind, 'my_club_pending');
+  });
+
+  it('strictly isolates extra ads, unlinked club/coach/client views, and mismatched userIds', () => {
+    const db = makeBaseDb();
+    db.ads = [
+      {
+        id: 'ad-other',
+        referenceCode: 'ADS-9',
+        title: 'Pub externe',
+        subtitle: 'Sub',
+        ctaLabel: 'Voir',
+        targetUrl: 'https://example.com',
+        advertiserName: 'Autre',
+        advertiserType: 'partenaire',
+        advertiserContact: 'other@dz.com',
+        placement: 'hero_banner',
+        targetAudience: ['all'],
+        durationDays: 7,
+        price: 5000,
+        paymentMethod: 'cash',
+        status: 'en_attente',
+        impressions: 0,
+        clicks: 0,
+        createdAt: '2026-12-20T10:00:00Z',
+        startsAt: '2026-12-20',
+        endsAt: '2026-12-27',
+      },
+    ];
+    db.roleRequests = [
+      {
+        id: 'rr-uid',
+        userId: 'uid-owner',
+        applicantName: 'Owner',
+        email: 'shared@dz.com',
+        currentRole: 'visiteur',
+        requestedRole: 'client',
+        targetType: 'club',
+        targetId: 'club-a',
+        status: 'en_attente',
+        requestedAt: '2026-12-20T10:00:00Z',
+      },
+    ];
+    db.membershipCoachingRequests = [
+      {
+        id: 'mcr-club-a',
+        applicantName: 'Nadia',
+        email: 'nadia@dz.com',
+        requestKind: 'club_slot',
+        clubId: 'club-a',
+        status: 'en_attente',
+        createdAt: '2026-12-20T10:00:00Z',
+      },
+      {
+        id: 'mcr-coach-a',
+        applicantName: 'Yacine',
+        email: 'yacine@dz.com',
+        requestKind: 'direct_coach',
+        requestedCoachId: 'coach-a',
+        status: 'en_attente',
+        createdAt: '2026-12-20T10:00:00Z',
+      },
+    ];
+
+    const extraOther = buildPendingApprovalsSummary(db, {
+      role: 'extra',
+      userEmail: 'me@dz.com',
+    });
+    assert.equal(extraOther.awaitingCount, 0);
+
+    const extraOwn = buildPendingApprovalsSummary(db, {
+      role: 'extra',
+      userEmail: 'other@dz.com',
+    });
+    assert.equal(extraOwn.awaitingCount, 1);
+
+    const unlinkedClub = buildPendingApprovalsSummary(db, { role: 'club' });
+    assert.equal(unlinkedClub.toValidateCount, 0);
+
+    const unlinkedCoach = buildPendingApprovalsSummary(db, { role: 'coach' });
+    assert.equal(unlinkedCoach.toValidateCount, 0);
+
+    const collidingEmailUser = buildPendingApprovalsSummary(db, {
+      role: 'visiteur',
+      userId: 'uid-stranger',
+      userEmail: 'shared@dz.com',
+    });
+    assert.equal(collidingEmailUser.awaitingCount, 0);
+
+    const unlinkedClient = buildPendingApprovalsSummary(db, {
+      role: 'client',
+      userId: 'uid-new-client',
+      userEmail: 'new@dz.com',
+    });
+    assert.equal(unlinkedClient.awaitingCount, 0);
   });
 });

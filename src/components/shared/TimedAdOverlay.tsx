@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Clock, Megaphone, Tag, X } from 'lucide-react';
 import type { AdAudience, AdCampaign } from '../../types/pulseclub';
@@ -122,7 +123,9 @@ export function TimedAdOverlay({
   );
   const isFullscreen = activeAd?.displayMode === 'fullscreen_timed';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {activeAd && (
         <motion.div
@@ -299,6 +302,7 @@ export function TimedAdOverlay({
           )}
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

@@ -201,8 +201,8 @@ export function RoleAssistantModal({
 
   const createdDisciplines = disciplineOptions;
 
-  const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
-  const activeCoachId = db.settings.activeCoachId || db.coaches?.[0]?.id;
+  const activeClubId = db.settings.activeClubManagerId;
+  const activeCoachId = db.settings.activeCoachId;
   const joinableClubs = useMemo(
     () =>
       db.clubs.filter(
@@ -216,10 +216,20 @@ export function RoleAssistantModal({
 
   const existingRequest = useMemo(() => {
     if (!userId && !userEmail) return undefined;
+    // Admin accounts validate requests; never show a personal pending role-change banner in admin mode.
+    if (currentRole === 'admin' && isAdmin) return undefined;
     const direct = findUserRoleRequest(allRoleRequests, { userId, email: userEmail });
-    if (direct) return direct;
+    if (direct) {
+      // Only show the request inside the profile/role context where it belongs
+      const matchesRoleContext =
+        direct.currentRole === currentRole ||
+        (direct.status !== 'en_attente' && direct.requestedRole === currentRole);
+      if (matchesRoleContext) return direct;
+    }
     const clubReq = findUserClubRoleRequest(allClubRoleRequests, { userId, email: userEmail });
     if (!clubReq) return undefined;
+    // A club role request belongs to non-club applicants (typically visiteur/client/extra/coach) or when viewing club validation status
+    if (clubReq.status !== 'en_attente' && currentRole === 'club') return undefined;
     return {
       id: clubReq.id,
       userId: clubReq.userId,
@@ -237,37 +247,43 @@ export function RoleAssistantModal({
       reviewedBy: clubReq.reviewedBy,
       moderationReason: clubReq.moderationReason,
     };
-  }, [allRoleRequests, allClubRoleRequests, userId, userEmail, currentRole]);
+  }, [allRoleRequests, allClubRoleRequests, userId, userEmail, currentRole, isAdmin]);
 
   const myRequests = useMemo(() => {
     if (existingRequest) return [existingRequest];
-    if (!userId && !userEmail) return allRoleRequests.slice(0, 1);
     return [];
-  }, [allRoleRequests, existingRequest, userId, userEmail]);
+  }, [existingRequest]);
 
   const incomingRequests = useMemo(() => {
-    if (isAdmin || currentRole === 'admin') {
-      return allRoleRequests.filter((r) => r.status === 'en_attente');
+    if (currentRole === 'admin' && isAdmin) {
+      return isPrimaryAdmin
+        ? allRoleRequests.filter((r) => r.status === 'en_attente')
+        : allRoleRequests.filter(
+            (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+          );
     }
     if (currentRole === 'club') {
+      if (!activeClubId) return [];
       return allRoleRequests.filter(
         (r) =>
           r.status === 'en_attente' &&
           (r.requestedRole === 'coach' || r.requestedRole === 'client') &&
-          (r.targetType === 'club' && (!r.targetId || r.targetId === activeClubId))
+          r.targetType === 'club' &&
+          r.targetId === activeClubId
       );
     }
     if (currentRole === 'coach') {
+      if (!activeCoachId) return [];
       return allRoleRequests.filter(
         (r) =>
           r.status === 'en_attente' &&
           r.requestedRole === 'client' &&
           r.targetType === 'coach' &&
-          (!r.targetId || r.targetId === activeCoachId)
+          r.targetId === activeCoachId
       );
     }
     return [];
-  }, [allRoleRequests, isAdmin, currentRole, activeClubId, activeCoachId]);
+  }, [allRoleRequests, isAdmin, isPrimaryAdmin, currentRole, activeClubId, activeCoachId]);
 
   const activeCard = ROLE_CARDS.find((c) => c.role === selectedRole) || null;
 
@@ -363,7 +379,7 @@ export function RoleAssistantModal({
       discipline: discipline || undefined,
       message: message.trim() || undefined,
       applicantName: applicantName.trim() || userName || 'Utilisateur PulseClub',
-      email: email.trim() || userEmail || 'visiteur@pulseclub.dz',
+      email: email.trim() || userEmail || '',
       phone: phone.trim() || undefined,
     });
     resetForm();

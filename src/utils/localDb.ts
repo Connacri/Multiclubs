@@ -138,7 +138,7 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
           ? 'PulseClub'
           : raw.settings.organizationName,
       currency: raw.settings.currency || 'DZD',
-      activeRole: raw.settings.activeRole || 'admin',
+      activeRole: raw.settings.activeRole || 'visiteur',
       activeClubManagerId: raw.settings.activeClubManagerId || raw.clubs[0]?.id || 'club-centre',
       activeCoachId: raw.settings.activeCoachId || DEFAULT_COACHES[0].id,
       ghibliAtmosphere: raw.settings.ghibliAtmosphere ?? true,

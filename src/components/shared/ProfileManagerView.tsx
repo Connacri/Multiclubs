@@ -470,7 +470,7 @@ export function ProfileManagerView({
   }, [roleEntries, roleFilter, searchTerm, currentRole, isClubScope, scopedClubId]);
 
   const clubName = (id?: string) =>
-    clubs.find((c) => c.id === id)?.name || 'Multi-clubs';
+    clubs.find((c) => c.id === id)?.name || 'Non rattaché';
 
   if (!user) {
     return (
@@ -659,24 +659,6 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             </div>
           </div>
           <div>
-            <label className="field-label" htmlFor="my-club">
-              Club principal
-            </label>
-            <select
-              id="my-club"
-              className="field-select"
-              value={profileForm.clubId || ''}
-              onChange={(e) => setProfileForm((p) => ({ ...p, clubId: e.target.value }))}
-            >
-              <option value="">— Multi-clubs —</option>
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
             <label className="field-label" htmlFor="my-phone">
               Téléphone (privé)
             </label>
@@ -715,7 +697,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               onChange={(e) => setProfileForm((p) => ({ ...p, emergencyContact: e.target.value }))}
             />
           </div>
-          <div className="md:col-span-2">
+          <div>
             <label className="field-label" htmlFor="my-address">
               Adresse (privée)
             </label>

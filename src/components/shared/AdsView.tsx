@@ -103,6 +103,7 @@ interface AdsViewProps {
   db: PulseClubDatabase;
   role: AppRole;
   defaultAdvertiserName: string;
+  userEmail?: string | null;
   canPubliclyActivateAds?: boolean;
   initialEditAdId?: string | null;
   onConsumeInitialEdit?: () => void;
@@ -267,6 +268,7 @@ export function AdsView({
   db,
   role,
   defaultAdvertiserName,
+  userEmail,
   canPubliclyActivateAds = false,
   initialEditAdId,
   onConsumeInitialEdit,
@@ -280,7 +282,21 @@ export function AdsView({
 }: AdsViewProps) {
   const isStaff = role === 'admin' || role === 'club';
   const canCreateAds = canRoleCreateAds(role);
-  const ads = db.ads || [];
+  const normEmail = (userEmail || '').trim().toLowerCase();
+  const normAdv = defaultAdvertiserName.trim().toLowerCase();
+  const ads = useMemo(() => {
+    const all = db.ads || [];
+    if (canPubliclyActivateAds && role === 'admin') return all;
+    return all.filter((ad) => {
+      if (ad.status === 'active') return true;
+      const contact = (ad.advertiserContact || '').trim().toLowerCase();
+      if (normEmail && contact && contact === normEmail) return true;
+      if (role !== 'visiteur' && role !== 'client' && normAdv && ad.advertiserName.trim().toLowerCase() === normAdv) {
+        return true;
+      }
+      return false;
+    });
+  }, [db.ads, canPubliclyActivateAds, role, normEmail, normAdv]);
   const activeCards = db.prepaidCards.filter((c) => c.status === 'active');
 
   const [tab, setTab] = useState<'gallery' | 'create' | 'guide' | 'moderation'>('gallery');

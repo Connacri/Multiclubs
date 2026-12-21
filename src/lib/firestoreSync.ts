@@ -36,6 +36,7 @@ import type {
   InterestGroup,
   Member,
   MembershipPlanType,
+  ModerationStatus,
   Payment,
   PaymentMethod,
   RoleProfileEntry,
@@ -228,32 +229,49 @@ export async function fetchUserPreferredRole(user: User): Promise<AppRole> {
   }
 }
 
+function mapClubDoc(id: string, data: Record<string, unknown>): Club {
+  const isPublic = data.isPublic !== false;
+  const rawStatus = typeof data.moderationStatus === 'string' ? data.moderationStatus : '';
+  const moderationStatus: ModerationStatus =
+    rawStatus === 'en_attente' ||
+    rawStatus === 'valide' ||
+    rawStatus === 'pause' ||
+    rawStatus === 'suspendu' ||
+    rawStatus === 'revoque'
+      ? rawStatus
+      : isPublic
+      ? 'valide'
+      : 'en_attente';
+  return {
+    id,
+    name: String(data.name || ''),
+    city: String(data.city || ''),
+    address: String(data.address || ''),
+    phone: String(data.phone || ''),
+    capacity: Number(data.capacity || 100),
+    disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
+    openingHours: String(data.openingHours || '07h00 – 22h00'),
+    imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
+    managerName: String(data.managerName || 'Responsable'),
+    worksOnHolidays: Boolean(data.worksOnHolidays),
+    holidayHours: String(data.holidayHours || '09h00 – 14h00'),
+    rating: Number(data.rating || 4.8),
+    lat: typeof data.lat === 'number' ? data.lat : undefined,
+    lng: typeof data.lng === 'number' ? data.lng : undefined,
+    googlePlaceId: typeof data.googlePlaceId === 'string' ? data.googlePlaceId : undefined,
+    isPublic,
+    moderationStatus,
+    moderationReason:
+      typeof data.moderationReason === 'string' ? data.moderationReason : undefined,
+  } as Club;
+}
+
 export async function fetchPublicClubs(maxCount = 50): Promise<Club[]> {
   const path = 'clubs';
   try {
     const q = query(collection(firestoreDb, path), where('isPublic', '==', true), limit(maxCount));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        name: String(data.name || ''),
-        city: String(data.city || ''),
-        address: String(data.address || ''),
-        phone: String(data.phone || ''),
-        capacity: Number(data.capacity || 100),
-        disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
-        openingHours: String(data.openingHours || '07h00 – 22h00'),
-        imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
-        managerName: String(data.managerName || 'Responsable'),
-        worksOnHolidays: Boolean(data.worksOnHolidays),
-        holidayHours: String(data.holidayHours || '09h00 – 14h00'),
-        rating: Number(data.rating || 4.8),
-        lat: typeof data.lat === 'number' ? data.lat : undefined,
-        lng: typeof data.lng === 'number' ? data.lng : undefined,
-        googlePlaceId: typeof data.googlePlaceId === 'string' ? data.googlePlaceId : undefined,
-      } as Club;
-    });
+    return snap.docs.map((d) => mapClubDoc(d.id, d.data() as Record<string, unknown>));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -266,6 +284,12 @@ export async function saveClubToCloud(
 ): Promise<void> {
   const clubId = sanitizeId(club.id);
   const path = `clubs/${clubId}`;
+  const derivedModerationStatus: ModerationStatus =
+    club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide');
+  const derivedIsPublic =
+    club.isPublic !== undefined
+      ? Boolean(club.isPublic)
+      : derivedModerationStatus === 'valide';
   const payload: Record<string, unknown> = {
     ownerUid: sanitizeId(user.uid),
     name: clampString(club.name, 120, 'Club'),
@@ -283,9 +307,13 @@ export async function saveClubToCloud(
     lat: typeof club.lat === 'number' ? Math.max(-90, Math.min(90, club.lat)) : 36.7538,
     lng: typeof club.lng === 'number' ? Math.max(-180, Math.min(180, club.lng)) : 3.0588,
     rating: Math.max(0, Math.min(5, club.rating || 4.8)),
-    isPublic: true,
+    isPublic: derivedIsPublic,
+    moderationStatus: derivedModerationStatus,
     updatedAt: serverTimestamp(),
   };
+  if (club.moderationReason) {
+    payload.moderationReason = clampString(club.moderationReason, 400);
+  }
   if (club.googlePlaceId) {
     payload.googlePlaceId = clampString(club.googlePlaceId, 200);
   }
@@ -982,43 +1010,70 @@ export async function deleteCatalogItemFromCloud(itemId: string): Promise<void> 
 export function subscribePublicClubs(
   onUpdate: (clubs: Club[]) => void,
   onError?: (err: unknown) => void,
-  maxCount = 50
+  maxCount = 50,
+  options?: { user?: User | null; isAdmin?: boolean }
 ): () => void {
-  const q = query(
-    collection(firestoreDb, 'clubs'),
-    where('isPublic', '==', true),
-    limit(maxCount)
-  );
-  return onSnapshot(
-    q,
+  const user = options?.user ?? null;
+  const isAdmin = Boolean(options?.isAdmin);
+  const mainMap = new Map<string, Club>();
+  const ownMap = new Map<string, Club>();
+
+  const emit = () => {
+    const merged = new Map<string, Club>();
+    mainMap.forEach((v, k) => merged.set(k, v));
+    ownMap.forEach((v, k) => merged.set(k, v));
+    onUpdate(Array.from(merged.values()));
+  };
+
+  const mainQuery =
+    user && isAdmin
+      ? query(collection(firestoreDb, 'clubs'), limit(maxCount))
+      : query(
+          collection(firestoreDb, 'clubs'),
+          where('isPublic', '==', true),
+          limit(maxCount)
+        );
+
+  const unsubMain = onSnapshot(
+    mainQuery,
     (snap) => {
-      const items = snap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          name: String(data.name || ''),
-          city: String(data.city || ''),
-          address: String(data.address || ''),
-          phone: String(data.phone || ''),
-          capacity: Number(data.capacity || 100),
-          disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
-          openingHours: String(data.openingHours || '07h00 – 22h00'),
-          imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
-          managerName: String(data.managerName || 'Responsable'),
-          worksOnHolidays: Boolean(data.worksOnHolidays),
-          holidayHours: String(data.holidayHours || '09h00 – 14h00'),
-          rating: Number(data.rating || 4.8),
-          lat: typeof data.lat === 'number' ? data.lat : undefined,
-          lng: typeof data.lng === 'number' ? data.lng : undefined,
-          googlePlaceId: typeof data.googlePlaceId === 'string' ? data.googlePlaceId : undefined,
-        } as Club;
+      mainMap.clear();
+      snap.docs.forEach((d) => {
+        mainMap.set(d.id, mapClubDoc(d.id, d.data() as Record<string, unknown>));
       });
-      onUpdate(items);
+      emit();
     },
     (error) => {
       if (onError) onError(error);
     }
   );
+
+  let unsubOwn: (() => void) | null = null;
+  if (user && !isAdmin) {
+    const ownQuery = query(
+      collection(firestoreDb, 'clubs'),
+      where('ownerUid', '==', sanitizeId(user.uid)),
+      limit(20)
+    );
+    unsubOwn = onSnapshot(
+      ownQuery,
+      (snap) => {
+        ownMap.clear();
+        snap.docs.forEach((d) => {
+          ownMap.set(d.id, mapClubDoc(d.id, d.data() as Record<string, unknown>));
+        });
+        emit();
+      },
+      () => {
+        // Keep public list functional even if own query fails
+      }
+    );
+  }
+
+  return () => {
+    unsubMain();
+    if (unsubOwn) unsubOwn();
+  };
 }
 
 function mapCatalogDoc(id: string, data: Record<string, unknown>): CatalogItem {

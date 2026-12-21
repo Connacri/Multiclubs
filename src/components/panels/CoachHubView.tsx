@@ -253,11 +253,20 @@ export function CoachHubView({
 
   const applications: CoachClubApplication[] = useMemo(() => {
     const list = db.coachApplications || [];
-    if (scopeRole === 'club' && activeClub) {
-      return list.filter((a) => a.clubId === activeClub.id);
+    if (scopeRole === 'club') {
+      return activeClub ? list.filter((a) => a.clubId === activeClub.id) : [];
+    }
+    if (scopeRole === 'coach') {
+      const myEmail = (userEmail || activeCoach?.email || '').trim().toLowerCase();
+      const myName = (activeCoach?.name || '').trim().toLowerCase();
+      return list.filter((a) => {
+        if (myEmail && a.email && a.email.trim().toLowerCase() === myEmail) return true;
+        if (myName && a.coachName && a.coachName.trim().toLowerCase() === myName) return true;
+        return false;
+      });
     }
     return list;
-  }, [db.coachApplications, scopeRole, activeClub]);
+  }, [db.coachApplications, scopeRole, activeClub, userEmail, activeCoach]);
 
   const masterclasses: CoachMasterclassProposal[] = useMemo(() => {
     const list = db.masterclasses || [];
@@ -884,15 +893,15 @@ export function CoachHubView({
           {/* Sent Applications History */}
           <div className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900 h-fit">
             <h3 className="font-display text-base font-bold text-petrol-900 dark:text-white">
-              Mes demandes envoyées ({(db.coachApplications || []).length})
+              Mes demandes envoyées ({applications.length})
             </h3>
-            {(db.coachApplications || []).length === 0 ? (
+            {applications.length === 0 ? (
               <p className="text-xs text-slate-500 py-4">
                 Aucune demande envoyée pour le moment. Sélectionnez un club et joignez votre dossier.
               </p>
             ) : (
               <div className="space-y-2.5">
-                {(db.coachApplications || []).map((app) => {
+                {applications.map((app) => {
                   const club = db.clubs.find((c) => c.id === app.clubId);
                   return (
                     <div

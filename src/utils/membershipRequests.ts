@@ -84,12 +84,12 @@ export function filterRequestsForClub(
   requests: MembershipCoachingRequest[],
   clubId?: string
 ): MembershipCoachingRequest[] {
+  if (!clubId) return [];
   return requests.filter((req) => {
     if (req.requestKind !== 'club_slot' && req.requestKind !== 'club_assigned_coach') {
       return false;
     }
-    if (!clubId) return true;
-    return !req.clubId || req.clubId === clubId;
+    return req.clubId === clubId;
   });
 }
 
@@ -97,6 +97,7 @@ export function filterRequestsForCoach(
   requests: MembershipCoachingRequest[],
   coachId?: string
 ): MembershipCoachingRequest[] {
+  if (!coachId) return [];
   return requests.filter((req) => {
     const isDirect = req.requestKind === 'direct_coach';
     const isAssignedAwaitingOrDone =
@@ -106,9 +107,8 @@ export function filterRequestsForCoach(
         req.coachReviewedAt ||
         (req.status === 'valide' && !req.requireCoachConfirmation));
     if (!isDirect && !isAssignedAwaitingOrDone) return false;
-    if (!coachId) return true;
     const targetCoachId = req.assignedCoachId || req.requestedCoachId;
-    return !targetCoachId || targetCoachId === coachId;
+    return targetCoachId === coachId;
   });
 }
 

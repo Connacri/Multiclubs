@@ -234,7 +234,7 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
         <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
           <PetrolProgressHeroCard
             title="Pilotage réseau plus fluide et actif"
-            subtitle={`${metrics.activeMembers} adhérents actifs sur ${metrics.totalMembers} · ${(db.enrollments || []).filter((e) => e.status === 'en_attente').length} dossier(s) à valider`}
+            subtitle={`${metrics.activeMembers} adhérents actifs sur ${metrics.totalMembers} · ${(db.enrollments || []).filter((e) => e.status === 'en_attente' && (selectedClubId === 'all' || e.clubId === selectedClubId)).length} dossier(s) à valider`}
             percent={metrics.attendanceRate}
             rightBadgeLabel="présence"
             ctaLabel="Valider dossiers"

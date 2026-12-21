@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -37,7 +38,7 @@ export function ToastHost({
 }) {
   return (
     <div
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] inset-x-3 z-50 flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] inset-x-3 z-[130] flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
       aria-live="polite"
       role="region"
       aria-label="Notifications"
@@ -122,11 +123,13 @@ export function Modal({
     };
   }, [open]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center px-0 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -144,7 +147,7 @@ export function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 28 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(11,36,44,0.45)] dark:border-white/12 dark:bg-[#0F262F] overflow-hidden`}
+            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(11,36,44,0.45)] dark:border-white/12 dark:bg-[#0F262F] overflow-hidden`}
           >
             <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
             <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#0F262F]/95 shrink-0">
@@ -170,7 +173,8 @@ export function Modal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -210,11 +214,13 @@ export function SlideOver({
     };
   }, [open, onClose]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-[60] flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -234,7 +240,7 @@ export function SlideOver({
             transition={{ duration: 0.28, ease: EASE_SMOOTH }}
             className="relative z-10 flex h-full w-full max-w-full sm:max-w-lg flex-col border-l border-petrol-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0F262F]"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-4 dark:border-white/10 shrink-0">
+            <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-4 pt-[max(1rem,env(safe-area-inset-top))] dark:border-white/10 shrink-0">
               <div className="min-w-0">
                 <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white truncate">
                   {title}
@@ -255,11 +261,12 @@ export function SlideOver({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 pb-safe flex-1">{children}</div>
+            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 

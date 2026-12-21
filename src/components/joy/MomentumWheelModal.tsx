@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Copy, Gift, Sparkles, X } from 'lucide-react';
 import {
   MOMENTUM_WHEEL_PRIZES,
@@ -59,16 +60,18 @@ export function MomentumWheelModal({
     (p, i) => `${p.color} ${i * sliceDeg}deg ${(i + 1) * sliceDeg}deg`
   ).join(', ');
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-petrol-950/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-petrol-950/70 p-4 backdrop-blur-sm [padding-bottom:max(1rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="momentum-wheel-title"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md rounded-3xl bg-white p-6 text-petrol-950 shadow-2xl dark:bg-[#0D2E38] dark:text-white"
+        className="relative my-auto w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-petrol-950 shadow-2xl dark:bg-[#0D2E38] dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -171,6 +174,7 @@ export function MomentumWheelModal({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

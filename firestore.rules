@@ -136,13 +136,16 @@ service cloud.firestore {
     match /clubs/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
       allow create: if isPrimaryAdmin()
-        || (isAdmin() && request.resource.data.isPublic != true && request.resource.data.moderationStatus != 'valide');
+        || (setsSelf('ownerUid')
+          && request.resource.data.isPublic == false
+          && request.resource.data.moderationStatus == 'en_attente');
       allow delete: if isAdmin();
       allow update: if isPrimaryAdmin()
         || (isAdmin()
           && (request.resource.data.isPublic == resource.data.isPublic || request.resource.data.isPublic != true)
           && (request.resource.data.moderationStatus == resource.data.moderationStatus || request.resource.data.moderationStatus != 'valide'))
         || (isVerified() && isDocOwner('ownerUid')
+          && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.isPublic == resource.data.isPublic
           && request.resource.data.moderationStatus == resource.data.moderationStatus);
     }

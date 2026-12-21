@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Banknote,
@@ -246,7 +247,9 @@ export function CommandPalette({
 
   if (!open) return null;
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[75] flex items-start justify-center bg-slate-950/60 px-4 pt-[10vh] backdrop-blur-sm"
       role="dialog"
@@ -342,6 +345,7 @@ export function CommandPalette({
           <span>Échap pour fermer</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

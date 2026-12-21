@@ -1558,6 +1558,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
               db={db}
               role="client"
               activeMemberId={member.id}
+              userEmail={member.email}
               initialClubId={pendingJoinClubId}
               onConsumeInitialClub={() => setPendingJoinClubId(null)}
               reviewerName={club?.managerName || 'Direction Club'}
@@ -1575,6 +1576,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
             <AdsView
               db={db}
               role="client"
+              userEmail={member.email}
               defaultAdvertiserName={member.fullName}
               initialEditAdId={initialEditAdId}
               onConsumeInitialEdit={onConsumeInitialEdit}

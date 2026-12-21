@@ -381,11 +381,19 @@ export function GovernanceView({
         <div className="relative z-10 mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5">
             <p className="font-display text-2xl font-extrabold tabular-nums">
-              {summary.pendingPrimaryAdminClubRoles +
-                summary.pendingPrimaryAdminClubs +
-                summary.pendingPrimaryAdminAds}
+              {isPrimaryAdmin
+                ? summary.pendingPrimaryAdminClubRoles +
+                  summary.pendingPrimaryAdminClubs +
+                  summary.pendingPrimaryAdminAds
+                : roleRequests.filter(
+                    (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+                  ).length}
             </p>
-            <p className="text-xs text-white/80">En attente {PRIMARY_ADMIN_EMAIL}</p>
+            <p className="text-xs text-white/80">
+              {isPrimaryAdmin
+                ? `En attente ${PRIMARY_ADMIN_EMAIL}`
+                : 'Demandes de rôle déléguées'}
+            </p>
           </div>
           <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5">
             <p className="font-display text-2xl font-extrabold tabular-nums text-apricot-300">
@@ -412,7 +420,7 @@ export function GovernanceView({
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-950 flex items-start gap-2.5 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100">
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
           <p>
-            Connecté en tant que <strong>{actorEmail || 'administrateur délégué'}</strong>. La validation publique des <strong>rôles clubs</strong>, des <strong>clubs</strong> et des <strong>publicités (Ads)</strong> est strictement réservée au compte vérifié <strong className="font-mono">{PRIMARY_ADMIN_EMAIL}</strong>. Vous pouvez toutefois gérer les rappels mensuels et la modération courante.
+            Connecté en tant que <strong>{actorEmail || 'administrateur délégué'}</strong>. Les demandes de <strong>rôles clubs</strong>, de <strong>nouveaux clubs</strong> et de <strong>publicités en attente</strong> sont visibles uniquement par le Fondateur (<strong className="font-mono">{PRIMARY_ADMIN_EMAIL}</strong>).
           </p>
         </div>
       )}
@@ -423,11 +431,16 @@ export function GovernanceView({
           [
             {
               id: 'validations' as const,
-              label: `Validations ${PRIMARY_ADMIN_EMAIL.split('@')[0]}`,
-              count:
-                summary.pendingPrimaryAdminClubRoles +
-                summary.pendingPrimaryAdminClubs +
-                summary.pendingPrimaryAdminAds,
+              label: isPrimaryAdmin
+                ? `Validations ${PRIMARY_ADMIN_EMAIL.split('@')[0]}`
+                : 'Demandes déléguées',
+              count: isPrimaryAdmin
+                ? summary.pendingPrimaryAdminClubRoles +
+                  summary.pendingPrimaryAdminClubs +
+                  summary.pendingPrimaryAdminAds
+                : roleRequests.filter(
+                    (r) => r.status === 'en_attente' && r.requestedRole !== 'club'
+                  ).length,
               icon: ShieldCheck,
             },
             {
@@ -484,8 +497,8 @@ export function GovernanceView({
       {/* TAB 1: PRIMARY ADMIN VALIDATIONS (Club Roles, Clubs, Ads) */}
       {tab === 'validations' && (
         <div className="space-y-6">
-          {/* Club Role Requests */}
-          {(() => {
+          {/* Club Role Requests (Founder only) */}
+          {isPrimaryAdmin && (() => {
             const seenClubReqKeys = new Set<string>();
             const dedupedClubReqs = clubRoleRequests.filter((r) => {
               const key = `${(r.userId || r.email || '').trim().toLowerCase()}::${(r.clubId || r.clubName || '').trim().toLowerCase()}`;
@@ -590,6 +603,7 @@ export function GovernanceView({
             );
             const dedupedRoleReqs = roleRequests.filter((req) => {
               if (req.requestedRole !== 'club') return true;
+              if (!isPrimaryAdmin) return false;
               const key = (req.userId || req.email || '').trim().toLowerCase();
               return !key || !clubReqIdentityKeys.has(key);
             });
@@ -730,15 +744,20 @@ export function GovernanceView({
           })()}
 
           {/* Clubs */}
+          {(() => {
+            const visibleClubs = isPrimaryAdmin
+              ? db.clubs
+              : db.clubs.filter((c) => c.moderationStatus !== 'en_attente');
+            return (
           <section className="card-porcelain rounded-3xl p-5 space-y-4">
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-apricot-600" />
               <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
-                Clubs du réseau ({db.clubs.length})
+                Clubs du réseau ({visibleClubs.length})
               </h2>
             </div>
             <div className="space-y-3">
-              {db.clubs.map((club) => (
+              {visibleClubs.map((club) => (
                 <div
                   key={club.id}
                   className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
@@ -781,14 +800,21 @@ export function GovernanceView({
               ))}
             </div>
           </section>
+            );
+          })()}
 
           {/* Ads */}
+          {(() => {
+            const visibleAds = isPrimaryAdmin
+              ? ads
+              : ads.filter((a) => a.status !== 'en_attente');
+            return (
           <section className="card-porcelain rounded-3xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Megaphone className="h-5 w-5 text-apricot-600" />
                 <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">
-                  Publicités &amp; Ads ({ads.length})
+                  Publicités &amp; Ads ({visibleAds.length})
                 </h2>
               </div>
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -796,10 +822,10 @@ export function GovernanceView({
               </span>
             </div>
             <div className="space-y-3">
-              {ads.length === 0 ? (
+              {visibleAds.length === 0 ? (
                 <p className="text-xs text-slate-500">Aucune annonce publicitaire.</p>
               ) : (
-                ads.map((ad) => (
+                visibleAds.map((ad) => (
                   <div
                     key={ad.id}
                     className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
@@ -842,6 +868,8 @@ export function GovernanceView({
               )}
             </div>
           </section>
+            );
+          })()}
         </div>
       )}
 

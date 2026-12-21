@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, CreditCard, ShieldCheck, X } from 'lucide-react';
 import type { Club, CurrencyCode, Member, PrepaidCard } from '../../types/pulseclub';
 import { formatCurrency } from '../../utils/logic';
@@ -83,7 +84,9 @@ export function FullscreenQrModal({
   const baseCode = card?.code || member?.memberCode || fallbackCode || 'PULSECLUB-PASS';
   const isFallback = !member;
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/92 px-3 py-4 sm:p-5 backdrop-blur-sm [padding-top:max(1rem,env(safe-area-inset-top))] [padding-bottom:max(1rem,env(safe-area-inset-bottom))]"
       role="dialog"
@@ -162,6 +165,7 @@ export function FullscreenQrModal({
           Fermer
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

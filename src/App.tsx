@@ -579,6 +579,10 @@ export default function App() {
   useEffect(() => {
     if (!user) {
       autoRoleAppliedUidRef.current = null;
+      if (mode !== 'visiteur') {
+        setMode('visiteur');
+        setAdminView(ROLE_DEFAULT_VIEW.visiteur);
+      }
       return;
     }
     if (!authReady || !adminResolved || !userPreferredRoleResolved || !db) return;
@@ -778,10 +782,11 @@ export default function App() {
       () => {
         // Offline / quota fallback keeps local clubs functional
       },
-      50
+      50,
+      { user, isAdmin }
     );
     return () => unsub();
-  }, [dbHydrated]);
+  }, [dbHydrated, user?.uid, isAdmin]);
 
   // Real-time Firestore listener for public schedule events (read-only, bounded limit)
   useEffect(() => {
@@ -2303,12 +2308,16 @@ export default function App() {
             ...prev.notifications,
           ],
     }));
-    if (user && isPrimaryAdmin) {
+    if (user && user.emailVerified) {
       void saveClubToCloud(user, newClub, true).catch((err) => {
         if (isQuotaExceededError(err)) {
           pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
+        } else {
+          pushToast('Club enregistré localement, mais la synchronisation Cloud a échoué.', 'error');
         }
       });
+    } else if (user && !user.emailVerified) {
+      pushToast('Vérifiez votre e-mail pour synchroniser ce club dans le Cloud.', 'info');
     }
     pushToast(
       autoApproved
@@ -3995,6 +4004,24 @@ export default function App() {
         ],
       };
     });
+    const existingForCloud = db?.clubs.find((c) => c.id === clubId);
+    if (existingForCloud && user && isAdmin && user.emailVerified) {
+      const syncedClub: Club = {
+        ...existingForCloud,
+        moderationStatus: status,
+        isPublic: status === 'valide',
+        validatedBy: status === 'valide' ? PRIMARY_ADMIN_EMAIL : existingForCloud.validatedBy,
+        validatedAt: status === 'valide' ? nowIso : existingForCloud.validatedAt,
+        moderationReason: status === 'valide' ? undefined : reason,
+      };
+      void saveClubToCloud(user, syncedClub, false).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
+        } else {
+          pushToast('Validation enregistrée localement, mais la publication Cloud du club a échoué.', 'error');
+        }
+      });
+    }
     pushToast(`Statut du club mis à jour : ${status}.`, status === 'valide' ? 'success' : 'info');
   };
 
@@ -4068,6 +4095,14 @@ export default function App() {
         ],
       };
     });
+    if (status === 'valide' && user && isPrimaryAdmin && user.emailVerified && result.targetClubId) {
+      const approvedClub = result.next.clubs.find((c) => c.id === result.targetClubId);
+      if (approvedClub) {
+        void saveClubToCloud(user, { ...approvedClub, isPublic: true, moderationStatus: 'valide' }, false).catch(() => {
+          pushToast('Club validé localement, mais sa publication Cloud a échoué.', 'error');
+        });
+      }
+    }
     if (status === 'valide' && user && isAdmin && user.emailVerified && result.targetUserId) {
       void updateUserPreferredRoleByAdmin(user, result.targetUserId, 'club').catch(() => {
         pushToast(
@@ -4111,7 +4146,7 @@ export default function App() {
     if (!db) return;
     const nowIso = new Date().toISOString();
     const applicantName = payload.applicantName || user?.displayName || 'Utilisateur PulseClub';
-    const email = payload.email || user?.email || 'visiteur@pulseclub.dz';
+    const email = payload.email || user?.email || '';
     let wasUpdate = false;
     updateDb((prev) => {
       const result = upsertSingleRoleRequest(
@@ -4253,6 +4288,21 @@ export default function App() {
         ],
       };
     });
+    if (
+      status === 'valide' &&
+      grantedRole === 'club' &&
+      user &&
+      isPrimaryAdmin &&
+      user.emailVerified &&
+      result.targetClubId
+    ) {
+      const approvedClub = result.next.clubs.find((c) => c.id === result.targetClubId);
+      if (approvedClub) {
+        void saveClubToCloud(user, { ...approvedClub, isPublic: true, moderationStatus: 'valide' }, false).catch(() => {
+          pushToast('Club validé localement, mais sa publication Cloud a échoué.', 'error');
+        });
+      }
+    }
     if (
       status === 'valide' &&
       grantedRole &&
@@ -5241,9 +5291,9 @@ export default function App() {
   const activeClientMember =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin, {
-    activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
-    activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
-    activeMemberId: activeClientMember?.id,
+    activeClubId: db.settings.activeClubManagerId,
+    activeCoachId: db.settings.activeCoachId,
+    activeMemberId: db.settings.activeClientMemberId,
     userId: user?.uid,
     userEmail: user?.email,
   });
@@ -5252,9 +5302,9 @@ export default function App() {
     role: mode,
     isAdmin,
     isPrimaryAdmin,
-    activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
-    activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
-    activeMemberId: activeClientMember?.id,
+    activeClubId: db.settings.activeClubManagerId,
+    activeCoachId: db.settings.activeCoachId,
+    activeMemberId: db.settings.activeClientMemberId,
     userId: user?.uid,
     userEmail: user?.email,
   });
@@ -6378,6 +6428,8 @@ export default function App() {
                     <EnrollmentView
                       db={db}
                       role={mode}
+                      activeClubId={mode === 'club' ? db.settings.activeClubManagerId : undefined}
+                      userEmail={user?.email}
                       reviewerName={
                         mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
@@ -6444,6 +6496,7 @@ export default function App() {
                     <AdsView
                       db={db}
                       role={mode}
+                      userEmail={user?.email}
                       canPubliclyActivateAds={isPrimaryAdmin}
                       defaultAdvertiserName={
                         mode === 'coach'

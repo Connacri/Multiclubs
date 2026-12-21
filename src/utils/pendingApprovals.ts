@@ -82,8 +82,10 @@ function matchesIdentity(
   candidate: { userId?: string; email?: string; memberId?: string },
   ctx: { userId?: string; userEmail?: string | null; activeMemberId?: string }
 ): boolean {
+  if (ctx.userId && candidate.userId) {
+    return candidate.userId === ctx.userId;
+  }
   const email = normEmail(ctx.userEmail);
-  if (ctx.userId && candidate.userId && candidate.userId === ctx.userId) return true;
   if (email && candidate.email && normEmail(candidate.email) === email) return true;
   if (ctx.activeMemberId && candidate.memberId && candidate.memberId === ctx.activeMemberId) {
     return true;
@@ -117,8 +119,8 @@ export function buildPendingApprovalsSummary(
     (clubId && clubMap.get(clubId)) || 'Direction du club';
 
   const isClubScoped = (targetClubId?: string) => {
-    if (!ctx.activeClubId) return true;
-    return !targetClubId || targetClubId === ctx.activeClubId;
+    if (!ctx.activeClubId || !targetClubId) return false;
+    return targetClubId === ctx.activeClubId;
   };
 
   const normText = (val?: string | null) => (val || '').trim().toLowerCase();
@@ -241,56 +243,54 @@ export function buildPendingApprovalsSummary(
       ? 'Vous (Fondateur)'
       : primaryFounderLabel;
 
-    // 1. New clubs awaiting public validation
-    const pendingClubs = clubs.filter((c) => c.moderationStatus === 'en_attente');
-    if (pendingClubs.length > 0) {
-      items.push({
-        id: 'new_club',
-        kind: 'new_club',
-        title:
-          pendingClubs.length > 1
-            ? 'Nouveaux clubs à valider'
-            : 'Nouveau club à valider',
-        description: canFounderApprove
-          ? 'Validation publique requise avant affichage dans l’annuaire.'
-          : `En attente de validation finale par ${PRIMARY_ADMIN_EMAIL}.`,
-        count: pendingClubs.length,
-        severity: founderSeverity,
-        direction: founderDirection,
-        validatorLabel: founderValidator,
-        previewNames: takePreview(pendingClubs.map((c) => c.name)),
-        targetAdminView: 'governance',
-        governanceTab: 'validations',
-        ctaLabel: canFounderApprove ? 'Valider' : 'Consulter',
-      });
-    }
+    // 1. New clubs awaiting public validation (Founder only)
+    if (canFounderApprove) {
+      const pendingClubs = clubs.filter((c) => c.moderationStatus === 'en_attente');
+      if (pendingClubs.length > 0) {
+        items.push({
+          id: 'new_club',
+          kind: 'new_club',
+          title:
+            pendingClubs.length > 1
+              ? 'Nouveaux clubs à valider'
+              : 'Nouveau club à valider',
+          description: 'Validation publique requise avant affichage dans l’annuaire.',
+          count: pendingClubs.length,
+          severity: founderSeverity,
+          direction: founderDirection,
+          validatorLabel: founderValidator,
+          previewNames: takePreview(pendingClubs.map((c) => c.name)),
+          targetAdminView: 'governance',
+          governanceTab: 'validations',
+          ctaLabel: 'Valider',
+        });
+      }
 
-    // 2. Club role requests (deduplicated against duplicate entries & already-validated records)
-    const pendingClubRoles = dedupedPendingClubRoles.filter(
-      (r) => !isClubRoleRequestStale(r)
-    );
-    if (pendingClubRoles.length > 0) {
-      items.push({
-        id: 'club_role',
-        kind: 'club_role',
-        title:
-          pendingClubRoles.length > 1
-            ? 'Demandes d’accès Club'
-            : 'Demande d’accès Club',
-        description: canFounderApprove
-          ? 'Nouveaux responsables demandant la gestion d’un club.'
-          : `Validation réservée à ${PRIMARY_ADMIN_EMAIL}.`,
-        count: pendingClubRoles.length,
-        severity: founderSeverity,
-        direction: founderDirection,
-        validatorLabel: founderValidator,
-        previewNames: takePreview(
-          pendingClubRoles.map((r) => `${r.applicantName} · ${r.clubName}`)
-        ),
-        targetAdminView: 'governance',
-        governanceTab: 'validations',
-        ctaLabel: canFounderApprove ? 'Examiner' : 'Voir',
-      });
+      // 2. Club role requests (Founder only, deduplicated against duplicate entries & already-validated records)
+      const pendingClubRoles = dedupedPendingClubRoles.filter(
+        (r) => !isClubRoleRequestStale(r)
+      );
+      if (pendingClubRoles.length > 0) {
+        items.push({
+          id: 'club_role',
+          kind: 'club_role',
+          title:
+            pendingClubRoles.length > 1
+              ? 'Demandes d’accès Club'
+              : 'Demande d’accès Club',
+          description: 'Nouveaux responsables demandant la gestion d’un club.',
+          count: pendingClubRoles.length,
+          severity: founderSeverity,
+          direction: founderDirection,
+          validatorLabel: founderValidator,
+          previewNames: takePreview(
+            pendingClubRoles.map((r) => `${r.applicantName} · ${r.clubName}`)
+          ),
+          targetAdminView: 'governance',
+          governanceTab: 'validations',
+          ctaLabel: 'Examiner',
+        });
+      }
     }
 
     // 3. Other role change requests (deduplicated against clubRoleRequests & already-validated roles)
@@ -319,28 +319,28 @@ export function buildPendingApprovalsSummary(
       });
     }
 
-    // 4. Ads awaiting moderation
-    const pendingAds = ads.filter((a) => a.status === 'en_attente');
-    if (pendingAds.length > 0) {
-      items.push({
-        id: 'ad_moderation',
-        kind: 'ad_moderation',
-        title:
-          pendingAds.length > 1
-            ? 'Publicités à modérer'
-            : 'Publicité à modérer',
-        description: canFounderApprove
-          ? 'Campagnes soumises avant diffusion sur les accueils.'
-          : `Mise en ligne réservée à ${PRIMARY_ADMIN_EMAIL}.`,
-        count: pendingAds.length,
-        severity: canFounderApprove ? 'action' : 'info',
-        direction: founderDirection,
-        validatorLabel: founderValidator,
-        previewNames: takePreview(pendingAds.map((a) => a.title)),
-        targetAdminView: 'governance',
-        governanceTab: 'validations',
-        ctaLabel: canFounderApprove ? 'Modérer' : 'Voir',
-      });
+    // 4. Ads awaiting moderation (Founder only)
+    if (canFounderApprove) {
+      const pendingAds = ads.filter((a) => a.status === 'en_attente');
+      if (pendingAds.length > 0) {
+        items.push({
+          id: 'ad_moderation',
+          kind: 'ad_moderation',
+          title:
+            pendingAds.length > 1
+              ? 'Publicités à modérer'
+              : 'Publicité à modérer',
+          description: 'Campagnes soumises avant diffusion sur les accueils.',
+          count: pendingAds.length,
+          severity: 'action',
+          direction: founderDirection,
+          validatorLabel: founderValidator,
+          previewNames: takePreview(pendingAds.map((a) => a.title)),
+          targetAdminView: 'governance',
+          governanceTab: 'validations',
+          ctaLabel: 'Modérer',
+        });
+      }
     }
 
     // 5. Coach applications (skip if matching coach profile is already validated)
@@ -533,7 +533,7 @@ export function buildPendingApprovalsSummary(
   } else if (ctx.role === 'club') {
     const activeClub = ctx.activeClubId
       ? clubs.find((c) => c.id === ctx.activeClubId)
-      : clubs[0];
+      : undefined;
     const activeClubLabel = activeClub?.name || 'Votre club';
 
     // Club's own items to validate (deduplicated against already-validated profiles)
@@ -668,7 +668,7 @@ export function buildPendingApprovalsSummary(
         r.requestedRole !== 'club' &&
         !isRoleRequestStale(r) &&
         r.targetType === 'club' &&
-        (!r.targetId || !ctx.activeClubId || r.targetId === ctx.activeClubId)
+        Boolean(ctx.activeClubId && r.targetId === ctx.activeClubId)
     );
     if (clubRoleChangeReqs.length > 0) {
       items.push({
@@ -767,13 +767,15 @@ export function buildPendingApprovalsSummary(
   } else if (ctx.role === 'coach') {
     const activeCoach = ctx.activeCoachId
       ? coaches.find((c) => c.id === ctx.activeCoachId)
-      : coaches[0];
+      : undefined;
     const activeCoachLabel = activeCoach?.name || 'Vous (Coach)';
 
-    // Coach items to accept
+    // Coach items to accept (strictly assigned to this coach)
     const myCoachReqs = membershipRequests.filter((r) => {
       const targetCoachId = r.assignedCoachId || r.requestedCoachId;
-      const matchesCoach = !ctx.activeCoachId || !targetCoachId || targetCoachId === ctx.activeCoachId;
+      const matchesCoach = Boolean(
+        ctx.activeCoachId && targetCoachId && targetCoachId === ctx.activeCoachId
+      );
       if (!matchesCoach) return false;
       return (
         (r.requestKind === 'direct_coach' && r.status === 'en_attente') ||
@@ -846,7 +848,7 @@ export function buildPendingApprovalsSummary(
   } else if (ctx.role === 'client') {
     const activeMember = ctx.activeMemberId
       ? members.find((m) => m.id === ctx.activeMemberId)
-      : members[0];
+      : undefined;
     const memberIdentity = {
       userId: ctx.userId,
       userEmail: ctx.userEmail || activeMember?.email,
@@ -1020,7 +1022,6 @@ export function buildPendingApprovalsSummary(
 
     const myPendingAds = ads.filter((a) => {
       if (a.status !== 'en_attente') return false;
-      if (ctx.role === 'extra') return true;
       const email = normEmail(ctx.userEmail);
       return Boolean(email && normEmail(a.advertiserContact) === email);
     });
@@ -1039,6 +1040,28 @@ export function buildPendingApprovalsSummary(
         validatorLabel: primaryFounderLabel,
         previewNames: takePreview(myPendingAds.map((a) => a.title)),
         targetAdminView: 'ads',
+        ctaLabel: 'Voir',
+      });
+    }
+
+    const myPendingEnrollments = enrollments.filter(
+      (e) =>
+        (e.status === 'en_attente' || e.status === 'en_revue') &&
+        !isEnrollmentAlreadyValidated(e) &&
+        matchesIdentity({ email: e.email, memberId: e.memberId }, ctx)
+    );
+    if (myPendingEnrollments.length > 0) {
+      items.push({
+        id: 'my_enrollment_pending',
+        kind: 'my_enrollment_pending',
+        title: 'Dossier d’inscription en cours d’examen',
+        description: 'Validation de vos justificatifs et assurance.',
+        count: myPendingEnrollments.length,
+        severity: 'info',
+        direction: 'awaiting_other',
+        validatorLabel: clubLabel(myPendingEnrollments[0].clubId),
+        previewNames: takePreview(myPendingEnrollments.map((e) => e.referenceCode)),
+        targetAdminView: 'notifications',
         ctaLabel: 'Voir',
       });
     }

@@ -48,7 +48,9 @@ import {
 interface EnrollmentViewProps {
   db: PulseClubDatabase;
   role: AppRole;
+  activeClubId?: string;
   activeMemberId?: string;
+  userEmail?: string | null;
   initialClubId?: string | null;
   onConsumeInitialClub?: () => void;
   reviewerName: string;
@@ -366,7 +368,9 @@ const STATUS_STYLE = {
 export function EnrollmentView({
   db,
   role,
+  activeClubId,
   activeMemberId,
+  userEmail,
   initialClubId,
   onConsumeInitialClub,
   reviewerName,
@@ -379,7 +383,11 @@ export function EnrollmentView({
   const disciplineOptions = useDisciplineCatalog();
   const isStaff = role === 'admin' || role === 'club';
   const enrollments = db.enrollments || [];
-  const activeMember = db.members.find((m) => m.id === activeMemberId) || db.members[0];
+  const activeMember = activeMemberId
+    ? db.members.find((m) => m.id === activeMemberId)
+    : undefined;
+  const scopedClubId =
+    role === 'club' ? activeClubId || db.settings.activeClubManagerId : undefined;
 
   const [tab, setTab] = useState<'form' | 'queue'>(isStaff ? 'queue' : 'form');
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -627,16 +635,25 @@ export function EnrollmentView({
   };
 
   const filteredQueue = useMemo(() => {
-    const base = isStaff
-      ? enrollments
-      : enrollments.filter(
-          (e) =>
-            e.memberId === activeMember?.id ||
-            e.email.toLowerCase() === activeMember?.email.toLowerCase() ||
-            true
-        );
+    const normalizedEmail = (userEmail || activeMember?.email || '').trim().toLowerCase();
+    const base =
+      role === 'admin'
+        ? enrollments
+        : role === 'club'
+        ? scopedClubId
+          ? enrollments.filter((e) => e.clubId === scopedClubId)
+          : []
+        : enrollments.filter((e) => {
+            if (activeMember?.id && e.memberId && e.memberId === activeMember.id) {
+              return true;
+            }
+            if (normalizedEmail && e.email && e.email.trim().toLowerCase() === normalizedEmail) {
+              return true;
+            }
+            return false;
+          });
     return base.filter((e) => (statusFilter === 'all' ? true : e.status === statusFilter));
-  }, [enrollments, isStaff, activeMember, statusFilter]);
+  }, [enrollments, role, scopedClubId, activeMember, userEmail, statusFilter]);
 
   const clubMap = useMemo(
     () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
@@ -706,8 +723,8 @@ export function EnrollmentView({
         <MembershipRequestsQueue
           db={db}
           scope={role === 'admin' ? 'admin' : 'club'}
-          activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
-          activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+          activeClubId={scopedClubId}
+          activeCoachId={db.settings.activeCoachId}
           onClubReview={onClubReviewMembershipRequest}
           onCoachReview={onCoachReviewMembershipRequest}
         />
@@ -840,7 +857,7 @@ export function EnrollmentView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="field-label">Club principal</label>
+                  <label className="field-label">Club</label>
                   <select
                     value={clubId}
                     onChange={(e) => setClubId(e.target.value)}

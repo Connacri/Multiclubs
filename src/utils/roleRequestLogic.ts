@@ -67,7 +67,9 @@ export function matchesRoleRequestUser(
   req: { userId?: string; email?: string | null },
   identity: RoleRequestIdentity
 ): boolean {
-  if (identity.userId && req.userId && req.userId === identity.userId) return true;
+  if (identity.userId && req.userId) {
+    return req.userId === identity.userId;
+  }
   const targetEmail = normEmail(identity.email);
   const reqEmail = normEmail(req.email);
   if (targetEmail && reqEmail && reqEmail === targetEmail) return true;

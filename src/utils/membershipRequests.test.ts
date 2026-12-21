@@ -184,6 +184,10 @@ describe('membershipRequests', () => {
       filterRequestsForCoach(requests, 'coach-1').map((r) => r.id),
       ['r3']
     );
+    assert.deepEqual(filterRequestsForClub(requests, undefined), []);
+    assert.deepEqual(filterRequestsForClub(requests, ''), []);
+    assert.deepEqual(filterRequestsForCoach(requests, undefined), []);
+    assert.deepEqual(filterRequestsForCoach(requests, ''), []);
   });
 
   it('handles double confirmation status transition for club_assigned_coach', () => {
