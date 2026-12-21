@@ -260,8 +260,7 @@ referrerPolicy="no-referrer"             src={THEME_ASSETS.feedback}
           >
             <option value="all">Tous les rôles</option>
             <option value="visiteur">Visiteurs</option>
-            <option value="client">Clients</option>
-            <option value="extra">Extras / Partenaires</option>
+            <option value="client">Adhérents</option>
             <option value="coach">Coachs</option>
             <option value="club">Clubs</option>
           </select>

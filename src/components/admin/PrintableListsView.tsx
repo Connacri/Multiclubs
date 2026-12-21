@@ -20,6 +20,12 @@ import type {
 import { INSURANCE_PLANS } from '../../data/privacyClauses';
 import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic';
 import { getClubLogo } from '../../utils/seasons';
+import {
+  getCoachClubIds,
+  getMemberClubIds,
+  isCoachInClub,
+  isMemberInClub,
+} from '../../utils/affiliations';
 import { isRoleProfileVisibleForScope } from '../../utils/roleAccess';
 import { useFirebase } from '../../contexts/FirebaseContext';
 import { fetchRoleProfiles } from '../../lib/firestoreSync';
@@ -154,20 +160,23 @@ export function PrintableListsView({
   const { headers, rows } = useMemo(() => {
     if (kind === 'members') {
       const list = db.members.filter((m) => {
-        if (effectiveClubId !== 'all' && m.clubId !== effectiveClubId) return false;
+        if (effectiveClubId !== 'all' && !isMemberInClub(m, effectiveClubId)) return false;
         if (discipline !== 'all' && !m.disciplines.includes(discipline)) return false;
         if (genderFilter !== 'all' && m.gender !== genderFilter) return false;
         if (statusFilter !== 'all' && m.status !== statusFilter) return false;
         return true;
       });
-      const h = ['Code', 'Nom complet', 'Club', 'Genre / Âge', 'Formule', 'Statut', 'Fin'];
+      const h = ['Code', 'Nom complet', 'Club(s)', 'Genre / Âge', 'Formule', 'Statut', 'Fin'];
       if (includePhone) h.push('Téléphone');
       if (includeSignature) h.push('Signature');
       const r = list.map((m) => {
+        const clubLabel = getMemberClubIds(m)
+          .map((id) => (clubMap[id] || id).replace('PulseClub ', ''))
+          .join(', ') || 'Coach indépendant';
         const line = [
           m.memberCode,
           m.fullName,
-          (clubMap[m.clubId] || '').replace('PulseClub ', ''),
+          clubLabel,
           `${m.gender === 'femme' ? 'F' : 'H'}${m.age ? ` · ${m.age} ans` : ''}`,
           getPlanById(db.plans, m.planType)?.label || m.planType,
           m.status,
@@ -182,7 +191,7 @@ export function PrintableListsView({
 
     if (kind === 'attendance') {
       const list = db.members.filter((m) => {
-        if (effectiveClubId !== 'all' && m.clubId !== effectiveClubId) return false;
+        if (effectiveClubId !== 'all' && !isMemberInClub(m, effectiveClubId)) return false;
         if (discipline !== 'all' && !m.disciplines.includes(discipline)) return false;
         if (genderFilter !== 'all' && m.gender !== genderFilter) return false;
         return m.status === 'actif' || m.status === 'expire_bientot';
@@ -306,15 +315,19 @@ export function PrintableListsView({
 
       // Coaches linked to the scoped club (or all clubs for admin view)
       (db.coaches || [])
-        .filter((coach) => effectiveClubId === 'all' || coach.primaryClubId === effectiveClubId)
+        .filter((coach) => effectiveClubId === 'all' || isCoachInClub(coach, effectiveClubId))
         .filter((coach) => discipline === 'all' || coach.specialties.includes(discipline))
         .forEach((coach) => {
+          const coachClubs = getCoachClubIds(coach);
+          const clubLabel = coachClubs
+            .map((id) => (clubMap[id] || id).replace('PulseClub ', ''))
+            .join(', ') || 'Indépendant';
           pushRoleRow(
-            `coach:${coach.primaryClubId}:${coach.name.toLowerCase()}`,
+            `coach:${coachClubs.join('+') || 'indep'}:${coach.name.toLowerCase()}`,
             'Coach',
             coach.name,
             coach.affiliationType === 'independant' ? 'Coach Indépendant' : 'Coach Club',
-            (clubMap[coach.primaryClubId] || '').replace('PulseClub ', ''),
+            clubLabel,
             coach.specialties.slice(0, 3).join(', '),
             `${coach.weeklyHoursTarget}h/sem`,
             coach.phone

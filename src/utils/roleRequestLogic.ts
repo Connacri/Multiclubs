@@ -7,6 +7,7 @@ import type {
   PulseClubDatabase,
   RoleChangeRequest,
 } from '../types/pulseclub';
+import { mergeCoachClubIds, mergeMemberClubIds } from './affiliations';
 import { PRIMARY_ADMIN_EMAIL } from './governance';
 
 export interface RoleRequestIdentity {
@@ -518,7 +519,8 @@ export function applyRoleRequestModeration(
                 ...c,
                 status: 'valide',
                 isPublic: true,
-                primaryClubId: isClubCoach ? resolvedClubId : c.primaryClubId,
+                primaryClubId: isClubCoach ? resolvedClubId || c.primaryClubId : c.primaryClubId,
+                clubIds: isClubCoach ? mergeCoachClubIds(c, resolvedClubId) : c.clubIds,
                 affiliationType: isClubCoach ? 'club' : c.affiliationType || 'independant',
                 specialties:
                   roleTarget?.discipline &&
@@ -541,6 +543,7 @@ export function applyRoleRequestModeration(
           email: applicantEmail,
           phone: applicantPhone,
           primaryClubId: resolvedClubId,
+          clubIds: isClubCoach && resolvedClubId ? [resolvedClubId] : [],
           affiliationType: isClubCoach ? 'club' : 'independant',
           specialties: roleTarget?.discipline ? [roleTarget.discipline] : [],
           weeklyHoursTarget: 16,
@@ -565,6 +568,8 @@ export function applyRoleRequestModeration(
       const resolvedClubId =
         roleTarget?.targetType === 'club' && roleTarget.targetId
           ? roleTarget.targetId
+          : roleTarget?.targetType === 'coach'
+          ? ''
           : prev.clubs[0]?.id || '';
       const resolvedCoachId =
         roleTarget?.targetType === 'coach' ? roleTarget.targetId : undefined;
@@ -574,12 +579,16 @@ export function applyRoleRequestModeration(
       );
       if (existingMember) {
         linkedMemberId = existingMember.id;
+        const nextClubIds = resolvedClubId
+          ? mergeMemberClubIds(existingMember, resolvedClubId)
+          : existingMember.clubIds;
         nextMembers = nextMembers.map((m) =>
           m.id === existingMember.id
             ? {
                 ...m,
                 approvalStatus: 'valide',
-                clubId: resolvedClubId || m.clubId,
+                clubId: m.clubId || resolvedClubId,
+                clubIds: nextClubIds,
                 personalCoachId: resolvedCoachId || m.personalCoachId,
                 disciplines:
                   roleTarget?.discipline &&
@@ -612,6 +621,7 @@ export function applyRoleRequestModeration(
           phone: applicantPhone,
           emergencyContact: applicantPhone,
           clubId: resolvedClubId,
+          clubIds: resolvedClubId ? [resolvedClubId] : [],
           personalCoachId: resolvedCoachId,
           disciplines: roleTarget?.discipline ? [roleTarget.discipline] : [],
           planType: prev.plans[0]?.id || 'mensuel',

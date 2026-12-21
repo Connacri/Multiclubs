@@ -11,7 +11,6 @@ import {
   Eye,
   HelpCircle,
   LayoutDashboard,
-  Megaphone,
   ShieldCheck,
   Sparkles,
   UserCheck,
@@ -83,24 +82,24 @@ const ROLE_CARDS: RoleCardInfo[] = [
   {
     role: 'visiteur',
     title: 'Visiteur',
-    subtitle: 'Découvrir les clubs, horaires et offres sans engagement',
+    subtitle: 'Compte personnel standard : consulter son espace, gérer son profil et annoncer après paiement',
     badge: 'Accès immédiat',
     badgeCls: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
     icon: Eye,
-    approvalSummary: 'Aucune validation nécessaire. Vous voyez uniquement les écrans publics essentiels.',
-    screens: ['Planning public', 'Tournois', 'Catalogue', 'Publicités actives', 'Votes & Feedbacks', 'Tutoriel & À propos'],
+    approvalSummary: 'Aucune validation nécessaire. Tout utilisateur connecté peut aussi souscrire une offre publicitaire (validée par l’admin).',
+    screens: ['Planning public', 'Tournois', 'Catalogue', 'Publicités', 'Votes & Feedbacks', 'Tutoriel & À propos'],
     instant: true,
   },
   {
     role: 'client',
     title: 'Adhérent',
-    subtitle: 'Rejoindre un club ou un coach pour réserver et suivre vos progrès',
+    subtitle: 'Rejoindre un club ou un coach, participer aux séances et suivre ses activités',
     badge: 'Acceptation Club / Coach',
     badgeCls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
     icon: Users,
     approvalSummary:
       'Vous choisissez le club ou le coach que vous souhaitez rejoindre. Votre statut Adhérent est activé après son acceptation.',
-    screens: ['Carte QR & Pass', 'Réservations', 'Entraînement & Défis', 'Groupes', 'Tournois', 'Fidélité'],
+    screens: ['Carte QR & Pass', 'Réservations', 'Entraînement & Défis', 'Groupes', 'Tournois', 'Fidélité', 'Publicités'],
     instant: false,
   },
   {
@@ -114,18 +113,6 @@ const ROLE_CARDS: RoleCardInfo[] = [
       'Choisissez d’intégrer un club existant (validé par ce club) ou de démarrer en Coach Indépendant sans club (validé par l’admin). Vous pourrez toujours rejoindre un club plus tard dès sa création ou rester indépendant.',
     screens: ['Mes horaires', 'Carnet entraînement', 'Présences & Perf.', 'Stages & Recrutement', 'Publicités'],
     instant: false,
-  },
-  {
-    role: 'extra',
-    title: 'Extra / Annonceur',
-    subtitle: 'Publier des publicités et offres partenaires sur le réseau',
-    badge: 'Rôle immédiat · Pubs modérées',
-    badgeCls: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
-    icon: Megaphone,
-    approvalSummary:
-      'Accès immédiat à l’espace annonceur. Chaque publicité créée reste en attente et n’est rendue publique qu’après validation de l’admin.',
-    screens: ['Publicités & Ads', 'Extras & Séances', 'Planning & Places', 'Catalogue', 'Tutoriel & À propos'],
-    instant: true,
   },
   {
     role: 'club',
@@ -169,7 +156,7 @@ const ROLE_NAME: Record<AppRole, string> = {
   client: 'Adhérent',
   coach: 'Coach',
   club: 'Club',
-  extra: 'Extra / Annonceur',
+  extra: 'Utilisateur',
 };
 
 export function RoleAssistantModal({
@@ -197,7 +184,6 @@ export function RoleAssistantModal({
   const [applicantName, setApplicantName] = useState(userName || '');
   const [email, setEmail] = useState(userEmail || '');
   const [phone, setPhone] = useState('');
-  const [extraConfirmed, setExtraConfirmed] = useState(false);
 
   const createdDisciplines = disciplineOptions;
 
@@ -292,7 +278,6 @@ export function RoleAssistantModal({
     setTargetId('');
     setDiscipline('');
     setMessage('');
-    setExtraConfirmed(false);
   };
 
   const handleOpenRole = (role: Exclude<AppRole, 'admin'>) => {
@@ -303,7 +288,6 @@ export function RoleAssistantModal({
     setPhone(existingRequest?.phone || '');
     setDiscipline(sameExisting?.discipline || '');
     setMessage(sameExisting?.message || '');
-    setExtraConfirmed(false);
     if (role === 'client') {
       setTargetType(sameExisting?.targetType === 'coach' ? 'coach' : 'club');
       setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
@@ -326,14 +310,6 @@ export function RoleAssistantModal({
       onActivateRoleImmediately('visiteur');
       resetForm();
       onClose();
-      return;
-    }
-
-    if (selectedRole === 'extra') {
-      onActivateRoleImmediately('extra');
-      resetForm();
-      onClose();
-      onOpenAds?.();
       return;
     }
 
@@ -434,11 +410,11 @@ export function RoleAssistantModal({
               <HelpCircle className="h-4 w-4 text-apricot-600 shrink-0 mt-0.5" />
               <p className="leading-relaxed">
                 <strong>Comment ça fonctionne ?</strong> Cliquez sur le rôle qui correspond à votre objectif.
-                Les rôles <strong>Visiteur</strong> et <strong>Extra / Annonceur</strong> sont immédiats
-                (les annonces Extra restent soumises à validation admin). Pour devenir{' '}
-                <strong>Adhérent</strong>, <strong>Coach</strong> ou <strong>Club</strong>, chaque utilisateur
-                dispose d’<strong>une seule demande modifiable à tout moment</strong>, toujours soumise à
-                validation des responsables concernés.
+                Le statut <strong>Visiteur</strong> est actif immédiatement, et tout utilisateur connecté peut
+                souscrire une offre publicitaire depuis la section <strong>Publicités</strong> (soumise à paiement
+                et validation admin). Pour devenir <strong>Adhérent</strong>, <strong>Coach</strong> ou{' '}
+                <strong>Club</strong>, chaque utilisateur dispose d’<strong>une seule demande modifiable à tout moment</strong>,
+                soumise à validation des responsables concernés.
               </p>
             </div>
 
@@ -722,29 +698,13 @@ export function RoleAssistantModal({
               </div>
             </div>
 
-            {activeCard.role === 'extra' && (
-              <label className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={extraConfirmed}
-                  onChange={(e) => setExtraConfirmed(e.target.checked)}
-                  required
-                  className="mt-0.5 h-4 w-4 accent-[#14404E]"
-                />
-                <span>
-                  J’ai compris que le rôle <strong>Extra / Annonceur</strong> est dédié à la publication de
-                  publicités, et que <strong>chaque annonce reste invisible du public jusqu’à validation par l’administrateur</strong>.
-                </span>
-              </label>
-            )}
-
             {activeCard.role === 'visiteur' && (
               <div className="rounded-2xl bg-petrol-50 p-3.5 text-xs text-petrol-800 dark:bg-white/5 dark:text-slate-200 flex items-start gap-2">
                 <Sparkles className="h-4 w-4 text-apricot-600 shrink-0 mt-0.5" />
                 <span>
-                  L’espace Visiteur affiche uniquement le nécessaire (planning public, clubs, carte, catalogue,
-                  tournois et publicités validées). Vous pourrez revenir ici à tout moment pour évoluer vers
-                  Adhérent, Coach, Extra ou Club.
+                  L’espace Visiteur affiche les écrans publics essentiels (planning, clubs, carte, catalogue,
+                  tournois et publicités). Vous pouvez publier vos propres annonces depuis Publicités (après
+                  paiement et validation admin) ou évoluer vers Adhérent, Coach ou Club à tout moment.
                 </span>
               </div>
             )}
@@ -1023,8 +983,6 @@ export function RoleAssistantModal({
                   <span>
                     {activeCard.role === 'visiteur'
                       ? 'Passer en mode Visiteur'
-                      : activeCard.role === 'extra'
-                      ? 'Activer Extra & publier une ad'
                       : existingRequest
                       ? 'Mettre à jour ma demande (re-validation)'
                       : 'Envoyer la demande pour validation'}

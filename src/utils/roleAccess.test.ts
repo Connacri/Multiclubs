@@ -18,7 +18,8 @@ import {
 describe('roleAccess — hidden admin & role panel curation', () => {
   it('never exposes admin inside SELECTABLE_ROLES', () => {
     assert.equal(SELECTABLE_ROLES.includes('admin'), false);
-    assert.deepEqual([...SELECTABLE_ROLES], ['visiteur', 'client', 'coach', 'club', 'extra']);
+    assert.equal(SELECTABLE_ROLES.includes('extra'), false);
+    assert.deepEqual([...SELECTABLE_ROLES], ['visiteur', 'client', 'coach', 'club']);
   });
 
   it('matches primary admin email case-insensitively and ignores blanks', () => {
@@ -79,7 +80,7 @@ describe('roleAccess — hidden admin & role panel curation', () => {
 
   it('requires approval before non-admins can directly activate club, coach, or client', () => {
     assert.equal(canActivateRoleDirectly('visiteur', { isAdmin: false }), true);
-    assert.equal(canActivateRoleDirectly('extra', { isAdmin: false }), true);
+    assert.equal(canActivateRoleDirectly('extra', { isAdmin: false }), false);
     assert.equal(canActivateRoleDirectly('club', { isAdmin: false }), false);
     assert.equal(canActivateRoleDirectly('coach', { isAdmin: false }), false);
     assert.equal(canActivateRoleDirectly('client', { isAdmin: false }), false);

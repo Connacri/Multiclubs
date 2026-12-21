@@ -41,6 +41,8 @@ import {
 import { CoachPublicProfilePage } from './CoachPublicProfilePage';
 import { FreshnessBadge, ModerationStatusPill } from './FreshnessBadge';
 import { PulseClubLogo } from './PulseClubLogo';
+import { ProfileBanner, resolveProfileBannerTone } from './ProfileBanner';
+import { isMemberInClub } from '../../utils/affiliations';
 
 interface PublicProfilePreviewProps {
   db: PulseClubDatabase;
@@ -107,6 +109,19 @@ export function PublicProfilePreview({
     : undefined;
   const activeMember =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+  const activeMemberClubs = activeMember
+    ? db.clubs.filter((c) => isMemberInClub(activeMember, c.id))
+    : [];
+  const activeMemberPersonalCoach =
+    activeMember?.personalCoachId
+      ? coaches.find((c) => c.id === activeMember.personalCoachId)
+      : undefined;
+  const activeMemberAffiliation =
+    activeMemberClubs.length > 0
+      ? activeMemberClubs.map((c) => c.name).join(' · ')
+      : activeMemberPersonalCoach
+        ? `Coach indépendant · ${activeMemberPersonalCoach.name}`
+        : 'PulseClub';
 
   const publicClubEvents = useMemo(
     () =>
@@ -244,7 +259,15 @@ export function PublicProfilePreview({
               {/* 1. CLUB PUBLIC PREVIEW */}
               {role === 'club' && activeClub && (
             <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700">
+                <ProfileBanner
+                  tone="club"
+                  label="Club sportif"
+                  affiliation={`${activeClub.name} · ${activeClub.city}`}
+                  visibility="public"
+                  size="hero"
+                />
+                <div className="p-4 sm:p-5 flex flex-col sm:flex-row gap-4 items-start">
                 <img
                   referrerPolicy="no-referrer"
                   src={getClubLogo(activeClub)}
@@ -301,6 +324,8 @@ export function PublicProfilePreview({
                     </p>
                   )}
                 </div>
+              </div>
+              </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
@@ -373,7 +398,15 @@ export function PublicProfilePreview({
           {/* 3. CLIENT / ADHERENT PUBLIC PREVIEW */}
           {role === 'client' && activeMember && (
             <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
+              <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700">
+                <ProfileBanner
+                  tone="client"
+                  label="Adhérent"
+                  affiliation={activeMemberAffiliation}
+                  visibility="public"
+                  size="hero"
+                />
+                <div className="p-4 sm:p-5 flex flex-col sm:flex-row gap-4 items-start">
                 <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-petrol-800 to-petrol-600 font-display text-2xl font-extrabold text-apricot-300 ring-4 ring-apricot-100 dark:ring-apricot-500/20">
                   {activeMember.fullName
                     .split(/\s+/)
@@ -386,7 +419,7 @@ export function PublicProfilePreview({
                     {activeMember.fullName}
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-300">
-                    Athlète membre · {db.clubs.find((c) => c.id === activeMember.clubId)?.name || 'PulseClub'}
+                    Athlète membre · {activeMemberAffiliation}
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {activeMember.disciplines.map((disc) => {
@@ -441,17 +474,22 @@ export function PublicProfilePreview({
           {/* 4. EXTRA / PARTNER PUBLIC PREVIEW */}
           {role === 'extra' && (
             <div className="space-y-5">
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-apricot-100 px-3 py-0.5 text-xs font-bold text-petrol-900">
-                  <Megaphone className="h-3.5 w-3.5" />
-                  Partenaire & Annonceur public
-                </span>
-                <h2 className="font-display text-2xl font-extrabold text-petrol-900 dark:text-white">
-                  {userDisplayName || 'Partenaire PulseClub Extra'}
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Voici vos offres, annonces sponsorisées et articles visibles par les visiteurs, clubs et adhérents.
-                </p>
+              <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700">
+                <ProfileBanner
+                  tone="extra"
+                  label="Partenaire & Annonceur"
+                  affiliation={userDisplayName || 'PulseClub'}
+                  visibility="public"
+                  size="hero"
+                />
+                <div className="p-4 sm:p-5 space-y-1.5">
+                  <h2 className="font-display text-2xl font-extrabold text-petrol-900 dark:text-white">
+                    {userDisplayName || 'Partenaire PulseClub'}
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    Voici vos offres, annonces sponsorisées et articles visibles par les visiteurs, clubs et adhérents.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -508,14 +546,18 @@ export function PublicProfilePreview({
           {/* 5. ADMIN & VISITEUR PUBLIC OVERVIEW */}
           {(role === 'admin' || role === 'visiteur') && (
             <div className="space-y-5">
-              <div className="rounded-3xl bg-petrol-900 p-5 text-white">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-apricot-300">
-                  {role === 'visiteur'
-                    ? 'Découvrir clubs & coachs'
-                    : 'Vitrine publique du réseau'}
-                </p>
-                <PulseClubLogo variant="dark" className="h-[26px] sm:h-[30px] w-auto mt-1.5" alt={db.settings.organizationName} />
-                <p className="mt-1 text-xs text-white/80">
+              <div className="overflow-hidden rounded-3xl bg-petrol-900 text-white">
+                <ProfileBanner
+                  tone={resolveProfileBannerTone(role)}
+                  label={role === 'visiteur' ? 'Visiteur' : 'Réseau PulseClub'}
+                  affiliation={role === 'visiteur' ? 'Découvrir clubs & coachs' : 'Vitrine publique du réseau'}
+                  visibility="public"
+                  size="hero"
+                  className="border-b border-white/10"
+                />
+                <div className="p-5">
+                <PulseClubLogo variant="dark" className="h-[26px] sm:h-[30px] w-auto" alt={db.settings.organizationName} />
+                <p className="mt-1.5 text-xs text-white/80">
                   {role === 'visiteur'
                     ? 'Consultez librement les clubs ouverts et les fiches détaillées des coachs de club ou indépendants.'
                     : 'Aperçu exact de ce qu’un visiteur non connecté consulte avant inscription.'}
@@ -538,11 +580,21 @@ export function PublicProfilePreview({
                     <p className="text-[11px] text-white/75">Annonces actives</p>
                   </div>
                 </div>
+                </div>
               </div>
 
               <div className={`grid gap-3 ${device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
                 {db.clubs.map((club) => (
-                  <div key={club.id} className="rounded-2xl border border-slate-200 p-3.5 dark:border-slate-700 space-y-2">
+                  <div key={club.id} className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col">
+                    <ProfileBanner
+                      tone="club"
+                      label="Club"
+                      affiliation={club.city}
+                      visibility="public"
+                      visibilityLabel="Public"
+                      size="compact"
+                    />
+                    <div className="p-3.5 space-y-2">
                     <div className="flex items-center gap-2.5">
                       <img
                         referrerPolicy="no-referrer"
@@ -564,6 +616,7 @@ export function PublicProfilePreview({
                           {d}
                         </span>
                       ))}
+                    </div>
                     </div>
                   </div>
                 ))}
@@ -592,10 +645,19 @@ export function PublicProfilePreview({
                   return (
                     <div
                       key={coach.id}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-white/5"
+                      className="overflow-hidden flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/60 dark:border-slate-700 dark:bg-white/5"
                     >
+                      <ProfileBanner
+                        tone={indep ? 'coach_indep' : 'coach'}
+                        label={indep ? 'Coach indépendant' : 'Coach rattaché'}
+                        affiliation={indep ? undefined : affiliation}
+                        visibility={coach.isPublic !== false ? 'public' : 'private'}
+                        visibilityLabel={coach.isPublic !== false ? 'Public' : 'Privé'}
+                        size="compact"
+                      />
+                      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                       <div className="space-y-2.5">
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-center gap-3">
                           <img
                             referrerPolicy="no-referrer"
                             src={getCoachAvatar(coach)}
@@ -606,20 +668,9 @@ export function PublicProfilePreview({
                             <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
                               Coach {coach.name}
                             </p>
-                            <span
-                              className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                indep
-                                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
-                                  : 'bg-petrol-100 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
-                              }`}
-                            >
-                              {indep ? (
-                                <Briefcase className="h-2.5 w-2.5" />
-                              ) : (
-                                <Building2 className="h-2.5 w-2.5" />
-                              )}
-                              <span className="truncate">{affiliation}</span>
-                            </span>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {affiliation}
+                            </p>
                           </div>
                         </div>
 
@@ -664,6 +715,7 @@ export function PublicProfilePreview({
                         <span>Voir la fiche services</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
+                      </div>
                     </div>
                   );
                 })}

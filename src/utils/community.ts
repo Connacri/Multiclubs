@@ -1,3 +1,4 @@
+import { isMemberInClub } from './affiliations';
 import type {
   AppRole,
   Discipline,
@@ -73,7 +74,7 @@ export function suggestMembersForGroup(
   return members
     .filter((m) => !excluded.has(m.id))
     .filter((m) => {
-      if (criteria.clubId && criteria.clubId !== 'all' && m.clubId !== criteria.clubId) {
+      if (criteria.clubId && criteria.clubId !== 'all' && !isMemberInClub(m, criteria.clubId)) {
         return false;
       }
       if (criteria.genderPolicy === 'hommes' && m.gender !== 'homme') return false;

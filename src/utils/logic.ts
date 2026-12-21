@@ -1,3 +1,4 @@
+import { isMemberInClub } from './affiliations';
 import type {
   AttendanceRecord,
   CurrencyCode,
@@ -241,7 +242,7 @@ export function computeDashboardMetrics(
   clubFilterId: string = 'all'
 ): DashboardMetrics {
   const members =
-    clubFilterId === 'all' ? db.members : db.members.filter((m) => m.clubId === clubFilterId);
+    clubFilterId === 'all' ? db.members : db.members.filter((m) => isMemberInClub(m, clubFilterId));
   const payments =
     clubFilterId === 'all' ? db.payments : db.payments.filter((p) => p.clubId === clubFilterId);
   const extras =

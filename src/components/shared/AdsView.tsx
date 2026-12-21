@@ -133,7 +133,7 @@ const ROLE_TO_ADVERTISER_META: Record<
   admin: { type: 'club', label: 'Administrateur réseau' },
   club: { type: 'club', label: 'Club du réseau' },
   coach: { type: 'coach', label: 'Coach officiel' },
-  extra: { type: 'extra', label: 'Extra / Annonceur' },
+  extra: { type: 'partenaire', label: 'Utilisateur / Partenaire' },
   client: { type: 'membre', label: 'Adhérent' },
   visiteur: { type: 'partenaire', label: 'Visiteur' },
 };
@@ -800,8 +800,8 @@ export function AdsView({
             </h1>
             <p className="text-sm text-white/80 max-w-2xl">
               {canCreateAds
-                ? 'Chaque annonce dispose de sa page dédiée partageable et cible directement les profils sélectionnés. Les annonces Extra, Coach et Club restent en attente jusqu’à validation de l’administrateur.'
-                : 'Découvrez les annonces et avantages partenaires validés sur le réseau. Pour publier des publicités, activez le statut Extra / Annonceur depuis l’assistant de statut.'}
+                ? 'Chaque annonce dispose de sa page dédiée partageable et cible directement les profils sélectionnés. Tout utilisateur connecté peut soumettre une annonce après paiement ; elle reste en attente jusqu’à validation de l’administrateur.'
+                : 'Découvrez les annonces et avantages partenaires validés sur le réseau. Connectez-vous pour souscrire une offre publicitaire et publier votre annonce.'}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2.5 shrink-0 text-center">

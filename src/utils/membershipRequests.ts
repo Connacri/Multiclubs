@@ -8,6 +8,7 @@ import type {
   PulseClubDatabase,
   ScheduleEvent,
 } from '../types/pulseclub';
+import { isCoachInClub, mergeMemberClubIds } from './affiliations';
 
 export const REQUEST_KIND_META: Record<
   MembershipCoachingRequestKind,
@@ -121,7 +122,7 @@ export function getSuggestedCoachesForClub(
   return [...coaches].sort((a, b) => {
     const score = (coach: CoachProfile) => {
       let s = 0;
-      if (clubId && coach.primaryClubId === clubId) s += 2;
+      if (clubId && isCoachInClub(coach, clubId)) s += 2;
       if (
         normDisc &&
         coach.specialties.some((sp) => sp.trim().toLowerCase() === normDisc)
@@ -187,7 +188,8 @@ export function applyClubSlotApproval(
       m.id === existingMember.id
         ? {
             ...m,
-            clubId: clubId || m.clubId,
+            clubId: m.clubId || clubId,
+            clubIds: mergeMemberClubIds(m, clubId),
             disciplines:
               req.discipline && !m.disciplines.includes(req.discipline)
                 ? [...m.disciplines, req.discipline]
@@ -213,6 +215,7 @@ export function applyClubSlotApproval(
       phone: req.phone || '',
       emergencyContact: req.phone || '',
       clubId,
+      clubIds: clubId ? [clubId] : [],
       disciplines: req.discipline ? [req.discipline] : [],
       planType: defaultPlanId,
       startDate: today,

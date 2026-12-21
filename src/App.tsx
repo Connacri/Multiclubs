@@ -3693,11 +3693,6 @@ export default function App() {
       pushToast(AD_FORBIDDEN_REASON, 'error');
       return { ok: false, error: AD_FORBIDDEN_REASON };
     }
-    if (payload.advertiserType === 'membre') {
-      const error = 'Les adhérents ne peuvent pas créer de publicités.';
-      pushToast(error, 'error');
-      return { ok: false, error };
-    }
     const now = new Date();
     const nowIso = now.toISOString();
     const today = nowIso.slice(0, 10);
@@ -3792,7 +3787,7 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
-          targetRoles: canAutoActivateAd ? ['admin', 'club', 'extra'] : ['admin'],
+          targetRoles: canAutoActivateAd ? ['admin', 'club', 'coach', 'client', 'visiteur'] : ['admin'],
           targetClubId: payload.clubId,
           actionView: 'ads',
         },
@@ -5345,7 +5340,7 @@ export default function App() {
       : mode === 'coach'
       ? 'Panel Coach'
       : mode === 'extra'
-      ? 'Extra / Annonceur'
+      ? 'Espace Utilisateur'
       : mode === 'visiteur'
       ? 'Mode Visiteur'
       : 'Espace Client';
@@ -5628,7 +5623,7 @@ export default function App() {
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
                       : mode === 'extra'
-                      ? 'Annonceur Extra'
+                      ? user?.displayName || 'Utilisateur'
                       : mode === 'visiteur'
                       ? user?.displayName || 'Visiteur'
                       : user?.displayName || user?.email || 'Administrateur'}
@@ -5639,7 +5634,7 @@ export default function App() {
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
                       : mode === 'extra'
-                      ? 'Rôle : Extra / Annonceur'
+                      ? 'Rôle : Visiteur'
                       : mode === 'visiteur'
                       ? 'Rôle : Visiteur'
                       : 'Rôle : Administrateur'}

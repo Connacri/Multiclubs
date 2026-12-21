@@ -76,6 +76,7 @@ export interface Member {
   phone: string;
   emergencyContact: string;
   clubId: string;
+  clubIds?: string[];
   personalCoachId?: string;
   disciplines: Discipline[];
   planType: MembershipPlanType;
@@ -258,6 +259,7 @@ export interface CoachProfile {
   email: string;
   phone: string;
   primaryClubId: string;
+  clubIds?: string[];
   affiliationType?: CoachAffiliationType;
   specialties: Discipline[];
   weeklyHoursTarget: number;

@@ -17,6 +17,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { getCoachClubIds } from '../../utils/affiliations';
 import {
   COACH_SERVICE_FORMAT_LABELS,
   formatCoachServiceFormat,
@@ -59,7 +60,16 @@ export function CoachServicesEditor({
   const [email, setEmail] = useState(coach?.email || userEmail || '');
   const [phone, setPhone] = useState(coach?.phone || '');
   const [affiliationType, setAffiliationType] = useState<CoachAffiliationType>(initialAffiliation);
-  const [primaryClubId, setPrimaryClubId] = useState(coach?.primaryClubId || db.clubs[0]?.id || '');
+  const [selectedClubIds, setSelectedClubIds] = useState<string[]>(() => {
+    const existing = coach ? getCoachClubIds(coach) : [];
+    if (existing.length > 0) return existing;
+    return db.clubs[0]?.id ? [db.clubs[0].id] : [];
+  });
+  const toggleClubAttachment = (clubId: string) => {
+    setSelectedClubIds((prev) =>
+      prev.includes(clubId) ? prev.filter((id) => id !== clubId) : [...prev, clubId]
+    );
+  };
   const [specialties, setSpecialties] = useState<Discipline[]>(coach?.specialties || []);
   const [bio, setBio] = useState(coach?.bio || '');
   const [city, setCity] = useState(coach?.city || '');
@@ -140,7 +150,8 @@ export function CoachServicesEditor({
       email: email.trim(),
       phone: phone.trim(),
       affiliationType,
-      primaryClubId: affiliationType === 'club' ? primaryClubId : '',
+      primaryClubId: affiliationType === 'club' ? selectedClubIds[0] || '' : '',
+      clubIds: affiliationType === 'club' ? selectedClubIds : [],
       specialties,
       bio: bio.trim(),
       city: city.trim() || undefined,
@@ -234,34 +245,44 @@ export function CoachServicesEditor({
             >
               <div className="flex items-center gap-2 text-sm font-bold text-petrol-950 dark:text-white">
                 <Building2 className="h-4 w-4 text-emerald-600" />
-                <span>Rattaché à un club</span>
+                <span>Rattaché à un ou plusieurs clubs</span>
               </div>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                Votre fiche publique indique votre club de rattachement ainsi que vos cours et coachings privés.
+                Sélectionnez les clubs partenaires auxquels vous êtes rattaché, tout en conservant votre profil unique et vos adhérents.
               </p>
             </button>
           </div>
         </div>
 
         {affiliationType === 'club' && (
-          <div>
-            <label htmlFor="cs-club" className="field-label">Club de rattachement</label>
-            <select
-              id="cs-club"
-              value={primaryClubId}
-              onChange={(e) => setPrimaryClubId(e.target.value)}
-              className="field-select"
-            >
-              {db.clubs.length === 0 ? (
-                <option value="">Aucun club disponible</option>
-              ) : (
-                db.clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.city})
-                  </option>
-                ))
-              )}
-            </select>
+          <div className="space-y-2">
+            <span className="field-label">Clubs de rattachement (multi-sélection)</span>
+            {db.clubs.length === 0 ? (
+              <p className="text-xs text-slate-500">Aucun club disponible pour le moment.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {db.clubs.map((c) => {
+                  const active = selectedClubIds.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleClubAttachment(c.id)}
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-petrol-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                      <span>
+                        {c.name} ({c.city})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 

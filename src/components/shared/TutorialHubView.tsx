@@ -99,7 +99,7 @@ const ROLE_LABELS: Record<'all' | AppRole, string> = {
   club: 'Club',
   coach: 'Coach',
   client: 'Adhérent',
-  extra: 'Extra / Annonceur',
+  extra: 'Utilisateur',
   visiteur: 'Visiteur',
 };
 

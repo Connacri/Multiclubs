@@ -15,6 +15,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { addDays, formatDateShort } from '../../utils/logic';
+import { getCoachClubIds, isCoachInClub } from '../../utils/affiliations';
 import {
   getClubHolidayStatus,
   getCoachHolidayStatus,
@@ -316,9 +317,14 @@ export function HolidaysView({
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {coaches.map((coach) => {
-                const club = clubMap[coach.primaryClubId];
+                const clubIds = getCoachClubIds(coach);
+                const club = clubMap[clubIds[0] || coach.primaryClubId];
+                const clubNames = clubIds
+                  .map((id) => clubMap[id]?.name.replace('PulseClub ', ''))
+                  .filter(Boolean)
+                  .join(', ');
                 const state = getCoachHolidayStatus(coach, club, selectedHoliday);
-                const editable = role === 'admin' || (role === 'club' && coach.primaryClubId === activeClubId);
+                const editable = role === 'admin' || (role === 'club' && isCoachInClub(coach, activeClubId));
                 return (
                   <div
                     key={coach.id}
@@ -329,7 +335,7 @@ export function HolidaysView({
                         {coach.name}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {club?.name.replace('PulseClub ', '') || ''} · {coach.specialties.join(', ')} · {state.label}
+                        {clubNames || 'Indépendant'} · {coach.specialties.join(', ')} · {state.label}
                       </p>
                     </div>
 

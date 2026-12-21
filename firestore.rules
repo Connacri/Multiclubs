@@ -32,11 +32,7 @@ service cloud.firestore {
     }
 
     function canCreateAds() {
-      return isAdmin() || (
-        isVerified()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.preferredRole in ['admin', 'club', 'coach', 'extra']
-      );
+      return isVerified();
     }
 
     function isDocOwner(field) {

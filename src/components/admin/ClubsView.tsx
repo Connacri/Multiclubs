@@ -19,6 +19,8 @@ import { CLUB_IMAGES } from '../../data/seedData';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { DEFAULT_MAP_CENTER, getClubCoords, hasCustomCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
+import { isMemberInClub } from '../../utils/affiliations';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import { formatDateShort } from '../../utils/logic';
 import { ClubLocationPicker } from '../shared/ClubLocationPicker';
 import { AutocompleteField } from '../shared/AutocompleteField';
@@ -270,7 +272,7 @@ export function ClubsView({
           }`}
         >
           {visibleClubs.map((club, idx) => {
-            const memberCount = db.members.filter((m) => m.clubId === club.id).length;
+            const memberCount = db.members.filter((m) => isMemberInClub(m, club.id)).length;
             const eventCount = db.events.filter((e) => e.clubId === club.id).length;
             const c = getClubCoords(club);
             const hasExactPin = hasCustomCoords(club);
@@ -302,6 +304,15 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                     </div>
                   </div>
                 </div>
+
+                <ProfileBanner
+                  tone="club"
+                  label="Club sportif"
+                  affiliation={club.city}
+                  visibility={club.isPublic === false ? 'private' : 'public'}
+                  visibilityLabel={club.isPublic === false ? 'Privé' : 'Public'}
+                  size="compact"
+                />
 
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">

@@ -20,6 +20,7 @@ import {
   countConsecutiveAbsences,
   formatDateShort,
 } from '../../utils/logic';
+import { isMemberInClub, isMemberLinkedToCoach } from '../../utils/affiliations';
 import { getMemberAvatar } from '../../utils/seasons';
 import { Modal } from '../shared/UiPrimitives';
 
@@ -50,14 +51,12 @@ export function TrackingView({
   const visibleMembers = useMemo(() => {
     if (scopedCoachId) {
       const coach = (db.coaches || []).find((c) => c.id === scopedCoachId);
-      return db.members.filter(
-        (m) =>
-          m.personalCoachId === scopedCoachId ||
-          (coach?.primaryClubId && m.clubId === coach.primaryClubId)
+      return db.members.filter((m) =>
+        isMemberLinkedToCoach(m, coach || { id: scopedCoachId, primaryClubId: '' })
       );
     }
     if (scopedClubId) {
-      return db.members.filter((m) => m.clubId === scopedClubId);
+      return db.members.filter((m) => isMemberInClub(m, scopedClubId));
     }
     return db.members;
   }, [db.members, db.coaches, scopedClubId, scopedCoachId]);

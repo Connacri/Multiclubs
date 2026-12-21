@@ -4,6 +4,7 @@ import type {
   CoachProfile,
   CoachServiceFormat,
 } from '../types/pulseclub';
+import { getCoachClubIds } from './affiliations';
 
 export const COACH_SERVICE_FORMAT_LABELS: Record<CoachServiceFormat, string> = {
   individuel: 'Individuel (1-to-1)',
@@ -15,33 +16,36 @@ export const COACH_SERVICE_FORMAT_LABELS: Record<CoachServiceFormat, string> = {
 };
 
 export function getCoachAffiliationType(
-  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId'>,
+  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId' | 'clubIds'>,
   clubs: Pick<Club, 'id'>[]
 ): CoachAffiliationType {
   if (coach.affiliationType === 'independant') return 'independant';
-  if (!coach.primaryClubId) return 'independant';
-  if (clubs.length > 0 && !clubs.some((c) => c.id === coach.primaryClubId)) {
+  const ids = getCoachClubIds(coach);
+  if (ids.length === 0) return 'independant';
+  if (clubs.length > 0 && !ids.some((id) => clubs.some((c) => c.id === id))) {
     return 'independant';
   }
   return 'club';
 }
 
 export function isCoachIndependant(
-  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId'>,
+  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId' | 'clubIds'>,
   clubs: Pick<Club, 'id'>[]
 ): boolean {
   return getCoachAffiliationType(coach, clubs) === 'independant';
 }
 
 export function getCoachAffiliationLabel(
-  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId'>,
+  coach: Pick<CoachProfile, 'affiliationType' | 'primaryClubId' | 'clubIds'>,
   clubs: Pick<Club, 'id' | 'name'>[]
 ): string {
   if (isCoachIndependant(coach, clubs)) {
     return 'Indépendant · Free-lance';
   }
-  const club = clubs.find((c) => c.id === coach.primaryClubId);
-  return club ? club.name : 'Indépendant · Free-lance';
+  const names = getCoachClubIds(coach)
+    .map((id) => clubs.find((c) => c.id === id)?.name)
+    .filter((n): n is string => Boolean(n));
+  return names.length > 0 ? names.join(' · ') : 'Indépendant · Free-lance';
 }
 
 export function parseCommaList(raw: string): string[] {

@@ -1,3 +1,4 @@
+import { isMemberInClub } from './affiliations';
 import type {
   AppRole,
   BadgeTier,
@@ -330,7 +331,7 @@ export function computeCoachRank(db: PulseClubDatabase, coach: CoachProfile): Pr
 }
 
 export function computeClubRank(db: PulseClubDatabase, club: Club): ProfileRankInfo {
-  const clubMembers = db.members.filter((m) => m.clubId === club.id);
+  const clubMembers = db.members.filter((m) => isMemberInClub(m, club.id));
   const clubGroups = (db.groups || []).filter((g) => g.clubId === club.id);
   const clubTournaments = (db.tournaments || []).filter((t) => t.clubId === club.id);
   const validatedEnrollments = (db.enrollments || []).filter(

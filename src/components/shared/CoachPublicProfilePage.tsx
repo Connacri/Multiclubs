@@ -27,6 +27,7 @@ import { getDisciplineColor } from '../../utils/disciplineColors';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { getCoachAvatar } from '../../utils/seasons';
 import { FreshnessBadge, ModerationStatusPill } from './FreshnessBadge';
+import { ProfileBanner } from './ProfileBanner';
 
 interface CoachPublicProfilePageProps {
   db: PulseClubDatabase;
@@ -138,7 +139,18 @@ export function CoachPublicProfilePage({
       )}
 
       {/* Hero Profile Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-petrol-900 via-petrol-800 to-petrol-950 p-5 sm:p-6 text-white space-y-5">
+      <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-petrol-900 via-petrol-800 to-petrol-950 text-white">
+        <ProfileBanner
+          tone={indep ? 'coach_indep' : 'coach'}
+          label={indep ? 'Coach indépendant' : 'Coach rattaché'}
+          affiliation={indep ? undefined : affiliationLabel}
+          statusText={coach.acceptsNewClients !== false ? 'Disponible' : undefined}
+          visibility={coach.isPublic !== false ? 'public' : 'private'}
+          visibilityLabel={coach.isPublic !== false ? 'Fiche publique' : 'Fiche privée'}
+          size="hero"
+          className="border-b border-white/10"
+        />
+        <div className="p-5 sm:p-6 space-y-5">
         <div
           className={`flex gap-4 items-start ${
             device === 'mobile' ? 'flex-col' : 'flex-col sm:flex-row'
@@ -153,24 +165,10 @@ export function CoachPublicProfilePage({
 
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
-                  indep
-                    ? 'bg-apricot-500 text-petrol-950'
-                    : 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
-                }`}
-              >
-                {indep ? (
-                  <Briefcase className="h-3.5 w-3.5" />
-                ) : (
-                  <Building2 className="h-3.5 w-3.5" />
-                )}
-                <span>{affiliationLabel}</span>
-              </span>
               {coach.acceptsNewClients !== false && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-200">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-                  <span>Disponible</span>
+                  <span>Ouvert aux nouveaux élèves</span>
                 </span>
               )}
               <ModerationStatusPill status={coach.status || 'valide'} />
@@ -247,6 +245,7 @@ export function CoachPublicProfilePage({
             </button>
           </div>
         )}
+        </div>
       </div>
 
       {/* Disciplines & Key Details Grid */}

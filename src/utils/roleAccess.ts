@@ -9,7 +9,6 @@ export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = [
   'client',
   'coach',
   'club',
-  'extra',
 ];
 
 export type WorkspaceView = AdminView | 'organizer';
@@ -158,7 +157,7 @@ export function canSwitchToRole(target: AppRole, isAdmin: boolean): boolean {
 }
 
 /**
- * Enforces that non-admin users can only activate 'visiteur', 'extra',
+ * Enforces that non-admin users can only activate 'visiteur',
  * their Cloud-persisted preferredRole, or a role already approved ('valide').
  * Requesting an unapproved 'club', 'coach', or 'client' role requires validation first.
  */
@@ -172,7 +171,7 @@ export function canActivateRoleDirectly(
 ): boolean {
   if (context.isAdmin) return true;
   if (target === 'admin') return false;
-  if (target === 'visiteur' || target === 'extra') return true;
+  if (target === 'visiteur') return true;
   if (context.approvedRole && context.approvedRole === target) return true;
   if (context.cloudPreferredRole && context.cloudPreferredRole === target) return true;
   return false;
@@ -404,7 +403,6 @@ export function getSelectableRoleOptions(): ReadonlyArray<{ value: AppRole; labe
     { value: 'client', label: 'Rôle : Adhérent' },
     { value: 'coach', label: 'Rôle : Coach' },
     { value: 'club', label: 'Rôle : Club' },
-    { value: 'extra', label: 'Rôle : Extra / Annonceur' },
   ];
 }
 

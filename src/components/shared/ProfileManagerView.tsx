@@ -45,6 +45,7 @@ import {
   isRoleProfileVisibleForScope,
 } from '../../utils/roleAccess';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { ProfileBanner, resolveProfileBannerTone } from './ProfileBanner';
 
 const ROLE_META: Record<
   AppRole,
@@ -53,32 +54,32 @@ const ROLE_META: Record<
   admin: {
     label: 'Admin',
     badgeClass: 'bg-apricot-100 text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-200',
-    desc: 'Direction multi-clubs, validation, modération et bases Cloud.',
+    desc: 'Propriétaire et administrateur général : gouvernance, utilisateurs, clubs, coachs, paiements, annonces et modération.',
   },
   club: {
     label: 'Club',
     badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200',
-    desc: 'Gestion opérationnelle d’un club, horaires et accueil.',
+    desc: 'Organisation sportive validée, pouvant gérer plusieurs coachs et plusieurs adhérents.',
   },
   coach: {
     label: 'Coach',
     badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200',
-    desc: 'Séances, spécialités, suivi des performances et charge horaire.',
+    desc: 'Coach indépendant (freelance) ou rattaché à un ou plusieurs clubs, avec son propre profil professionnel.',
   },
   client: {
     label: 'Adhérent',
     badgeClass: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200',
-    desc: 'Abonnement, réservations, tournois et progression personnelle.',
+    desc: 'Personne qui rejoint un club ou un coach, participe aux séances et suit ses activités.',
   },
   extra: {
-    label: 'Extra / Annonceur',
+    label: 'Utilisateur (ancien Extra)',
     badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200',
-    desc: 'Publier des publicités uniquement (soumises à validation admin avant publication publique).',
+    desc: 'Ancien statut fusionné : tout utilisateur connecté peut désormais publier des annonces après paiement et validation.',
   },
   visiteur: {
     label: 'Visiteur',
     badgeClass: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
-    desc: 'Accès découverte limité : clubs, carte, planning public, tournois, catalogue et offres.',
+    desc: 'Compte personnel standard : consultation, profil et publication d’annonces après paiement et validation.',
   },
 };
 
@@ -483,7 +484,7 @@ export function ProfileManagerView({
             Profils &amp; Gestion des Rôles (Cloud CRUD)
           </h1>
           <p className="mx-auto max-w-xl text-sm text-white/80 leading-relaxed">
-            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Visiteur, Adhérent, Coach, Club, Extra) synchronisées dans le Cloud.
+            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Visiteur, Adhérent, Coach, Club) synchronisées dans le Cloud.
           </p>
           <button
             type="button"
@@ -497,15 +498,20 @@ export function ProfileManagerView({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {SELECTABLE_ROLES.map((role) => (
-            <div key={role} className="card-porcelain rounded-2xl p-4 space-y-1.5">
-              <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${ROLE_META[role].badgeClass}`}>
-                {ROLE_META[role].label}
-              </span>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <div key={role} className="card-porcelain overflow-hidden rounded-2xl flex flex-col">
+              <ProfileBanner
+                tone={resolveProfileBannerTone(role)}
+                label={ROLE_META[role].label}
+                visibility="public"
+                visibilityLabel="Espace"
+                size="compact"
+              />
+              <p className="p-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {ROLE_META[role].desc}
               </p>
             </div>
           ))}
+        </div>
         </div>
       </div>
     );
@@ -514,7 +520,17 @@ export function ProfileManagerView({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="card-petrol rounded-3xl p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="card-petrol overflow-hidden rounded-3xl">
+        <ProfileBanner
+          tone={resolveProfileBannerTone(currentRole)}
+          label={ROLE_META[currentRole].label}
+          affiliation={isAdmin ? 'Administrateur complet' : 'Propriétaire de vos fiches'}
+          visibility="private"
+          visibilityLabel="Espace privé"
+          size="hero"
+          className="border-b border-white/10"
+        />
+        <div className="p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           {user.photoURL ? (
             <img
@@ -591,8 +607,17 @@ referrerPolicy="no-referrer"               src={user.photoURL}
       {/* Section A: My Personal Cloud Profile CRUD */}
       <form
         onSubmit={handleSaveMyProfile}
-        className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-5"
+        className="card-porcelain overflow-hidden rounded-3xl"
       >
+        <ProfileBanner
+          tone={resolveProfileBannerTone(currentRole)}
+          label="Mon profil personnel"
+          affiliation={ROLE_META[currentRole].label}
+          visibility="private"
+          visibilityLabel="Privé & sécurisé"
+          size="strip"
+        />
+        <div className="p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-white/10">
           <div>
             <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white flex items-center gap-2">
@@ -790,6 +815,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             <span>{savingProfile ? 'Enregistrement…' : 'Enregistrer mon profil Cloud'}</span>
           </button>
         </div>
+        </div>
       </form>
 
       {/* Admin-only Cloud Admin Delegation Panel */}
@@ -876,24 +902,23 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               return (
                 <div
                   key={entry.id}
-                  className="rounded-2xl border border-petrol-900/10 bg-white p-4 flex flex-col justify-between gap-3 shadow-sm dark:border-white/10 dark:bg-[#0F262F]"
+                  className="overflow-hidden rounded-2xl border border-petrol-900/10 bg-white flex flex-col justify-between shadow-sm dark:border-white/10 dark:bg-[#0F262F]"
                 >
+                  <ProfileBanner
+                    tone={resolveProfileBannerTone(entry.role, {
+                      isIndependentCoach: entry.role === 'coach' && !entry.clubId,
+                    })}
+                    label={roleInfo.label}
+                    affiliation={entry.clubId ? clubName(entry.clubId) : entry.role === 'coach' ? 'Indépendant' : undefined}
+                    statusText={statusInfo.label}
+                    visibility={entry.isPublic ? 'public' : 'private'}
+                    visibilityLabel={entry.isPublic ? 'Public' : 'Privé'}
+                    size="compact"
+                  />
+                  <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${roleInfo.badgeClass}`}>
-                            {roleInfo.label}
-                          </span>
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusInfo.cls}`}>
-                            {statusInfo.label}
-                          </span>
-                          {!entry.isPublic && (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                              Privé
-                            </span>
-                          )}
-                        </div>
                         <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
                           {entry.displayName}
                         </h3>
@@ -971,6 +996,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                         </button>
                       </div>
                     )}
+                  </div>
                   </div>
                 </div>
               );

@@ -418,6 +418,8 @@ describe('applyRoleRequestModeration & authorization', () => {
     assert.equal(result.next.members.length, 1);
     assert.equal(result.next.members[0].approvalStatus, 'valide');
     assert.equal(result.next.members[0].personalCoachId, 'coach-7');
+    assert.equal(result.next.members[0].clubId, '');
+    assert.deepEqual(result.next.members[0].clubIds, []);
   });
 
   it('deletes linked mirror entry across clubRoleRequests and roleRequests and syncs domain approvals', () => {

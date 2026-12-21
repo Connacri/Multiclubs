@@ -38,6 +38,7 @@ import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import { Modal } from '../shared/UiPrimitives';
 import {
   MembershipRequestsQueue,
@@ -442,6 +443,34 @@ export function CoachHubView({
   return (
     <div className="space-y-6">
       {/* Header */}
+      {isCoach && activeCoach && (
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ProfileBanner
+            tone={isCoachIndependant(activeCoach, db.clubs) ? 'coach_indep' : 'coach'}
+            label={isCoachIndependant(activeCoach, db.clubs) ? 'Coach indépendant' : 'Coach rattaché'}
+            affiliation={getCoachAffiliationLabel(activeCoach, db.clubs)}
+            visibility={activeCoach.isPublic !== false ? 'public' : 'private'}
+            visibilityLabel={activeCoach.isPublic !== false ? 'Fiche publique' : 'Espace privé'}
+            size="hero"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <ModerationStatusPill status={activeCoach.status} />
+              <FreshnessBadge
+                label="Données"
+                dateIso={activeCoach.lastUpdatedAt}
+                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+              />
+              <FreshnessBadge
+                label="Planning"
+                dateIso={activeCoach.scheduleUpdatedAt}
+                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold text-apricot-600 dark:text-apricot-400">
@@ -457,35 +486,6 @@ export function CoachHubView({
               ? 'Envoyez votre dossier via sélecteur de fichiers, repérez les créneaux libres dans le tableau club ou publiez un stage indépendant.'
               : 'Examinez les dossiers reçus et découvrez les stages/masterclasses suggérés selon vos disciplines.'}
           </p>
-          {isCoach && activeCoach && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  isCoachIndependant(activeCoach, db.clubs)
-                    ? 'bg-apricot-100 text-petrol-950 dark:bg-apricot-500/20 dark:text-apricot-200'
-                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
-                }`}
-              >
-                {isCoachIndependant(activeCoach, db.clubs) ? (
-                  <Briefcase className="h-3 w-3" />
-                ) : (
-                  <Building2 className="h-3 w-3" />
-                )}
-                <span>{getCoachAffiliationLabel(activeCoach, db.clubs)}</span>
-              </span>
-              <ModerationStatusPill status={activeCoach.status} />
-              <FreshnessBadge
-                label="Données"
-                dateIso={activeCoach.lastUpdatedAt}
-                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-              />
-              <FreshnessBadge
-                label="Planning"
-                dateIso={activeCoach.scheduleUpdatedAt}
-                thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-              />
-            </div>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">

@@ -67,7 +67,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
 };
 
 const ADVERTISER_TYPE_LABEL: Record<AdCampaign['advertiserType'], string> = {
-  extra: 'Annonceur Extra / Invité',
+  extra: 'Partenaire / Annonceur',
   partenaire: 'Partenaire officiel',
   club: 'Club du réseau',
   coach: 'Coach certifié',

@@ -28,7 +28,7 @@ const ROLE_BADGE_LABELS: Record<AppRole, string> = {
   client: 'Adhérent',
   coach: 'Coach',
   club: 'Club',
-  extra: 'Extra / Annonceur',
+  extra: 'Utilisateur',
 };
 
 export interface AuthModalProps {

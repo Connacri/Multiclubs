@@ -65,6 +65,8 @@ import {
   formatDateTime,
   getPlanById,
 } from '../../utils/logic';
+import { isMemberInClub } from '../../utils/affiliations';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import {
   EASE_SMOOTH,
   Modal,
@@ -327,11 +329,18 @@ export function ClientPortal({
     ? db.prepaidCards.find((c) => c.id === member.prepaidCardId || c.memberId === member.id)
     : undefined;
   const plan = member ? getPlanById(db.plans, member.planType) : undefined;
-  const club = member ? db.clubs.find((c) => c.id === member.clubId) : undefined;
+  const memberClubs = member ? db.clubs.filter((c) => isMemberInClub(member, c.id)) : [];
+  const club = memberClubs[0] || (member ? db.clubs.find((c) => c.id === member.clubId) : undefined);
   const personalCoach =
     member?.personalCoachId && db.coaches
       ? db.coaches.find((c) => c.id === member.personalCoachId)
       : undefined;
+  const affiliationLabel =
+    memberClubs.length > 0
+      ? memberClubs.map((c) => c.name).join(' · ')
+      : personalCoach
+        ? `Coach indépendant · ${personalCoach.name}`
+        : 'PulseClub';
   const currency = db.settings.currency;
   const dark = db.settings.darkMode;
 
@@ -694,21 +703,31 @@ export function ClientPortal({
 
               {/* Hero Welcome Split */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
-                <div className="lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 min-h-[260px] flex flex-col justify-end">
+                <div className="lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 min-h-[280px] flex flex-col justify-between">
                   <SafeImage
                     src={club?.imageUrl || CLUB_IMAGES.centre}
                     alt={club?.name || 'PulseClub'}
                     className="absolute inset-0 h-full w-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/65 to-slate-950/25" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/60 to-slate-950/30" />
+                  <ProfileBanner
+                    tone="client"
+                    label="Espace adhérent"
+                    affiliation={affiliationLabel}
+                    visibility="private"
+                    visibilityLabel="Profil privé"
+                    size="strip"
+                    className="relative z-10 border-b border-white/15 backdrop-blur-sm"
+                  />
                   <div className="relative z-10 p-6 sm:p-8 text-white">
-                  <div className="flex items-center gap-2 text-xs text-apricot-200 font-medium drop-shadow-sm">
+                    <div className="flex items-center gap-2 text-xs text-apricot-200 font-medium drop-shadow-sm">
                       <img
-referrerPolicy="no-referrer"                         src={getClubLogo(club)}
+                        referrerPolicy="no-referrer"
+                        src={getClubLogo(club)}
                         alt={`Logo ${club?.name || 'PulseClub'}`}
                         className="h-7 w-7 rounded-full border border-white/80 bg-white object-cover shrink-0"
                       />
-                      <span className="truncate">Espace adhérent · {club?.name || 'PulseClub'}</span>
+                      <span className="truncate">{affiliationLabel}</span>
                     </div>
                     <h1 className="mt-2 font-display text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-sm [text-wrap:balance]">
                       Bonjour {member.fullName.split(' ')[0]}

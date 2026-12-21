@@ -178,7 +178,7 @@ referrerPolicy="no-referrer"                     src={getMemberAvatar(focusedMem
 
       {/* Role Badges Summary Row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 min-w-0">
-        {(['club', 'coach', 'client', 'extra'] as AppRole[]).map((r) => {
+        {(['club', 'coach', 'client', 'visiteur'] as AppRole[]).map((r) => {
           const meta = ROLE_BADGE_MAP[r];
           const tier = TIER_META[meta.tier];
           return (

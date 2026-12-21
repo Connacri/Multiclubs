@@ -30,6 +30,8 @@ import {
 } from '../../utils/logic';
 import { downloadTextFile } from '../../utils/localDb';
 import { getMemberAvatar } from '../../utils/seasons';
+import { getMemberClubIds, isMemberInClub } from '../../utils/affiliations';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import {
   EASE_SMOOTH,
   EmptyState,
@@ -81,7 +83,7 @@ export function MembersView({
     [db.clubs, scopedClubId]
   );
   const visibleMembers = useMemo(
-    () => (scopedClubId ? db.members.filter((m) => m.clubId === scopedClubId) : db.members),
+    () => (scopedClubId ? db.members.filter((m) => isMemberInClub(m, scopedClubId)) : db.members),
     [db.members, scopedClubId]
   );
   const [search, setSearch] = useState('');
@@ -146,7 +148,7 @@ export function MembersView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return visibleMembers.filter((m) => {
-      if (!scopedClubId && clubFilter !== 'all' && m.clubId !== clubFilter) return false;
+      if (!scopedClubId && clubFilter !== 'all' && !isMemberInClub(m, clubFilter)) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (
         q &&
@@ -410,7 +412,11 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="text-slate-800 dark:text-slate-200">
-                          {(clubMap[m.clubId] || m.clubId).replace('PulseClub ', '')}
+                          {getMemberClubIds(m).length > 0
+                            ? getMemberClubIds(m)
+                                .map((id) => (clubMap[id] || id).replace('PulseClub ', ''))
+                                .join(', ')
+                            : 'Coach indépendant'}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
                           {m.disciplines.join(' · ')}
@@ -700,13 +706,39 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
         open={Boolean(selectedMember)}
         onClose={() => setSelectedMemberId(null)}
         title={selectedMember?.fullName || ''}
-        subtitle={selectedMember ? `${selectedMember.memberCode} · ${clubMap[selectedMember.clubId] || ''}` : ''}
+        subtitle={
+          selectedMember
+            ? `${selectedMember.memberCode} · ${
+                getMemberClubIds(selectedMember).length > 0
+                  ? getMemberClubIds(selectedMember)
+                      .map((id) => clubMap[id] || id)
+                      .join(', ')
+                  : 'Coach indépendant'
+              }`
+            : ''
+        }
       >
         {selectedMember && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/40">
+              <ProfileBanner
+                tone="client"
+                label="Adhérent"
+                affiliation={
+                  getMemberClubIds(selectedMember).length > 0
+                    ? getMemberClubIds(selectedMember)
+                        .map((id) => clubMap[id] || id)
+                        .join(' · ')
+                    : 'Coach indépendant'
+                }
+                visibility="private"
+                visibilityLabel="Fiche privée"
+                size="compact"
+              />
+              <div className="flex flex-col sm:flex-row items-center gap-4 p-4">
               <img
-referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember)}
+                referrerPolicy="no-referrer"
+                src={getMemberAvatar(selectedMember)}
                 alt={selectedMember.fullName}
                 className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
               />
@@ -723,6 +755,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                 </p>
               </div>
               <QrBadge code={selectedMember.memberCode} size={84} />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">

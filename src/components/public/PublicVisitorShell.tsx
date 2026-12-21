@@ -33,6 +33,7 @@ import type {
 import { formatCurrency } from '../../utils/logic';
 import { buildAdShareUrl, getActiveAdsForProfile, getAdDaysRemaining, getAdPlacementSpec } from '../../data/adsConfig';
 import { getClubLogo } from '../../utils/seasons';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
 import { FreshnessBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
@@ -498,6 +499,14 @@ export function PublicVisitorShell({
                           <span className="tabular-nums">{club.rating.toFixed(1)}</span>
                         </span>
                       </div>
+                      <ProfileBanner
+                        tone="club"
+                        label="Club sportif"
+                        affiliation={club.city}
+                        visibility="public"
+                        visibilityLabel="Public"
+                        size="compact"
+                      />
                       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                         <div className="space-y-2">
                           <div className="flex items-center gap-2.5">
