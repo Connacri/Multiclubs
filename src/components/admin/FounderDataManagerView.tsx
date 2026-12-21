@@ -134,7 +134,6 @@ export function FounderDataManagerView() {
         labelLower: cleanLabel.toLocaleLowerCase('fr'),
         description: description.trim().slice(0, 500),
         sortOrder: Math.max(0, Math.min(999999, Number(sortOrder) || 0)),
-        active: true,
         scope: 'global',
         updatedBy: actor.uid,
         updatedAt: serverTimestamp(),
@@ -148,7 +147,7 @@ export function FounderDataManagerView() {
         setNotice('Élément modifié.');
       } else {
         const created = await addDoc(itemsPath, {
-          ...payload, createdBy: actor.uid, createdAt: serverTimestamp(),
+          ...payload, active: true, createdBy: actor.uid, createdAt: serverTimestamp(),
         });
         await addDoc(collection(firestoreDb, 'platform_catalog_audit'), {
           categoryId, itemId: created.id, action: 'create', actorUid: actor.uid,
