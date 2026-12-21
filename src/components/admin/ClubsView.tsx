@@ -15,7 +15,8 @@ import {
   Users,
 } from 'lucide-react';
 import type { AppRole, Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { CLUB_IMAGES } from '../../data/seedData';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { DEFAULT_MAP_CENTER, getClubCoords, hasCustomCoords, type LatLngPoint } from '../../utils/geo';
 import { getClubLogo } from '../../utils/seasons';
 import { formatDateShort } from '../../utils/logic';
@@ -52,6 +53,7 @@ export function ClubsView({
   onConsumePrefillCoords?: () => void;
 }) {
   const isClubRole = role === 'club';
+  const disciplineOptions = useDisciplineCatalog();
   const dark = Boolean(db.settings.darkMode);
 
   const visibleClubs =
@@ -628,7 +630,7 @@ referrerPolicy="no-referrer"                 src={logoUrl}
           <div>
             <span className="field-label">Disciplines disponibles</span>
             <div className="flex flex-wrap gap-2">
-              {ALL_DISCIPLINES.map((d) => (
+              {disciplineOptions.map((d) => (
                 <button
                   key={d}
                   type="button"
