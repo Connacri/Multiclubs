@@ -26,6 +26,7 @@ const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MAX_CACHE = 30;
 const MIN_INTERVAL = 2000;
 let lastRequest = 0;
+let requestQueue: Promise<void> = Promise.resolve();
 const pending = new Map<string, Promise<OsmSportsPlace[]>>();
 
 const CATEGORY_FILTERS: Record<OsmSportsCategory, { leisure: string; clubSport: boolean }> = {
@@ -56,7 +57,7 @@ function writeCache(cache: Record<string, { savedAt: number; items: OsmSportsPla
 }
 
 function addressFromTags(tags: Record<string, string>): string {
-  const street = [tags['addr: housenumber'], tags['addr:street']].filter(Boolean).join(' ');
+  const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
   return [
     street,
     tags['addr:suburb'] || tags['addr:neighbourhood'],
@@ -93,9 +94,14 @@ export async function searchOsmSportsPlaces(
   if (existing) return existing;
 
   const request = (async () => {
+    let releaseQueue!: () => void;
+    const previousRequest = requestQueue;
+    requestQueue = new Promise<void>((resolve) => { releaseQueue = resolve; });
+    await previousRequest;
     const wait = Math.max(0, MIN_INTERVAL - (Date.now() - lastRequest));
     if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait));
     lastRequest = Date.now();
+    releaseQueue();
 
     const body = new URLSearchParams({ data: buildQuery(center, radius, category) });
     const response = await fetch('https://overpass-api.de/api/interpreter', {
