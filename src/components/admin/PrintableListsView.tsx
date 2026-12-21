@@ -14,12 +14,12 @@ import type {
   Discipline,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import { INSURANCE_PLANS } from '../../data/privacyClauses';
 import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic';
 import { getClubLogo } from '../../utils/seasons';
 import { QrBadge } from '../shared/UiPrimitives';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 type ListKind =
   | 'members'
   | 'attendance'
@@ -78,6 +78,7 @@ interface PrintableListsViewProps {
 }
 
 export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableListsViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const [kind, setKind] = useState<ListKind>('members');
   const [clubId, setClubId] = useState<string>(defaultClubId);
   const [discipline, setDiscipline] = useState<Discipline | 'all'>('all');
@@ -356,7 +357,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
               className="field-select"
             >
               <option value="all">Toutes</option>
-              {ALL_DISCIPLINES.map((d) => (
+              {disciplineOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
