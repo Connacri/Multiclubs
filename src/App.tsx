@@ -187,6 +187,7 @@ import { ChallengesView } from './components/shared/ChallengesView';
 import { InnovationHubView } from './components/innovation/InnovationHubView';
 import { TutorialHubView } from './components/shared/TutorialHubView';
 import { AboutForslogView } from './components/shared/AboutForslogView';
+import { PulseClubLogo } from './components/shared/PulseClubLogo';
 import { PublicProfilePreview } from './components/shared/PublicProfilePreview';
 import {
   CoachHubView,
@@ -4064,8 +4065,9 @@ export default function App() {
   if (!db || !authReady) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
-        <div className="text-center space-y-2">
-          <div className="h-8 w-8 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
+        <div className="text-center space-y-3">
+          <PulseClubLogo className="h-8 sm:h-10 lg:h-11 w-auto max-w-[78vw] mx-auto" />
+          <div className="h-7 w-7 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
           <p className="text-sm text-petrol-700 dark:text-slate-300">
             Chargement de PulseClub…
           </p>
@@ -4216,13 +4218,8 @@ export default function App() {
         {/* Desktop Sidebar for Admin / Club / Coach */}
         {mode !== 'client' && (
           <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-e border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/95 sticky top-0 h-dvh">
-            <div className="flex items-center gap-2.5 px-5 h-16 border-b border-petrol-900/8 dark:border-white/8 shrink-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shadow-sm">
-                <Activity className="h-4.5 w-4.5" />
-              </div>
-              <span className="font-display text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white whitespace-nowrap">
-                {db.settings.organizationName}
-              </span>
+            <div className="flex items-center px-5 h-16 border-b border-petrol-900/8 dark:border-white/8 shrink-0">
+              <PulseClubLogo className="h-[28px] w-auto" alt={db.settings.organizationName} />
             </div>
 
             <div className="px-3 pt-3 pb-1 shrink-0">
@@ -4416,7 +4413,7 @@ export default function App() {
                 }`}
               >
                 <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-slate-800 shrink-0">
-                  <span className="font-display text-lg font-bold">{db.settings.organizationName}</span>
+                  <PulseClubLogo className="h-[26px] w-auto" alt={db.settings.organizationName} />
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
@@ -4517,14 +4514,8 @@ export default function App() {
                 </button>
               )}
               {mode === 'client' ? (
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shrink-0">
-                    <Activity className="h-4 w-4" />
-                  </div>
-                  <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white truncate">
-                    <span className="sm:hidden">PulseClub</span>
-                    <span className="hidden sm:inline">{db.settings.organizationName}</span>
-                  </span>
+                <div className="flex items-center min-w-0">
+                  <PulseClubLogo className="h-[20px] min-[420px]:h-[23px] sm:h-[26px] lg:h-[28px] w-auto" alt={db.settings.organizationName} />
                 </div>
               ) : (
                 <span className="text-xs sm:text-sm font-semibold text-petrol-800 dark:text-slate-200 truncate">

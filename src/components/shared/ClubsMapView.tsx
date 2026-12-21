@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Car,
@@ -63,13 +63,12 @@ export function ClubsMapView({
   const [maxKm, setMaxKm] = useState<number | null>(null);
   const [openNowOnly, setOpenNowOnly] = useState(false);
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | Discipline>('all');
-  const [selectedClubId, setSelectedClubId] = useState<string | null>(
-    db.clubs[0]?.id || null
-  );
+  const [selectedClubId, setSelectedClubId] = useState<string | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ pt: LatLngPoint; zoom?: number }>({
     pt: DEFAULT_MAP_CENTER,
     zoom: 12,
   });
+  const autoLocateCanceledRef = useRef(false);
 
   const referencePoint = userPoint || DEFAULT_MAP_CENTER;
 
@@ -106,11 +105,40 @@ export function ClubsMapView({
 
   const selectedEntry = enrichedClubs.find((e) => e.club.id === selectedClubId) || null;
 
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let active = true;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!active || autoLocateCanceledRef.current) return;
+        setLocating(false);
+        const pt = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        };
+        setUserPoint(pt);
+        setUserLabel('Ma position GPS actuelle');
+        setSelectedClubId(null);
+        setFocusTarget({ pt, zoom: 13 });
+      },
+      () => {
+        if (!active) return;
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleUseGps = () => {
     if (!navigator.geolocation) {
       setUserLabel('Géolocalisation non disponible sur cet appareil.');
       return;
     }
+    autoLocateCanceledRef.current = false;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -121,6 +149,7 @@ export function ClubsMapView({
         };
         setUserPoint(pt);
         setUserLabel('Ma position GPS actuelle');
+        setSelectedClubId(null);
         setFocusTarget({ pt, zoom: 13 });
       },
       () => {
@@ -132,8 +161,10 @@ export function ClubsMapView({
   };
 
   const handlePlaceSelect = (res: SelectedPlaceResult) => {
+    autoLocateCanceledRef.current = true;
     setUserPoint(res.location);
     setUserLabel(res.formattedAddress || res.displayName || 'Position choisie');
+    setSelectedClubId(null);
     setFocusTarget({ pt: res.location, zoom: 13 });
   };
 
@@ -156,8 +187,10 @@ export function ClubsMapView({
               <button
                 type="button"
                 onClick={() => {
+                  autoLocateCanceledRef.current = true;
                   setUserPoint(null);
                   setUserLabel('');
+                  setSelectedClubId(null);
                   setFocusTarget({ pt: DEFAULT_MAP_CENTER, zoom: 12 });
                 }}
                 className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 cursor-pointer whitespace-nowrap"
@@ -220,8 +253,10 @@ export function ClubsMapView({
                 key={city.label}
                 type="button"
                 onClick={() => {
+                  autoLocateCanceledRef.current = true;
                   setUserPoint(city.point);
                   setUserLabel(`${city.label} (${city.wilaya})`);
+                  setSelectedClubId(null);
                   setFocusTarget({ pt: city.point, zoom: 12 });
                 }}
                 className={`min-h-[32px] shrink-0 rounded-full border px-3 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
@@ -309,7 +344,7 @@ export function ClubsMapView({
                   Ouvrir la carte OSM
                 </a>
                 <div className="absolute left-3 top-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-petrol-900 shadow-md">
-                  {selectedEntry?.club.name || 'Position de référence'}
+                  {selectedEntry?.club.name || userLabel || (locating ? 'Localisation GPS…' : 'Position de référence')}
                   <div className="font-mono text-[10px] font-normal">{mapPoint.lat.toFixed(5)}, {mapPoint.lng.toFixed(5)}</div>
                 </div>
               </div>

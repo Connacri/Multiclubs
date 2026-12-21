@@ -32,6 +32,7 @@ import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { getActiveAdsForProfile } from '../../data/adsConfig';
 import { getHolidayForDate, getClubHolidayStatus } from '../../utils/holidays';
 import { FreshnessBadge, ModerationStatusPill } from './FreshnessBadge';
+import { PulseClubLogo } from './PulseClubLogo';
 
 interface PublicProfilePreviewProps {
   db: PulseClubDatabase;
@@ -613,9 +614,7 @@ export function PublicProfilePreview({
                 <p className="text-[11px] font-bold uppercase tracking-wider text-apricot-300">
                   Vitrine publique du réseau
                 </p>
-                <h2 className="mt-1 font-display text-2xl font-extrabold">
-                  {db.settings.organizationName}
-                </h2>
+                <PulseClubLogo variant="dark" className="h-[26px] sm:h-[30px] w-auto mt-1.5" alt={db.settings.organizationName} />
                 <p className="mt-1 text-xs text-white/80">
                   Aperçu exact de ce qu’un visiteur non connecté consulte avant inscription.
                 </p>

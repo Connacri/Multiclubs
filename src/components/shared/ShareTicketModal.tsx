@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
-  Activity,
   Check,
   Copy,
   Download,
@@ -12,6 +11,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { Modal, SafeImage } from './UiPrimitives';
+import { PulseClubLogo } from './PulseClubLogo';
 
 export interface ShareTicketPayload {
   kindLabel: string;
@@ -364,14 +364,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
             )}
             <div className="relative z-10 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-apricot-500 text-petrol-950 shadow-sm">
-                    <Activity className="h-4 w-4" />
-                  </div>
-                  <span className="font-display text-base font-extrabold tracking-tight">
-                    PulseClub
-                  </span>
-                </div>
+                <PulseClubLogo variant="dark" className="h-[22px] sm:h-[25px] w-auto" />
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-apricot-300 border border-white/15">
                   <Sparkles className="h-3 w-3" />
                   <span>{ticket.kindLabel}</span>

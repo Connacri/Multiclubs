@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
   CalendarDays,
   Clock,
@@ -43,6 +42,7 @@ import { CatalogView } from '../shared/CatalogView';
 import { AdDetailPage } from '../shared/AdDetailPage';
 import { GhibliBackdrop } from '../shared/GhibliBackdrop';
 import { AboutForslogView } from '../shared/AboutForslogView';
+import { PulseClubLogo } from '../shared/PulseClubLogo';
 import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
 import { TimedAdOverlay } from '../shared/TimedAdOverlay';
 
@@ -296,15 +296,11 @@ export function PublicVisitorShell({
             type="button"
             onClick={() => openTab('home')}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer shrink-0"
+            aria-label="PulseClub — Accueil"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-petrol-800 text-apricot-400 shadow-sm shrink-0">
-              <Activity className="h-5 w-5" />
-            </div>
             <div className="min-w-0 text-left">
-              <span className="block font-display text-base sm:text-lg font-extrabold tracking-tight text-petrol-900 dark:text-white leading-none truncate">
-                PulseClub
-              </span>
-              <span className="hidden sm:block text-[11px] font-semibold text-petrol-600 dark:text-apricot-300 mt-0.5 truncate">
+              <PulseClubLogo className="h-[20px] min-[420px]:h-[23px] sm:h-[26px] lg:h-[28px] w-auto" />
+              <span className="hidden sm:block text-[10px] font-semibold text-petrol-600 dark:text-apricot-300 leading-none mt-1 truncate">
                 Espace visiteur public
               </span>
             </div>
@@ -914,15 +910,32 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
       {/* Public Footer with Forslog Ltd & Contact */}
       <footer className="relative z-10 mt-auto border-t border-petrol-900/8 bg-white/75 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/75 pb-24 lg:pb-0">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 text-xs text-slate-600 dark:text-slate-300">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <img
-              src={`${import.meta.env.BASE_URL}assets/forslog-avatar.png`}
-              alt="Forslog Ltd"
-              className="h-6 w-6 rounded-lg object-cover ring-1 ring-black/10"
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png`}
+              alt="PulseClub"
+              className="h-6 w-6 object-contain select-none shrink-0 dark:hidden"
+              draggable={false}
             />
-            <span>
-              <strong className="text-petrol-900 dark:text-white">{db.settings.organizationName}</strong>
-              {' · '}Édité par <strong className="text-petrol-900 dark:text-white">Forslog Ltd</strong> (Oran, Algérie)
+            <img
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png`}
+              alt="PulseClub"
+              className="hidden h-6 w-6 object-contain select-none shrink-0 dark:block"
+              draggable={false}
+            />
+            <strong className="font-display font-extrabold text-petrol-900 dark:text-white">
+              {db.settings.organizationName}
+            </strong>
+            <span className="text-slate-400" aria-hidden="true">·</span>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span>Édité par</span>
+              <img
+                src={`${import.meta.env.BASE_URL}assets/logo-forslog.png`}
+                alt="Forslog Ltd"
+                className="h-6 w-6 rounded-md bg-white object-contain ring-1 ring-black/10 shrink-0"
+              />
+              <strong className="text-petrol-900 dark:text-white">Forslog Ltd</strong>
+              <span>(Oran, Algérie)</span>
             </span>
           </div>
           <button

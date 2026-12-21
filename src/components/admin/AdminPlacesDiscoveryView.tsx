@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Compass,
@@ -43,14 +43,41 @@ export function AdminPlacesDiscoveryView({ darkMode = false, onPrefillAddClub }:
   const [searching, setSearching] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
+  const autoLocateCanceledRef = useRef(false);
 
   const selectedPlace = useMemo(() => results.find((item) => item.id === selectedId) || results[0] || null, [results, selectedId]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let active = true;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!active || autoLocateCanceledRef.current) return;
+        setLocating(false);
+        setCenter({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        });
+        setCenterLabel('Votre position GPS');
+      },
+      () => {
+        if (!active) return;
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
       setErrorMsg('Géolocalisation indisponible sur cet appareil.');
       return;
     }
+    autoLocateCanceledRef.current = false;
     setLocating(true);
     setErrorMsg('');
     navigator.geolocation.getCurrentPosition(
@@ -68,6 +95,7 @@ export function AdminPlacesDiscoveryView({ darkMode = false, onPrefillAddClub }:
   };
 
   const handlePlaceCenter = (res: SelectedPlaceResult) => {
+    autoLocateCanceledRef.current = true;
     setCenter(res.location);
     setCenterLabel(res.formattedAddress || res.displayName || 'Zone sélectionnée');
   };

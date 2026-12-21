@@ -11,6 +11,7 @@ import {
 import type { Payment, PulseClubDatabase } from '../../types/pulseclub';
 import { formatCurrency, formatDateTime } from '../../utils/logic';
 import { EASE_SMOOTH, Modal, QrBadge } from '../shared/UiPrimitives';
+import { PulseClubLogo } from '../shared/PulseClubLogo';
 import { THEME_ASSETS } from '../../data/themeAssets';
 
 export function PaymentsView({
@@ -478,9 +479,7 @@ export function PaymentsView({
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
-                <p className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
-                  {db.settings.organizationName}
-                </p>
+                <PulseClubLogo className="h-[20px] sm:h-[22px] w-auto mb-1.5" alt={db.settings.organizationName} />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {clubMap[receipt.clubId] || ''}
                 </p>

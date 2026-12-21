@@ -37,7 +37,7 @@ const FORSLOG_INFO = {
   playStoreApps: 8,
   playStoreUrl: 'https://play.google.com/store/apps/dev?id=7216766428891438814',
   bio: 'Ingénierie logicielle & Applications Cross-Platform, DevOps & architectures cloud temps réel hors-ligne first : Cloud realtime.',
-  avatarSrc: `${import.meta.env.BASE_URL}assets/forslog-avatar.png`,
+  avatarSrc: `${import.meta.env.BASE_URL}assets/logo-forslog.png`,
 };
 
 function PlayStoreIcon({ className }: { className?: string }) {
@@ -123,7 +123,7 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
                   src={FORSLOG_INFO.avatarSrc}
                   alt="Logo Forslog Ltd"
                   onError={() => setImgFailed(true)}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-[#14404E] text-2xl font-display font-extrabold text-apricot-400">

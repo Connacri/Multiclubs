@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, ExternalLink, MapPin, SlidersHorizontal } from 'lucide-react';
 import { CITY_PRESETS, DEFAULT_MAP_CENTER, type LatLngPoint } from '../../utils/geo';
 import { PlaceSearchInput, type SelectedPlaceResult } from './PlaceSearchInput';
@@ -28,13 +28,47 @@ export function ClubLocationPicker({
 
   const [latDraft, setLatDraft] = useState(String(safePoint.lat));
   const [lngDraft, setLngDraft] = useState(String(safePoint.lng));
+  const autoLocateCanceledRef = useRef(false);
+  const initialIsDefaultRef = useRef(
+    Math.abs(safePoint.lat - DEFAULT_MAP_CENTER.lat) < 0.0001 &&
+      Math.abs(safePoint.lng - DEFAULT_MAP_CENTER.lng) < 0.0001
+  );
 
   useEffect(() => {
     setLatDraft(safePoint.lat.toFixed(6));
     setLngDraft(safePoint.lng.toFixed(6));
   }, [safePoint.lat, safePoint.lng]);
 
+  useEffect(() => {
+    if (!initialIsDefaultRef.current || typeof navigator === 'undefined' || !navigator.geolocation) {
+      return;
+    }
+    let active = true;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!active || autoLocateCanceledRef.current) return;
+        setLocating(false);
+        const pt = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        };
+        setStatusMsg('Centré sur votre position GPS.');
+        onChange(pt);
+      },
+      () => {
+        if (!active) return;
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handlePlaceSelect = (res: SelectedPlaceResult) => {
+    autoLocateCanceledRef.current = true;
     setStatusMsg(res.formattedAddress || 'Lieu sélectionné.');
     onChange(res.location, { address: res.formattedAddress });
   };
@@ -79,6 +113,7 @@ export function ClubLocationPicker({
       return;
     }
     const pt = { lat: Number(parsedLat.toFixed(6)), lng: Number(parsedLng.toFixed(6)) };
+    autoLocateCanceledRef.current = true;
     setStatusMsg('Coordonnées manuelles appliquées.');
     onChange(pt);
   };
@@ -123,6 +158,7 @@ export function ClubLocationPicker({
             onChange={(e) => {
               const found = CITY_PRESETS.find((c) => c.label === e.target.value);
               if (found) {
+                autoLocateCanceledRef.current = true;
                 setStatusMsg(`Centré sur ${found.label} (${found.wilaya}).`);
                 onChange(found.point);
               }
