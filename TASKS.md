@@ -531,3 +531,17 @@ Règles de portée et de gouvernance :
 - [ ] Ajouter des tests UI de non-chevauchement / navigation accessible si l'infrastructure E2E est disponible.
 
 **Précaution :** le dock mobile n'est pas rendu dans les dialogues modaux prioritaires (z-index inférieur). Les boutons d'un dialogue doivent rester accessibles par défilement dans son propre conteneur ; ne pas augmenter le z-index du dock au-dessus des modales.
+
+
+## 2026-12-21 — Correction des permissions « Famille de données »
+
+- [x] Autoriser la lecture des seules métadonnées globales aux utilisateurs authentifiés, même si l'e-mail n'est pas encore vérifié.
+- [x] Conserver les écritures du catalogue réservées au Founder principal vérifié.
+- [x] Rafraîchir le profil et le jeton Firebase avant les opérations Founder.
+- [x] Clarifier le message d'erreur lorsque les règles Firestore ne sont pas publiées.
+- [x] Ajouter des cas de référence : lecture connectée, refus anonyme et refus d'écriture non-Founder.
+- [x] Configurer Firebase CLI pour cibler explicitement la base Firestore nommée PulseClub.
+- [ ] Publier les règles sur le projet Firebase et confirmer les accès réels avec le compte Founder.
+- [ ] Exécuter les tests d'émulateur et vérifier les rôles non-Founder.
+
+**Déploiement requis :** GitHub Pages ne publie pas les règles Firestore. Après authentification Firebase CLI, exécuter `firebase deploy --only firestore:rules --project resonant-botany-0drm3`. Cible : base `ai-studio-multiclubs-6c5e6674-01b7-411f-8eac-23dd9ab7c3ec`.
