@@ -73,7 +73,8 @@ Un élément n'est marqué terminé qu'après preuve dans le code, test automati
 
 - [x] Remplacer le type fermé `Discipline` par un libellé extensible afin d’accepter les disciplines ajoutées par Founder.
 - [x] Centraliser les choix de disciplines dans `platform_catalogs/disciplines/items`.
-- [x] Connecter les écrans principaux de clubs, adhérents, extras, planning, coachs, inscriptions, profils, performances, tournois, groupes, listes imprimables et modules communautaires au catalogue actif.
+- [x] Connecter les écrans principaux de clubs, adhérents, extras, planning, coachs, inscriptions, profils, performances, tournois, groupes, listes imprimables, portail client et planning hebdomadaire au catalogue actif.
+- [x] Supprimer les valeurs sportives de secours dans l’hydratation des clubs, séances, tournois, annonces de minutes et échanges de compétences.
 - [x] Ajouter l’import initial idempotent des huit disciplines historiques : aucune entrée existante n’est écrasée.
 - [x] Mutualiser l’écoute du catalogue et mettre en cache les libellés actifs dans le navigateur pour limiter les lectures répétées.
 - [x] Empêcher plusieurs formulaires de créer de nouvelles fiches sans discipline sélectionnée.
