@@ -22,17 +22,7 @@ import type {
 import { formatDateShort } from '../../utils/logic';
 import { THEME_ASSETS } from '../../data/themeAssets';
 
-const DISCIPLINES: Discipline[] = [
-  'Musculation',
-  'CrossFit',
-  'Natation',
-  'Padel',
-  'Tennis',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-  'Basket-ball',
-];
-
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface TrainingLogViewProps {
   db: PulseClubDatabase;
   role: AppRole;
@@ -58,6 +48,7 @@ export function TrainingLogView({
   onDeletePr,
   onAddNote,
 }: TrainingLogViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const isStaff = role === 'admin' || role === 'club' || role === 'coach';
   const [selectedMemberId, setSelectedMemberId] = useState<string>(
     activeMember?.id || db.members[0]?.id || ''
@@ -71,7 +62,7 @@ export function TrainingLogView({
 
   // Plan form
   const [planTitle, setPlanTitle] = useState('');
-  const [planDiscipline, setPlanDiscipline] = useState<Discipline>('Musculation');
+  const [planDiscipline, setPlanDiscipline] = useState<Discipline>('');
   const [planSets, setPlanSets] = useState('4 × 10 rép.');
   const [planLoad, setPlanLoad] = useState('');
   const [planDay, setPlanDay] = useState('Lundi');
@@ -111,7 +102,7 @@ export function TrainingLogView({
 
   const handlePlanSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!planTitle.trim() || !effectiveMemberId) return;
+    if (!planTitle.trim() || !planDiscipline || !effectiveMemberId) return;
     onAddPlanItem({
       memberId: effectiveMemberId,
       clubId: currentMember?.clubId || db.clubs[0]?.id || 'club-centre',
@@ -304,7 +295,7 @@ export function TrainingLogView({
                 onChange={(e) => setPlanDiscipline(e.target.value as Discipline)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#14404E]"
               >
-                {DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
