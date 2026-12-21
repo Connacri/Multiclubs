@@ -559,3 +559,6 @@ Règles de portée et de gouvernance :
 **Règle UI :** utiliser exclusivement « Cloud », « synchronisation Cloud », « compte Cloud » et « espace Cloud » dans les boutons, toasts, erreurs, aides et tutoriels visibles. Les identifiants techniques internes ne sont pas affichés.
 
 - [x] Harmoniser les textes visibles du gestionnaire de référentiels : aucune mention du nom du fournisseur technique dans les boutons ou messages d'erreur.
+
+- [x] Normaliser les erreurs de connexion et de profil avant affichage : les messages bruts ne doivent pas révéler le nom des services techniques.
+- [x] Remplacer également les mentions de base temps réel dans la présentation publique par « Cloud synchronisation ».
