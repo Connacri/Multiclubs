@@ -53,7 +53,7 @@ interface AnimatedSessionTimelineProps {
   clubs: Club[];
   members: Member[];
   currency: string;
-  mode: 'admin' | 'client';
+  mode: 'admin' | 'client' | 'readonly';
   activeMemberId?: string;
   onAction: (event: ScheduleEvent) => void;
   onAddOpenSlot?: () => void;
@@ -238,32 +238,34 @@ export function AnimatedSessionTimeline({
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={mode === 'client' && !isMine && (isFull || hasConflict)}
-                        onClick={() => onAction(ev)}
-                        className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                          mode === 'client'
-                            ? isMine
-                              ? 'border border-petrol-800 bg-white text-petrol-900 hover:bg-petrol-50'
-                              : hasConflict
-                              ? 'bg-rose-100 text-rose-700'
-                              : isFull
-                              ? 'bg-slate-200 text-slate-500'
+                      {mode !== 'readonly' && (
+                        <button
+                          type="button"
+                          disabled={mode === 'client' && !isMine && (isFull || hasConflict)}
+                          onClick={() => onAction(ev)}
+                          className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                            mode === 'client'
+                              ? isMine
+                                ? 'border border-petrol-800 bg-white text-petrol-900 hover:bg-petrol-50'
+                                : hasConflict
+                                ? 'bg-rose-100 text-rose-700'
+                                : isFull
+                                ? 'bg-slate-200 text-slate-500'
+                                : 'bg-petrol-800 text-white hover:bg-petrol-700'
                               : 'bg-petrol-800 text-white hover:bg-petrol-700'
-                            : 'bg-petrol-800 text-white hover:bg-petrol-700'
-                        }`}
-                      >
-                        {mode === 'client'
-                          ? isMine
-                            ? 'Annuler'
-                            : hasConflict
-                            ? 'Conflit horaire'
-                            : isFull
-                            ? 'Complet'
-                            : 'Réserver'
-                          : `Gérer (${booked})`}
-                      </button>
+                          }`}
+                        >
+                          {mode === 'client'
+                            ? isMine
+                              ? 'Annuler'
+                              : hasConflict
+                              ? 'Conflit horaire'
+                              : isFull
+                              ? 'Complet'
+                              : 'Réserver'
+                            : `Gérer (${booked})`}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

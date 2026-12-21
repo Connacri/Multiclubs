@@ -414,8 +414,8 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
           </div>
 
           {/* Lower stub with QR & install/register CTA */}
-          <div className="p-5 bg-slate-50/80 dark:bg-white/5 flex items-center gap-4">
-            <div className="h-24 w-24 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200 flex items-center justify-center">
+          <div className="p-4 sm:p-5 bg-slate-50/80 dark:bg-white/5 flex flex-col sm:flex-row items-center text-center sm:text-left gap-3 sm:gap-4">
+            <div className="h-28 w-28 sm:h-24 sm:w-24 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200 flex items-center justify-center">
               {qrUrl ? (
                 <img referrerPolicy="no-referrer" src={qrUrl} alt="QR Code PulseClub" className="h-full w-full rounded-lg" />
               ) : (

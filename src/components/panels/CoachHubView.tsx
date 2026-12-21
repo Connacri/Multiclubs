@@ -1,9 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Briefcase,
+  Building2,
   CalendarClock,
   CheckCircle2,
   Download,
+  Eye,
   FileText,
   Image as ImageIcon,
   Megaphone,
@@ -36,6 +39,20 @@ import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { Modal } from '../shared/UiPrimitives';
+import {
+  MembershipRequestsQueue,
+  type ClubReviewOptions,
+} from '../shared/MembershipRequestsQueue';
+import {
+  filterRequestsForClub,
+  filterRequestsForCoach,
+} from '../../utils/membershipRequests';
+import {
+  getCoachAffiliationLabel,
+  isCoachIndependant,
+  parseCommaList,
+} from '../../utils/coachProfile';
+import { CoachServicesEditor } from './CoachServicesEditor';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
@@ -48,6 +65,10 @@ export interface SubmitCoachApplicationPayload {
   experienceYears: number;
   hourlyRateDzd: number;
   message: string;
+  servicesProposed?: string;
+  certifications?: string[];
+  city?: string;
+  availabilitySummary?: string;
   preferredDate?: string;
   preferredStartTime?: string;
   preferredEndTime?: string;
@@ -86,6 +107,18 @@ interface CoachHubViewProps {
   onPublishMasterclass: (payload: PublishMasterclassPayload) => { ok: boolean; error?: string };
   onToggleMasterclassInterestClub: (masterclassId: string, clubId: string) => void;
   onOpenAdsSpace?: () => void;
+  onSaveCoachProfile?: (coach: CoachProfile) => void;
+  onOpenCoachPublicProfile?: (coachId: string) => void;
+  onClubReviewMembershipRequest?: (
+    requestId: string,
+    decision: 'valide' | 'refusee',
+    options?: ClubReviewOptions
+  ) => void;
+  onCoachReviewMembershipRequest?: (
+    requestId: string,
+    decision: 'valide' | 'refusee',
+    reason?: string
+  ) => void;
 }
 
 const MAX_INLINE_FILE_BYTES = 250 * 1024; // Keep localStorage safe
@@ -111,6 +144,10 @@ export function CoachHubView({
   onPublishMasterclass,
   onToggleMasterclassInterestClub,
   onOpenAdsSpace,
+  onSaveCoachProfile,
+  onOpenCoachPublicProfile,
+  onClubReviewMembershipRequest,
+  onCoachReviewMembershipRequest,
 }: CoachHubViewProps) {
   const disciplineOptions = useDisciplineCatalog();
   const coaches: CoachProfile[] = db.settings.isClearedEmpty
@@ -124,8 +161,10 @@ export function CoachHubView({
 
   const isCoach = scopeRole === 'coach';
 
-  const [coachTab, setCoachTab] = useState<'join' | 'slots' | 'masterclass'>('join');
-  const [managerTab, setManagerTab] = useState<'applications' | 'suggestions'>('applications');
+  const [coachTab, setCoachTab] = useState<'join' | 'profile' | 'slots' | 'masterclass' | 'requests'>('join');
+  const [managerTab, setManagerTab] = useState<'applications' | 'suggestions' | 'requests'>(
+    'applications'
+  );
 
   // Target club selector for coach timetable viewing & application
   const [targetClubId, setTargetClubId] = useState<string>(activeClub?.id || db.clubs[0]?.id || '');
@@ -137,8 +176,16 @@ export function CoachHubView({
   const [appDisciplines, setAppDisciplines] = useState<Discipline[]>(
     activeCoach?.specialties || []
   );
-  const [appExpYears, setAppExpYears] = useState<number>(3);
-  const [appHourlyRate, setAppHourlyRate] = useState<number>(2500);
+  const [appExpYears, setAppExpYears] = useState<number>(activeCoach?.experienceYears ?? 3);
+  const [appHourlyRate, setAppHourlyRate] = useState<number>(activeCoach?.hourlyRateDzd ?? 2500);
+  const [appServicesProposed, setAppServicesProposed] = useState<string>('');
+  const [appCertifications, setAppCertifications] = useState<string>(
+    (activeCoach?.certifications || []).join(', ')
+  );
+  const [appCity, setAppCity] = useState<string>(activeCoach?.city || '');
+  const [appAvailability, setAppAvailability] = useState<string>(
+    activeCoach?.availabilitySummary || ''
+  );
   const [appMessage, setAppMessage] = useState<string>('');
   const [prefDate, setPrefDate] = useState<string>('');
   const [prefStart, setPrefStart] = useState<string>('18:00');
@@ -264,6 +311,10 @@ export function CoachHubView({
       experienceYears: Math.max(0, appExpYears),
       hourlyRateDzd: Math.max(0, appHourlyRate),
       message: appMessage.trim(),
+      servicesProposed: appServicesProposed.trim() || undefined,
+      certifications: parseCommaList(appCertifications),
+      city: appCity.trim() || undefined,
+      availabilitySummary: appAvailability.trim() || undefined,
       preferredDate: prefDate || undefined,
       preferredStartTime: prefDate ? prefStart : undefined,
       preferredEndTime: prefDate ? prefEnd : undefined,
@@ -278,6 +329,7 @@ export function CoachHubView({
       text: `Demande envoyée à ${selectedTargetClub?.name || 'ce club'} avec ${dossierFiles.length} pièce(s) jointe(s).`,
     });
     setAppMessage('');
+    setAppServicesProposed('');
     setDossierFiles([]);
     setSlotModalOpen(false);
   };
@@ -343,6 +395,20 @@ export function CoachHubView({
   };
 
   const pendingAppsCount = applications.filter((a) => a.status === 'en_attente').length;
+  const pendingCoachingRequestsCount = useMemo(() => {
+    const all = db.membershipCoachingRequests || [];
+    if (scopeRole === 'coach') {
+      return filterRequestsForCoach(all, activeCoach?.id).filter(
+        (r) => r.status === 'en_attente' || r.status === 'en_attente_coach'
+      ).length;
+    }
+    if (scopeRole === 'club') {
+      return filterRequestsForClub(all, activeClub?.id).filter(
+        (r) => r.status === 'en_attente'
+      ).length;
+    }
+    return all.filter((r) => r.status === 'en_attente' || r.status === 'en_attente_coach').length;
+  }, [db.membershipCoachingRequests, scopeRole, activeCoach?.id, activeClub?.id]);
 
   return (
     <div className="space-y-6">
@@ -364,6 +430,20 @@ export function CoachHubView({
           </p>
           {isCoach && activeCoach && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isCoachIndependant(activeCoach, db.clubs)
+                    ? 'bg-apricot-100 text-petrol-950 dark:bg-apricot-500/20 dark:text-apricot-200'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                }`}
+              >
+                {isCoachIndependant(activeCoach, db.clubs) ? (
+                  <Briefcase className="h-3 w-3" />
+                ) : (
+                  <Building2 className="h-3 w-3" />
+                )}
+                <span>{getCoachAffiliationLabel(activeCoach, db.clubs)}</span>
+              </span>
               <ModerationStatusPill status={activeCoach.status} />
               <FreshnessBadge
                 label="Données"
@@ -379,16 +459,28 @@ export function CoachHubView({
           )}
         </div>
 
-        {onOpenAdsSpace && (
-          <button
-            type="button"
-            onClick={onOpenAdsSpace}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-apricot-300 bg-apricot-50 px-4 text-xs font-bold text-petrol-900 hover:bg-apricot-100 dark:border-apricot-500/40 dark:bg-apricot-500/15 dark:text-apricot-200 cursor-pointer whitespace-nowrap self-start sm:self-auto"
-          >
-            <Megaphone className="h-4 w-4 text-apricot-600" />
-            <span>Voir les pubs Ads</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {isCoach && activeCoach && onOpenCoachPublicProfile && (
+            <button
+              type="button"
+              onClick={() => onOpenCoachPublicProfile(activeCoach.id)}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-petrol-200 bg-white px-4 text-xs font-bold text-petrol-900 hover:bg-petrol-50 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 cursor-pointer whitespace-nowrap"
+            >
+              <Eye className="h-4 w-4 text-apricot-600" />
+              <span>Ma fiche publique</span>
+            </button>
+          )}
+          {onOpenAdsSpace && (
+            <button
+              type="button"
+              onClick={onOpenAdsSpace}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-apricot-300 bg-apricot-50 px-4 text-xs font-bold text-petrol-900 hover:bg-apricot-100 dark:border-apricot-500/40 dark:bg-apricot-500/15 dark:text-apricot-200 cursor-pointer whitespace-nowrap"
+            >
+              <Megaphone className="h-4 w-4 text-apricot-600" />
+              <span>Voir les pubs Ads</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Role Tabs */}
@@ -406,6 +498,20 @@ export function CoachHubView({
             <Send className="h-3.5 w-3.5 shrink-0" />
             <span>Intégrer un club</span>
           </button>
+          {onSaveCoachProfile && (
+            <button
+              type="button"
+              onClick={() => setCoachTab('profile')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                coachTab === 'profile'
+                  ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                  : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Briefcase className="h-3.5 w-3.5 shrink-0" />
+              <span>Ma fiche services</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCoachTab('slots')}
@@ -430,9 +536,23 @@ export function CoachHubView({
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>Stage / Masterclass (Sans club)</span>
           </button>
+          {onClubReviewMembershipRequest && onCoachReviewMembershipRequest && (
+            <button
+              type="button"
+              onClick={() => setCoachTab('requests')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                coachTab === 'requests'
+                  ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                  : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>Demandes adhérents ({pendingCoachingRequestsCount})</span>
+            </button>
+          )}
         </div>
       ) : (
-        <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 w-fit">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900 w-fit max-w-full">
           <button
             type="button"
             onClick={() => setManagerTab('applications')}
@@ -457,6 +577,20 @@ export function CoachHubView({
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>Stages suggérés ({masterclasses.length})</span>
           </button>
+          {onClubReviewMembershipRequest && onCoachReviewMembershipRequest && (
+            <button
+              type="button"
+              onClick={() => setManagerTab('requests')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                managerTab === 'requests'
+                  ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                  : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>Adhésions &amp; Coach ({pendingCoachingRequestsCount})</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -586,6 +720,55 @@ export function CoachHubView({
                   );
                 })}
               </div>
+            </div>
+
+            {/* Extended freelance details when requesting club integration */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="ch-city" className="field-label">Ville / Zone</label>
+                <input
+                  id="ch-city"
+                  type="text"
+                  value={appCity}
+                  onChange={(e) => setAppCity(e.target.value)}
+                  placeholder="Ex. Oran, Alger"
+                  className="field-input"
+                />
+              </div>
+              <div>
+                <label htmlFor="ch-certs" className="field-label">Diplômes / Certifications</label>
+                <input
+                  id="ch-certs"
+                  type="text"
+                  value={appCertifications}
+                  onChange={(e) => setAppCertifications(e.target.value)}
+                  placeholder="BPJEPS, FIP N1..."
+                  className="field-input"
+                />
+              </div>
+              <div>
+                <label htmlFor="ch-avail" className="field-label">Disponibilités</label>
+                <input
+                  id="ch-avail"
+                  type="text"
+                  value={appAvailability}
+                  onChange={(e) => setAppAvailability(e.target.value)}
+                  placeholder="Soirs 18h–21h, week-end"
+                  className="field-input"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ch-services" className="field-label">Détail des services proposés au club</label>
+              <textarea
+                id="ch-services"
+                rows={2}
+                value={appServicesProposed}
+                onChange={(e) => setAppServicesProposed(e.target.value)}
+                placeholder="Ex. Cours collectifs débutants, coaching individuel, préparation physique tournoi..."
+                className="field-input resize-none"
+              />
             </div>
 
             {/* Preferred slot (optional) */}
@@ -737,6 +920,17 @@ export function CoachHubView({
             )}
           </div>
         </div>
+      )}
+
+      {/* === COACH VIEW: TAB 1B — PUBLIC SERVICES PROFILE EDITOR === */}
+      {isCoach && coachTab === 'profile' && onSaveCoachProfile && (
+        <CoachServicesEditor
+          db={db}
+          coach={activeCoach}
+          userEmail={userEmail}
+          onSaveCoachProfile={onSaveCoachProfile}
+          onOpenPublicProfile={onOpenCoachPublicProfile}
+        />
       )}
 
       {/* === COACH VIEW: TAB 2 — READ-ONLY CLUB WEEKLY TIMETABLE WITH CLICKABLE FREE SLOTS === */}
@@ -1115,6 +1309,26 @@ export function CoachHubView({
                     </p>
                   )}
 
+                  {(app.city || app.availabilitySummary || (app.certifications && app.certifications.length > 0)) && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {[
+                        app.city ? `Zone : ${app.city}` : '',
+                        app.availabilitySummary ? `Dispos : ${app.availabilitySummary}` : '',
+                        app.certifications && app.certifications.length > 0
+                          ? `Diplômes : ${app.certifications.join(', ')}`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+
+                  {app.servicesProposed && (
+                    <p className="rounded-xl bg-petrol-50/70 px-3 py-2 text-xs text-petrol-900 dark:bg-white/5 dark:text-slate-200">
+                      <strong>Services proposés :</strong> {app.servicesProposed}
+                    </p>
+                  )}
+
                   {app.message && (
                     <p className="text-xs text-slate-600 dark:text-slate-300">{app.message}</p>
                   )}
@@ -1222,6 +1436,20 @@ export function CoachHubView({
           )}
         </div>
       )}
+
+      {/* === COACH / CLUB / ADMIN: UNIFIED MEMBERSHIP & COACHING REQUESTS QUEUE === */}
+      {((isCoach && coachTab === 'requests') || (!isCoach && managerTab === 'requests')) &&
+        onClubReviewMembershipRequest &&
+        onCoachReviewMembershipRequest && (
+          <MembershipRequestsQueue
+            db={db}
+            scope={scopeRole}
+            activeClubId={activeClub?.id}
+            activeCoachId={activeCoach?.id}
+            onClubReview={onClubReviewMembershipRequest}
+            onCoachReview={onCoachReviewMembershipRequest}
+          />
+        )}
 
       {/* Modal: Quick Service Proposal on a Clicked Free Timetable Slot */}
       <Modal

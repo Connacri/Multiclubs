@@ -78,6 +78,7 @@ import type {
   LoyaltyRewardRecord,
   MatchProposal,
   Member,
+  MembershipCoachingRequest,
   MembershipPlanType,
   ModerationStatus,
   PaymentMethod,
@@ -150,6 +151,17 @@ import { AdDetailPage } from './components/shared/AdDetailPage';
 import { ProfileHomeAds } from './components/shared/AdSlotBanner';
 import { TimedAdOverlay } from './components/shared/TimedAdOverlay';
 import { RoleAssistantModal, type RoleRequestPayload } from './components/shared/RoleAssistantModal';
+import {
+  UnifiedMembershipRequestModal,
+  type UnifiedMembershipRequestPayload,
+} from './components/shared/UnifiedMembershipRequestModal';
+import type { ClubReviewOptions } from './components/shared/MembershipRequestsQueue';
+import {
+  REQUEST_KIND_META,
+  applyClubSlotApproval,
+  attachPersonalCoachToMember,
+  resolveClubReviewStatus,
+} from './utils/membershipRequests';
 import { PrintableListsView } from './components/admin/PrintableListsView';
 import { PRIVACY_CLAUSES, buildDefaultEnrollments } from './data/privacyClauses';
 import { AD_FORBIDDEN_REASON, buildDefaultAds, canRoleCreateAds } from './data/adsConfig';
@@ -188,6 +200,7 @@ import { InnovationHubView } from './components/innovation/InnovationHubView';
 import { TutorialHubView } from './components/shared/TutorialHubView';
 import { AboutForslogView } from './components/shared/AboutForslogView';
 import { PulseClubLogo } from './components/shared/PulseClubLogo';
+import { VisitorVotesPanel } from './components/shared/VisitorVotesPanel';
 import { PublicProfilePreview } from './components/shared/PublicProfilePreview';
 import {
   CoachHubView,
@@ -226,6 +239,7 @@ import {
 } from './utils/joyLab';
 import {
   ROLE_DEFAULT_VIEW,
+  canManageScheduleAndTournaments,
   canSwitchToRole,
   getSafeWorkspaceView,
   isWorkspaceViewAllowed,
@@ -385,11 +399,10 @@ const VISITOR_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'schedule', label: 'Planning public', icon: CalendarDays },
-  { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
-  { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
-  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'tournaments', label: 'Tournois', icon: Trophy },
+  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'ads', label: 'Publicités & Offres', icon: Megaphone },
+  { id: 'feedback', label: 'Votes & Feedbacks', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'profile', label: 'Mon profil & Statut', icon: UserCog },
@@ -398,14 +411,22 @@ const VISITOR_NAV: {
 
 export default function App() {
   useAutoCompactMobileButtons();
-  const { user, authReady, isAdmin, isPrimaryAdmin, adminResolved } = useFirebase();
+  const {
+    user,
+    authReady,
+    isAdmin,
+    isPrimaryAdmin,
+    adminResolved,
+    userPreferredRole,
+    userPreferredRoleResolved,
+  } = useFirebase();
   const { locale, isRtl } = useI18n();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
-  const [mode, setMode] = useState<AppRole>('client');
-  const [adminView, setAdminView] = useState<WorkspaceView>('organizer');
+  const [mode, setMode] = useState<AppRole>('visiteur');
+  const [adminView, setAdminView] = useState<WorkspaceView>('schedule');
   const [clientView, setClientView] = useState<ClientView>('home');
-  const autoAdminAppliedUidRef = useRef<string | null>(null);
+  const autoRoleAppliedUidRef = useRef<string | null>(null);
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNewMemberModal, setShowNewMemberModal] = useState(false);
@@ -414,6 +435,9 @@ export default function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [fullscreenQrOpen, setFullscreenQrOpen] = useState(false);
   const [roleAssistantOpen, setRoleAssistantOpen] = useState(false);
+  const [membershipModalOpen, setMembershipModalOpen] = useState(false);
+  const [pendingPublicCoachId, setPendingPublicCoachId] = useState<string | null>(null);
+  const [pendingRequestCoachId, setPendingRequestCoachId] = useState<string | null>(null);
   const [essentialNavOnly, setEssentialNavOnly] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('pulseclub_essential_nav_v1') !== '0';
@@ -481,24 +505,44 @@ export default function App() {
     };
   }, []);
 
-  // Auto-detect verified admins once per authenticated session and force non-admins out of 'admin'.
+  // Auto-detect verified admins and apply the account's Cloud role (new non-admins start as 'visiteur').
   useEffect(() => {
     if (!user) {
-      autoAdminAppliedUidRef.current = null;
+      autoRoleAppliedUidRef.current = null;
       return;
     }
-    if (!authReady || !adminResolved) return;
+    if (!authReady || !adminResolved || !userPreferredRoleResolved) return;
     if (isAdmin) {
-      if (autoAdminAppliedUidRef.current !== user.uid) {
-        autoAdminAppliedUidRef.current = user.uid;
+      if (autoRoleAppliedUidRef.current !== user.uid) {
+        autoRoleAppliedUidRef.current = user.uid;
         setMode('admin');
         setAdminView('dashboard');
       }
-    } else if (mode === 'admin') {
-      setMode('client');
-      setClientView('home');
+      return;
     }
-  }, [user, authReady, adminResolved, isAdmin, mode]);
+    if (autoRoleAppliedUidRef.current !== user.uid) {
+      autoRoleAppliedUidRef.current = user.uid;
+      const nextRole = resolveEffectiveRole(userPreferredRole, false);
+      setMode(nextRole);
+      if (nextRole === 'client') {
+        setClientView('home');
+      } else {
+        setAdminView(ROLE_DEFAULT_VIEW[nextRole]);
+      }
+      setDb((prev) => {
+        if (!prev || prev.settings.activeRole === nextRole) return prev;
+        const nextDb = {
+          ...prev,
+          settings: { ...prev.settings, activeRole: nextRole },
+        };
+        void saveLocalDatabase(nextDb);
+        return nextDb;
+      });
+    } else if (mode === 'admin') {
+      setMode('visiteur');
+      setAdminView(ROLE_DEFAULT_VIEW.visiteur);
+    }
+  }, [user, authReady, adminResolved, isAdmin, userPreferredRole, userPreferredRoleResolved, mode]);
 
   // Enforce per-role workspace view allowlists so restricted panels can never stay open after a role change.
   useEffect(() => {
@@ -1152,6 +1196,11 @@ export default function App() {
   };
 
   const handleSaveEvent = (payload: SaveEventPayload): { ok: boolean; error?: string } => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      const msg = 'Seuls les administrateurs, clubs et coachs peuvent planifier un créneau ou tournoi.';
+      pushToast(msg, 'error');
+      return { ok: false, error: msg };
+    }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     const timeCheck = validateTimeRange(payload.startTime, payload.endTime);
     if (!timeCheck.ok) {
@@ -1264,6 +1313,11 @@ export default function App() {
     evA: ScheduleEvent,
     evB: ScheduleEvent
   ): { ok: boolean; error?: string } => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      const msg = 'Action réservée aux administrateurs, clubs et coachs.';
+      pushToast(msg, 'error');
+      return { ok: false, error: msg };
+    }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     if (evA.id === evB.id) return { ok: true };
     const others = db.events.filter((e) => e.id !== evA.id && e.id !== evB.id);
@@ -1403,6 +1457,36 @@ export default function App() {
     return { ok: true };
   };
 
+  const handleSaveCoachProfile = (updated: CoachProfile) => {
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const normalized: CoachProfile = {
+      ...updated,
+      lastUpdatedAt: nowIso,
+      scheduleUpdatedAt: updated.scheduleUpdatedAt || nowIso,
+    };
+    updateDb((prev) => {
+      const existing = prev.coaches || [];
+      const exists = existing.some((c) => c.id === normalized.id);
+      const nextCoaches = exists
+        ? existing.map((c) => (c.id === normalized.id ? normalized : c))
+        : [...existing, normalized];
+      return {
+        ...prev,
+        coaches: nextCoaches,
+        settings: {
+          ...prev.settings,
+          activeCoachId: prev.settings.activeCoachId || normalized.id,
+        },
+      };
+    });
+    pushToast(
+      normalized.affiliationType === 'independant'
+        ? `Fiche publique de ${normalized.name} enregistrée (Indépendant · Free-lance).`
+        : `Fiche publique de ${normalized.name} enregistrée.`
+    );
+  };
+
   const handleReviewCoachApplication = (
     appId: string,
     status: 'acceptee' | 'refusee',
@@ -1412,36 +1496,90 @@ export default function App() {
     const target = (db.coachApplications || []).find((a) => a.id === appId);
     if (!target) return;
     const nowIso = new Date().toISOString();
+    const clubName = db.clubs.find((c) => c.id === target.clubId)?.name || 'le club';
     updateDb((prev) => {
       const nextApps = (prev.coachApplications || []).map((a) =>
         a.id === appId ? { ...a, status, reviewedAt: nowIso, reviewNote } : a
       );
       let nextCoaches = prev.coaches || [];
-      if (
-        status === 'acceptee' &&
-        !nextCoaches.some((c) => c.name.toLowerCase() === target.coachName.toLowerCase())
-      ) {
-        nextCoaches = [
-          ...nextCoaches,
-          {
-            id: `coach-${Date.now()}`,
-            name: target.coachName,
-            email: target.email || `${target.coachName.toLowerCase().replace(/\s+/g, '.')}@pulseclub.dz`,
-            phone: target.phone,
+      if (status === 'acceptee') {
+        const matchIdx = nextCoaches.findIndex(
+          (c) =>
+            (target.email && c.email && c.email.toLowerCase() === target.email.toLowerCase()) ||
+            c.name.toLowerCase() === target.coachName.toLowerCase()
+        );
+        if (matchIdx >= 0) {
+          const existing = nextCoaches[matchIdx];
+          const mergedSpecialties = Array.from(
+            new Set([...existing.specialties, ...target.proposedDisciplines])
+          );
+          const mergedCerts = Array.from(
+            new Set([...(existing.certifications || []), ...(target.certifications || [])])
+          );
+          const updatedCoach: CoachProfile = {
+            ...existing,
+            affiliationType: 'club',
             primaryClubId: target.clubId,
-            specialties: target.proposedDisciplines,
-            weeklyHoursTarget: 16,
-            bio: target.message || 'Coach intégré via candidature PulseClub.',
-            worksOnHolidays: false,
+            specialties: mergedSpecialties,
+            certifications: mergedCerts.length > 0 ? mergedCerts : existing.certifications,
+            experienceYears: target.experienceYears ?? existing.experienceYears,
+            hourlyRateDzd: target.hourlyRateDzd ?? existing.hourlyRateDzd,
+            city: target.city || existing.city,
+            availabilitySummary: target.availabilitySummary || existing.availabilitySummary,
             status: 'valide',
-            isPublic: true,
+            isPublic: existing.isPublic ?? true,
             validatedByClubId: target.clubId,
             validatedBy: mode === 'club' ? 'Direction Club' : user?.email || 'Admin',
             validatedAt: nowIso,
             lastUpdatedAt: nowIso,
-            scheduleUpdatedAt: nowIso,
-          },
-        ];
+          };
+          nextCoaches = nextCoaches.map((c, idx) => (idx === matchIdx ? updatedCoach : c));
+        } else {
+          const initialServices = target.servicesProposed?.trim()
+            ? [
+                {
+                  id: `svc-${Date.now()}`,
+                  title: `Accompagnement ${target.proposedDisciplines[0] || 'Sportif'}`,
+                  discipline: target.proposedDisciplines[0],
+                  format: 'club' as const,
+                  durationMinutes: 60,
+                  priceDzd: target.hourlyRateDzd || 2500,
+                  description: target.servicesProposed.trim(),
+                },
+              ]
+            : undefined;
+          nextCoaches = [
+            ...nextCoaches,
+            {
+              id: `coach-${Date.now()}`,
+              name: target.coachName,
+              email:
+                target.email ||
+                `${target.coachName.toLowerCase().replace(/\s+/g, '.')}@pulseclub.dz`,
+              phone: target.phone,
+              primaryClubId: target.clubId,
+              affiliationType: 'club',
+              specialties: target.proposedDisciplines,
+              weeklyHoursTarget: 16,
+              bio: target.message || 'Coach intégré via candidature PulseClub.',
+              city: target.city,
+              experienceYears: target.experienceYears,
+              hourlyRateDzd: target.hourlyRateDzd,
+              certifications: target.certifications,
+              availabilitySummary: target.availabilitySummary,
+              acceptsNewClients: true,
+              services: initialServices,
+              worksOnHolidays: false,
+              status: 'valide',
+              isPublic: true,
+              validatedByClubId: target.clubId,
+              validatedBy: mode === 'club' ? 'Direction Club' : user?.email || 'Admin',
+              validatedAt: nowIso,
+              lastUpdatedAt: nowIso,
+              scheduleUpdatedAt: nowIso,
+            },
+          ];
+        }
       }
       return {
         ...prev,
@@ -1456,7 +1594,7 @@ export default function App() {
                 : `Candidature refusée · ${target.coachName}`,
             message:
               status === 'acceptee'
-                ? `Coach ${target.coachName} a été ajouté à l’équipe du club.`
+                ? `Coach ${target.coachName} est désormais rattaché à ${clubName}.`
                 : `La demande d’intégration de ${target.coachName} a été refusée.`,
             category: 'info',
             severity: 'normal',
@@ -1469,7 +1607,7 @@ export default function App() {
     });
     pushToast(
       status === 'acceptee'
-        ? `${target.coachName} est maintenant intégré(e) au club.`
+        ? `${target.coachName} est maintenant intégré(e) à ${clubName}.`
         : `Candidature de ${target.coachName} refusée.`
     );
   };
@@ -1559,6 +1697,10 @@ export default function App() {
   };
 
   const handleDeleteEvent = (eventId: string) => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      pushToast('Action réservée aux administrateurs, clubs et coachs.', 'error');
+      return;
+    }
     if (!db) return;
     const ev = db.events.find((e) => e.id === eventId);
     const nowIso = new Date().toISOString();
@@ -1665,6 +1807,10 @@ export default function App() {
   };
 
   const handleToggleRegister = (eventId: string, memberId: string) => {
+    if (mode === 'visiteur') {
+      pushToast('Les visiteurs peuvent uniquement voter et envoyer un feedback.', 'info');
+      return;
+    }
     if (!db) return;
     const ev = db.events.find((e) => e.id === eventId);
     const member = db.members.find((m) => m.id === memberId);
@@ -2068,6 +2214,10 @@ export default function App() {
   };
 
   const handleSaveCatalogItem = (item: CatalogItem) => {
+    if (mode === 'visiteur') {
+      pushToast('Action non autorisée en mode Visiteur.', 'info');
+      return;
+    }
     updateDb((prev) => {
       const current = prev.catalog || [];
       const exists = current.some((x) => x.id === item.id);
@@ -2081,6 +2231,10 @@ export default function App() {
   };
 
   const handleDeleteCatalogItem = (itemId: string) => {
+    if (mode === 'visiteur') {
+      pushToast('Action non autorisée en mode Visiteur.', 'info');
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       catalog: (prev.catalog || []).filter((x) => x.id !== itemId),
@@ -2090,6 +2244,11 @@ export default function App() {
   const handleCompleteCatalogOrder = (
     payload: CatalogOrderPayload
   ): { ok: boolean; error?: string } => {
+    if (mode === 'visiteur') {
+      const msg = 'Les visiteurs ne peuvent pas passer de commande.';
+      pushToast(msg, 'info');
+      return { ok: false, error: msg };
+    }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     const nowIso = new Date().toISOString();
     let usedCardId: string | undefined;
@@ -2314,6 +2473,10 @@ export default function App() {
     message: string,
     category: AppNotification['category']
   ) => {
+    if (mode === 'visiteur') {
+      pushToast('Les visiteurs ne peuvent pas envoyer d’annonces.', 'error');
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       notifications: [
@@ -2333,6 +2496,10 @@ export default function App() {
   };
 
   const handleCreateTournament = (tournament: Tournament) => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      pushToast('Seuls les administrateurs, clubs et coachs peuvent créer un tournoi.', 'error');
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       tournaments: [tournament, ...(prev.tournaments || [])],
@@ -2366,6 +2533,11 @@ export default function App() {
     scoreB: number,
     detail?: string
   ): { ok: boolean; error?: string } => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      const msg = 'Action réservée aux administrateurs, clubs et coachs.';
+      pushToast(msg, 'error');
+      return { ok: false, error: msg };
+    }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     const existing = (db.tournaments || []).find((t) => t.id === tournamentId);
     if (!existing) return { ok: false, error: 'Tournoi introuvable.' };
@@ -2412,6 +2584,10 @@ export default function App() {
   };
 
   const handleDeleteTournament = (tournamentId: string) => {
+    if (!canManageScheduleAndTournaments(mode)) {
+      pushToast('Action réservée aux administrateurs, clubs et coachs.', 'error');
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       tournaments: (prev.tournaments || []).filter((t) => t.id !== tournamentId),
@@ -3128,6 +3304,10 @@ export default function App() {
   };
 
   const handleUpdateFeedback = (id: string, patch: Partial<FeedbackItem>) => {
+    if (mode !== 'admin' && mode !== 'club') {
+      pushToast('Seuls les clubs et administrateurs peuvent répondre ou modifier un statut.', 'error');
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       feedbacks: (prev.feedbacks || []).map((f) => (f.id === id ? { ...f, ...patch } : f)),
@@ -3669,7 +3849,7 @@ export default function App() {
         (user?.email && targetReq.email.toLowerCase() === user.email.toLowerCase()))
     ) {
       setMode(targetReq.requestedRole);
-      handleUpdateSettings({ activeRole: targetReq.requestedRole === 'admin' ? 'client' : targetReq.requestedRole });
+      handleUpdateSettings({ activeRole: targetReq.requestedRole === 'admin' ? 'visiteur' : targetReq.requestedRole });
       if (targetReq.requestedRole === 'client') {
         setClientView('home');
       } else {
@@ -3688,6 +3868,316 @@ export default function App() {
       roleRequests: (prev.roleRequests || []).filter((r) => r.id !== requestId),
     }));
     pushToast('Demande de statut supprimée.', 'info');
+  };
+
+  const handleSubmitMembershipCoachingRequest = (
+    payload: UnifiedMembershipRequestPayload
+  ) => {
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const request: MembershipCoachingRequest = {
+      id: `mcr-${Date.now()}`,
+      userId: user?.uid,
+      memberId: payload.memberId,
+      applicantName: payload.applicantName,
+      email: payload.email,
+      phone: payload.phone,
+      requestKind: payload.requestKind,
+      clubId: payload.clubId,
+      targetEventId: payload.targetEventId,
+      discipline: payload.discipline,
+      requestedCoachId: payload.requestedCoachId,
+      goalNote: payload.goalNote,
+      availabilityNote: payload.availabilityNote,
+      status: 'en_attente',
+      createdAt: nowIso,
+    };
+    const meta = REQUEST_KIND_META[payload.requestKind];
+    const targetLabel =
+      payload.requestKind === 'direct_coach'
+        ? (db.coaches || []).find((c) => c.id === payload.requestedCoachId)?.name || 'Coach'
+        : db.clubs.find((c) => c.id === payload.clubId)?.name || 'Club';
+
+    updateDb((prev) => ({
+      ...prev,
+      membershipCoachingRequests: [
+        request,
+        ...(prev.membershipCoachingRequests || []),
+      ],
+      notifications: [
+        {
+          id: `nt-mcr-${Date.now()}`,
+          title: `Nouvelle demande · ${meta.shortLabel}`,
+          message: `${payload.applicantName} a envoyé une demande (${meta.label}) vers ${targetLabel}.`,
+          category: 'info',
+          severity: 'normal',
+          createdAt: nowIso,
+          read: false,
+          actionView:
+            payload.requestKind === 'direct_coach' ? 'coach_hub' : 'enrollments',
+        },
+        ...prev.notifications,
+      ],
+    }));
+    setMembershipModalOpen(false);
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Demande envoyée (${meta.shortLabel} → ${targetLabel}).`, 'success');
+  };
+
+  const handleClubReviewMembershipCoachingRequest = (
+    requestId: string,
+    decision: 'valide' | 'refusee',
+    options?: ClubReviewOptions
+  ) => {
+    if (!db) return;
+    if (mode !== 'admin' && mode !== 'club') {
+      pushToast('Action réservée aux responsables Club et Admin.', 'error');
+      return;
+    }
+    const target = (db.membershipCoachingRequests || []).find((r) => r.id === requestId);
+    if (!target) return;
+
+    const reviewerName =
+      mode === 'club'
+        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName ||
+          'Direction Club'
+        : user?.displayName || user?.email || 'Administration';
+    const nowIso = new Date().toISOString();
+
+    if (decision === 'refusee') {
+      updateDb((prev) => ({
+        ...prev,
+        membershipCoachingRequests: (prev.membershipCoachingRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'refusee',
+                reviewedAt: nowIso,
+                reviewedBy: reviewerName,
+                rejectionReason: options?.reason || 'Demande non retenue par le club.',
+              }
+            : r
+        ),
+        notifications: [
+          {
+            id: `nt-mcr-ref-${Date.now()}`,
+            title: `Demande refusée · ${target.applicantName}`,
+            message: options?.reason || 'La demande n’a pas été retenue par le club.',
+            category: 'info',
+            severity: 'warning',
+            createdAt: nowIso,
+            read: false,
+            actionView: 'enrollments',
+          },
+          ...prev.notifications,
+        ],
+      }));
+      pushToast('Demande refusée.', 'info');
+      return;
+    }
+
+    if (target.requestKind === 'club_slot') {
+      const approval = applyClubSlotApproval(db, target, reviewerName, nowIso);
+      updateDb((prev) => {
+        const res = applyClubSlotApproval(prev, target, reviewerName, nowIso);
+        return {
+          ...res.next,
+          notifications: [
+            {
+              id: `nt-mcr-ok-${Date.now()}`,
+              title: `Demande créneau validée · ${target.applicantName}`,
+              message:
+                res.outcome === 'registered'
+                  ? `${target.applicantName} est rattaché(e) au club et inscrit(e) sur le créneau.`
+                  : res.outcome === 'waitlisted'
+                  ? `${target.applicantName} est rattaché(e) au club et placé(e) en liste d’attente.`
+                  : `${target.applicantName} est désormais rattaché(e) au club.`,
+              category: 'abonnement',
+              severity: 'normal',
+              createdAt: nowIso,
+              read: false,
+              actionView: 'schedule',
+            },
+            ...res.next.notifications,
+          ],
+        };
+      });
+      setCelebrationTrigger((c) => c + 1);
+      pushToast(
+        approval.outcome === 'registered'
+          ? 'Adhérent validé et inscrit au créneau.'
+          : approval.outcome === 'waitlisted'
+          ? 'Créneau complet : adhérent ajouté en liste d’attente.'
+          : 'Adhérent rattaché au club.',
+        'success'
+      );
+      return;
+    }
+
+    if (target.requestKind === 'club_assigned_coach') {
+      const assignedCoachId = options?.assignedCoachId;
+      if (!assignedCoachId) {
+        pushToast('Veuillez sélectionner un coach à attribuer.', 'error');
+        return;
+      }
+      const requireCoachConfirmation = Boolean(options?.requireCoachConfirmation);
+      const nextStatus = resolveClubReviewStatus(
+        target.requestKind,
+        'valide',
+        requireCoachConfirmation
+      );
+      const assignedCoachName =
+        (db.coaches || []).find((c) => c.id === assignedCoachId)?.name || 'Coach';
+
+      updateDb((prev) => {
+        let nextMembers = prev.members;
+        let memberId = target.memberId;
+        if (!requireCoachConfirmation) {
+          const attached = attachPersonalCoachToMember(
+            prev,
+            target,
+            assignedCoachId,
+            reviewerName,
+            nowIso
+          );
+          nextMembers = attached.nextMembers;
+          memberId = attached.memberId;
+        }
+        return {
+          ...prev,
+          members: nextMembers,
+          membershipCoachingRequests: (prev.membershipCoachingRequests || []).map((r) =>
+            r.id === requestId
+              ? {
+                  ...r,
+                  memberId,
+                  assignedCoachId,
+                  requireCoachConfirmation,
+                  status: nextStatus,
+                  reviewedAt: nowIso,
+                  reviewedBy: reviewerName,
+                  rejectionReason: undefined,
+                }
+              : r
+          ),
+          notifications: [
+            {
+              id: `nt-mcr-coach-${Date.now()}`,
+              title: requireCoachConfirmation
+                ? `Attribution proposée à ${assignedCoachName}`
+                : `Coach attribué · ${assignedCoachName}`,
+              message: requireCoachConfirmation
+                ? `${target.applicantName} est proposé(e) à ${assignedCoachName} (en attente de confirmation du coach).`
+                : `${assignedCoachName} est désormais le coach personnel de ${target.applicantName}.`,
+              category: 'info',
+              severity: 'normal',
+              createdAt: nowIso,
+              read: false,
+              actionView: 'coach_hub',
+            },
+            ...prev.notifications,
+          ],
+        };
+      });
+      setCelebrationTrigger((c) => c + 1);
+      pushToast(
+        requireCoachConfirmation
+          ? `Proposition envoyée à ${assignedCoachName} pour confirmation.`
+          : `${assignedCoachName} attribué directement à ${target.applicantName}.`,
+        'success'
+      );
+    }
+  };
+
+  const handleCoachReviewMembershipCoachingRequest = (
+    requestId: string,
+    decision: 'valide' | 'refusee',
+    reason?: string
+  ) => {
+    if (!db) return;
+    if (mode !== 'admin' && mode !== 'coach') {
+      pushToast('Action réservée au Coach ou à l’Admin.', 'error');
+      return;
+    }
+    const target = (db.membershipCoachingRequests || []).find((r) => r.id === requestId);
+    if (!target) return;
+
+    const coachId = target.assignedCoachId || target.requestedCoachId || db.settings.activeCoachId || '';
+    const coachName =
+      (db.coaches || []).find((c) => c.id === coachId)?.name ||
+      user?.displayName ||
+      'Coach';
+    const nowIso = new Date().toISOString();
+
+    if (decision === 'refusee') {
+      updateDb((prev) => ({
+        ...prev,
+        membershipCoachingRequests: (prev.membershipCoachingRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'refusee',
+                coachReviewedAt: nowIso,
+                coachReviewedBy: coachName,
+                rejectionReason: reason || 'Coach indisponible pour ce suivi.',
+              }
+            : r
+        ),
+        notifications: [
+          {
+            id: `nt-mcr-cref-${Date.now()}`,
+            title: `Suivi refusé · ${coachName}`,
+            message: reason || `${coachName} n’a pas pu accepter la demande de ${target.applicantName}.`,
+            category: 'info',
+            severity: 'warning',
+            createdAt: nowIso,
+            read: false,
+            actionView: 'coach_hub',
+          },
+          ...prev.notifications,
+        ],
+      }));
+      pushToast('Demande de suivi refusée.', 'info');
+      return;
+    }
+
+    updateDb((prev) => {
+      const attached = coachId
+        ? attachPersonalCoachToMember(prev, target, coachId, coachName, nowIso)
+        : { nextMembers: prev.members, memberId: target.memberId };
+      return {
+        ...prev,
+        members: attached.nextMembers,
+        membershipCoachingRequests: (prev.membershipCoachingRequests || []).map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                memberId: attached.memberId,
+                assignedCoachId: coachId || r.assignedCoachId,
+                status: 'valide',
+                coachReviewedAt: nowIso,
+                coachReviewedBy: coachName,
+                rejectionReason: undefined,
+              }
+            : r
+        ),
+        notifications: [
+          {
+            id: `nt-mcr-cok-${Date.now()}`,
+            title: `Coaching confirmé · ${coachName}`,
+            message: `${coachName} suit désormais personnellement ${target.applicantName}.`,
+            category: 'info',
+            severity: 'normal',
+            createdAt: nowIso,
+            read: false,
+            actionView: 'coach_hub',
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
+    setCelebrationTrigger((c) => c + 1);
+    pushToast(`Suivi personnel confirmé pour ${target.applicantName}.`, 'success');
   };
 
   const handleModerateCoach = (coachId: string, status: ModerationStatus, reason?: string) => {
@@ -4097,9 +4587,13 @@ export default function App() {
           <AuthModal
             open={accountModalOpen}
             onClose={() => setAccountModalOpen(false)}
-            currentRole="client"
+            currentRole="visiteur"
             db={db}
             onOpenProfileView={() => setAccountModalOpen(false)}
+            onOpenRoleAssistant={() => {
+              setAccountModalOpen(false);
+              setRoleAssistantOpen(true);
+            }}
             onToast={pushToast}
           />
           <OfflineBanner />
@@ -4139,8 +4633,8 @@ export default function App() {
     if (!canSwitchToRole(nextRole, isAdmin)) {
       pushToast('Accès réservé à l’administrateur vérifié.', 'error');
       closeAdDetail();
-      setMode('client');
-      setClientView('home');
+      setMode('visiteur');
+      setAdminView(ROLE_DEFAULT_VIEW.visiteur);
       setMobileMenuOpen(false);
       return;
     }
@@ -4186,7 +4680,7 @@ export default function App() {
       }
     }
     setMode(nextRole);
-    handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'client' : nextRole });
+    handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'visiteur' : nextRole });
     if (nextRole === 'client') {
       setClientView('home');
     } else {
@@ -4655,6 +5149,57 @@ export default function App() {
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-12 min-w-0 overflow-x-clip">
+            {mode === 'visiteur' && (() => {
+              const normalizedEmail = (user?.email || '').trim().toLowerCase();
+              const pendingCount = (db.roleRequests || []).filter((r) => {
+                if (r.status !== 'en_attente') return false;
+                if (user?.uid && r.userId === user.uid) return true;
+                return Boolean(normalizedEmail && r.email.trim().toLowerCase() === normalizedEmail);
+              }).length;
+              return (
+                <div className="mb-4 rounded-2xl border border-petrol-200/80 bg-white/90 px-4 py-3 text-xs sm:text-sm text-petrol-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-white/10 dark:bg-slate-900/80 dark:text-slate-100">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-display font-bold flex flex-wrap items-center gap-2">
+                      <span>Statut actuel : Visiteur</span>
+                      {pendingCount > 0 && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+                          {pendingCount} demande{pendingCount > 1 ? 's' : ''} en attente
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      En tant que visiteur, vous pouvez consulter les informations publiques, voter (si un vote est ouvert) et envoyer un feedback. Vous pouvez demander un autre rôle à tout moment.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAdminView('feedback')}
+                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-petrol-200 bg-petrol-50 px-3.5 text-xs font-bold text-petrol-900 hover:bg-petrol-100 dark:border-white/15 dark:bg-white/10 dark:text-white cursor-pointer"
+                    >
+                      <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-apricot-600" />
+                      <span>Votes &amp; Feedbacks</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMembershipModalOpen(true)}
+                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full border border-apricot-300 bg-apricot-50 px-3.5 text-xs font-bold text-petrol-950 hover:bg-apricot-100 dark:border-apricot-500/40 dark:bg-apricot-500/15 dark:text-apricot-200 cursor-pointer"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-apricot-600" />
+                      <span>Adhésion &amp; Coach</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRoleAssistantOpen(true)}
+                      className="btn-amber min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                    >
+                      <UserCog className="h-3.5 w-3.5 shrink-0" />
+                      <span>Demander un rôle</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             {(mode === 'club' || mode === 'coach') && (() => {
               const threshold = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
               const targetClub = mode === 'club'
@@ -4852,6 +5397,8 @@ export default function App() {
                       }
                       onSubmitEnrollment={handleSubmitEnrollment}
                       onReviewEnrollment={handleReviewEnrollment}
+                      onClubReviewMembershipRequest={handleClubReviewMembershipCoachingRequest}
+                      onCoachReviewMembershipRequest={handleCoachReviewMembershipCoachingRequest}
                     />
                   )}
                   {adminView === 'badges' && (
@@ -4910,10 +5457,16 @@ export default function App() {
                   {adminView === 'tournaments' && (
                     <TournamentsView
                       db={db}
-                      readOnly={mode === 'extra'}
-                      onCreateTournament={handleCreateTournament}
-                      onRecordResult={handleRecordTournamentResult}
-                      onDeleteTournament={handleDeleteTournament}
+                      readOnly={!canManageScheduleAndTournaments(mode)}
+                      onCreateTournament={
+                        canManageScheduleAndTournaments(mode) ? handleCreateTournament : undefined
+                      }
+                      onRecordResult={
+                        canManageScheduleAndTournaments(mode) ? handleRecordTournamentResult : undefined
+                      }
+                      onDeleteTournament={
+                        canManageScheduleAndTournaments(mode) ? handleDeleteTournament : undefined
+                      }
                       onClickAd={handleClickAd}
                       onOpenAdDetail={openAdDetail}
                       onOpenAdsSpace={() => setAdminView('ads')}
@@ -4932,7 +5485,10 @@ export default function App() {
                       )}
                       <ScheduleView
                         db={db}
-                        onCreateEvent={handleCreateEvent}
+                        readOnly={!canManageScheduleAndTournaments(mode)}
+                        onCreateEvent={
+                          canManageScheduleAndTournaments(mode) ? handleCreateEvent : undefined
+                        }
                         onToggleRegister={handleToggleRegister}
                       />
                     </div>
@@ -5007,23 +5563,35 @@ export default function App() {
                     />
                   )}
                   {adminView === 'feedback' && (
-                    <FeedbackView
-                      db={db}
-                      role={mode}
-                      authorName={
-                        mode === 'coach'
-                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
-                          : mode === 'club'
-                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
-                          : mode === 'extra'
-                          ? 'Partenaire Extra'
-                          : 'Administrateur'
-                      }
-                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
-                      onAddFeedback={handleAddFeedback}
-                      onUpdateFeedback={handleUpdateFeedback}
-                      onSuggestGroupFromFeedback={() => setAdminView('groups')}
-                    />
+                    <div className="space-y-6">
+                      {mode === 'visiteur' && (
+                        <VisitorVotesPanel user={user} onToast={pushToast} />
+                      )}
+                      <FeedbackView
+                        db={db}
+                        role={mode}
+                        authorName={
+                          mode === 'coach'
+                            ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                            : mode === 'club'
+                            ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                            : mode === 'extra'
+                            ? 'Partenaire Extra'
+                            : mode === 'visiteur'
+                            ? user?.displayName || 'Visiteur'
+                            : 'Administrateur'
+                        }
+                        authorId={mode === 'visiteur' ? user?.uid : undefined}
+                        activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                        onAddFeedback={handleAddFeedback}
+                        onUpdateFeedback={handleUpdateFeedback}
+                        onSuggestGroupFromFeedback={
+                          mode === 'admin' || mode === 'club'
+                            ? () => setAdminView('groups')
+                            : undefined
+                        }
+                      />
+                    </div>
                   )}
                   {adminView === 'notifications' && (
                     <NotificationsView
@@ -5042,8 +5610,10 @@ export default function App() {
                           ),
                         }))
                       }
-                      onSendAnnouncement={handleSendAnnouncement}
-                      onScanSmartReminders={() => handleScanSmartReminders()}
+                      onSendAnnouncement={mode === 'visiteur' ? undefined : handleSendAnnouncement}
+                      onScanSmartReminders={
+                        mode === 'visiteur' ? undefined : () => handleScanSmartReminders()
+                      }
                       onNotify={pushToast}
                     />
                   )}
@@ -5051,6 +5621,7 @@ export default function App() {
                     <CatalogView
                       db={db}
                       role={mode}
+                      visitorMode={mode === 'visiteur'}
                       scopedClubId={
                         mode === 'club'
                           ? db.settings.activeClubManagerId || db.clubs[0]?.id
@@ -5141,6 +5712,13 @@ export default function App() {
                       onPublishMasterclass={handlePublishMasterclass}
                       onToggleMasterclassInterestClub={handleToggleMasterclassInterestClub}
                       onOpenAdsSpace={() => setAdminView('ads')}
+                      onClubReviewMembershipRequest={handleClubReviewMembershipCoachingRequest}
+                      onCoachReviewMembershipRequest={handleCoachReviewMembershipCoachingRequest}
+                      onSaveCoachProfile={handleSaveCoachProfile}
+                      onOpenCoachPublicProfile={(coachId) => {
+                        setPendingPublicCoachId(coachId);
+                        setAdminView('public_preview');
+                      }}
                     />
                   )}
                   {adminView === 'public_preview' && (
@@ -5148,6 +5726,8 @@ export default function App() {
                       db={db}
                       role={mode}
                       userDisplayName={user?.displayName || undefined}
+                      initialCoachId={pendingPublicCoachId}
+                      onConsumeInitialCoach={() => setPendingPublicCoachId(null)}
                       onBack={() => setAdminView(ROLE_DEFAULT_VIEW[mode])}
                       onOpenAds={() => setAdminView('ads')}
                       onOpenCoachHub={
@@ -5155,6 +5735,11 @@ export default function App() {
                           ? () => setAdminView('coach_hub')
                           : undefined
                       }
+                      onRequestCoach={(coachId) => {
+                        setPendingRequestCoachId(coachId);
+                        setMembershipModalOpen(true);
+                      }}
+                      onNotify={pushToast}
                     />
                   )}
                   {adminView === 'tutorial' && (
@@ -5224,6 +5809,7 @@ export default function App() {
                     onOpenAuthModal={() => setAccountModalOpen(true)}
                     onSwitchRole={handleRoleSwitch}
                     onOpenRoleAssistant={() => setRoleAssistantOpen(true)}
+                    onOpenMembershipRequest={() => setMembershipModalOpen(true)}
                     onToggleMasterclassInterestMember={handleToggleMasterclassInterestMember}
                     onUpdateMemberDisciplines={handleUpdateMemberDisciplines}
                     onBookConflictFreePack={handleBookConflictFreePack}
@@ -5264,6 +5850,12 @@ export default function App() {
                     onActivateMutantRule={handleActivateMutantRule}
                     onRefreshFlashSlots={handleRefreshFlashSlots}
                     onClaimFlashSlot={handleClaimFlashSlot}
+                    initialPublicCoachId={pendingPublicCoachId}
+                    onConsumeInitialPublicCoach={() => setPendingPublicCoachId(null)}
+                    onRequestCoach={(coachId) => {
+                      setPendingRequestCoachId(coachId);
+                      setMembershipModalOpen(true);
+                    }}
                     onMarkAllNotificationsRead={() =>
                       updateDb((prev) => ({
                         ...prev,
@@ -5519,6 +6111,10 @@ export default function App() {
               setAdminView('profile');
             }
           }}
+          onOpenRoleAssistant={() => {
+            setAccountModalOpen(false);
+            setRoleAssistantOpen(true);
+          }}
           onToast={pushToast}
         />
 
@@ -5538,10 +6134,38 @@ export default function App() {
           onOpenAds={() => {
             if (mode !== 'client') setAdminView('ads');
           }}
+          onOpenMembershipRequest={() => setMembershipModalOpen(true)}
+        />
+
+        <UnifiedMembershipRequestModal
+          open={membershipModalOpen}
+          onClose={() => {
+            setMembershipModalOpen(false);
+            setPendingRequestCoachId(null);
+          }}
+          db={db}
+          activeMember={
+            mode === 'client'
+              ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
+              : undefined
+          }
+          userId={user?.uid}
+          userName={user?.displayName}
+          userEmail={user?.email}
+          initialCoachId={pendingRequestCoachId}
+          onOpenCoachPublicProfile={(coachId) => {
+            setMembershipModalOpen(false);
+            setPendingRequestCoachId(null);
+            setPendingPublicCoachId(coachId);
+            if (mode === 'client') setClientView('public_preview');
+            else setAdminView('public_preview');
+          }}
+          onSubmit={handleSubmitMembershipCoachingRequest}
         />
 
         {!selectedAdId &&
           !roleAssistantOpen &&
+          !membershipModalOpen &&
           !accountModalOpen &&
           !privacyModalOpen &&
           !fullscreenQrOpen &&

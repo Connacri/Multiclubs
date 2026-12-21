@@ -17,7 +17,12 @@ import {
   googleProvider,
   testFirestoreConnection,
 } from '../lib/firebase';
-import { checkIsAdmin, isBootstrappedAdmin, syncUserProfileOnLogin } from '../lib/firestoreSync';
+import {
+  checkIsAdmin,
+  fetchUserPreferredRole,
+  isBootstrappedAdmin,
+  syncUserProfileOnLogin,
+} from '../lib/firestoreSync';
 import type { AppRole } from '../types/pulseclub';
 
 function formatAuthErrorFr(err: unknown): string {
@@ -59,6 +64,8 @@ interface FirebaseContextValue {
   isAdmin: boolean;
   isPrimaryAdmin: boolean;
   adminResolved: boolean;
+  userPreferredRole: AppRole | null;
+  userPreferredRoleResolved: boolean;
   firestoreOnline: boolean;
   authError: string | null;
   signingIn: boolean;
@@ -87,9 +94,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
   const [adminResolved, setAdminResolved] = useState(false);
+  const [userPreferredRole, setUserPreferredRole] = useState<AppRole | null>(null);
+  const [userPreferredRoleResolved, setUserPreferredRoleResolved] = useState(false);
   const [firestoreOnline, setFirestoreOnline] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const resolvedRoleUidRef = React.useRef<string | null>(null);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -104,31 +114,55 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (primary) {
           setIsAdmin(true);
           setAdminResolved(true);
+          setUserPreferredRole('admin');
+          setUserPreferredRoleResolved(true);
+          resolvedRoleUidRef.current = nextUser.uid;
         } else {
           setAdminResolved(false);
+          if (resolvedRoleUidRef.current !== nextUser.uid) {
+            setUserPreferredRoleResolved(false);
+            void fetchUserPreferredRole(nextUser).then((role) => {
+              if (resolvedRoleUidRef.current !== nextUser.uid) {
+                resolvedRoleUidRef.current = nextUser.uid;
+                setUserPreferredRole(role);
+                setUserPreferredRoleResolved(true);
+              }
+            });
+          }
           void checkIsAdmin(nextUser).then((flag) => {
             setIsAdmin(flag);
             setAdminResolved(true);
+            if (flag) {
+              resolvedRoleUidRef.current = nextUser.uid;
+              setUserPreferredRole('admin');
+              setUserPreferredRoleResolved(true);
+            }
           });
         }
       } else {
+        resolvedRoleUidRef.current = null;
         setIsPrimaryAdmin(false);
         setIsAdmin(false);
         setAdminResolved(true);
+        setUserPreferredRole(null);
+        setUserPreferredRoleResolved(false);
       }
     });
     return unsubscribe;
   }, []);
 
-  const signInWithGoogle = useCallback(async (preferredRole: AppRole = 'client') => {
+  const signInWithGoogle = useCallback(async (preferredRole: AppRole = 'visiteur') => {
     setSigningIn(true);
     setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      const safeRole: AppRole = preferredRole === 'admin' ? 'client' : preferredRole;
-      await syncUserProfileOnLogin(cred.user, safeRole);
+      const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
+      const syncedRole = await syncUserProfileOnLogin(cred.user, safeRole);
       const adminFlag = await checkIsAdmin(cred.user);
       setIsAdmin(adminFlag);
+      resolvedRoleUidRef.current = cred.user.uid;
+      setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
+      setUserPreferredRoleResolved(true);
       setUser(cred.user);
       return cred.user;
     } catch (err: unknown) {
@@ -141,15 +175,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(
-    async (email: string, password: string, preferredRole: AppRole = 'client') => {
+    async (email: string, password: string, preferredRole: AppRole = 'visiteur') => {
       setSigningIn(true);
       setAuthError(null);
       try {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        const safeRole: AppRole = preferredRole === 'admin' ? 'client' : preferredRole;
-        await syncUserProfileOnLogin(cred.user, safeRole);
+        const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
+        const syncedRole = await syncUserProfileOnLogin(cred.user, safeRole);
         const adminFlag = await checkIsAdmin(cred.user);
         setIsAdmin(adminFlag);
+        resolvedRoleUidRef.current = cred.user.uid;
+        setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
+        setUserPreferredRoleResolved(true);
         setUser(cred.user);
         return cred.user;
       } catch (err: unknown) {
@@ -168,7 +205,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       fullName: string,
       email: string,
       password: string,
-      preferredRole: AppRole = 'client'
+      _preferredRole: AppRole = 'visiteur'
     ) => {
       setSigningIn(true);
       setAuthError(null);
@@ -179,8 +216,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           await updateProfile(cred.user, { displayName: trimmedName });
         }
         await sendEmailVerification(cred.user);
-        const safeRole: AppRole = preferredRole === 'admin' ? 'client' : preferredRole;
-        await syncUserProfileOnLogin(cred.user, safeRole);
+        const syncedRole = await syncUserProfileOnLogin(cred.user, 'visiteur');
+        resolvedRoleUidRef.current = cred.user.uid;
+        setUserPreferredRole(syncedRole);
+        setUserPreferredRoleResolved(true);
         setUser(auth.currentUser);
         setIsAdmin(false);
         return auth.currentUser || cred.user;
@@ -226,7 +265,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshAuthUser = useCallback(async (preferredRole: AppRole = 'client') => {
+  const refreshAuthUser = useCallback(async (preferredRole: AppRole = 'visiteur') => {
     if (!auth.currentUser) return null;
     setSigningIn(true);
     setAuthError(null);
@@ -235,10 +274,13 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const fresh = auth.currentUser;
       if (fresh) {
         await fresh.getIdToken(true);
-        const safeRole: AppRole = preferredRole === 'admin' ? 'client' : preferredRole;
-        await syncUserProfileOnLogin(fresh, safeRole);
+        const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
+        const syncedRole = await syncUserProfileOnLogin(fresh, safeRole);
         const adminFlag = await checkIsAdmin(fresh);
         setIsAdmin(adminFlag);
+        resolvedRoleUidRef.current = fresh.uid;
+        setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
+        setUserPreferredRoleResolved(true);
         // Trigger React update with refreshed user reference
         setUser(Object.assign(Object.create(Object.getPrototypeOf(fresh)), fresh));
       }
@@ -301,6 +343,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         isPrimaryAdmin,
         adminResolved,
+        userPreferredRole,
+        userPreferredRoleResolved,
         firestoreOnline,
         authError,
         signingIn,

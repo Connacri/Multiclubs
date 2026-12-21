@@ -50,11 +50,13 @@ export interface NewEventPayload {
 
 export function ScheduleView({
   db,
+  readOnly = false,
   onCreateEvent,
   onToggleRegister,
 }: {
   db: PulseClubDatabase;
-  onCreateEvent: (payload: NewEventPayload) => { ok: boolean; error?: string };
+  readOnly?: boolean;
+  onCreateEvent?: (payload: NewEventPayload) => { ok: boolean; error?: string };
   onToggleRegister: (eventId: string, memberId: string) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
@@ -135,6 +137,7 @@ export function ScheduleView({
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly || !onCreateEvent) return;
     setFormError('');
     if (!discipline) {
       setFormError('Sélectionnez une discipline active du catalogue.');
@@ -192,28 +195,34 @@ export function ScheduleView({
               Calendrier, emploi du temps &amp; tournois
             </h1>
             <p className="mt-1 text-sm text-white/85">
-              Planifiez les cours, séances libres et compétitions inter-salles.
+              {readOnly
+                ? 'Consultez les cours, séances libres et compétitions du réseau.'
+                : 'Planifiez les cours, séances libres et compétitions inter-salles.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFormError('');
-              setShowCreateModal(true);
-            }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Créer un créneau / tournoi</span>
-          </button>
+          {!readOnly && onCreateEvent && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError('');
+                setShowCreateModal(true);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Créer un créneau / tournoi</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Available Sessions & Seats Overview Table */}
       <AvailableSessionsTable
         db={db}
-        mode="admin"
-        onAction={(ev) => setManageEventId(ev.id)}
+        mode={readOnly ? 'readonly' : 'admin'}
+        onAction={(ev) => {
+          if (!readOnly) setManageEventId(ev.id);
+        }}
       />
 
       {/* Animated Horizontal Pill Calendar (Images 1, 2 & 4) */}
@@ -329,9 +338,13 @@ export function ScheduleView({
         <EmptyState
           icon={CalendarDays}
           title="Aucun créneau sur cette sélection"
-          description="Ajustez les filtres ou planifiez un nouveau cours ou tournoi."
-          actionLabel="Planifier un créneau"
-          onAction={() => setShowCreateModal(true)}
+          description={
+            readOnly
+              ? 'Ajustez les filtres pour consulter d’autres séances.'
+              : 'Ajustez les filtres ou planifiez un nouveau cours ou tournoi.'
+          }
+          actionLabel={!readOnly && onCreateEvent ? 'Planifier un créneau' : undefined}
+          onAction={!readOnly && onCreateEvent ? () => setShowCreateModal(true) : undefined}
         />
       ) : displayMode === 'timeline' ? (
         <AnimatedSessionTimeline
@@ -339,13 +352,19 @@ export function ScheduleView({
           clubs={db.clubs}
           members={db.members}
           currency={currency}
-          mode="admin"
-          onAction={(ev) => setManageEventId(ev.id)}
-          onAddOpenSlot={() => {
-            if (selectedDay !== 'all') setDate(selectedDay);
-            setFormError('');
-            setShowCreateModal(true);
+          mode={readOnly ? 'readonly' : 'admin'}
+          onAction={(ev) => {
+            if (!readOnly) setManageEventId(ev.id);
           }}
+          onAddOpenSlot={
+            !readOnly && onCreateEvent
+              ? () => {
+                  if (selectedDay !== 'all') setDate(selectedDay);
+                  setFormError('');
+                  setShowCreateModal(true);
+                }
+              : undefined
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
@@ -444,15 +463,17 @@ export function ScheduleView({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setManageEventId(ev.id)}
-                        className="rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      >
-                        Gérer les inscrits
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setManageEventId(ev.id)}
+                          className="rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          Gérer les inscrits
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -531,7 +552,7 @@ export function ScheduleView({
 
       {/* Create Event Modal */}
       <Modal
-        open={showCreateModal}
+        open={!readOnly && showCreateModal}
         onClose={() => setShowCreateModal(false)}
         title="Planifier un créneau ou tournoi"
         subtitle="Visible immédiatement dans l’emploi du temps client"

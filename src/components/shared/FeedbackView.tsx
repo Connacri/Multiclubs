@@ -167,13 +167,17 @@ export function FeedbackView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0 space-y-2">
             <p className="text-xs font-bold uppercase tracking-wider text-apricot-600">
-              Écoute de tous les rôles · Client · Coach · Club · Admin
+              {role === 'visiteur'
+                ? 'Espace Visiteur · Votes & Feedbacks'
+                : 'Écoute de tous les rôles · Client · Coach · Club · Admin'}
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-petrol-900 dark:text-white leading-tight">
               Feedbacks, signalements &amp; <span className="text-apricot-600">suggestions</span>
             </h1>
             <p className="text-sm text-petrol-700/85 dark:text-slate-300 max-w-xl">
-              Remontez une amélioration, signalez un incident matériel ou proposez un nouveau groupe sportif.
+              {role === 'visiteur'
+                ? 'Partagez un avis, une suggestion ou un signalement directement avec l’équipe.'
+                : 'Remontez une amélioration, signalez un incident matériel ou proposez un nouveau groupe sportif.'}
             </p>
             <div className="pt-1 flex flex-wrap gap-2">
               <button
@@ -182,7 +186,7 @@ export function FeedbackView({
                 className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
               >
                 <MessageSquarePlus className="h-4 w-4" />
-                <span>Nouveau retour / signalement</span>
+                <span>{role === 'visiteur' ? 'Envoyer un feedback' : 'Nouveau retour / signalement'}</span>
               </button>
             </div>
           </div>
@@ -255,6 +259,7 @@ referrerPolicy="no-referrer"             src={THEME_ASSETS.feedback}
             className="field-select"
           >
             <option value="all">Tous les rôles</option>
+            <option value="visiteur">Visiteurs</option>
             <option value="client">Clients</option>
             <option value="extra">Extras / Partenaires</option>
             <option value="coach">Coachs</option>

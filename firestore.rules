@@ -59,7 +59,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isVerified() && isOwner(userId)
         && request.resource.data.uid == request.auth.uid
-        && (isAdmin() || request.resource.data.preferredRole in ['club', 'coach', 'client', 'extra']);
+        && (isAdmin() || request.resource.data.preferredRole == 'visiteur');
       allow update: if isAdmin() || (
         isVerified() && isOwner(userId)
         && request.resource.data.uid == resource.data.uid

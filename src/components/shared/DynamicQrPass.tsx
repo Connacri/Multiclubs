@@ -26,11 +26,11 @@ export function DynamicQrPass({
 
   return (
     <div
-      className={`flex flex-col items-center gap-2 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm ${
-        compact ? 'p-2.5' : 'p-3.5'
+      className={`flex w-full max-w-[260px] flex-col items-center gap-2 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm ${
+        compact ? 'p-2.5' : 'p-3'
       }`}
     >
-      <div className="relative">
+      <div className="relative max-w-full flex items-center justify-center">
         <QrBadge code={token} size={size} />
       </div>
 
@@ -55,15 +55,15 @@ export function DynamicQrPass({
             type="button"
             onClick={() => setTick(Date.now())}
             aria-label="Actualiser le code QR"
-            className="inline-flex items-center gap-1 text-apricot-300 hover:text-white cursor-pointer"
+            className="inline-flex min-h-[28px] items-center gap-1 text-apricot-300 hover:text-white cursor-pointer"
           >
-            <RefreshCw className="h-2.5 w-2.5" />
+            <RefreshCw className="h-3 w-3" />
             <span>Renouveler</span>
           </button>
         </div>
 
         {holderName && !compact && (
-          <p className="text-[11px] text-white/60 truncate max-w-[140px] mx-auto">
+          <p className="text-[11px] text-white/65 truncate max-w-full mx-auto">
             Anti-partage · {code}
           </p>
         )}

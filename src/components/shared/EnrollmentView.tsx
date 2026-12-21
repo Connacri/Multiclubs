@@ -40,6 +40,10 @@ import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic'
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import { DatePickerField } from './FormWidgets';
 import { EASE_SMOOTH, Modal, QrBadge } from './UiPrimitives';
+import {
+  MembershipRequestsQueue,
+  type ClubReviewOptions,
+} from './MembershipRequestsQueue';
 
 interface EnrollmentViewProps {
   db: PulseClubDatabase;
@@ -57,6 +61,17 @@ interface EnrollmentViewProps {
   onReviewEnrollment: (
     id: string,
     decision: 'valide' | 'refuse' | 'en_revue',
+    reason?: string
+  ) => void;
+  onOpenMembershipRequest?: () => void;
+  onClubReviewMembershipRequest?: (
+    requestId: string,
+    decision: 'valide' | 'refusee',
+    options?: ClubReviewOptions
+  ) => void;
+  onCoachReviewMembershipRequest?: (
+    requestId: string,
+    decision: 'valide' | 'refusee',
     reason?: string
   ) => void;
 }
@@ -357,6 +372,9 @@ export function EnrollmentView({
   reviewerName,
   onSubmitEnrollment,
   onReviewEnrollment,
+  onOpenMembershipRequest,
+  onClubReviewMembershipRequest,
+  onCoachReviewMembershipRequest,
 }: EnrollmentViewProps) {
   const disciplineOptions = useDisciplineCatalog();
   const isStaff = role === 'admin' || role === 'club';
@@ -667,7 +685,33 @@ export function EnrollmentView({
             </button>
           </div>
         </div>
+        {onOpenMembershipRequest && (
+          <div className="mt-4 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-xs text-white/80">
+              Besoin d’intégrer un créneau précis ou d’être suivi par un coach personnel ?
+            </p>
+            <button
+              type="button"
+              onClick={onOpenMembershipRequest}
+              className="btn-amber shrink-0 self-start sm:self-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              <span>Demande Créneau / Coach</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {isStaff && onClubReviewMembershipRequest && onCoachReviewMembershipRequest && (
+        <MembershipRequestsQueue
+          db={db}
+          scope={role === 'admin' ? 'admin' : 'club'}
+          activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+          activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+          onClubReview={onClubReviewMembershipRequest}
+          onCoachReview={onCoachReviewMembershipRequest}
+        />
+      )}
 
       {/* Stepper Enrollment Form */}
       {tab === 'form' && (

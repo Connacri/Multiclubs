@@ -221,7 +221,7 @@ export function ProfileManagerView({
       await updateAuthProfile(profileForm.displayName, profileForm.photoURL);
       const safeForm =
         !isAdmin && profileForm.preferredRole === 'admin'
-          ? { ...profileForm, preferredRole: 'client' as AppRole }
+          ? { ...profileForm, preferredRole: 'visiteur' as AppRole }
           : profileForm;
       await saveMyUserProfile(user, safeForm);
       onSwitchRole(safeForm.preferredRole);

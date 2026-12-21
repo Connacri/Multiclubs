@@ -192,6 +192,10 @@ export function ClientPortal({
   onActivateMutantRule,
   onRefreshFlashSlots,
   onClaimFlashSlot,
+  onOpenMembershipRequest,
+  initialPublicCoachId,
+  onConsumeInitialPublicCoach,
+  onRequestCoach,
 }: {
   db: PulseClubDatabase;
   activeView: ClientView;
@@ -269,6 +273,10 @@ export function ClientPortal({
   onActivateMutantRule?: (ruleId: string) => void;
   onRefreshFlashSlots?: () => void;
   onClaimFlashSlot?: (slotId: string) => void;
+  onOpenMembershipRequest?: () => void;
+  initialPublicCoachId?: string | null;
+  onConsumeInitialPublicCoach?: () => void;
+  onRequestCoach?: (coachId: string) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
   const [selectedDay, setSelectedDay] = useState<string>('all');
@@ -307,6 +315,10 @@ export function ClientPortal({
     : undefined;
   const plan = member ? getPlanById(db.plans, member.planType) : undefined;
   const club = member ? db.clubs.find((c) => c.id === member.clubId) : undefined;
+  const personalCoach =
+    member?.personalCoachId && db.coaches
+      ? db.coaches.find((c) => c.id === member.personalCoachId)
+      : undefined;
   const currency = db.settings.currency;
   const dark = db.settings.darkMode;
 
@@ -636,6 +648,15 @@ referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                       >
                         Réserver une séance
                       </button>
+                      {onOpenMembershipRequest && (
+                        <button
+                          type="button"
+                          onClick={onOpenMembershipRequest}
+                          className="rounded-full bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/25 transition-colors cursor-pointer"
+                        >
+                          Coach &amp; Adhésion
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -685,6 +706,33 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                   </div>
                 </div>
               </div>
+
+              {/* Assigned Personal Coach Summary */}
+              {personalCoach && (
+                <div className="rounded-3xl border border-emerald-200 bg-emerald-50/75 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 dark:border-emerald-500/30 dark:bg-emerald-950/25">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      Mon coach personnel
+                    </p>
+                    <p className="font-display text-base font-bold text-petrol-950 dark:text-white truncate">
+                      {personalCoach.name}
+                    </p>
+                    <p className="text-xs text-emerald-900/80 dark:text-emerald-200/80">
+                      {personalCoach.specialties.join(', ')}
+                      {personalCoach.phone ? ` · ${personalCoach.phone}` : ''}
+                    </p>
+                  </div>
+                  {onOpenMembershipRequest && (
+                    <button
+                      type="button"
+                      onClick={onOpenMembershipRequest}
+                      className="min-h-[38px] rounded-full border border-emerald-300 bg-white px-4 text-xs font-bold text-emerald-900 hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-emerald-200 cursor-pointer"
+                    >
+                      Gérer / nouvelle demande
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Behavioral Wellbeing Strip: Dividende Sérénité, Pause Dignité, Peak-End 5s & Calm Mode */}
               <WellbeingStrip db={db} member={member} onNotify={onNotify} />
@@ -1403,6 +1451,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
               reviewerName={club?.managerName || 'Direction Club'}
               onSubmitEnrollment={onSubmitEnrollment}
               onReviewEnrollment={onReviewEnrollment}
+              onOpenMembershipRequest={onOpenMembershipRequest}
             />
           )}
 
@@ -1512,8 +1561,12 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
             <PublicProfilePreview
               db={db}
               role="client"
+              initialCoachId={initialPublicCoachId}
+              onConsumeInitialCoach={onConsumeInitialPublicCoach}
               onBack={() => onChangeView('home')}
               onOpenAds={() => onChangeView('ads')}
+              onRequestCoach={onRequestCoach}
+              onNotify={onNotify}
             />
           )}
 

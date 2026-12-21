@@ -76,6 +76,7 @@ export interface Member {
   phone: string;
   emergencyContact: string;
   clubId: string;
+  personalCoachId?: string;
   disciplines: Discipline[];
   planType: MembershipPlanType;
   startDate: string; // ISO YYYY-MM-DD
@@ -226,16 +227,46 @@ export interface AppSettings {
   monthlyWarningDaysThreshold?: number;
 }
 
+export type CoachAffiliationType = 'club' | 'independant';
+
+export type CoachServiceFormat =
+  | 'individuel'
+  | 'duo'
+  | 'petit_groupe'
+  | 'en_ligne'
+  | 'domicile'
+  | 'club';
+
+export interface CoachServiceOffer {
+  id: string;
+  title: string;
+  discipline?: Discipline;
+  format: CoachServiceFormat;
+  durationMinutes: number;
+  priceDzd: number;
+  description: string;
+}
+
 export interface CoachProfile {
   id: string;
   name: string;
   email: string;
   phone: string;
   primaryClubId: string;
+  affiliationType?: CoachAffiliationType;
   specialties: Discipline[];
   weeklyHoursTarget: number;
   bio?: string;
   avatarUrl?: string;
+  city?: string;
+  serviceZone?: string;
+  experienceYears?: number;
+  hourlyRateDzd?: number;
+  certifications?: string[];
+  languages?: string[];
+  availabilitySummary?: string;
+  acceptsNewClients?: boolean;
+  services?: CoachServiceOffer[];
   worksOnHolidays?: boolean;
   status?: ModerationStatus;
   isPublic?: boolean;
@@ -268,6 +299,10 @@ export interface CoachClubApplication {
   experienceYears: number;
   hourlyRateDzd: number;
   message: string;
+  servicesProposed?: string;
+  certifications?: string[];
+  city?: string;
+  availabilitySummary?: string;
   preferredDate?: string;
   preferredStartTime?: string;
   preferredEndTime?: string;
@@ -635,6 +670,42 @@ export interface RoleChangeRequest {
   moderationReason?: string;
 }
 
+export type MembershipCoachingRequestKind =
+  | 'club_slot'
+  | 'direct_coach'
+  | 'club_assigned_coach';
+
+export type MembershipCoachingRequestStatus =
+  | 'en_attente'
+  | 'en_attente_coach'
+  | 'valide'
+  | 'refusee';
+
+export interface MembershipCoachingRequest {
+  id: string;
+  userId?: string;
+  memberId?: string;
+  applicantName: string;
+  email: string;
+  phone?: string;
+  requestKind: MembershipCoachingRequestKind;
+  clubId?: string;
+  targetEventId?: string;
+  discipline?: Discipline;
+  requestedCoachId?: string;
+  assignedCoachId?: string;
+  requireCoachConfirmation?: boolean;
+  goalNote?: string;
+  availabilityNote?: string;
+  status: MembershipCoachingRequestStatus;
+  rejectionReason?: string;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  coachReviewedAt?: string;
+  coachReviewedBy?: string;
+}
+
 export interface PulseClubDatabase {
   version: number;
   clubs: Club[];
@@ -682,6 +753,7 @@ export interface PulseClubDatabase {
   flashCourtSlots?: FlashCourtSlot[];
   clubRoleRequests?: ClubRoleRequest[];
   roleRequests?: RoleChangeRequest[];
+  membershipCoachingRequests?: MembershipCoachingRequest[];
   settings: AppSettings;
 }
 

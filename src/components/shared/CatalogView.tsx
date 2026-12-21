@@ -604,8 +604,15 @@ export function CatalogView({
   };
 
   const openCheckoutModal = (item: CatalogItem) => {
-    if (visitorMode && !user) {
-      onRequestAuth?.();
+    if (visitorMode) {
+      if (!user) {
+        onRequestAuth?.();
+      } else {
+        onToast?.(
+          'En tant que visiteur, vous pouvez voter et envoyer un feedback. Demandez le rôle Adhérent pour commander.',
+          'info'
+        );
+      }
       return;
     }
     setCheckoutItem(item);
@@ -760,8 +767,15 @@ export function CatalogView({
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           onOrder={(it, qty, method) => {
-            if (visitorMode && !user) {
-              onRequestAuth?.();
+            if (visitorMode) {
+              if (!user) {
+                onRequestAuth?.();
+              } else {
+                onToast?.(
+                  'En tant que visiteur, vous pouvez voter et envoyer un feedback. Demandez le rôle Adhérent pour commander.',
+                  'info'
+                );
+              }
               return;
             }
             setCheckoutItem(it);

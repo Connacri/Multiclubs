@@ -151,37 +151,40 @@ export async function removeCloudAdmin(uid: string): Promise<void> {
 
 export async function syncUserProfileOnLogin(
   user: User,
-  preferredRole: AppRole
-): Promise<void> {
+  preferredRole: AppRole = 'visiteur'
+): Promise<AppRole> {
   // Security rules enforce email_verified == true on all writes.
   // Skip gracefully until the user confirms their email address.
-  if (!user.emailVerified) return;
+  if (!user.emailVerified) return 'visiteur';
 
   const uid = sanitizeId(user.uid);
   const userRef = doc(firestoreDb, 'users', uid);
   const privateRef = doc(firestoreDb, 'users', uid, 'private', 'info');
+  const initialRole: AppRole = preferredRole === 'admin' ? 'visiteur' : 'visiteur';
 
   try {
     const existingSnap = await getDoc(userRef);
     const photoURL = safeUrlOrUndefined(user.photoURL || undefined);
+    let resolvedRole: AppRole = initialRole;
     if (!existingSnap.exists()) {
       const payload: Record<string, unknown> = {
         uid,
         displayName: clampString(user.displayName || user.email?.split('@')[0], 100, 'Membre'),
-        preferredRole,
+        preferredRole: initialRole,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
       if (photoURL) payload.photoURL = photoURL;
       await setDoc(userRef, payload);
     } else {
+      resolvedRole = (existingSnap.data().preferredRole as AppRole) || 'visiteur';
       const patch: Record<string, unknown> = {
         displayName: clampString(
           user.displayName || (existingSnap.data().displayName as string) || user.email?.split('@')[0],
           100,
           'Membre'
         ),
-        preferredRole: (existingSnap.data().preferredRole as AppRole) || preferredRole,
+        preferredRole: resolvedRole,
         updatedAt: serverTimestamp(),
       };
       if (photoURL) patch.photoURL = photoURL;
@@ -205,8 +208,23 @@ export async function syncUserProfileOnLogin(
         });
       }
     }
+    return resolvedRole;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+    return 'visiteur';
+  }
+}
+
+export async function fetchUserPreferredRole(user: User): Promise<AppRole> {
+  if (!user.emailVerified) return 'visiteur';
+  const uid = sanitizeId(user.uid);
+  try {
+    const snap = await getDoc(doc(firestoreDb, 'users', uid));
+    if (!snap.exists()) return 'visiteur';
+    const role = snap.data().preferredRole as AppRole | undefined;
+    return role || 'visiteur';
+  } catch {
+    return 'visiteur';
   }
 }
 
@@ -520,7 +538,7 @@ export async function fetchMyUserProfile(user: User): Promise<UserCloudProfile |
         uid,
         displayName: user.displayName || user.email?.split('@')[0] || 'Membre',
         photoURL: safeUrlOrUndefined(user.photoURL || undefined),
-        preferredRole: 'client',
+        preferredRole: 'visiteur',
         disciplines: [],
         specialties: [],
         email: user.email || '',
@@ -533,7 +551,7 @@ export async function fetchMyUserProfile(user: User): Promise<UserCloudProfile |
       uid,
       displayName: String(p.displayName || user.displayName || 'Membre'),
       photoURL: safeUrlOrUndefined(typeof p.photoURL === 'string' ? p.photoURL : undefined),
-      preferredRole: (p.preferredRole as AppRole) || 'client',
+      preferredRole: (p.preferredRole as AppRole) || 'visiteur',
       bio: typeof p.bio === 'string' ? p.bio : '',
       city: typeof p.city === 'string' ? p.city : '',
       clubId: typeof p.clubId === 'string' ? p.clubId : '',

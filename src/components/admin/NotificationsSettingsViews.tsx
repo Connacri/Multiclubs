@@ -37,7 +37,7 @@ export function NotificationsView({
   notifications: AppNotification[];
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
-  onSendAnnouncement: (title: string, message: string, category: AppNotification['category']) => void;
+  onSendAnnouncement?: (title: string, message: string, category: AppNotification['category']) => void;
   onScanSmartReminders?: () => number;
   onNotify?: (text: string, tone?: 'success' | 'error' | 'info') => void;
 }) {
@@ -70,7 +70,7 @@ export function NotificationsView({
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !message.trim()) return;
+    if (!onSendAnnouncement || !title.trim() || !message.trim()) return;
     onSendAnnouncement(title.trim(), message.trim(), category);
     setTitle('');
     setMessage('');
@@ -130,14 +130,16 @@ export function NotificationsView({
             <CheckCheck className="h-4 w-4" />
             Tout marquer lu
           </button>
-          <button
-            type="button"
-            onClick={() => setShowCompose(true)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F5AA46] px-4 py-2 text-xs font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer"
-          >
-            <Send className="h-4 w-4" />
-            Envoyer une annonce
-          </button>
+          {onSendAnnouncement && (
+            <button
+              type="button"
+              onClick={() => setShowCompose(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F5AA46] px-4 py-2 text-xs font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer"
+            >
+              <Send className="h-4 w-4" />
+              Envoyer une annonce
+            </button>
+          )}
           </div>
         </div>
       </div>

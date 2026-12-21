@@ -58,6 +58,7 @@ export interface RoleAssistantModalProps {
     reason?: string
   ) => void;
   onOpenAds?: () => void;
+  onOpenMembershipRequest?: () => void;
 }
 
 interface RoleCardInfo {
@@ -179,6 +180,7 @@ export function RoleAssistantModal({
   onSubmitRoleRequest,
   onReviewRoleRequest,
   onOpenAds,
+  onOpenMembershipRequest,
 }: RoleAssistantModalProps) {
   const disciplineOptions = useDisciplineCatalog();
   const [selectedRole, setSelectedRole] = useState<Exclude<AppRole, 'admin'> | null>(null);
@@ -371,6 +373,28 @@ export function RoleAssistantModal({
                 avec vous une demande envoyée au bon responsable.
               </p>
             </div>
+
+            {onOpenMembershipRequest && (
+              <div className="rounded-2xl border border-apricot-300 bg-apricot-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 dark:border-apricot-500/35 dark:bg-apricot-500/12">
+                <div className="text-xs text-petrol-950 dark:text-slate-100">
+                  <p className="font-bold">Rejoindre un créneau ou choisir un coach personnel</p>
+                  <p className="text-petrol-800/80 dark:text-slate-300">
+                    Utilisez le parcours unifié (créneau en club, coach direct, ou coach attribué par le club).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenMembershipRequest();
+                  }}
+                  className="btn-amber shrink-0 self-start sm:self-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Ouvrir la demande guidée</span>
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {ROLE_CARDS.map((card) => {

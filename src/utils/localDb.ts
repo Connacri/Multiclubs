@@ -46,6 +46,9 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
       groups: Array.isArray(raw.groups) ? raw.groups : [],
       enrollments: Array.isArray(raw.enrollments) ? raw.enrollments : [],
       coachApplications: Array.isArray(raw.coachApplications) ? raw.coachApplications : [],
+      membershipCoachingRequests: Array.isArray(raw.membershipCoachingRequests)
+        ? raw.membershipCoachingRequests
+        : [],
       masterclasses: Array.isArray(raw.masterclasses) ? raw.masterclasses : [],
       ads: Array.isArray(raw.ads) ? raw.ads : [],
       attendance: Array.isArray(raw.attendance) ? raw.attendance : [],
@@ -124,6 +127,9 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
     groups: Array.isArray(raw.groups)
       ? raw.groups
       : createDefaultGroups(),
+    membershipCoachingRequests: Array.isArray(raw.membershipCoachingRequests)
+      ? raw.membershipCoachingRequests
+      : [],
     settings: {
       ...raw.settings,
       organizationName:
@@ -241,6 +247,7 @@ export function createEmptyDatabase(existing?: Partial<AppSettings>): PulseClubD
     groups: [],
     enrollments: [],
     coachApplications: [],
+    membershipCoachingRequests: [],
     masterclasses: [],
     ads: [],
     attendance: [],
@@ -276,7 +283,7 @@ export function createEmptyDatabase(existing?: Partial<AppSettings>): PulseClubD
       darkMode: isAutoDarkMode(),
       defaultClubId: '',
       activeClientMemberId: '',
-      activeRole: existing?.activeRole || 'admin',
+      activeRole: existing?.activeRole || 'visiteur',
       activeClubManagerId: '',
       activeCoachId: '',
       ghibliAtmosphere: existing?.ghibliAtmosphere ?? true,

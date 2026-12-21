@@ -22,43 +22,14 @@ import { Modal } from './UiPrimitives';
 
 type AuthTab = 'signin' | 'signup' | 'forgot';
 
-const SELF_SIGNUP_ROLES: {
-  id: AppRole;
-  label: string;
-  badge: string;
-  hint: string;
-}[] = [
-  {
-    id: 'visiteur',
-    label: 'Visiteur',
-    badge: 'Immédiat',
-    hint: 'Accès découverte limité (clubs, carte, planning public, offres).',
-  },
-  {
-    id: 'client',
-    label: 'Adhérent (Client)',
-    badge: 'Acceptation Club/Coach',
-    hint: 'Rejoindre un club ou coach après acceptation de votre demande.',
-  },
-  {
-    id: 'coach',
-    label: 'Coach sportif',
-    badge: 'Validation Admin/Club',
-    hint: 'Votre profil coach sera activé après validation par l’admin ou un club.',
-  },
-  {
-    id: 'extra',
-    label: 'Extra / Annonceur',
-    badge: 'Ads modérées',
-    hint: 'Publier des publicités (visibles du public après validation admin).',
-  },
-  {
-    id: 'club',
-    label: 'Responsable Club',
-    badge: 'Validation Admin',
-    hint: 'Gestion d’un établissement après vérification de l’administrateur.',
-  },
-];
+const ROLE_BADGE_LABELS: Record<AppRole, string> = {
+  admin: 'Administrateur',
+  visiteur: 'Visiteur',
+  client: 'Adhérent',
+  coach: 'Coach',
+  club: 'Club',
+  extra: 'Extra / Annonceur',
+};
 
 export interface AuthModalProps {
   open: boolean;
@@ -66,6 +37,7 @@ export interface AuthModalProps {
   currentRole: AppRole;
   db: PulseClubDatabase;
   onOpenProfileView: () => void;
+  onOpenRoleAssistant?: () => void;
   onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -75,6 +47,7 @@ export function AuthModal({
   currentRole,
   db,
   onOpenProfileView,
+  onOpenRoleAssistant,
   onToast,
 }: AuthModalProps) {
   const {
@@ -97,9 +70,6 @@ export function AuthModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<AppRole>(
-    currentRole === 'admin' ? 'client' : currentRole
-  );
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
@@ -110,9 +80,8 @@ export function AuthModal({
       setLocalError(null);
       setResetSent(false);
       clearAuthError();
-      if (currentRole !== 'admin') setSelectedRole(currentRole);
     }
-  }, [open, currentRole, clearAuthError]);
+  }, [open, clearAuthError]);
 
   const switchTab = (next: AuthTab) => {
     setTab(next);
@@ -130,7 +99,7 @@ export function AuthModal({
       setLocalError('Veuillez saisir votre e-mail et votre mot de passe.');
       return;
     }
-    const signed = await signInWithEmail(email, password, selectedRole);
+    const signed = await signInWithEmail(email, password, 'visiteur');
     if (signed) {
       onToast(`Connecté en tant que ${signed.displayName || signed.email}.`, 'success');
       setPassword('');
@@ -156,10 +125,10 @@ export function AuthModal({
       setLocalError('Les deux mots de passe ne correspondent pas.');
       return;
     }
-    const created = await signUpWithEmail(fullName, email, password, selectedRole);
+    const created = await signUpWithEmail(fullName, email, password, 'visiteur');
     if (created) {
       onToast(
-        'Compte créé ! Un lien de vérification vient d’être envoyé à votre adresse e-mail.',
+        'Compte créé en mode Visiteur ! Vérifiez votre e-mail et demandez un rôle si besoin.',
         'success'
       );
       setPassword('');
@@ -262,7 +231,7 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   }`}
                 >
                   <ShieldCheck className="h-3 w-3" />
-                  {isAdmin ? 'Administrateur' : 'Compte standard'}
+                  {isAdmin ? 'Administrateur' : ROLE_BADGE_LABELS[currentRole]}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -300,7 +269,7 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   type="button"
                   disabled={signingIn}
                   onClick={async () => {
-                    const fresh = await refreshAuthUser(selectedRole);
+                    const fresh = await refreshAuthUser('visiteur');
                     if (fresh?.emailVerified) {
                       onToast('E-mail confirmé ! Synchronisation Cloud activée.', 'success');
                     } else {
@@ -333,6 +302,20 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
             <UserCheck className="h-4 w-4 text-apricot-400" />
             <span>Ouvrir mon Profil &amp; Rôles (CRUD)</span>
           </button>
+
+          {!isAdmin && onOpenRoleAssistant && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenRoleAssistant();
+              }}
+              className="btn-amber w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>Demander un rôle</span>
+            </button>
+          )}
 
           {isAdmin && (
             <button
@@ -491,41 +474,16 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   required
                 />
               </div>
-              <div className="space-y-1.5">
-                <span className="field-label">Choisissez votre statut de départ (modifiable via l’assistant)</span>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {SELF_SIGNUP_ROLES.map((r) => {
-                    const active = selectedRole === r.id;
-                    return (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => setSelectedRole(r.id)}
-                        className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                          active
-                            ? 'border-petrol-800 bg-petrol-800 text-white'
-                            : 'border-petrol-200 bg-white text-petrol-900 hover:bg-petrol-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold">{r.label}</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              active
-                                ? 'bg-apricot-500 text-petrol-950'
-                                : 'bg-petrol-50 text-petrol-700 dark:bg-white/10 dark:text-slate-300'
-                            }`}
-                          >
-                            {r.badge}
-                          </span>
-                        </div>
-                        <p className={`mt-0.5 text-[11px] leading-snug ${active ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {r.hint}
-                        </p>
-                      </button>
-                    );
-                  })}
+              <div className="rounded-2xl border border-petrol-200/80 bg-petrol-50/80 p-3 text-xs text-petrol-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold">Rôle de départ : Visiteur</span>
+                  <span className="rounded-full bg-apricot-500 px-2 py-0.5 text-[10px] font-bold text-petrol-950">
+                    Automatique
+                  </span>
                 </div>
+                <p className="text-[11px] leading-relaxed text-petrol-700 dark:text-slate-300">
+                  Tout nouveau compte démarre avec l’accès Visiteur (clubs, carte, planning public, catalogue et tournois). Une fois connecté, vous pourrez demander le rôle <strong>Adhérent</strong>, <strong>Coach</strong>, <strong>Club</strong> ou <strong>Extra</strong>.
+                </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -637,8 +595,9 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                 type="button"
                 disabled={signingIn}
                 onClick={async () => {
-                  const signed = await signInWithGoogle(selectedRole);
+                  const signed = await signInWithGoogle('visiteur');
                   if (signed) {
+                    onClose();
                     onToast(
                       `Connecté avec Google en tant que ${signed.displayName || signed.email}.`,
                       'success'

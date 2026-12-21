@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
+  Briefcase,
   Building2,
   CalendarDays,
   Clock,
@@ -31,6 +33,12 @@ import { getDisciplineColor } from '../../utils/disciplineColors';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { getActiveAdsForProfile } from '../../data/adsConfig';
 import { getHolidayForDate, getClubHolidayStatus } from '../../utils/holidays';
+import {
+  getCoachAffiliationLabel,
+  getCoachStartingPrice,
+  isCoachIndependant,
+} from '../../utils/coachProfile';
+import { CoachPublicProfilePage } from './CoachPublicProfilePage';
 import { FreshnessBadge, ModerationStatusPill } from './FreshnessBadge';
 import { PulseClubLogo } from './PulseClubLogo';
 
@@ -38,9 +46,13 @@ interface PublicProfilePreviewProps {
   db: PulseClubDatabase;
   role: AppRole;
   userDisplayName?: string;
+  initialCoachId?: string | null;
+  onConsumeInitialCoach?: () => void;
   onBack?: () => void;
   onOpenAds?: () => void;
   onOpenCoachHub?: () => void;
+  onRequestCoach?: (coachId: string) => void;
+  onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 const ROLE_LABELS: Record<AppRole, string> = {
@@ -56,12 +68,24 @@ export function PublicProfilePreview({
   db,
   role,
   userDisplayName,
+  initialCoachId = null,
+  onConsumeInitialCoach,
   onBack,
   onOpenAds,
   onOpenCoachHub,
+  onRequestCoach,
+  onNotify,
 }: PublicProfilePreviewProps) {
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [selectedCoachId, setSelectedCoachId] = useState<string | null>(initialCoachId);
   const today = new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    if (initialCoachId) {
+      setSelectedCoachId(initialCoachId);
+      onConsumeInitialCoach?.();
+    }
+  }, [initialCoachId, onConsumeInitialCoach]);
 
   const coaches: CoachProfile[] = db.settings.isClearedEmpty
     ? db.coaches || []
@@ -69,10 +93,18 @@ export function PublicProfilePreview({
     ? db.coaches
     : DEFAULT_COACHES;
 
+  const publicCoaches = useMemo(
+    () => coaches.filter((c) => c.isPublic !== false),
+    [coaches]
+  );
+
   const activeClub =
     db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
   const activeCoach =
     coaches.find((c) => c.id === db.settings.activeCoachId) || coaches[0];
+  const selectedCoach = selectedCoachId
+    ? coaches.find((c) => c.id === selectedCoachId)
+    : undefined;
   const activeMember =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
 
@@ -82,26 +114,6 @@ export function PublicProfilePreview({
         .filter((e) => (activeClub ? e.clubId === activeClub.id : true))
         .slice(0, 6),
     [db.events, activeClub]
-  );
-
-  const publicCoachEvents = useMemo(
-    () =>
-      activeCoach
-        ? db.events
-            .filter((e) => e.coach.toLowerCase() === activeCoach.name.toLowerCase())
-            .slice(0, 5)
-        : [],
-    [db.events, activeCoach]
-  );
-
-  const publicCoachMasterclasses = useMemo(
-    () =>
-      (db.masterclasses || []).filter(
-        (mc) =>
-          mc.status === 'publiee' &&
-          (!activeCoach || mc.coachName.toLowerCase() === activeCoach.name.toLowerCase())
-      ),
-    [db.masterclasses, activeCoach]
   );
 
   const activeAds = useMemo(
@@ -215,8 +227,22 @@ export function PublicProfilePreview({
             </span>
           </div>
 
-          {/* 1. CLUB PUBLIC PREVIEW */}
-          {role === 'club' && activeClub && (
+          {/* 0. SELECTED COACH DETAILED PUBLIC SERVICES SHEET */}
+          {selectedCoach ? (
+            <CoachPublicProfilePage
+              db={db}
+              coach={selectedCoach}
+              device={device}
+              canEdit={role === 'coach' && selectedCoach.id === activeCoach?.id}
+              onBack={() => setSelectedCoachId(null)}
+              onEdit={onOpenCoachHub}
+              onRequestCoach={onRequestCoach}
+              onNotify={onNotify}
+            />
+          ) : (
+            <>
+              {/* 1. CLUB PUBLIC PREVIEW */}
+              {role === 'club' && activeClub && (
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row gap-4 items-start">
                 <img
@@ -333,143 +359,15 @@ export function PublicProfilePreview({
 
           {/* 2. COACH PUBLIC PREVIEW */}
           {role === 'coach' && activeCoach && (
-            <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
-                <img
-                  referrerPolicy="no-referrer"
-                  src={getCoachAvatar(activeCoach)}
-                  alt={activeCoach.name}
-                  className="h-24 w-24 rounded-full object-cover ring-4 ring-apricot-200 dark:ring-apricot-500/30 bg-white shrink-0"
-                />
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-2xl font-extrabold text-petrol-900 dark:text-white">
-                      Coach {activeCoach.name}
-                    </h2>
-                    <span className="rounded-full bg-petrol-100 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
-                      {db.clubs.find((c) => c.id === activeCoach.primaryClubId)?.name || 'Coach indépendant'}
-                    </span>
-                    <ModerationStatusPill status={activeCoach.status || 'valide'} />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <FreshnessBadge
-                      label="Données"
-                      dateIso={activeCoach.lastUpdatedAt}
-                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-                    />
-                    <FreshnessBadge
-                      label="Planning"
-                      dateIso={activeCoach.scheduleUpdatedAt || activeCoach.lastUpdatedAt}
-                      thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-                    />
-                  </div>
-                  <p className="text-sm text-slate-600 dark:text-slate-300">
-                    {activeCoach.bio || 'Coach certifié disponible pour cours collectifs, suivi personnalisé et masterclasses en Algérie.'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1">
-                      <Flag className="h-3.5 w-3.5 text-emerald-600" />
-                      {activeCoach.worksOnHolidays ? 'Disponible jours fériés DZ' : 'Repos jours fériés DZ'}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Phone className="h-3.5 w-3.5" />
-                      Contact professionnel affiché sur demande
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {activeCoach.specialties.map((disc) => {
-                      const theme = getDisciplineColor(disc);
-                      return (
-                        <span
-                          key={disc}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${theme.badgeClass}`}
-                        >
-                          <span className={`h-2 w-2 rounded-full ${theme.dotClass}`} />
-                          {disc}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Independent Stages & Masterclasses */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-apricot-500" />
-                    Stages & Masterclasses publiés ({publicCoachMasterclasses.length})
-                  </h3>
-                  {onOpenCoachHub && (
-                    <button
-                      type="button"
-                      onClick={onOpenCoachHub}
-                      className="text-xs font-bold text-apricot-600 hover:underline cursor-pointer"
-                    >
-                      Proposer un stage
-                    </button>
-                  )}
-                </div>
-                {publicCoachMasterclasses.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-700">
-                    Aucun stage indépendant publié pour le moment. Publiez un stage ou masterclass pour apparaître dans les publicités et suggestions aux clubs.
-                  </p>
-                ) : (
-                  <div className={`grid gap-2.5 ${device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
-                    {publicCoachMasterclasses.map((mc) => {
-                      const theme = getDisciplineColor(mc.discipline);
-                      return (
-                        <div
-                          key={mc.id}
-                          style={theme.borderLeftStyle}
-                          className="rounded-2xl border border-l-4 border-slate-200 p-3.5 dark:border-slate-700"
-                        >
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${theme.badgeClass}`}>
-                            {mc.format} · {mc.discipline}
-                          </span>
-                          <p className="mt-1 font-bold text-sm text-slate-900 dark:text-white">
-                            {mc.title}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDateShort(mc.date)} · {mc.startTime}–{mc.endTime} · {formatCurrency(mc.priceDzd, currency)}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Public Schedule */}
-              <div className="space-y-2.5">
-                <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white flex items-center gap-1.5">
-                  <CalendarDays className="h-4 w-4 text-apricot-500" />
-                  Cours visibles du public ({publicCoachEvents.length})
-                </h3>
-                <div className="space-y-2">
-                  {publicCoachEvents.map((ev) => {
-                    const theme = getDisciplineColor(ev.discipline);
-                    return (
-                      <div
-                        key={ev.id}
-                        style={theme.borderLeftStyle}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-l-4 border-slate-200 px-3.5 py-2.5 dark:border-slate-700"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{ev.title}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {formatDateShort(ev.date)} · {ev.startTime}–{ev.endTime} · {ev.discipline}
-                          </p>
-                        </div>
-                        <span className="font-mono text-xs font-bold text-petrol-800 dark:text-apricot-400 whitespace-nowrap">
-                          {ev.registeredMemberIds.length}/{ev.capacity}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            <CoachPublicProfilePage
+              db={db}
+              coach={activeCoach}
+              device={device}
+              canEdit
+              onEdit={onOpenCoachHub}
+              onRequestCoach={onRequestCoach}
+              onNotify={onNotify}
+            />
           )}
 
           {/* 3. CLIENT / ADHERENT PUBLIC PREVIEW */}
@@ -607,16 +505,20 @@ export function PublicProfilePreview({
             </div>
           )}
 
-          {/* 5. ADMIN / FULL NETWORK PUBLIC PREVIEW */}
-          {role === 'admin' && (
+          {/* 5. ADMIN & VISITEUR PUBLIC OVERVIEW */}
+          {(role === 'admin' || role === 'visiteur') && (
             <div className="space-y-5">
               <div className="rounded-3xl bg-petrol-900 p-5 text-white">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-apricot-300">
-                  Vitrine publique du réseau
+                  {role === 'visiteur'
+                    ? 'Découvrir clubs & coachs'
+                    : 'Vitrine publique du réseau'}
                 </p>
                 <PulseClubLogo variant="dark" className="h-[26px] sm:h-[30px] w-auto mt-1.5" alt={db.settings.organizationName} />
                 <p className="mt-1 text-xs text-white/80">
-                  Aperçu exact de ce qu’un visiteur non connecté consulte avant inscription.
+                  {role === 'visiteur'
+                    ? 'Consultez librement les clubs ouverts et les fiches détaillées des coachs de club ou indépendants.'
+                    : 'Aperçu exact de ce qu’un visiteur non connecté consulte avant inscription.'}
                 </p>
                 <div className={`mt-4 grid gap-2.5 ${device === 'mobile' ? 'grid-cols-2' : 'grid-cols-4'}`}>
                   <div className="rounded-2xl bg-white/10 p-3">
@@ -628,7 +530,7 @@ export function PublicProfilePreview({
                     <p className="text-[11px] text-white/75">Séances publiques</p>
                   </div>
                   <div className="rounded-2xl bg-white/10 p-3">
-                    <p className="font-display text-xl font-extrabold tabular-nums">{coaches.length}</p>
+                    <p className="font-display text-xl font-extrabold tabular-nums">{publicCoaches.length}</p>
                     <p className="text-[11px] text-white/75">Coachs</p>
                   </div>
                   <div className="rounded-2xl bg-white/10 p-3">
@@ -667,6 +569,108 @@ export function PublicProfilePreview({
                 ))}
               </div>
             </div>
+          )}
+
+          {/* 6. PUBLIC COACHES & SERVICES DIRECTORY (for all non-coach previews) */}
+          {role !== 'coach' && publicCoaches.length > 0 && (
+            <div className="space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-base font-extrabold text-petrol-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-apricot-500" />
+                  <span>Coachs & Services publics ({publicCoaches.length})</span>
+                </h3>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Club & Indépendants free-lance
+                </span>
+              </div>
+              <div className={`grid gap-3 ${device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'}`}>
+                {publicCoaches.map((coach) => {
+                  const indep = isCoachIndependant(coach, db.clubs);
+                  const affiliation = getCoachAffiliationLabel(coach, db.clubs);
+                  const startingPrice = getCoachStartingPrice(coach);
+                  const serviceCount = coach.services?.length || 0;
+                  return (
+                    <div
+                      key={coach.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-700 dark:bg-white/5"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start gap-3">
+                          <img
+                            referrerPolicy="no-referrer"
+                            src={getCoachAvatar(coach)}
+                            alt={coach.name}
+                            className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-200 dark:ring-apricot-500/30 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
+                              Coach {coach.name}
+                            </p>
+                            <span
+                              className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                indep
+                                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                  : 'bg-petrol-100 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
+                              }`}
+                            >
+                              {indep ? (
+                                <Briefcase className="h-2.5 w-2.5" />
+                              ) : (
+                                <Building2 className="h-2.5 w-2.5" />
+                              )}
+                              <span className="truncate">{affiliation}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1">
+                          {coach.specialties.slice(0, 3).map((d) => (
+                            <span
+                              key={d}
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${getDisciplineColor(d).badgeClass}`}
+                            >
+                              {d}
+                            </span>
+                          ))}
+                        </div>
+
+                        <p className="line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                          {coach.bio || 'Accompagnement personnalisé et séances adaptées à votre niveau.'}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          {coach.city && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 text-apricot-500" />
+                              {coach.city}
+                            </span>
+                          )}
+                          {startingPrice && (
+                            <span className="font-mono font-bold text-petrol-900 dark:text-apricot-300">
+                              dès {formatCurrency(startingPrice, currency)}
+                            </span>
+                          )}
+                          {serviceCount > 0 && (
+                            <span>{serviceCount} service{serviceCount > 1 ? 's' : ''}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCoachId(coach.id)}
+                        className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-petrol-900 px-3 text-xs font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 cursor-pointer"
+                      >
+                        <span>Voir la fiche services</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+            </>
           )}
         </div>
       </div>

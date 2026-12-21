@@ -21,7 +21,7 @@ import { EASE_SMOOTH } from './UiPrimitives';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface AvailableSessionsTableProps {
   db: PulseClubDatabase;
-  mode: 'admin' | 'client';
+  mode: 'admin' | 'client' | 'readonly';
   activeMemberId?: string;
   onAction: (event: ScheduleEvent) => void;
   title?: string;
@@ -195,7 +195,9 @@ export function AvailableSessionsTable({
                   <th className="px-5 py-3.5">Coach</th>
                   <th className="px-5 py-3.5 min-w-[215px]">Places disponibles</th>
                   <th className="px-5 py-3.5 text-right">Tarif extra</th>
-                  <th className="px-5 py-3.5 text-right">Action</th>
+                  {mode !== 'readonly' && (
+                    <th className="px-5 py-3.5 text-right">Action</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
@@ -298,6 +300,7 @@ export function AvailableSessionsTable({
                       {formatCurrency(ev.extraPrice, currency)}
                     </td>
 
+                    {mode !== 'readonly' && (
                     <td className="px-5 py-4 text-right whitespace-nowrap">
                       {mode === 'client' ? (
                         <div className="flex flex-col items-end gap-1">
@@ -338,6 +341,7 @@ export function AvailableSessionsTable({
                         </button>
                       )}
                     </td>
+                    )}
                   </motion.tr>
                 ))}
               </tbody>
@@ -418,32 +422,34 @@ export function AvailableSessionsTable({
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  disabled={mode === 'client' && !isMine && (isFull || Boolean(conflictEvent))}
-                  onClick={() => onAction(ev)}
-                  className={`w-full min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                    mode === 'client'
+                {mode !== 'readonly' && (
+                  <button
+                    type="button"
+                    disabled={mode === 'client' && !isMine && (isFull || Boolean(conflictEvent))}
+                    onClick={() => onAction(ev)}
+                    className={`w-full min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                      mode === 'client'
+                        ? isMine
+                          ? 'border border-petrol-800 text-petrol-800 dark:text-apricot-300'
+                          : conflictEvent
+                          ? 'bg-rose-100 text-rose-700'
+                          : isFull
+                          ? 'bg-slate-200 text-slate-500 dark:bg-slate-800'
+                          : 'btn-ghibli bg-petrol-800 text-white'
+                        : 'border border-slate-300 text-slate-800 dark:border-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {mode === 'client'
                       ? isMine
-                        ? 'border border-petrol-800 text-petrol-800 dark:text-apricot-300'
+                        ? 'Annuler ma réservation'
                         : conflictEvent
-                        ? 'bg-rose-100 text-rose-700'
+                        ? 'Conflit horaire détecté'
                         : isFull
-                        ? 'bg-slate-200 text-slate-500 dark:bg-slate-800'
-                        : 'btn-ghibli bg-petrol-800 text-white'
-                      : 'border border-slate-300 text-slate-800 dark:border-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {mode === 'client'
-                    ? isMine
-                      ? 'Annuler ma réservation'
-                      : conflictEvent
-                      ? 'Conflit horaire détecté'
-                      : isFull
-                      ? 'Séance complète'
-                      : 'Réserver ma place'
-                    : 'Gérer les inscrits'}
-                </button>
+                        ? 'Séance complète'
+                        : 'Réserver ma place'
+                      : 'Gérer les inscrits'}
+                  </button>
+                )}
               </div>
               );
             })}

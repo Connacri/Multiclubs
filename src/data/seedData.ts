@@ -754,7 +754,7 @@ export function createSeedDatabase(): PulseClubDatabase {
       darkMode: isAutoDarkMode(),
       defaultClubId: 'all',
       activeClientMemberId: 'm-01',
-      activeRole: 'admin',
+      activeRole: 'visiteur',
       activeClubManagerId: 'club-centre',
       activeCoachId: 'coach-amira',
       ghibliAtmosphere: true,

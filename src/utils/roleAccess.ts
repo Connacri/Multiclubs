@@ -124,11 +124,10 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
   ],
   visiteur: [
     'schedule',
-    'clubs',
-    'map_discovery',
     'catalog',
     'tournaments',
     'ads',
+    'feedback',
     'public_preview',
     'tutorial',
     'about',
@@ -159,6 +158,14 @@ export function canSwitchToRole(target: AppRole, isAdmin: boolean): boolean {
 }
 
 /**
+ * Only admin, club, and coach roles may create, edit, or schedule events and tournaments.
+ * Visiteur, adhérent (client), and extra are strictly read-only.
+ */
+export function canManageScheduleAndTournaments(role: AppRole): boolean {
+  return role === 'admin' || role === 'club' || role === 'coach';
+}
+
+/**
  * Ensures non-admin sessions can never land on or stay on the hidden 'admin' role.
  */
 export function resolveEffectiveRole(
@@ -166,12 +173,12 @@ export function resolveEffectiveRole(
   isAdmin: boolean
 ): AppRole {
   if (requested === 'admin') {
-    return isAdmin ? 'admin' : 'client';
+    return isAdmin ? 'admin' : 'visiteur';
   }
   if (requested && SELECTABLE_ROLES.includes(requested)) {
     return requested;
   }
-  return isAdmin ? 'admin' : 'client';
+  return isAdmin ? 'admin' : 'visiteur';
 }
 
 export function isWorkspaceViewAllowed(

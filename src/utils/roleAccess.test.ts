@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SELECTABLE_ROLES,
+  canManageScheduleAndTournaments,
   canSwitchToRole,
   getSafeWorkspaceView,
   isPrimaryAdminEmail,
@@ -29,11 +30,11 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(canSwitchToRole('admin', true), true);
     assert.equal(canSwitchToRole('coach', false), true);
     assert.equal(canSwitchToRole('visiteur', false), true);
-    assert.equal(resolveEffectiveRole('admin', false), 'client');
+    assert.equal(resolveEffectiveRole('admin', false), 'visiteur');
     assert.equal(resolveEffectiveRole('admin', true), 'admin');
     assert.equal(resolveEffectiveRole('visiteur', false), 'visiteur');
     assert.equal(resolveEffectiveRole(undefined, true), 'admin');
-    assert.equal(resolveEffectiveRole(undefined, false), 'client');
+    assert.equal(resolveEffectiveRole(undefined, false), 'visiteur');
   });
 
   it('curates allowed workspace views strictly per role', () => {
@@ -49,7 +50,8 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(isWorkspaceViewAllowed('extra', 'members'), false);
     assert.equal(isWorkspaceViewAllowed('extra', 'ads'), true);
     assert.equal(isWorkspaceViewAllowed('visiteur', 'schedule'), true);
-    assert.equal(isWorkspaceViewAllowed('visiteur', 'clubs'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'feedback'), true);
+    assert.equal(isWorkspaceViewAllowed('visiteur', 'clubs'), false);
     assert.equal(isWorkspaceViewAllowed('visiteur', 'ads'), true);
     assert.equal(isWorkspaceViewAllowed('visiteur', 'members'), false);
     assert.equal(isWorkspaceViewAllowed('visiteur', 'dashboard'), false);
@@ -59,5 +61,14 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(getSafeWorkspaceView('extra', 'dashboard'), 'ads');
     assert.equal(getSafeWorkspaceView('club', 'map_discovery'), 'organizer');
     assert.equal(getSafeWorkspaceView('visiteur', 'members'), 'schedule');
+  });
+
+  it('blocks visiteur, client, and extra from creating or scheduling events and tournaments', () => {
+    assert.equal(canManageScheduleAndTournaments('visiteur'), false);
+    assert.equal(canManageScheduleAndTournaments('client'), false);
+    assert.equal(canManageScheduleAndTournaments('extra'), false);
+    assert.equal(canManageScheduleAndTournaments('coach'), true);
+    assert.equal(canManageScheduleAndTournaments('club'), true);
+    assert.equal(canManageScheduleAndTournaments('admin'), true);
   });
 });
