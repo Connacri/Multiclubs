@@ -90,7 +90,7 @@ import type {
   Tournament,
   TrainingPlanItem,
 } from './types/pulseclub';
-import { CLUB_IMAGES } from './data/seedData';
+import { CLUB_IMAGES, DEFAULT_PLANS } from './data/seedData';
 import {
   addDays,
   calculateCashChange,
@@ -243,6 +243,26 @@ import { GovernanceView } from './components/admin/GovernanceView';
 import { FounderDataManagerView } from './components/admin/FounderDataManagerView';
 import { FreshnessBadge } from './components/shared/FreshnessBadge';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
+
+function getSafeMembershipPlan(
+  plans: PulseClubDatabase['plans'] | null | undefined,
+  planId: MembershipPlanType
+) {
+  const validPlans = (Array.isArray(plans) ? plans : [])
+    .filter((plan) =>
+      Boolean(
+        plan && plan.id && plan.label &&
+        Number.isFinite(Number(plan.price)) && Number(plan.price) >= 0 &&
+        Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0
+      )
+    )
+    .map((plan) => ({
+      ...plan,
+      price: Number(plan.price),
+      durationDays: Number(plan.durationDays),
+    }));
+  return getPlanById(validPlans.length > 0 ? validPlans : DEFAULT_PLANS, planId);
+}
 
 const ADMIN_NAV: {
   id: WorkspaceView;
@@ -845,7 +865,7 @@ export default function App() {
 
   const handleAddMember = (payload: NewMemberPayload): { ok: boolean; error?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
-    const plan = getPlanById(db.plans, payload.planType);
+    const plan = getSafeMembershipPlan(db.plans, payload.planType);
     if (!plan) return { ok: false, error: 'Formule introuvable.' };
 
     const today = new Date().toISOString().slice(0, 10);
@@ -952,7 +972,7 @@ export default function App() {
   ): { ok: boolean; error?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     const member = db.members.find((m) => m.id === memberId);
-    const plan = getPlanById(db.plans, planType);
+    const plan = getSafeMembershipPlan(db.plans, planType);
     if (!member || !plan) return { ok: false, error: 'Adhérent ou formule introuvable.' };
 
     const nowIso = new Date().toISOString();
