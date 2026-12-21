@@ -135,6 +135,10 @@ export function ScheduleView({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!discipline) {
+      setFormError('Sélectionnez une discipline active du catalogue.');
+      return;
+    }
     if (!title.trim() || !coach.trim()) {
       setFormError('Le titre et le coach sont obligatoires.');
       return;
