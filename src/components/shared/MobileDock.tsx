@@ -50,7 +50,7 @@ export function MobileDock({
         aria-label={item.label}
         aria-current={active ? 'page' : undefined}
         title={item.label}
-        className={`relative flex min-h-[52px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 transition-colors cursor-pointer select-none ${
+        className={`relative flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-0 transition-colors cursor-pointer select-none ${
           active
             ? 'text-petrol-900 dark:text-apricot-300'
             : 'text-slate-600 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
@@ -87,7 +87,7 @@ export function MobileDock({
         </motion.span>
 
         <span
-          className={`relative z-10 text-[11px] leading-none tracking-tight whitespace-nowrap max-w-[72px] truncate transition-opacity ${
+          className={`relative z-10 text-[11px] leading-none tracking-tight whitespace-nowrap max-w-[clamp(2.25rem,15vw,4.5rem)] truncate transition-opacity ${
             active ? 'font-bold opacity-100' : 'font-semibold opacity-90'
           }`}
         >
@@ -108,18 +108,18 @@ export function MobileDock({
   return (
     <nav
       aria-label={ariaLabel}
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
+      className="md:hidden fixed inset-x-0 bottom-0 z-40 px-[max(0.5rem,env(safe-area-inset-left))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none"
     >
       <motion.div
         initial={{ y: 28, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-        className="pointer-events-auto relative mx-auto flex max-w-md items-center justify-between gap-0.5 rounded-[28px] border border-white/70 bg-white/90 px-2 py-1.5 shadow-[0_18px_42px_-12px_rgba(11,36,44,0.34),0_2px_10px_-2px_rgba(11,36,44,0.08)] backdrop-blur-xl dark:border-white/12 dark:bg-[#0D232B]/92 dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.6)]"
+        className="pointer-events-auto relative mx-auto flex w-full min-w-0 max-w-md items-center justify-between gap-0 rounded-[24px] border border-white/70 bg-white/90 px-1.5 py-1.5 shadow-[0_18px_42px_-12px_rgba(11,36,44,0.34),0_2px_10px_-2px_rgba(11,36,44,0.08)] backdrop-blur-xl dark:border-white/12 dark:bg-[#0D232B]/92 dark:shadow-[0_18px_44px_-10px_rgba(0,0,0,0.6)]"
       >
         {leftItems.map(renderBtn)}
 
         {onCenterAction && (
-          <div className="relative mx-1 -mt-6 flex shrink-0 items-center justify-center">
+          <div className="relative mx-0.5 -mt-5 flex shrink-0 items-center justify-center">
             {/* Ambient subtle halo ring */}
             <motion.span
               key={pulseKey}
@@ -139,7 +139,7 @@ export function MobileDock({
               }}
               aria-label={centerActionLabel}
               title={centerActionLabel}
-              className="relative flex h-[54px] w-[54px] items-center justify-center rounded-full bg-gradient-to-br from-[#F7B762] via-[#F5AA46] to-[#E29129] text-white shadow-[0_12px_26px_-6px_rgba(245,170,70,0.75)] ring-[4px] ring-white/95 dark:ring-[#0D232B] cursor-pointer"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#F7B762] via-[#F5AA46] to-[#E29129] text-white shadow-[0_12px_26px_-6px_rgba(245,170,70,0.75)] ring-[4px] ring-white/95 dark:ring-[#0D232B] cursor-pointer"
             >
               <Plus className="h-6 w-6 stroke-[2.7] drop-shadow-sm" />
             </motion.button>
