@@ -36,6 +36,8 @@ export function PlaceSearchInput({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
   const requestId = useRef(0);
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
 
   useEffect(() => {
     const query = value.trim();
@@ -60,14 +62,14 @@ export function PlaceSearchInput({
           const message = 'Recherche OSM indisponible. Vérifiez la connexion ou réessayez plus tard.';
           setError(message);
           setResults([]);
-          onError?.(message);
+          onErrorRef.current?.(message);
         })
         .finally(() => {
           if (requestId.current === currentRequest) setLoading(false);
         });
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [value, onError]);
+  }, [value]);
 
   const selectPlace = (place: OsmPlaceResult) => {
     requestId.current += 1;
