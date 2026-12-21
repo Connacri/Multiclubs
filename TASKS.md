@@ -78,12 +78,20 @@ Un élément n'est marqué terminé qu'après preuve dans le code, test automati
 - [x] Filtrer les disciplines inactives des nouvelles propositions coach et des suggestions de groupes, sans supprimer les anciennes données.
 - [x] Ajouter l’import initial idempotent des huit disciplines historiques : aucune entrée existante n’est écrasée.
 - [x] Mutualiser l’écoute du catalogue et mettre en cache les libellés actifs dans le navigateur pour limiter les lectures répétées.
+- [x] Conserver l’écoute unique pendant toute la session applicative, même lorsqu’un écran qui consomme le catalogue est démonté, afin d’éviter une nouvelle lecture à chaque navigation.
 - [x] Empêcher plusieurs formulaires de créer de nouvelles fiches sans discipline sélectionnée.
 - [ ] Vérifier tous les parcours restants, y compris les écrans publics, les formulaires secondaires et les modules expérimentaux.
 - [ ] Exécuter TypeScript, tests et build sur GitHub Actions ; corriger toutes les erreurs avant validation.
 - [ ] Vérifier avec un compte club et un compte coach qu’une discipline créée par Founder apparaît sans rechargement complet.
 - [ ] Vérifier qu’une discipline désactivée disparaît des nouvelles sélections mais reste lisible dans les données historiques.
 - [ ] Confirmer l’import initial et les règles d’accès dans l’environnement Cloud réel.
+
+### Validation de la tranche discipline / cartographie — 21 décembre 2026
+
+- [x] Workflow GitHub Actions #187 : installation, build Vite, configuration Pages, upload de l’artefact et déploiement terminés avec succès.
+- [x] Corriger le prédicat de recherche textuelle Overpass qui bloquait la compilation.
+- [ ] Vérification manuelle des parcours dans un navigateur réel et tests de création/désactivation de disciplines avec plusieurs rôles.
+- [ ] Lint et suite de tests automatisés à exécuter séparément : le workflow de déploiement actuel n’exécute que le build.
 
 ## 3. Priorités immédiates — P0
 
