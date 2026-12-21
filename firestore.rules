@@ -263,7 +263,8 @@ service cloud.firestore {
     }
     // Référentiels globaux : seul le Founder principal peut les gérer.
     match /platform_catalogs/{categoryId}/items/{itemId} {
-      allow read, create, update, delete: if isPrimaryAdmin();
+      allow read: if isVerified() || isPrimaryAdmin();
+      allow create, update, delete: if isPrimaryAdmin();
     }
 
     // Journal append-only des actions Founder.
