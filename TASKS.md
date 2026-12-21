@@ -310,9 +310,9 @@ Règles de portée et de gouvernance :
 - [ ] Corriger les références historiques du README vers Multiclubs.
 - [ ] Mettre à jour la section scripts : le script `test` existe dans `package.json` (`tsx --test src/utils/*.test.ts`).
 - [ ] Préciser que `firestore.rules.test.ts` décrit les scénarios de sécurité et vérifier comment ils sont réellement exécutés.
-- [ ] Documenter les variables de `.env.example`, notamment `GEMINI_API_KEY`, `FIREBASE_API_KEY`, `VITE_GOOGLE_MAPS_API_KEY` et `VITE_QR_PASS_SALT`.
+- [ ] Documenter les variables de `.env.example`, notamment `GEMINI_API_KEY`, `FIREBASE_API_KEY` et `VITE_QR_PASS_SALT`.
 - [ ] Vérifier qu'aucune clé privée ou secret serveur n'est embarqué dans le bundle client.
-- [ ] Clarifier les dépendances à Firebase, Google Maps/Places et Gemini.
+- [ ] Clarifier les dépendances à Firebase, OpenStreetMap/Nominatim/Overpass et Gemini.
 - [ ] Documenter le déploiement des règles Firestore et la configuration des fournisseurs Auth.
 - [ ] Vérifier licence, crédits, politique de confidentialité et conditions d'utilisation.
 
@@ -615,16 +615,18 @@ Règles de portée et de gouvernance :
 
 ### 8.1 Chantier cartographique OpenStreetMap
 
-- [ ] Inventorier tous les usages Google Maps/Places.
-- [ ] Implémenter Leaflet/React-Leaflet et tuiles OSM avec attribution.
-- [ ] Implémenter un adaptateur de géocodage conforme à la politique du fournisseur.
-- [ ] Implémenter cache persistant, TTL, temporisation, déduplication et limitation de fréquence.
-- [ ] Migrer cartes des clubs, formulaires de localisation et découverte de lieux.
-- [ ] Préserver les coordonnées existantes et supprimer la dépendance runtime à googlePlaceId.
-- [ ] Supprimer dépendances, clés et configuration Google devenues inutiles.
-- [ ] Mettre à jour README, guides, tutoriels et NotebookLM.
-- [ ] Tester mobile, desktop, GitHub Pages, cache/hors ligne, erreurs réseau et parcours cartographiques.
-- [ ] Clôturer uniquement après build, lint, tests et recherche globale sans dépendance Google Maps/Places.
+- [x] Inventorier les principaux usages Google Maps/Places dans les composants cartographiques, formulaires et configuration.
+- [x] Remplacer les cartes de localisation des clubs par un fond OpenStreetMap avec attribution et marqueur de coordonnées.
+- [x] Remplacer la carte publique des clubs par OpenStreetMap ; la liste des clubs permet de sélectionner le lieu affiché.
+- [x] Remplacer la découverte Google Places par une recherche d'équipements sportifs via OpenStreetMap Overpass.
+- [x] Remplacer l'autocomplétion Google Places par Nominatim avec temporisation, cache persistant et limitation de fréquence.
+- [x] Ajouter cache Overpass de 7 jours, déduplication des requêtes et limitation des appels.
+- [x] Supprimer APIProvider, les gestionnaires de quotas Google Maps, la dépendance @vis.gl/react-google-maps, les types Google Maps et VITE_GOOGLE_MAPS_API_KEY.
+- [x] Préserver les coordonnées latitude/longitude ; conserver googlePlaceId uniquement comme champ historique de compatibilité.
+- [x] Mettre à jour README, guide NotebookLM et tutoriel de découverte.
+- [ ] Vérifier les parcours cartographiques réels sur mobile, desktop et GitHub Pages ; contrôler attribution, cache, erreurs réseau et qualité des résultats.
+- [ ] Exécuter build, lint et tests, corriger tous les échecs et vérifier le déploiement avant clôture.
+- [ ] Évaluer la nécessité d'une carte Leaflet auto-hébergée si l'expérience d'intégration OSM par iframe ne suffit pas (sélection par clic et affichage simultané de plusieurs marqueurs).
 
 ### 8.2 Autocomplétion et cache Firestore transversaux
 
