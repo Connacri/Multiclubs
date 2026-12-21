@@ -138,7 +138,7 @@ export function GroupsView({
     setGenderPolicy(bucket.genderPolicy);
     setMinAge(bucket.minAge);
     setMaxAge(bucket.maxAge);
-    setDisciplines([bucket.topDiscipline]);
+    setDisciplines(disciplineOptions.includes(bucket.topDiscipline) ? [bucket.topDiscipline] : disciplineOptions.slice(0, 1));
     setMaxCapacity(Math.max(10, bucket.members.length + 6));
     setSelectedMemberIds(bucket.members.map((m) => m.id));
     setShowCreate(true);
