@@ -557,3 +557,5 @@ Règles de portée et de gouvernance :
 - [ ] Auditer tous les textes UI, traductions et messages d'erreur pour supprimer les noms de fournisseurs techniques affichés.
 
 **Règle UI :** utiliser exclusivement « Cloud », « synchronisation Cloud », « compte Cloud » et « espace Cloud » dans les boutons, toasts, erreurs, aides et tutoriels visibles. Les identifiants techniques internes ne sont pas affichés.
+
+- [x] Harmoniser les textes visibles du gestionnaire de référentiels : aucune mention du nom du fournisseur technique dans les boutons ou messages d'erreur.
