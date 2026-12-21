@@ -48,7 +48,7 @@ export function TrackingView({
   const [showPerfModal, setShowPerfModal] = useState(false);
 
   const [metricName, setMetricName] = useState('Endurance 10km');
-  const [discipline, setDiscipline] = useState<Discipline>('CrossFit');
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [value, setValue] = useState('48');
   const [unit, setUnit] = useState('min');
   const [score, setScore] = useState(85);
@@ -198,7 +198,7 @@ export function TrackingView({
                 {db.members.map((m) => {
                   const rate = calculateAttendanceRate(db.attendance, m.id);
                   const streak = countConsecutiveAbsences(db.attendance, m.id);
-                  const primaryDisc = m.disciplines[0] || 'Musculation';
+                  const primaryDisc = m.disciplines[0] || '—';
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="px-4 py-3">
