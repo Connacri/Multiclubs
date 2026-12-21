@@ -482,3 +482,16 @@ Règles de portée et de gouvernance :
 - [ ] Build, lint, tests unitaires et tests Firestore Emulator obligatoires avant toute annonce de mise en production.
 
 **État au moment de cette décision :** exigence et plan ajoutés à la documentation. L'audit du code montre déjà des unions métier dans src/types/pulseclub.ts, des valeurs seed dans src/data/seedData.ts, des valeurs de repli dans src/lib/firestoreSync.ts et des référentiels Firestore partiels (catalog_items, role_profiles). Aucune migration globale ni page Founder complète n'est encore implémentée ou déployée. L'inventaire doit continuer sur l'ensemble des composants et consommateurs avant de déclarer le chantier terminé.
+### Implémentation initiale — console Founder Firestore (2026-12-21)
+
+- [x] Ajouter une première page Founder « Données & Référentiels » avec familles de référentiels globales.
+- [x] Ajouter création, édition, désactivation et restauration d'éléments dans Firestore.
+- [x] Ajouter pagination paresseuse par curseur Firestore (25 éléments par lot) et chargement explicite de la suite.
+- [x] Ajouter journal append-only des actions de création, modification, archivage et restauration.
+- [x] Réserver l'entrée de navigation et les règles Firestore au Founder principal.
+- [ ] Migrer les constantes et listes déjà consommées par les formulaires vers ces collections ; conserver compatibilité et fallback contrôlé pendant migration.
+- [ ] Ajouter les vues paginées d'inventaire des données opérationnelles existantes (clubs, profils, adhérents, paiements, réservations, commandes, etc.) avec actions métier dédiées.
+- [ ] Ajouter recherche et filtres serveur complets, index Firestore, tests Emulator et tests de gros volumes.
+- [ ] Vérifier le build TypeScript et le déploiement des règles Firestore avant mise en production.
+
+**Limite de cette première livraison :** les collections globales sont créées à la demande par les formulaires Founder. Les référentiels actuels codés en dur ne sont pas encore migrés automatiquement et les listes des autres collections opérationnelles ne sont pas encore toutes présentes dans l'inventaire. Ne pas supprimer les anciennes constantes tant que chaque consommateur n'a pas été migré et testé.
