@@ -30,6 +30,7 @@ import { AnimatedSessionTimeline } from '../shared/AnimatedSessionTimeline';
 import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { AutocompleteField } from '../shared/AutocompleteField';
 export interface NewEventPayload {
   title: string;
   clubId: string;
@@ -567,14 +568,7 @@ export function ScheduleView({
             <label htmlFor="ev-title" className="field-label">
               Titre *
             </label>
-            <input
-              id="ev-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === 'tournoi' ? 'Ex: Tournoi Padel Alger' : 'Ex: Circuit Training Express'}
-              className="field-input"
-            />
+            <AutocompleteField id="ev-title" type="text" value={title} onChange={setTitle} options={db.events.filter((event) => event.clubId === clubId).map((event) => event.title)} />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -661,25 +655,13 @@ export function ScheduleView({
               <label htmlFor="ev-coach" className="field-label">
                 Coach / Arbitre
               </label>
-              <input
-                id="ev-coach"
-                type="text"
-                value={coach}
-                onChange={(e) => setCoach(e.target.value)}
-                className="field-input"
-              />
+              <AutocompleteField id="ev-coach" type="text" value={coach} onChange={setCoach} options={[...db.coaches.filter((item) => item.primaryClubId === clubId).map((item) => item.name), ...db.events.filter((event) => event.clubId === clubId).map((event) => event.coach)]} />
             </div>
             <div>
               <label htmlFor="ev-room" className="field-label">
                 Salle / Terrain
               </label>
-              <input
-                id="ev-room"
-                type="text"
-                value={room}
-                onChange={(e) => setRoom(e.target.value)}
-                className="field-input"
-              />
+              <AutocompleteField id="ev-room" type="text" value={room} onChange={setRoom} options={db.events.filter((event) => event.clubId === clubId).map((event) => event.room)} />
             </div>
             <div>
               <label htmlFor="ev-cap" className="field-label">
