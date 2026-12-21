@@ -23,7 +23,7 @@ import type {
   Discipline,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, DEFAULT_COACHES } from '../../data/seedData';
+import { DEFAULT_COACHES } from '../../data/seedData';
 import {
   findMatchingClubsForDiscipline,
   findMatchingMembersForDiscipline,
@@ -38,6 +38,7 @@ import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { Modal } from '../shared/UiPrimitives';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface SubmitCoachApplicationPayload {
   coachName: string;
   email: string;
@@ -111,6 +112,7 @@ export function CoachHubView({
   onToggleMasterclassInterestClub,
   onOpenAdsSpace,
 }: CoachHubViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const coaches: CoachProfile[] = db.settings.isClearedEmpty
     ? db.coaches || []
     : Array.isArray(db.coaches)
@@ -559,7 +561,7 @@ export function CoachHubView({
             <div>
               <span className="field-label block mb-2">Disciplines proposées *</span>
               <div className="flex flex-wrap gap-1.5">
-                {ALL_DISCIPLINES.map((disc) => {
+                {disciplineOptions.map((disc) => {
                   const active = appDisciplines.includes(disc);
                   const theme = getDisciplineColor(disc);
                   return (
@@ -858,7 +860,7 @@ export function CoachHubView({
                   onChange={(e) => setMcDiscipline(e.target.value as Discipline)}
                   className="field-select"
                 >
-                  {ALL_DISCIPLINES.map((d) => (
+                  {disciplineOptions.map((d) => (
                     <option key={d} value={d}>{d}</option>
                   ))}
                 </select>
@@ -1265,7 +1267,7 @@ export function CoachHubView({
           <div>
             <span className="field-label block mb-1.5">Disciplines</span>
             <div className="flex flex-wrap gap-1.5">
-              {ALL_DISCIPLINES.map((d) => {
+              {disciplineOptions.map((d) => {
                 const active = appDisciplines.includes(d);
                 return (
                   <button
