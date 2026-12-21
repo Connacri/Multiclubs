@@ -21,6 +21,7 @@ import { DEFAULT_MAP_CENTER, getClubCoords, hasCustomCoords, type LatLngPoint } 
 import { getClubLogo } from '../../utils/seasons';
 import { formatDateShort } from '../../utils/logic';
 import { ClubLocationPicker } from '../shared/ClubLocationPicker';
+import { AutocompleteField } from '../shared/AutocompleteField';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
@@ -490,42 +491,19 @@ referrerPolicy="no-referrer"                 src={logoUrl}
               <label htmlFor="cl-name" className="field-label">
                 Nom du club *
               </label>
-              <input
-                id="cl-name"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: PulseClub Bab Ezzouar"
-                className="field-input"
-              />
+              <AutocompleteField id="cl-name" type="text" required value={name} onChange={setName} options={db.clubs.map((club) => club.name)} placeholder="Ex: PulseClub Bab Ezzouar" />
             </div>
             <div>
               <label htmlFor="cl-city" className="field-label">
                 Ville / Quartier (Wilaya) *
               </label>
-              <input
-                id="cl-city"
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Ex: Oran (31) ou Hydra, Alger (16)"
-                className="field-input"
-              />
+              <AutocompleteField id="cl-city" type="text" required value={city} onChange={setCity} options={db.clubs.map((club) => club.city)} placeholder="Ex: Oran (31) ou Hydra, Alger (16)" />
             </div>
             <div>
               <label htmlFor="cl-addr" className="field-label">
                 Adresse
               </label>
-              <input
-                id="cl-addr"
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Ex: Boulevard de la Soummam"
-                className="field-input"
-              />
+              <AutocompleteField id="cl-addr" type="text" value={address} onChange={setAddress} options={db.clubs.map((club) => club.address)} placeholder="Ex: Boulevard de la Soummam" />
             </div>
             <div>
               <label htmlFor="cl-phone" className="field-label">
@@ -556,18 +534,11 @@ referrerPolicy="no-referrer"                 src={logoUrl}
               <label htmlFor="cl-mgr" className="field-label">
                 Responsable
               </label>
-              <input
-                id="cl-mgr"
-                type="text"
-                value={managerName}
-                onChange={(e) => setManagerName(e.target.value)}
-                placeholder="Ex: Sofiane Haddad"
-                className="field-input"
-              />
+              <AutocompleteField id="cl-mgr" type="text" value={managerName} onChange={setManagerName} options={[...db.coaches.map((coach) => coach.name), ...db.clubs.map((club) => club.managerName)]} placeholder="Ex: Sofiane Haddad" />
             </div>
           </div>
 
-          {/* Interactive Google Maps Location Picker */}
+          {/* OpenStreetMap location picker */}
           <div className="rounded-2xl border border-petrol-900/10 bg-petrol-50/40 p-3.5 sm:p-4 space-y-2 dark:border-white/10 dark:bg-white/5">
             <label className="field-label flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 text-apricot-600" />
