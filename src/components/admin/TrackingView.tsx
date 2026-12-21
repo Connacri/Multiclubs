@@ -15,7 +15,6 @@ import type {
   Discipline,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import {
   calculateAttendanceRate,
   countConsecutiveAbsences,
@@ -24,6 +23,7 @@ import {
 import { getMemberAvatar } from '../../utils/seasons';
 import { Modal } from '../shared/UiPrimitives';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export function TrackingView({
   db,
   onMarkAttendance,
@@ -42,6 +42,7 @@ export function TrackingView({
     comment?: string;
   }) => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const [selectedTab, setSelectedTab] = useState<'attendance' | 'performance'>('attendance');
   const [selectedMemberId, setSelectedMemberId] = useState(db.members[0]?.id || '');
   const [showPerfModal, setShowPerfModal] = useState(false);
@@ -399,7 +400,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
