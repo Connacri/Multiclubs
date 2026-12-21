@@ -121,7 +121,7 @@ export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1
       readiness,
       label: 'Feu vert · Intensité max',
       tone: 'emerald',
-      advice: 'Corps frais : idéal pour HIIT, Boxe, Padel compétitif ou record personnel.',
+      advice: 'Corps frais : choisissez une activité dynamique parmi les disciplines actives de votre catalogue.',
       preferredDisciplines: availableDisciplines.slice(0, 4),
     };
   }
@@ -138,7 +138,7 @@ export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1
     readiness,
     label: 'Récupération active conseillée',
     tone: 'rose',
-    advice: 'Protégez vos articulations : mobilité douce, yoga ou nage légère.',
+    advice: 'Protégez vos articulations et privilégiez une activité douce adaptée à votre état.',
     preferredDisciplines: availableDisciplines.slice(0, 2),
   };
 }
