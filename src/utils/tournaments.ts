@@ -186,7 +186,13 @@ export function suggestTournamentConfig(
   participantCount: number,
   includeThirdPlace = true
 ): TournamentRecommendation {
-  const standard = INTERNATIONAL_STANDARDS[discipline] || {\n    discipline, body: 'Référentiel PulseClub', code: 'Général',\n    recommendedFormat: 'elimination_directe' as TournamentFormat,\n    formatLabel: 'Élimination directe', scoringRule: 'À définir par le club',\n    matchDurationLabel: 'À définir', minRestMinutes: 30, seedingRule: 'Tirage au sort',\n    tieBreakers: [], minBracketSize: 4, notes: 'Aucun standard sportif spécifique configuré pour cette discipline.'\n  };
+  const standard = INTERNATIONAL_STANDARDS[discipline] || {
+    discipline, body: 'Référentiel PulseClub', code: 'Général',
+    recommendedFormat: 'elimination_directe' as TournamentFormat,
+    formatLabel: 'Élimination directe', scoringRule: 'À définir par le club',
+    matchDurationLabel: 'À définir', minRestMinutes: 30, seedingRule: 'Tirage au sort',
+    tieBreakers: [], minBracketSize: 4, notes: 'Aucun standard sportif spécifique configuré pour cette discipline.'
+  };
   const safeCount = Math.max(2, Math.min(16, participantCount));
   const suggestedBracketSize = nextPowerOfTwoBracket(safeCount);
   const byesCount = Math.max(0, suggestedBracketSize - safeCount);
