@@ -22,7 +22,6 @@ import {
   Users,
 } from 'lucide-react';
 import type { Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import {
   calculateDistanceKm,
   CITY_PRESETS,
@@ -40,6 +39,7 @@ import { getTodayIsoLocal } from '../../utils/smartReminders';
 import { getClubLogo } from '../../utils/seasons';
 import { PlaceSearchInput, type SelectedPlaceResult } from './PlaceSearchInput';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface ClubsMapViewProps {
   db: PulseClubDatabase;
   heading?: string;
@@ -127,6 +127,7 @@ export function ClubsMapView({
   primaryActionLabel = 'Adhérer à ce club',
   onSelectClubToJoin,
 }: ClubsMapViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const [userPoint, setUserPoint] = useState<LatLngPoint | null>(null);
   const [userLabel, setUserLabel] = useState<string>('');
   const [locating, setLocating] = useState(false);
@@ -269,7 +270,7 @@ export function ClubsMapView({
               className="field-select"
             >
               <option value="all">Toutes les disciplines</option>
-              {ALL_DISCIPLINES.map((d) => (
+              {disciplineOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
