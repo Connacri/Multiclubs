@@ -1438,3 +1438,18 @@ Vérifier dans Firebase Console que la publication cible bien la base nommée Pu
 5. Si l'erreur persiste, contrôler le projet et l'ID de base sélectionnés dans Firebase Console et republier les règles du dépôt.
 
 Ne jamais corriger cette erreur en ouvrant les collections privées `users`, `members`, `payments`, `enrollments` ou les données opérationnelles des clubs à tous les utilisateurs.
+
+
+---
+
+# Correctif — Création d'adhérent et vocabulaire Cloud (21 décembre 2026)
+
+## Création d'un adhérent
+
+Le formulaire ne suppose plus que la base locale contient déjà une formule d'abonnement. Il vérifie la liste des formules, écarte les entrées incomplètes (prix non numérique ou durée invalide), puis utilise les formules standards PulseClub comme solution de secours si aucune formule valide n'est encore disponible. La formule effective est recalculée si la sélection historique n'existe plus. Le contrôle du tarif est effectué avant tout calcul d'espèces, débit de carte ou création de l'adhérent.
+
+Si aucune formule exploitable n'est disponible, l'utilisateur reçoit un message explicite et aucune opération de paiement ou d'adhésion n'est lancée. Les renouvellements utilisent la même liste de formules sécurisée.
+
+## Vocabulaire de l'interface
+
+Tous les textes destinés à l'utilisateur (boutons, titres, descriptions, toasts, erreurs, aides et tutoriels intégrés) doivent parler du **Cloud** : « Enregistrer dans le Cloud », « Synchronisation Cloud », « Compte Cloud », « Espace Cloud ». Les noms des SDK, imports, fichiers et services internes restent des détails techniques de développement et ne doivent pas apparaître dans l'interface.
