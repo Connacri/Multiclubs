@@ -7,6 +7,7 @@ import {
   Clock3,
   Compass,
   Dumbbell,
+  Edit3,
   Eye,
   HelpCircle,
   LayoutDashboard,
@@ -26,6 +27,7 @@ import type {
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { formatDateShort } from '../../utils/logic';
+import { findUserRoleRequest } from '../../utils/roleRequestLogic';
 import { Modal } from './UiPrimitives';
 
 export interface RoleRequestPayload {
@@ -200,14 +202,16 @@ export function RoleAssistantModal({
 
   const allRoleRequests: RoleChangeRequest[] = db.roleRequests || [];
 
-  const myRequests = useMemo(() => {
-    const normalizedEmail = (userEmail || '').trim().toLowerCase();
-    return allRoleRequests.filter((r) => {
-      if (userId && r.userId === userId) return true;
-      if (normalizedEmail && r.email.trim().toLowerCase() === normalizedEmail) return true;
-      return !userId && !normalizedEmail;
-    });
+  const existingRequest = useMemo(() => {
+    if (!userId && !userEmail) return undefined;
+    return findUserRoleRequest(allRoleRequests, { userId, email: userEmail });
   }, [allRoleRequests, userId, userEmail]);
+
+  const myRequests = useMemo(() => {
+    if (existingRequest) return [existingRequest];
+    if (!userId && !userEmail) return allRoleRequests.slice(0, 1);
+    return [];
+  }, [allRoleRequests, existingRequest, userId, userEmail]);
 
   const incomingRequests = useMemo(() => {
     if (isAdmin || currentRole === 'admin') {
@@ -245,16 +249,19 @@ export function RoleAssistantModal({
 
   const handleOpenRole = (role: Exclude<AppRole, 'admin'>) => {
     setSelectedRole(role);
-    setApplicantName(userName || '');
-    setEmail(userEmail || '');
-    setMessage('');
+    const sameExisting = existingRequest && existingRequest.requestedRole === role ? existingRequest : null;
+    setApplicantName(existingRequest?.applicantName || userName || '');
+    setEmail(existingRequest?.email || userEmail || '');
+    setPhone(existingRequest?.phone || '');
+    setDiscipline(sameExisting?.discipline || '');
+    setMessage(sameExisting?.message || '');
     setExtraConfirmed(false);
     if (role === 'client') {
-      setTargetType('club');
-      setTargetId(db.clubs[0]?.id || '');
+      setTargetType(sameExisting?.targetType === 'coach' ? 'coach' : 'club');
+      setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
     } else if (role === 'coach') {
-      setTargetType('club');
-      setTargetId(db.clubs[0]?.id || '');
+      setTargetType(sameExisting?.targetType === 'admin' ? 'admin' : 'club');
+      setTargetId(sameExisting?.targetId || db.clubs[0]?.id || '');
     } else if (role === 'club') {
       setTargetType('admin');
       setTargetId('');
@@ -369,10 +376,39 @@ export function RoleAssistantModal({
                 <strong>Comment ça fonctionne ?</strong> Cliquez sur le rôle qui correspond à votre objectif.
                 Les rôles <strong>Visiteur</strong> et <strong>Extra / Annonceur</strong> sont immédiats
                 (les annonces Extra restent soumises à validation admin). Pour devenir{' '}
-                <strong>Adhérent</strong>, <strong>Coach</strong> ou <strong>Club</strong>, nous préparons
-                avec vous une demande envoyée au bon responsable.
+                <strong>Adhérent</strong>, <strong>Coach</strong> ou <strong>Club</strong>, chaque utilisateur
+                dispose d’<strong>une seule demande modifiable à tout moment</strong>, toujours soumise à
+                validation des responsables concernés.
               </p>
             </div>
+
+            {existingRequest && existingRequest.requestedRole !== 'admin' && (
+              <div className="rounded-2xl border border-petrol-300 bg-petrol-50/90 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-apricot-500/35 dark:bg-petrol-950/60">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-xs font-extrabold text-petrol-950 dark:text-white">
+                      Ma demande unique · {ROLE_NAME[existingRequest.requestedRole]}
+                    </span>
+                    <StatusPill status={existingRequest.status} />
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-petrol-800 dark:text-slate-300">
+                    Une seule demande par utilisateur — vous pouvez la modifier à tout moment
+                    (toute modification repasse en attente de validation des concernés).
+                    {existingRequest.targetName ? ` Validateur : ${existingRequest.targetName}.` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleOpenRole(existingRequest.requestedRole as Exclude<AppRole, 'admin'>)
+                  }
+                  className="shrink-0 self-start sm:self-center inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-petrol-900 px-4 text-xs font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  <span>Modifier ma demande</span>
+                </button>
+              </div>
+            )}
 
             {onOpenMembershipRequest && (
               <div className="rounded-2xl border border-apricot-300 bg-apricot-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 dark:border-apricot-500/35 dark:bg-apricot-500/12">
@@ -467,26 +503,26 @@ export function RoleAssistantModal({
               })}
             </div>
 
-            {/* My Requests Status */}
+            {/* My Single Editable Request Status */}
             {myRequests.length > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 dark:border-white/10 dark:bg-white/5">
                 <h3 className="font-display text-sm font-bold text-petrol-950 dark:text-white flex items-center gap-2">
                   <Compass className="h-4 w-4 text-apricot-600" />
-                  <span>Mes demandes en cours</span>
+                  <span>Ma demande unique de changement de profil</span>
                 </h3>
                 <div className="space-y-2">
-                  {myRequests.slice(0, 4).map((req) => (
+                  {myRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs border border-slate-100 dark:bg-petrol-950/50 dark:border-white/10"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-xs border border-slate-100 dark:bg-petrol-950/50 dark:border-white/10"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 space-y-0.5">
                         <p className="font-bold text-petrol-900 dark:text-white">
                           Demande : {ROLE_NAME[req.requestedRole]}
                           {req.targetName ? ` → ${req.targetName}` : ''}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Envoyée le {formatDateShort(req.requestedAt)}
+                          Mise à jour le {formatDateShort(req.requestedAt)}
                           {req.discipline ? ` · ${req.discipline}` : ''}
                         </p>
                         {req.moderationReason && (
@@ -495,7 +531,21 @@ export function RoleAssistantModal({
                           </p>
                         )}
                       </div>
-                      <StatusPill status={req.status} />
+                      <div className="flex items-center gap-2">
+                        <StatusPill status={req.status} />
+                        {req.requestedRole !== 'admin' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenRole(req.requestedRole as Exclude<AppRole, 'admin'>)
+                            }
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-petrol-200 px-3 text-[11px] font-bold text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:text-slate-100 cursor-pointer"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>Modifier</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -610,6 +660,18 @@ export function RoleAssistantModal({
                   tournois et publicités validées). Vous pourrez revenir ici à tout moment pour évoluer vers
                   Adhérent, Coach, Extra ou Club.
                 </span>
+              </div>
+            )}
+
+            {!activeCard.instant && existingRequest && (
+              <div className="rounded-2xl border border-amber-300/80 bg-amber-50/80 p-3.5 text-xs text-amber-950 flex items-start gap-2.5 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-100">
+                <Edit3 className="h-4 w-4 shrink-0 text-apricot-600 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Modification de votre demande unique :</strong> en enregistrant ces changements,
+                  votre demande actuelle ({ROLE_NAME[existingRequest.requestedRole]}) sera remplacée et
+                  repassera automatiquement en statut <strong>en attente</strong> pour re-validation par les
+                  responsables concernés.
+                </p>
               </div>
             )}
 
@@ -838,6 +900,8 @@ export function RoleAssistantModal({
                       ? 'Passer en mode Visiteur'
                       : activeCard.role === 'extra'
                       ? 'Activer Extra & publier une ad'
+                      : existingRequest
+                      ? 'Mettre à jour ma demande (re-validation)'
                       : 'Envoyer la demande pour validation'}
                   </span>
                 </button>

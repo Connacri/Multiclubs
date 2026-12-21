@@ -263,6 +263,12 @@ import {
   buildPendingApprovalsSummary,
   type PendingApprovalItem,
 } from './utils/pendingApprovals';
+import { CoCreationBanner } from './components/shared/CoCreationBanner';
+import {
+  CoCreationPage,
+  type CoCreationSubmission,
+} from './components/shared/CoCreationPage';
+import { upsertSingleRoleRequest } from './utils/roleRequestLogic';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
 function getSafeMembershipPlan(
@@ -453,6 +459,41 @@ export default function App() {
   const [coachHubInitialCoachTab, setCoachHubInitialCoachTab] = useState<
     'join' | 'profile' | 'slots' | 'masterclass' | 'requests' | null
   >(null);
+  const [coCreationOpen, setCoCreationOpen] = useState<boolean>(() => {
+    try {
+      return window.location.hash === '#co-creation';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const syncHash = () => {
+      setCoCreationOpen(window.location.hash === '#co-creation');
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+  const openCoCreationPage = () => {
+    setCoCreationOpen(true);
+    try {
+      if (window.location.hash !== '#co-creation') {
+        window.history.pushState(null, '', '#co-creation');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      // ignore
+    }
+  };
+  const closeCoCreationPage = () => {
+    setCoCreationOpen(false);
+    try {
+      if (window.location.hash === '#co-creation') {
+        window.history.pushState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      // ignore
+    }
+  };
   const [essentialNavOnly, setEssentialNavOnly] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('pulseclub_essential_nav_v1') !== '0';
@@ -3779,56 +3820,56 @@ export default function App() {
   const handleSubmitRoleRequest = (payload: RoleRequestPayload) => {
     if (!db) return;
     const nowIso = new Date().toISOString();
-    const request: RoleChangeRequest = {
-      id: `rr-${Date.now()}`,
-      userId: user?.uid,
-      applicantName: payload.applicantName || user?.displayName || 'Utilisateur PulseClub',
-      email: payload.email || user?.email || 'visiteur@pulseclub.dz',
-      phone: payload.phone,
-      currentRole: mode,
-      requestedRole: payload.requestedRole,
-      targetType: payload.targetType,
-      targetId: payload.targetId,
-      targetName: payload.targetName,
-      discipline: payload.discipline,
-      message: payload.message,
-      status: 'en_attente',
-      requestedAt: nowIso,
-    };
-    const clubReq: ClubRoleRequest | null =
-      payload.requestedRole === 'club'
-        ? {
-            id: `cr-${Date.now()}`,
-            userId: user?.uid,
-            applicantName: request.applicantName,
-            email: request.email,
-            phone: request.phone,
-            clubName: payload.message?.slice(0, 60) || 'Nouveau Club',
-            status: 'en_attente',
-            requestedAt: nowIso,
-            message: payload.message,
-          }
-        : null;
-    updateDb((prev) => ({
-      ...prev,
-      roleRequests: [request, ...(prev.roleRequests || [])],
-      clubRoleRequests: clubReq ? [clubReq, ...(prev.clubRoleRequests || [])] : prev.clubRoleRequests,
-      notifications: [
+    const applicantName = payload.applicantName || user?.displayName || 'Utilisateur PulseClub';
+    const email = payload.email || user?.email || 'visiteur@pulseclub.dz';
+    let wasUpdate = false;
+    updateDb((prev) => {
+      const result = upsertSingleRoleRequest(
+        prev.roleRequests || [],
+        prev.clubRoleRequests || [],
         {
-          id: `nt-${Date.now()}`,
-          title: `Demande de statut · ${payload.requestedRole.toUpperCase()}`,
-          message: `${request.applicantName} demande le statut ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — en attente de validation.`,
-          category: 'info',
-          severity: 'warning',
-          createdAt: nowIso,
-          read: false,
-          actionView: payload.requestedRole === 'club' ? 'governance' : 'profile',
-        },
-        ...prev.notifications,
-      ],
-    }));
+          userId: user?.uid,
+          applicantName,
+          email,
+          phone: payload.phone,
+          currentRole: mode,
+          requestedRole: payload.requestedRole,
+          targetType: payload.targetType,
+          targetId: payload.targetId,
+          targetName: payload.targetName,
+          discipline: payload.discipline,
+          message: payload.message,
+          nowIso,
+        }
+      );
+      wasUpdate = result.isUpdate;
+      return {
+        ...prev,
+        roleRequests: result.roleRequests,
+        clubRoleRequests: result.clubRoleRequests,
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title: result.isUpdate
+              ? `Demande modifiée · ${payload.requestedRole.toUpperCase()} (re-validation)`
+              : `Demande de statut · ${payload.requestedRole.toUpperCase()}`,
+            message: result.isUpdate
+              ? `${applicantName} a modifié sa demande unique vers ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — nouvelle validation requise par les concernés.`
+              : `${applicantName} demande le statut ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — en attente de validation.`,
+            category: 'info',
+            severity: 'warning',
+            createdAt: nowIso,
+            read: false,
+            actionView: payload.requestedRole === 'club' ? 'governance' : 'profile',
+          },
+          ...prev.notifications,
+        ],
+      };
+    });
     pushToast(
-      `Demande envoyée (${payload.targetName || 'Responsable'}). Vous serez notifié dès validation.`,
+      wasUpdate
+        ? `Demande unique mise à jour (${payload.targetName || 'Responsable'}). Elle repasse en attente de validation.`
+        : `Demande envoyée (${payload.targetName || 'Responsable'}). Vous serez notifié dès validation.`,
       'success'
     );
   };
@@ -4602,6 +4643,41 @@ export default function App() {
     );
   }
 
+  const handleSubmitCoCreationIdea = (submission: CoCreationSubmission) => {
+    handleAddFeedback({
+      authorName: submission.authorName,
+      authorRole: user ? mode : 'visiteur',
+      authorId: user?.uid,
+      clubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
+      kind: 'recommandation',
+      priority: 'haute',
+      title: `[Co-Création] ${submission.title}`,
+      message: `${submission.description}\n\n[Domaine : ${submission.trackTitle} · ${submission.mode} · Âge : ${submission.ageGroup}${
+        submission.contact ? ` · Contact : ${submission.contact}` : ''
+      }]`,
+    });
+  };
+
+  if (coCreationOpen) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <CoCreationPage
+          cloudUser={user}
+          defaultName={user?.displayName || ''}
+          defaultEmail={user?.email || ''}
+          onBack={closeCoCreationPage}
+          onSubmitIdea={handleSubmitCoCreationIdea}
+          onNotify={pushToast}
+        />
+        <OfflineBanner />
+        <ToastHost
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </MotionConfig>
+    );
+  }
+
   // Dedicated public Visitor experience when no account is authenticated:
   // Zero role selector and zero role-specific features exposed.
   if (!user) {
@@ -4619,6 +4695,7 @@ export default function App() {
             onSaveLocalCatalogItem={handleSaveCatalogItem}
             onDeleteLocalCatalogItem={handleDeleteCatalogItem}
             onToast={pushToast}
+            onOpenCoCreation={openCoCreationPage}
           />
           <AuthModal
             open={accountModalOpen}
@@ -5257,6 +5334,11 @@ export default function App() {
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-12 min-w-0 overflow-x-clip">
+            {adminView !== 'kiosk' && (
+              <div className="mb-4 sm:mb-5">
+                <CoCreationBanner onOpen={openCoCreationPage} />
+              </div>
+            )}
             {mode === 'visiteur' && (() => {
               const normalizedEmail = (user?.email || '').trim().toLowerCase();
               const pendingCount = (db.roleRequests || []).filter((r) => {

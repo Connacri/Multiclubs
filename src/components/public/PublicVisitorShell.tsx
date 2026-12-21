@@ -45,6 +45,7 @@ import { AboutForslogView } from '../shared/AboutForslogView';
 import { PulseClubLogo } from '../shared/PulseClubLogo';
 import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
 import { TimedAdOverlay } from '../shared/TimedAdOverlay';
+import { CoCreationBanner } from '../shared/CoCreationBanner';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -59,6 +60,7 @@ interface PublicVisitorShellProps {
   onSaveLocalCatalogItem: (item: CatalogItem) => void;
   onDeleteLocalCatalogItem: (itemId: string) => void;
   onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
+  onOpenCoCreation?: () => void;
 }
 
 const VISITOR_TABS: Array<{ id: VisitorTab; label: string; shortLabel: string; icon: typeof Home }> = [
@@ -80,6 +82,7 @@ export function PublicVisitorShell({
   onSaveLocalCatalogItem,
   onDeleteLocalCatalogItem,
   onToast,
+  onOpenCoCreation,
 }: PublicVisitorShellProps) {
   const [tab, setTab] = useState<VisitorTab>('home');
   const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
@@ -346,6 +349,11 @@ export function PublicVisitorShell({
 
       {/* Main Public Content */}
       <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-28 lg:pb-14 min-w-0">
+        {onOpenCoCreation && (
+          <div className="mb-5">
+            <CoCreationBanner onOpen={onOpenCoCreation} />
+          </div>
+        )}
         <AnimatePresence mode="wait">
           {selectedAd ? (
             <AdDetailPage
