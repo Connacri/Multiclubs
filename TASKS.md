@@ -156,6 +156,50 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 - [ ] Demandes de rôle et modération des contenus.
 - [ ] Notifications et journal des opérations administratives.
 
+### Console Founder — référentiels et configuration globale
+
+**Décision fonctionnelle validée :** le Founder (compte fondateur autorisé : forslog@gmail.com, identité à confirmer côté serveur / claims de confiance) dispose de pages dédiées pour créer, éditer, activer, désactiver, archiver et, lorsque c'est sûr, restaurer les référentiels globaux. Aucune de ces pages ne doit être une simple liste constante dans le frontend.
+
+Périmètre des pages dédiées Founder :
+- [ ] Disciplines sportives, catégories sportives, icônes et valeurs initiales.
+- [ ] Modèles et formules d'abonnement : libellé, durée, prix indicatif, avantages, conditions, éligibilité et portée réseau/club.
+- [ ] Catégories de recettes et de dépenses de caisse.
+- [ ] Moyens de paiement et paramètres associés (activation par club, frais éventuels, instructions et limites).
+- [ ] Types d'événements, formats de tournois, types de réservation et règles de disponibilité.
+- [ ] Badges, défis, récompenses, points et règles de fidélité.
+- [ ] Types de services, catégories de produits, unités, stocks, types de commandes et transitions de statut configurables.
+- [ ] Modèles de profils, rôles et permissions : gérer les définitions et délégations sans permettre au Founder UI de contourner les contrôles de sécurité.
+- [ ] Paramètres par défaut des nouveaux clubs, modèles de configuration et données de démonstration.
+- [ ] Paramètres transversaux supplémentaires découverts pendant l'audit (assurances, extras, publicité, notifications, documents, langues, etc.).
+
+Règles de portée et de gouvernance :
+- [ ] Séparer les référentiels globaux gérés par Founder des paramètres locaux propres à chaque club.
+- [ ] Un club peut personnaliser ses valeurs locales lorsque le référentiel l'autorise, sans modifier le catalogue global ni les autres clubs.
+- [ ] Les coaches et autres rôles ne peuvent proposer/créer que les éléments explicitement autorisés par type de référentiel ; définir le flux de proposition, validation et publication.
+- [ ] Pour les disciplines, permettre l'ajout depuis l'autocomplétion par les rôles autorisés ; enregistrer une proposition avec auteur, club, date et statut, puis appliquer la politique de validation globale retenue.
+- [ ] Stocker les référentiels dans des collections Firestore structurées avec IDs stables, statut, portée, version, auteur et horodatages.
+- [ ] Prévoir recherche, filtres, tri, pagination, formulaire de création/édition, aperçu, validation, historique et journal d'audit.
+- [ ] Préserver les références historiques : désactiver/archiver plutôt que supprimer les éléments déjà utilisés dans des transactions, abonnements, réservations ou rapports.
+- [ ] Définir une stratégie de migration des valeurs existantes codées en dur vers les IDs Firestore, avec compatibilité temporaire et migration idempotente.
+- [ ] Définir des seeds initiaux versionnés et importables une seule fois ; aucun seed ne doit écraser les valeurs modifiées par Founder ou les données réelles d'un club.
+- [ ] Appliquer les permissions dans Firestore Security Rules et/ou backend de confiance ; masquer une page côté client ne constitue pas une protection.
+- [ ] Tester chaque page et chaque mutation avec Founder, admin, club, coach, membre et visiteur ; vérifier l'isolation stricte entre clubs.
+- [ ] Ajouter tests de non-régression sur calculs de prix, caisse, renouvellement, stocks, commandes, tournois et fidélité après remplacement des constantes.
+- [ ] Mettre à jour README, guides utilisateur, tutoriels par module et guide NotebookLM à chaque évolution du code ou des règles.
+- [ ] Critères de clôture : inventaire complet des constantes métier, zéro dépendance runtime aux listes métier supprimées, données Firestore cohérentes, sécurité testée, migration validée et guides à jour.
+
+### Audit des données codées en dur — inventaire initial à approfondir
+
+- [ ] src/data/seedData.ts : DEFAULT_PLANS, DEFAULT_COACHES, clubs/membres/paiements/réservations de démonstration et autres seeds.
+- [ ] src/types/pulseclub.ts : unions fixes Discipline, MembershipPlanType, PaymentMethod et autres catégories métier ; distinguer types techniques et référentiels administrables.
+- [ ] src/utils/logic.ts : catégories de recettes et agrégations dépendant de chaînes fixes.
+- [ ] src/data/privacyClauses.ts : clauses de confidentialité et offres/niveaux d'assurance à examiner pour versionnement et gestion.
+- [ ] src/utils/joyLab.ts : emplacements QR, points, badges, défis et règles de récompenses.
+- [ ] src/data/adsConfig.ts et src/utils/adsPermissions.ts : emplacements, formats, audiences et règles publicitaires ; distinguer configuration de contenu et politiques de sécurité.
+- [ ] src/utils/governance.ts : identité Founder et paramètres de gouvernance ; déplacer la source d'autorité vers une attribution sécurisée, sans supprimer les contrôles.
+- [ ] src/lib/firestoreSync.ts et src/utils/localDb.ts : valeurs fallback et seeds susceptibles de recréer des valeurs statiques.
+- [ ] Examiner également tous les composants et formulaires qui dupliquent ces options, les valeurs par défaut, validations, filtres, rapports et règles Firestore.
+- [ ] Pour chaque constante, classer : référentiel global Founder, paramètre local club, préférence utilisateur, constante technique/sécurité ou donnée de démonstration.
 ### Membres, inscriptions et assurances
 
 - [ ] Fiches adhérents : création, recherche, modification, archivage et rattachement club.
