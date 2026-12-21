@@ -135,7 +135,7 @@ export function CoachHubView({
   const [appEmail, setAppEmail] = useState<string>(userEmail || activeCoach?.email || '');
   const [appPhone, setAppPhone] = useState<string>(activeCoach?.phone || '0550 ');
   const [appDisciplines, setAppDisciplines] = useState<Discipline[]>(
-    activeCoach?.specialties?.length ? activeCoach.specialties : ['CrossFit']
+    activeCoach?.specialties || []
   );
   const [appExpYears, setAppExpYears] = useState<number>(3);
   const [appHourlyRate, setAppHourlyRate] = useState<number>(2500);
@@ -151,7 +151,7 @@ export function CoachHubView({
   const [mcFormat, setMcFormat] = useState<'stage' | 'masterclass'>('masterclass');
   const [mcTitle, setMcTitle] = useState<string>('');
   const [mcDiscipline, setMcDiscipline] = useState<Discipline>(
-    activeCoach?.specialties?.[0] || 'CrossFit'
+    activeCoach?.specialties?.[0] || disciplineOptions[0] || ''
   );
   const [mcDate, setMcDate] = useState<string>(today);
   const [mcStart, setMcStart] = useState<string>('15:00');
