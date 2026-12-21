@@ -10,7 +10,6 @@ import {
   Search,
 } from 'lucide-react';
 import {
-  calculateDistanceKm,
   DEFAULT_MAP_CENTER,
   formatDistance,
   type LatLngPoint,
