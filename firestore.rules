@@ -263,7 +263,9 @@ service cloud.firestore {
     }
     // Référentiels globaux : seul le Founder principal peut les gérer.
     match /platform_catalogs/{categoryId}/items/{itemId} {
-      allow read: if isVerified() || isPrimaryAdmin();
+      // Métadonnées globales non sensibles : lecture pour tout compte connecté.
+      // Les écritures restent réservées au Founder principal vérifié.
+      allow read: if isSignedIn();
       allow create, update, delete: if isPrimaryAdmin();
     }
 
