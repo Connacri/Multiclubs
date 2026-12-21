@@ -49,7 +49,7 @@ function formatAuthErrorFr(err: unknown): string {
     case 'auth/popup-closed-by-user':
       return '';
     default:
-      return err instanceof Error ? err.message : 'Une erreur d’authentification est survenue.';
+      return (err instanceof Error ? err.message : 'Une erreur d’authentification est survenue.').replace(/Firebase/gi, 'Cloud').replace(/Firestore/gi, 'Cloud');
   }
 }
 
