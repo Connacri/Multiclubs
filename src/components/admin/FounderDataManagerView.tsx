@@ -85,6 +85,16 @@ type InitialCatalogSeed = {
  * s'il est absent : une configuration déjà gérée par Founder n'est jamais écrasée.
  */
 const INITIAL_CATALOG_SEED: InitialCatalogSeed[] = [
+  ...[
+    'Musculation', 'CrossFit', 'Natation', 'Padel',
+    'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball',
+  ].map((label, index) => ({
+    categoryId: 'disciplines',
+    id: label.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    label,
+    description: 'Discipline historique importée lors de la migration du catalogue central.',
+    sortOrder: index + 1,
+  })),
   ...DEFAULT_PLANS.map((plan, index) => ({
     categoryId: 'membership_plans',
     id: plan.id,
