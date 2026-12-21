@@ -12,16 +12,7 @@ import {
 import type { Club, Discipline, Member } from '../../../types/pulseclub';
 import type { MinuteOffer } from '../../../utils/worldFirstLab';
 
-const DISCIPLINES: Discipline[] = [
-  'Padel',
-  'Tennis',
-  'Natation',
-  'CrossFit',
-  'Musculation',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-];
-
+import { useDisciplineCatalog } from '../../../hooks/useDisciplineCatalog';
 interface MinuteMarketPanelProps {
   offers: MinuteOffer[];
   clubs: Club[];
@@ -43,7 +34,8 @@ export function MinuteMarketPanel({
   onClaimOffer,
   onTickDutchAuction,
 }: MinuteMarketPanelProps) {
-  const [discipline, setDiscipline] = useState<Discipline>('Padel');
+  const disciplineOptions = useDisciplineCatalog();
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [clubId, setClubId] = useState(clubs[0]?.id || 'club-centre');
   const [minutes, setMinutes] = useState(45);
   const [baseValueDzd, setBaseValueDzd] = useState(1000);
@@ -54,6 +46,7 @@ export function MinuteMarketPanel({
 
   const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!discipline) return;
     onPublishOffer({
       sellerMemberId: activeMember?.id || 'guest',
       sellerName: activeMember ? activeMember.fullName : 'Membre PulseClub',
@@ -122,7 +115,7 @@ export function MinuteMarketPanel({
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
                 className="field-select text-sm"
               >
-                {DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
