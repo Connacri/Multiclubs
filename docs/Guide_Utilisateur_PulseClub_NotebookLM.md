@@ -1322,3 +1322,14 @@ Le statut Founder doit être validé par une source d'autorité fiable côté Fi
 ## État de réalisation
 
 Le dépôt contient déjà quelques collections Firestore (notamment catalogue de produits et profils de rôles) et des constantes métier locales. Le plan de migration et les exigences de lazy loading sont documentés, mais la migration de tous les référentiels et le gestionnaire Founder complet restent à implémenter et tester. Ne pas présenter cette fonctionnalité comme disponible avant validation du code, des règles Firestore et des tests Emulator.
+# Première page Founder — Données & Référentiels
+
+Une première page « Données & Référentiels » est accessible dans la navigation du Founder principal. Elle propose des familles globales pour disciplines, abonnements, moyens de paiement, caisse, événements, tournois, fidélité, services, produits et commandes.
+
+Pour chaque famille, le Founder peut créer un élément, modifier son libellé/description/ordre, le désactiver ou le restaurer. Les éléments désactivés restent stockés pour préserver l'historique. Chaque opération ajoute une entrée dans le journal d'audit.
+
+La liste charge 25 éléments au maximum par requête, puis le bouton « Charger la suite » récupère la page suivante à l'aide d'un curseur Firestore. La recherche actuellement affichée filtre uniquement les éléments déjà chargés ; elle ne constitue pas encore une recherche globale sur l'ensemble de la collection.
+
+Les collections utilisées sont platform_catalogs/{categoryId}/items/{itemId} et platform_catalog_audit/{auditId}. Les règles Firestore réservent lecture/écriture de ces données au Founder principal. Cette restriction doit être déployée avec les règles Firebase avant utilisation effective.
+
+**Attention :** cette page constitue la première brique du chantier. Elle ne remplace pas encore les constantes des formulaires et des règles métier existants ; la migration de chaque consommateur, ainsi que l'inventaire paginé des données opérationnelles, doivent être réalisés progressivement et vérifiés avant de supprimer les anciennes valeurs locales.
