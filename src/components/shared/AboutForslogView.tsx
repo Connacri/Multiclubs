@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check,
-  Code2,
   Copy,
   ExternalLink,
   Globe,
@@ -23,12 +22,9 @@ interface AboutForslogViewProps {
 const FORSLOG_INFO = {
   company: 'Forslog Ltd',
   legalNote: 'Forslog SARL / Ltd · Solutions logicielles & mobilité',
-  githubLogin: 'Connacri',
-  githubUrl: 'https://github.com/Connacri',
-  twitterHandle: '@forslog',
-  twitterUrl: 'https://x.com/forslog',
-  websiteUrl: 'https://forslog.com',
-  websiteLabel: 'forslog.com',
+  githubHandle: 'forslog',
+  websiteUrl: 'https://forslog.dz',
+  websiteLabel: 'forslog.dz',
   email: 'forslog@gmail.com',
   phoneDisplay: '+213 696 41 09 53',
   phoneHref: '+213696410953',
@@ -38,64 +34,31 @@ const FORSLOG_INFO = {
   sinceYear: '2021',
   publicRepos: 57,
   publicGists: 27,
-  bio: 'Ingénierie logicielle multiplateforme, DevOps Flutter et architectures cloud temps réel hors-ligne : Cloud temps réel, Supabase, ObjectBox et SQLite.',
+  playStoreApps: 8,
+  playStoreUrl: 'https://play.google.com/store/apps/dev?id=7216766428891438814',
+  bio: 'Ingénierie logicielle & Applications Cross-Platform, DevOps & architectures cloud temps réel hors-ligne first : Cloud realtime.',
   avatarSrc: `${import.meta.env.BASE_URL}assets/forslog-avatar.png`,
 };
 
-const STACK_ITEMS = [
-  'Flutter & DevOps',
-  'Cloud temps réel',
-  'Cloud synchronisation',
-  'Supabase',
-  'ObjectBox',
-  'SQLite Offline-First',
-  'React & TypeScript',
-  'PWA Multi-plateforme',
-];
-
-const FEATURED_REPOS = [
-  {
-    name: 'Pulseclub',
-    description:
-      'Plateforme tout-en-un de gestion multi-clubs, abonnements, planning, tournois et paiements hors-ligne.',
-    tag: 'Web · PWA · Cloud',
-    url: 'https://github.com/Connacri/Pulseclub',
-  },
-  {
-    name: 'AnatomyZ',
-    description:
-      'Atlas et application interactive d’anatomie médicale conçue en TypeScript.',
-    tag: 'TypeScript · Éducation',
-    url: 'https://github.com/Connacri/AnatomyZ',
-  },
-  {
-    name: 'POS',
-    description:
-      'Solution point de vente et encaissement rapide synchronisée dans le Cloud.',
-    tag: 'Retail · Cloud',
-    url: 'https://github.com/Connacri/pos',
-  },
-  {
-    name: 'Tool',
-    description:
-      'Boîte à outils d’automatisation, packaging Android Play Store et utilitaires DevOps.',
-    tag: 'DevOps · Android',
-    url: 'https://github.com/Connacri/tool',
-  },
-];
-
-function GithubIcon({ className }: { className?: string }) {
+function PlayStoreIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
-    </svg>
-  );
-}
-
-function XIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M3.609 1.814L13.792 12 3.61 22.186a1.99 1.99 0 0 1-.61-1.434V3.248c0-.55.222-1.055.609-1.434z"
+      />
+      <path
+        fill="#34A853"
+        d="M17.206 8.586L13.792 12l3.414 3.414 3.854-2.192c.78-.443.78-1.585 0-2.028l-3.854-2.608z"
+      />
+      <path
+        fill="#FBBC04"
+        d="M3.609 22.186L13.792 12l3.414 3.414-11.96 6.803a1.98 1.98 0 0 1-1.637-.031z"
+      />
+      <path
+        fill="#EA4335"
+        d="M17.206 8.586L5.246 1.783a1.98 1.98 0 0 0-1.637.031L13.792 12l3.414-3.414z"
+      />
     </svg>
   );
 }
@@ -158,7 +121,7 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
               {!imgFailed ? (
                 <img
                   src={FORSLOG_INFO.avatarSrc}
-                  alt="Logo Forslog Ltd / Connacri"
+                  alt="Logo Forslog Ltd"
                   onError={() => setImgFailed(true)}
                   className="h-full w-full object-cover"
                 />
@@ -172,7 +135,7 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
             <div className="space-y-2 min-w-0">
               <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-apricot-300">
                 <Sparkles className="h-3.5 w-3.5" />
-                Éditeur de PulseClub · GitHub @{FORSLOG_INFO.githubLogin}
+                Éditeur de PulseClub · GitHub @{FORSLOG_INFO.githubHandle}
               </p>
               <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
                 {FORSLOG_INFO.company}
@@ -193,33 +156,29 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 shrink-0 md:w-56">
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+          <div className="grid grid-cols-3 gap-2.5 shrink-0 md:w-72">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
               <p className="font-mono text-2xl font-extrabold tabular-nums text-apricot-300">
                 {FORSLOG_INFO.publicRepos}
               </p>
               <p className="text-[11px] font-semibold text-white/75">Dépôts publics</p>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
               <p className="font-mono text-2xl font-extrabold tabular-nums text-white">
                 {FORSLOG_INFO.publicGists}
               </p>
               <p className="text-[11px] font-semibold text-white/75">Gists publiés</p>
             </div>
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
+              <p className="font-mono text-2xl font-extrabold tabular-nums text-emerald-300">
+                {FORSLOG_INFO.playStoreApps}
+              </p>
+              <p className="text-[11px] font-semibold text-white/75">Apps Play Store</p>
+            </div>
           </div>
         </div>
 
         <div className="relative z-10 mt-6 flex flex-wrap gap-2.5">
-          <a
-            href={FORSLOG_INFO.githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-petrol-900 shadow-sm transition hover:bg-apricot-50"
-          >
-            <GithubIcon className="h-4 w-4" />
-            <span>github.com/{FORSLOG_INFO.githubLogin}</span>
-            <ExternalLink className="h-3.5 w-3.5 opacity-60" />
-          </a>
           <a
             href={FORSLOG_INFO.websiteUrl}
             target="_blank"
@@ -229,6 +188,16 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
             <Globe className="h-4 w-4" />
             <span>{FORSLOG_INFO.websiteLabel}</span>
             <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+          </a>
+          <a
+            href={FORSLOG_INFO.playStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-petrol-900 shadow-sm transition hover:bg-slate-50"
+          >
+            <PlayStoreIcon className="h-4 w-4 shrink-0" />
+            <span>Google Play</span>
+            <ExternalLink className="h-3.5 w-3.5 opacity-60" />
           </a>
           <a
             href={FORSLOG_INFO.whatsappHref}
@@ -332,48 +301,31 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
 
-              {/* Social */}
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                <a
-                  href={FORSLOG_INFO.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-white/12 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
-                >
-                  <GithubIcon className="h-4 w-4" />
-                  <span>GitHub</span>
-                </a>
-                <a
-                  href={FORSLOG_INFO.twitterUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-white/12 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
-                >
-                  <XIcon className="h-3.5 w-3.5" />
-                  <span>{FORSLOG_INFO.twitterHandle}</span>
-                </a>
+          {/* Google Play Store */}
+          <a
+            href={FORSLOG_INFO.playStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="card-peach group flex items-center justify-between gap-3 rounded-3xl p-5 transition hover:-translate-y-0.5 hover:border-apricot-400/70"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm dark:bg-petrol-950/60">
+                <PlayStoreIcon className="h-6 w-6" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-display text-sm font-extrabold text-petrol-900 dark:text-apricot-200">
+                  Google Play Store
+                </h3>
+                <p className="text-xs text-petrol-800/80 dark:text-slate-300">
+                  Découvrir les {FORSLOG_INFO.playStoreApps} applications Forslog
+                </p>
               </div>
             </div>
-          </div>
-
-          {/* Tech stack */}
-          <div className="card-peach rounded-3xl p-5 space-y-3">
-            <h3 className="flex items-center gap-2 font-display text-sm font-extrabold text-petrol-900 dark:text-apricot-200">
-              <Code2 className="h-4 w-4 text-apricot-600 dark:text-apricot-300" />
-              Expertises &amp; Stack technique
-            </h3>
-            <div className="flex flex-wrap gap-1.5">
-              {STACK_ITEMS.map((item) => (
-                <span
-                  key={item}
-                  className="rounded-lg bg-white/80 px-2.5 py-1 text-xs font-bold text-petrol-900 shadow-xs dark:bg-petrol-950/50 dark:text-white"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
+            <ExternalLink className="h-4 w-4 shrink-0 text-petrol-700 transition group-hover:translate-x-0.5 group-hover:text-apricot-600 dark:text-apricot-300" />
+          </a>
         </div>
 
         {/* Contact Form */}
@@ -461,56 +413,6 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
           </div>
         </form>
       </div>
-
-      {/* Featured GitHub Repositories */}
-      <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-extrabold text-petrol-900 dark:text-white">
-              Projets &amp; dépôts publics ({FORSLOG_INFO.githubLogin})
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sélection de réalisations open-source et produits édités par Forslog.
-            </p>
-          </div>
-          <a
-            href={`${FORSLOG_INFO.githubUrl}?tab=repositories`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-700 hover:text-petrol-900 dark:text-apricot-300 dark:hover:text-apricot-200 whitespace-nowrap"
-          >
-            <span>Voir les {FORSLOG_INFO.publicRepos} dépôts</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURED_REPOS.map((repo) => (
-            <a
-              key={repo.name}
-              href={repo.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="card-porcelain group flex flex-col justify-between rounded-2xl p-5 transition hover:-translate-y-0.5 hover:border-apricot-400/60"
-            >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-base font-extrabold text-petrol-900 dark:text-white">
-                    {repo.name}
-                  </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-apricot-500" />
-                </div>
-                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {repo.description}
-                </p>
-              </div>
-              <p className="mt-4 pt-3 border-t border-petrol-900/6 dark:border-white/8 text-[11px] font-bold text-petrol-600 dark:text-apricot-300">
-                {repo.tag}
-              </p>
-            </a>
-          ))}
-        </div>
-      </section>
     </motion.div>
   );
 }

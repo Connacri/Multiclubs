@@ -6,11 +6,9 @@ import {
   CheckCheck,
   Database,
   Download,
-  Moon,
   RotateCcw,
   Send,
   Sparkles,
-  Sun,
   Upload,
 } from 'lucide-react';
 import type {
@@ -452,16 +450,13 @@ export function SettingsView({
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Apparence de l’interface</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Basculez entre le thème clair et sombre.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Automatique selon l’heure (clair de 07h00 à 19h00, sombre de 19h00 à 07h00).
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onUpdateSettings({ darkMode: !db.settings.darkMode })}
-              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
-            >
-              {db.settings.darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-              <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
-            </button>
+            <span className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 shrink-0">
+              Automatique
+            </span>
           </div>
 
           <div className="flex items-center justify-between gap-4">

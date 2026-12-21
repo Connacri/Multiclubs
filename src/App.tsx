@@ -29,7 +29,6 @@ import {
   Megaphone,
   Menu,
   MessageSquarePlus,
-  Moon,
   Printer,
   QrCode,
   RefreshCw,
@@ -38,7 +37,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
-  Sun,
   Ticket,
   Trophy,
   UserCog,
@@ -112,6 +110,7 @@ import {
   resetLocalDatabase,
   saveLocalDatabase,
 } from './utils/localDb';
+import { isAutoDarkMode } from './utils/theme';
 import {
   EASE_SMOOTH,
   Modal,
@@ -507,12 +506,38 @@ export default function App() {
     }
   }, [mode, adminView]);
 
-  // Sync dark class onto <html>
+  // Automatic dark/light theme based on local time (dark: 19:00–06:59)
+  const [autoDarkMode, setAutoDarkMode] = useState<boolean>(() => isAutoDarkMode());
+
   useEffect(() => {
-    const isDark = Boolean(db?.settings.darkMode);
-    document.documentElement.classList.toggle('dark', isDark);
+    const syncTimeTheme = () => {
+      const next = isAutoDarkMode();
+      setAutoDarkMode((prev) => (prev === next ? prev : next));
+    };
+    syncTimeTheme();
+    const interval = window.setInterval(syncTimeTheme, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncTimeTheme();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
+  // Sync automatic time-based dark class onto <html> and keep db.settings.darkMode aligned
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', autoDarkMode);
     applyCalmModeClass(isCalmModeEnabled());
-  }, [db?.settings.darkMode]);
+    if (db && db.settings.darkMode !== autoDarkMode) {
+      setDb((prev) =>
+        prev && prev.settings.darkMode !== autoDarkMode
+          ? { ...prev, settings: { ...prev.settings, darkMode: autoDarkMode } }
+          : prev
+      );
+    }
+  }, [autoDarkMode, db?.settings.darkMode]);
 
   const [selectedAdId, setSelectedAdId] = useState<string | null>(null);
   const [pendingEditAdId, setPendingEditAdId] = useState<string | null>(null);
@@ -4063,7 +4088,6 @@ export default function App() {
             onClickAd={handleClickAd}
             onReportAd={handleReportAd}
             onRequestAuth={() => setAccountModalOpen(true)}
-            onToggleDarkMode={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
             onSaveLocalCatalogItem={handleSaveCatalogItem}
             onDeleteLocalCatalogItem={handleDeleteCatalogItem}
             onToast={pushToast}
@@ -4460,27 +4484,17 @@ export default function App() {
                       <span>Retour tableau de bord</span>
                     </button>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
-                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                    >
-                      {db.settings.darkMode ? <Sun className="h-3.5 w-3.5 text-apricot-400" /> : <Moon className="h-3.5 w-3.5" />}
-                      <span>{db.settings.darkMode ? 'Thème clair' : 'Thème sombre'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        setSyncModalOpen(true);
-                      }}
-                      className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                    >
-                      {isOnline ? <Wifi className="h-3.5 w-3.5 text-emerald-600" /> : <WifiOff className="h-3.5 w-3.5 text-amber-600" />}
-                      <span>{isOnline ? 'En ligne' : 'Hors-ligne'}</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setSyncModalOpen(true);
+                    }}
+                    className="w-full flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                  >
+                    {isOnline ? <Wifi className="h-3.5 w-3.5 text-emerald-600" /> : <WifiOff className="h-3.5 w-3.5 text-amber-600" />}
+                    <span>{isOnline ? 'En ligne' : 'Hors-ligne'}</span>
+                  </button>
                 </div>
               </motion.aside>
             </div>
@@ -4600,17 +4614,6 @@ export default function App() {
                 className="hidden md:flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
               >
                 <Lock className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleUpdateSettings({ darkMode: !db.settings.darkMode })}
-                aria-label={db.settings.darkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
-                className={`${
-                  mode === 'client' ? 'flex' : 'hidden sm:flex'
-                } h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0`}
-              >
-                {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
               </button>
 
               <button

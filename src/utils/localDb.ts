@@ -10,6 +10,7 @@ import {
   enrichMembersWithDemographics,
 } from '../data/seedData';
 import { validateImportedDatabase } from './logic';
+import { isAutoDarkMode } from './theme';
 
 const DB_NAME = 'pulseclub-local-db';
 const DB_VERSION = 1;
@@ -272,7 +273,7 @@ export function createEmptyDatabase(existing?: Partial<AppSettings>): PulseClubD
       currency: existing?.currency || 'DZD',
       lowBalanceThreshold: existing?.lowBalanceThreshold ?? 2000,
       expiryAlertDays: existing?.expiryAlertDays ?? 7,
-      darkMode: existing?.darkMode ?? false,
+      darkMode: isAutoDarkMode(),
       defaultClubId: '',
       activeClientMemberId: '',
       activeRole: existing?.activeRole || 'admin',

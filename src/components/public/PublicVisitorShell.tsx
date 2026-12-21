@@ -13,14 +13,12 @@ import {
   LogIn,
   MapPin,
   Megaphone,
-  Moon,
   Phone,
   Share2,
   ShieldCheck,
   Sparkles,
   Star,
   Store,
-  Sun,
   Tag,
   Trophy,
   Users,
@@ -58,7 +56,6 @@ interface PublicVisitorShellProps {
   onClickAd: (adId: string) => void;
   onReportAd: (ad: AdCampaign, reason: string) => void;
   onRequestAuth: () => void;
-  onToggleDarkMode: () => void;
   onSaveLocalCatalogItem: (item: CatalogItem) => void;
   onDeleteLocalCatalogItem: (itemId: string) => void;
   onToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
@@ -80,7 +77,6 @@ export function PublicVisitorShell({
   onClickAd,
   onReportAd,
   onRequestAuth,
-  onToggleDarkMode,
   onSaveLocalCatalogItem,
   onDeleteLocalCatalogItem,
   onToast,
@@ -337,17 +333,9 @@ export function PublicVisitorShell({
             })}
           </nav>
 
-          {/* Public Controls: Language + Theme + Sign In */}
+          {/* Public Controls: Language + Sign In */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageSwitcher compact />
-            <button
-              type="button"
-              onClick={onToggleDarkMode}
-              aria-label={db.settings.darkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-            >
-              {db.settings.darkMode ? <Sun className="h-4 w-4 text-apricot-400" /> : <Moon className="h-4 w-4" />}
-            </button>
             <button
               type="button"
               onClick={onRequestAuth}
