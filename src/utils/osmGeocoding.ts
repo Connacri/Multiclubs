@@ -21,6 +21,7 @@ const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 100;
 const MIN_REQUEST_INTERVAL_MS = 1100;
 let lastRequestAt = 0;
+let requestQueue: Promise<void> = Promise.resolve();
 const inFlight = new Map<string, Promise<OsmPlaceResult[]>>();
 
 function normalizeQuery(value: string): string {
@@ -72,9 +73,14 @@ export async function searchOsmPlaces(queryText: string): Promise<OsmPlaceResult
   if (existing) return existing;
 
   const request = (async () => {
+    let releaseQueue!: () => void;
+    const previousRequest = requestQueue;
+    requestQueue = new Promise<void>((resolve) => { releaseQueue = resolve; });
+    await previousRequest;
     const waitMs = Math.max(0, MIN_REQUEST_INTERVAL_MS - (Date.now() - lastRequestAt));
     if (waitMs) await delay(waitMs);
     lastRequestAt = Date.now();
+    releaseQueue();
 
     const url = new URL('https://nominatim.openstreetmap.org/search');
     url.searchParams.set('format', 'jsonv2');
