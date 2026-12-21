@@ -440,3 +440,45 @@ Règles de portée et de gouvernance :
 - Firestore devient la source centrale du catalogue ; les clubs sélectionnent les disciplines actives sans pouvoir administrer le catalogue global.
 - Ajout d'un chantier dédié dans l'audit fonctionnel : schéma, droits, intégration à tous les modules, migration des données existantes, tests et documentation.
 - Aucun changement applicatif ni déploiement n'est déclaré à ce stade ; l'implémentation reste à réaliser et à vérifier.
+
+### 2026-12-21 — Exigence renforcée : migration Firestore et gestionnaire Founder exhaustif
+
+**Décision produit confirmée :** les données métier configurables actuellement codées en dur doivent être migrées vers Firestore. Le Founder doit disposer d'un espace d'administration avec des pages dédiées de création et de modification, et de listes couvrant toutes les données existantes pertinentes de PulseClub. Les listes doivent être chargées progressivement (lazy loading), sans charger toute la base au premier affichage.
+
+#### Périmètre de migration
+
+- [ ] Inventorier toutes les constantes/options métier dans les types, seeds, fichiers data, utilitaires, composants, formulaires, filtres, validations, calculs, rapports et valeurs de secours.
+- [ ] Classer chaque donnée avant migration : référentiel global Founder, configuration locale club, préférence utilisateur, donnée opérationnelle/transactionnelle, donnée de démonstration, constante technique ou règle de sécurité.
+- [ ] Migrer vers Firestore les référentiels métier configurables : disciplines, formules/modèles d'abonnement, catégories de caisse, moyens de paiement, types d'événements et de réservations, formats/règles de tournoi, badges, défis, récompenses, règles de fidélité, services, catégories/produits/unités, types/statuts de commande et autres listes de sélection identifiées par l'audit.
+- [ ] Garder dans le code uniquement les constantes techniques indispensables, les invariants de calcul et les garde-fous de sécurité ; ne jamais rendre une permission sensible configurable au seul moyen d'une valeur client.
+- [ ] Séparer explicitement référentiels globaux et surcharges/configurations propres à chaque club. Une modification d'un club ne doit jamais affecter un autre club.
+- [ ] Préserver les valeurs historiques dans les opérations déjà créées (libellés/identifiants historiques) ; désactiver ou archiver plutôt que supprimer les éléments utilisés.
+- [ ] Créer une migration initiale idempotente : import des valeurs historiques, identifiants stables, détection des doublons, version de schéma et rapport de migration. Ne jamais écraser les données réelles ou les modifications déjà faites par Founder/club.
+
+#### Espace Founder — pages et listes
+
+- [ ] Créer un tableau de bord Founder et une page dédiée par famille de référentiels ; chaque page propose liste, détail, création, édition, activation/désactivation et archivage/restauration selon le type.
+- [ ] Inclure les référentiels globaux et, dans un espace distinct et autorisé, les paramètres et données de chaque club ; rendre le périmètre (global/club) visible dans chaque vue.
+- [ ] Fournir une vue d'inventaire des collections/données existantes avec recherche, filtres, tri, pagination et compteurs ; ne pas se limiter aux seuls éléments actifs ni aux valeurs seed.
+- [ ] Implémenter le chargement paresseux côté Firestore avec pagination par curseur (limit + startAfter), chargement au défilement ou bouton « Charger plus », états de chargement/erreur/vide, et requêtes bornées. Éviter getDocs(collection) sans limite pour les listes volumineuses.
+- [ ] Prévoir recherche/filtrage côté serveur ou stratégie indexée adaptée ; ne pas prétendre que la recherche est exhaustive si elle ne porte que sur la page déjà chargée.
+- [ ] Ajouter historique des changements/audit trail (acteur, date serveur, action, ancienne/nouvelle valeur, portée) et confirmations pour actions sensibles.
+- [ ] Les données transactionnelles (membres, paiements, réservations, commandes, présences, etc.) sont consultables dans des vues Founder autorisées, mais ne deviennent pas des référentiels modifiables librement. Toute correction doit respecter les règles métier et laisser une trace.
+
+#### Sécurité et architecture
+
+- [ ] Vérifier l'identité Founder depuis une source d'autorité fiable (custom claims ou document de rôle protégé) ; l'email côté interface ne suffit pas à autoriser les opérations.
+- [ ] Définir les règles Firestore pour lecture globale Founder, écriture de référentiels globaux, lecture des données par club et opérations limitées aux administrateurs de ce club.
+- [ ] Protéger les rôles, permissions, paiements, soldes et journaux : pas de modification arbitraire depuis un CRUD générique.
+- [ ] Créer des services typés communs pour lecture paginée, écoute temps réel si nécessaire, validation, écriture et archivage ; gérer les erreurs, l'absence de réseau et le cache local sans écraser Firestore.
+- [ ] Définir les index Firestore requis et documenter leur déploiement.
+
+#### Tests et documentation
+
+- [ ] Tester pagination sans doublon/perte, tri stable, filtres, recherche, gros volumes, reprise réseau, droits Founder/non-Founder et isolation stricte entre clubs.
+- [ ] Tester migration idempotente, compatibilité des anciens enregistrements et absence de perte des historiques.
+- [ ] Mettre à jour types, services, formulaires consommateurs et règles Firestore en cohérence ; rechercher les anciennes constantes restantes.
+- [ ] Mettre à jour le guide NotebookLM, les tutoriels Founder et les guides des modules impactés à chaque livraison.
+- [ ] Build, lint, tests unitaires et tests Firestore Emulator obligatoires avant toute annonce de mise en production.
+
+**État au moment de cette décision :** exigence et plan ajoutés à la documentation. L'audit du code montre déjà des unions métier dans src/types/pulseclub.ts, des valeurs seed dans src/data/seedData.ts, des valeurs de repli dans src/lib/firestoreSync.ts et des référentiels Firestore partiels (catalog_items, role_profiles). Aucune migration globale ni page Founder complète n'est encore implémentée ou déployée. L'inventaire doit continuer sur l'ensemble des composants et consommateurs avant de déclarer le chantier terminé.
