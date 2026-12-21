@@ -4,7 +4,7 @@
 >
 > **Dépôt :** https://github.com/Connacri/Pulseclub  
 > **Branche de travail :** `main` exclusivement. Ne créer aucune branche de travail.
-> **Dernière mise à jour :** 2026-12-20  
+> **Dernière mise à jour :** 2026-12-21  
 > **Périmètre :** application complète, fonctionnalités, règles métier, sécurité, données, qualité, PWA et publication.
 
 ## Légende
@@ -68,6 +68,20 @@ Un élément n'est marqué terminé qu'après preuve dans le code, test automati
 - Spécification sécurité : `security_spec.md`.
 - Tests / cas de sécurité documentés : `firestore.rules.test.ts`.
 - PWA : `vite-plugin-pwa`, manifest et Workbox dans `vite.config.ts`.
+
+## 2.1 Migration du catalogue des disciplines — en cours
+
+- [x] Remplacer le type fermé `Discipline` par un libellé extensible afin d’accepter les disciplines ajoutées par Founder.
+- [x] Centraliser les choix de disciplines dans `platform_catalogs/disciplines/items`.
+- [x] Connecter les écrans principaux de clubs, adhérents, extras, planning, coachs, inscriptions, profils, performances, tournois, groupes, listes imprimables et modules communautaires au catalogue actif.
+- [x] Ajouter l’import initial idempotent des huit disciplines historiques : aucune entrée existante n’est écrasée.
+- [x] Mutualiser l’écoute du catalogue et mettre en cache les libellés actifs dans le navigateur pour limiter les lectures répétées.
+- [x] Empêcher plusieurs formulaires de créer de nouvelles fiches sans discipline sélectionnée.
+- [ ] Vérifier tous les parcours restants, y compris les écrans publics, les formulaires secondaires et les modules expérimentaux.
+- [ ] Exécuter TypeScript, tests et build sur GitHub Actions ; corriger toutes les erreurs avant validation.
+- [ ] Vérifier avec un compte club et un compte coach qu’une discipline créée par Founder apparaît sans rechargement complet.
+- [ ] Vérifier qu’une discipline désactivée disparaît des nouvelles sélections mais reste lisible dans les données historiques.
+- [ ] Confirmer l’import initial et les règles d’accès dans l’environnement Cloud réel.
 
 ## 3. Priorités immédiates — P0
 
