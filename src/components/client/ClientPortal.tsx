@@ -89,10 +89,8 @@ import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { ProfileManagerView } from '../shared/ProfileManagerView';
 import { PublicProfilePreview } from '../shared/PublicProfilePreview';
-import {
-  getCreatedDisciplines,
-  getDisciplineColor,
-} from '../../utils/disciplineColors';
+import { getDisciplineColor } from '../../utils/disciplineColors';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
 import { AboutForslogView } from '../shared/AboutForslogView';
 import { DynamicQrPass } from '../shared/DynamicQrPass';
@@ -272,6 +270,7 @@ export function ClientPortal({
   onRefreshFlashSlots?: () => void;
   onClaimFlashSlot?: (slotId: string) => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [scheduleMode, setScheduleMode] = useState<'timeline' | 'table'>('timeline');
   const [onlyMyDisciplines, setOnlyMyDisciplines] = useState<boolean>(false);
@@ -328,8 +327,8 @@ export function ClientPortal({
   );
 
   const availableDisciplines = useMemo(
-    () => getCreatedDisciplines(db.clubs, db.events, member?.disciplines || []),
-    [db.clubs, db.events, member]
+    () => Array.from(new Set([...disciplineOptions, ...(member?.disciplines || [])])),
+    [disciplineOptions, member?.disciplines]
   );
 
   const conflictFreePlan = useMemo(
