@@ -26,10 +26,14 @@ import { Modal } from '../shared/UiPrimitives';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export function TrackingView({
   db,
+  scopedClubId,
+  scopedCoachId,
   onMarkAttendance,
   onAddPerformance,
 }: {
   db: PulseClubDatabase;
+  scopedClubId?: string;
+  scopedCoachId?: string;
   onMarkAttendance: (memberId: string, discipline: Discipline, status: AttendanceStatus, note?: string) => void;
   onAddPerformance: (payload: {
     memberId: string;
@@ -43,8 +47,34 @@ export function TrackingView({
   }) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
+  const visibleMembers = useMemo(() => {
+    if (scopedCoachId) {
+      const coach = (db.coaches || []).find((c) => c.id === scopedCoachId);
+      return db.members.filter(
+        (m) =>
+          m.personalCoachId === scopedCoachId ||
+          (coach?.primaryClubId && m.clubId === coach.primaryClubId)
+      );
+    }
+    if (scopedClubId) {
+      return db.members.filter((m) => m.clubId === scopedClubId);
+    }
+    return db.members;
+  }, [db.members, db.coaches, scopedClubId, scopedCoachId]);
+  const visibleMemberIds = useMemo(
+    () => new Set(visibleMembers.map((m) => m.id)),
+    [visibleMembers]
+  );
+  const visibleAttendance = useMemo(
+    () =>
+      scopedClubId || scopedCoachId
+        ? db.attendance.filter((a) => visibleMemberIds.has(a.memberId))
+        : db.attendance,
+    [db.attendance, scopedClubId, scopedCoachId, visibleMemberIds]
+  );
+
   const [selectedTab, setSelectedTab] = useState<'attendance' | 'performance'>('attendance');
-  const [selectedMemberId, setSelectedMemberId] = useState(db.members[0]?.id || '');
+  const [selectedMemberId, setSelectedMemberId] = useState(visibleMembers[0]?.id || db.members[0]?.id || '');
   const [showPerfModal, setShowPerfModal] = useState(false);
 
   const [metricName, setMetricName] = useState('Endurance 10km');
@@ -52,22 +82,22 @@ export function TrackingView({
   const [value, setValue] = useState('48');
   const [unit, setUnit] = useState('min');
   const [score, setScore] = useState(85);
-  const [coachName, setCoachName] = useState('Amira Benali');
+  const [coachName, setCoachName] = useState('Coach PulseClub');
   const [comment, setComment] = useState('');
 
   const dark = db.settings.darkMode;
-  const globalRate = calculateAttendanceRate(db.attendance);
+  const globalRate = calculateAttendanceRate(visibleAttendance);
 
   const absenceAlerts = useMemo(
     () =>
-      db.members
+      visibleMembers
         .map((m) => ({
           member: m,
-          streak: countConsecutiveAbsences(db.attendance, m.id),
-          rate: calculateAttendanceRate(db.attendance, m.id),
+          streak: countConsecutiveAbsences(visibleAttendance, m.id),
+          rate: calculateAttendanceRate(visibleAttendance, m.id),
         }))
         .filter((x) => x.streak >= 2),
-    [db.members, db.attendance]
+    [visibleMembers, visibleAttendance]
   );
 
   const memberPerfHistory = useMemo(
@@ -195,9 +225,9 @@ export function TrackingView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                {db.members.map((m) => {
-                  const rate = calculateAttendanceRate(db.attendance, m.id);
-                  const streak = countConsecutiveAbsences(db.attendance, m.id);
+                {visibleMembers.map((m) => {
+                  const rate = calculateAttendanceRate(visibleAttendance, m.id);
+                  const streak = countConsecutiveAbsences(visibleAttendance, m.id);
                   const primaryDisc = m.disciplines[0] || '—';
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
@@ -268,7 +298,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">
               Sélectionner un athlète
             </h2>
-            {db.members.map((m) => {
+            {visibleMembers.map((m) => {
               const active = m.id === selectedMemberId;
               return (
                 <button
@@ -296,7 +326,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                     Courbe de progression
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {db.members.find((m) => m.id === selectedMemberId)?.fullName}
+                    {visibleMembers.find((m) => m.id === selectedMemberId)?.fullName}
                   </p>
                 </div>
                 <Activity className="h-4 w-4 text-apricot-600" />
@@ -383,7 +413,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                 onChange={(e) => setSelectedMemberId(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                {db.members.map((m) => (
+                {visibleMembers.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.fullName}
                   </option>

@@ -32,20 +32,33 @@ export interface NewExtraPayload {
 
 export function ExtrasView({
   db,
+  scopedClubId,
+  readOnly = false,
   onAddExtra,
   onConsumeExtra,
 }: {
   db: PulseClubDatabase;
-  onAddExtra: (payload: NewExtraPayload) => { ok: boolean; error?: string };
-  onConsumeExtra: (extraId: string) => void;
+  scopedClubId?: string;
+  readOnly?: boolean;
+  onAddExtra?: (payload: NewExtraPayload) => { ok: boolean; error?: string };
+  onConsumeExtra?: (extraId: string) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
   const [filter, setFilter] = useState<'all' | 'actif' | 'consomme'>('all');
   const [showModal, setShowModal] = useState(false);
 
+  const visibleClubs = useMemo(
+    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : db.clubs),
+    [db.clubs, scopedClubId]
+  );
+  const visibleExtras = useMemo(
+    () => (scopedClubId ? db.extras.filter((ex) => ex.clubId === scopedClubId) : db.extras),
+    [db.extras, scopedClubId]
+  );
+
   const [guestName, setGuestName] = useState('');
   const [phone, setPhone] = useState('');
-  const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState(scopedClubId || db.clubs[0]?.id || '');
   const [discipline, setDiscipline] = useState<Discipline>('');
   const [unit, setUnit] = useState<ExtraPassUnit>('heure');
   const [quantity, setQuantity] = useState(2);
@@ -64,9 +77,9 @@ export function ExtrasView({
     [db.clubs]
   );
 
-  const filtered = db.extras.filter((ex) => (filter === 'all' ? true : ex.status === filter));
-  const totalExtrasRev = db.extras.reduce((sum, e) => sum + e.totalPrice, 0);
-  const activePassCount = db.extras.filter((e) => e.status === 'actif').length;
+  const filtered = visibleExtras.filter((ex) => (filter === 'all' ? true : ex.status === filter));
+  const totalExtrasRev = visibleExtras.reduce((sum, e) => sum + e.totalPrice, 0);
+  const activePassCount = visibleExtras.filter((e) => e.status === 'actif').length;
   const previewTotal = calculateExtraTotal(unitPrice, quantity);
 
   const handleDisciplineOrUnit = (nextDisc: Discipline, nextUnit: ExtraPassUnit) => {
@@ -90,10 +103,11 @@ export function ExtrasView({
       setError('La quantité et le tarif unitaire doivent être positifs.');
       return;
     }
+    if (readOnly || !onAddExtra) return;
     const res = onAddExtra({
       guestName: guestName.trim(),
       phone: phone.trim(),
-      clubId,
+      clubId: scopedClubId || clubId,
       discipline,
       unit,
       quantity,
@@ -131,17 +145,19 @@ export function ExtrasView({
               Vendez et suivez les accès ponctuels sans abonnement pour visiteurs et invités.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setError('');
-              setShowModal(true);
-            }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Vendre un pass extra</span>
-          </button>
+          {!readOnly && onAddExtra && (
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setShowModal(true);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Vendre un pass extra</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -162,7 +178,7 @@ export function ExtrasView({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total unités vendues</p>
           <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
-            {db.extras.reduce((sum, e) => sum + e.quantity, 0)}
+            {visibleExtras.reduce((sum, e) => sum + e.quantity, 0)}
           </p>
         </div>
       </div>
@@ -194,8 +210,8 @@ export function ExtrasView({
           icon={Ticket}
           title="Aucun pass extra dans cette vue"
           description="Enregistrez un accès à la séance ou à l’heure pour un client de passage."
-          actionLabel="Créer un pass extra"
-          onAction={() => setShowModal(true)}
+          actionLabel={!readOnly && onAddExtra ? 'Créer un pass extra' : undefined}
+          onAction={!readOnly && onAddExtra ? () => setShowModal(true) : undefined}
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -261,7 +277,7 @@ export function ExtrasView({
                       ? `${remaining} ${ex.unit === 'heure' ? 'h' : 'séance(s)'} restante(s)`
                       : 'Pass entièrement utilisé'}
                   </span>
-                  {remaining > 0 && (
+                  {remaining > 0 && !readOnly && onConsumeExtra && (
                     <button
                       type="button"
                       onClick={() => onConsumeExtra(ex.id)}
@@ -314,7 +330,7 @@ export function ExtrasView({
                 onChange={(e) => setClubId(e.target.value)}
                 className="field-select"
               >
-                {db.clubs.map((c) => (
+                {visibleClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

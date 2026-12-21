@@ -88,7 +88,7 @@ const ROLE_CARDS: RoleCardInfo[] = [
     badgeCls: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200',
     icon: Eye,
     approvalSummary: 'Aucune validation nécessaire. Vous voyez uniquement les écrans publics essentiels.',
-    screens: ['Planning public', 'Clubs & Carte', 'Catalogue', 'Tournois', 'Publicités actives', 'Tutoriel & À propos'],
+    screens: ['Planning public', 'Tournois', 'Catalogue', 'Publicités actives', 'Votes & Feedbacks', 'Tutoriel & À propos'],
     instant: true,
   },
   {

@@ -240,8 +240,10 @@ import {
 } from './utils/joyLab';
 import {
   ROLE_DEFAULT_VIEW,
+  canActivateRoleDirectly,
   canManageScheduleAndTournaments,
   canSwitchToRole,
+  filterNotificationsForRole,
   getSafeWorkspaceView,
   isWorkspaceViewAllowed,
   resolveEffectiveRole,
@@ -617,10 +619,14 @@ export default function App() {
 
   // Enforce per-role workspace view allowlists so restricted panels can never stay open after a role change.
   useEffect(() => {
-    if (mode !== 'client' && !isWorkspaceViewAllowed(mode, adminView)) {
-      setAdminView(getSafeWorkspaceView(mode, adminView));
+    if (mode !== 'client') {
+      if (adminView === 'founder_data' && !isPrimaryAdmin) {
+        setAdminView('dashboard');
+      } else if (!isWorkspaceViewAllowed(mode, adminView)) {
+        setAdminView(getSafeWorkspaceView(mode, adminView));
+      }
     }
-  }, [mode, adminView]);
+  }, [mode, adminView, isPrimaryAdmin]);
 
   // Automatic dark/light theme based on local time (dark: 19:00–06:59)
   const [autoDarkMode, setAutoDarkMode] = useState<boolean>(() => isAutoDarkMode());
@@ -4948,7 +4954,8 @@ export default function App() {
     );
   }
 
-  const unreadCount = db.notifications.filter((n) => !n.read).length;
+  const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin);
+  const unreadCount = visibleNotifications.filter((n) => !n.read).length;
   const activeClientMember =
     db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
   const pendingApprovals = buildPendingApprovalsSummary(db, {
@@ -5012,54 +5019,80 @@ export default function App() {
       setMobileMenuOpen(false);
       return;
     }
-    closeAdDetail();
-    if (nextRole === 'club' && !isPrimaryAdmin && db) {
-      const myEmail = (user?.email || '').trim().toLowerCase();
-      const existingReq = (db.clubRoleRequests || []).find((r) =>
-        matchesRoleRequestUser(r, { userId: user?.uid, email: myEmail })
-      );
-      if (!existingReq) {
-        const nowIso = new Date().toISOString();
-        const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
-        updateDb((prev) => {
-          const synced = upsertSingleRoleRequest(
-            prev.roleRequests || [],
-            prev.clubRoleRequests || [],
-            {
-              userId: user?.uid,
-              applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
-              email: user?.email || 'club@pulseclub.dz',
-              currentRole: mode,
-              requestedRole: 'club',
-              targetType: 'admin',
-              targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
-              clubId: activeClub?.id,
-              clubName: activeClub?.name || 'Nouveau Club',
-              city: activeClub?.city,
-              nowIso,
-            }
-          );
-          return {
-            ...prev,
-            roleRequests: synced.roleRequests,
-            clubRoleRequests: synced.clubRoleRequests,
-            notifications: [
+    const approvedRole = resolveApprovedRoleForUser(
+      db.roleRequests || [],
+      db.clubRoleRequests || [],
+      { userId: user?.uid, email: user?.email }
+    );
+    if (
+      !canActivateRoleDirectly(nextRole, {
+        isAdmin,
+        approvedRole,
+        cloudPreferredRole: userPreferredRole,
+      })
+    ) {
+      closeAdDetail();
+      setMobileMenuOpen(false);
+      if (nextRole === 'club' && !isPrimaryAdmin) {
+        const myEmail = (user?.email || '').trim().toLowerCase();
+        const existingReq = (db.clubRoleRequests || []).find((r) =>
+          matchesRoleRequestUser(r, { userId: user?.uid, email: myEmail })
+        );
+        if (!existingReq) {
+          const nowIso = new Date().toISOString();
+          const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
+          updateDb((prev) => {
+            const synced = upsertSingleRoleRequest(
+              prev.roleRequests || [],
+              prev.clubRoleRequests || [],
               {
-                id: `nt-${Date.now()}`,
-                title: `Demande de rôle Club · ${activeClub?.name || 'Nouveau Club'}`,
-                message: `${synced.request.applicantName} (${synced.request.email}) demande un accès Club — validation requise par ${PRIMARY_ADMIN_EMAIL}.`,
-                category: 'info',
-                severity: 'warning',
-                createdAt: nowIso,
-                read: false,
-                actionView: 'governance',
-              },
-              ...prev.notifications,
-            ],
-          };
-        });
+                userId: user?.uid,
+                applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
+                email: user?.email || 'club@pulseclub.dz',
+                currentRole: mode,
+                requestedRole: 'club',
+                targetType: 'admin',
+                targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+                clubId: activeClub?.id,
+                clubName: activeClub?.name || 'Nouveau Club',
+                city: activeClub?.city,
+                nowIso,
+              }
+            );
+            return {
+              ...prev,
+              roleRequests: synced.roleRequests,
+              clubRoleRequests: synced.clubRoleRequests,
+              notifications: [
+                {
+                  id: `nt-${Date.now()}`,
+                  title: `Demande de rôle Club · ${activeClub?.name || 'Nouveau Club'}`,
+                  message: `${synced.request.applicantName} (${synced.request.email}) demande un accès Club — validation requise par ${PRIMARY_ADMIN_EMAIL}.`,
+                  category: 'info',
+                  severity: 'warning',
+                  createdAt: nowIso,
+                  read: false,
+                  actionView: 'governance',
+                },
+                ...prev.notifications,
+              ],
+            };
+          });
+        }
+        pushToast(
+          `Validation requise par ${PRIMARY_ADMIN_EMAIL} avant d’activer l’espace Club.`,
+          'info'
+        );
+      } else {
+        pushToast(
+          'Une validation est requise avant d’activer ce rôle. Utilisez l’assistant de demande.',
+          'info'
+        );
+        setRoleAssistantOpen(true);
       }
+      return;
     }
+    closeAdDetail();
     setMode(nextRole);
     handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'visiteur' : nextRole });
     if (nextRole === 'client') {
@@ -5464,16 +5497,18 @@ export default function App() {
 
               <LanguageSwitcher compact />
 
-              <button
-                type="button"
-                onClick={() => setFullscreenQrOpen(true)}
-                aria-label="Afficher le Pass QR plein écran"
-                title="Pass QR tourniquet plein écran"
-                className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
-              >
-                <QrCode className="h-4 w-4 shrink-0" />
-                <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
-              </button>
+              {(mode === 'admin' || mode === 'club' || mode === 'client') && (
+                <button
+                  type="button"
+                  onClick={() => setFullscreenQrOpen(true)}
+                  aria-label="Afficher le Pass QR plein écran"
+                  title="Pass QR tourniquet plein écran"
+                  className="flex h-9 w-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-petrol-50/70 text-petrol-900 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-apricot-300 transition-colors cursor-pointer shrink-0"
+                >
+                  <QrCode className="h-4 w-4 shrink-0" />
+                  <span className="hidden xl:inline text-[11px] font-bold">Pass</span>
+                </button>
+              )}
 
               <PendingRequestsHeaderBell
                 summary={pendingApprovals}
@@ -5857,17 +5892,28 @@ export default function App() {
                   {adminView === 'prints' && mode !== 'extra' && (
                     <PrintableListsView
                       db={db}
-                      defaultClubId={mode === 'club' ? db.settings.activeClubManagerId || 'all' : 'all'}
+                      defaultClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || 'all'
+                          : mode === 'coach'
+                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.primaryClubId || 'all'
+                          : 'all'
+                      }
                     />
                   )}
                   {adminView === 'members' && (mode === 'admin' || mode === 'club') && (
                     <MembersView
                       db={db}
+                      scopedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
                       onAddMember={handleAddMember}
                       onRenewMember={handleRenewMember}
                       onToggleSuspend={handleToggleSuspend}
                       onModerateMember={handleModerateMember}
-                      onDeleteMember={handleDeleteMember}
+                      onDeleteMember={mode === 'admin' ? handleDeleteMember : undefined}
                       showNewModal={showNewMemberModal}
                       setShowNewModal={setShowNewMemberModal}
                     />
@@ -5875,8 +5921,14 @@ export default function App() {
                   {adminView === 'extras' && (
                     <ExtrasView
                       db={db}
-                      onAddExtra={handleAddExtra}
-                      onConsumeExtra={handleConsumeExtra}
+                      readOnly={mode === 'extra'}
+                      scopedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
+                      onAddExtra={mode === 'extra' ? undefined : handleAddExtra}
+                      onConsumeExtra={mode === 'extra' ? undefined : handleConsumeExtra}
                     />
                   )}
                   {adminView === 'ads' && (
@@ -5939,13 +5991,23 @@ export default function App() {
                         onCreateEvent={
                           canManageScheduleAndTournaments(mode) ? handleCreateEvent : undefined
                         }
-                        onToggleRegister={handleToggleRegister}
+                        onToggleRegister={mode === 'visiteur' ? undefined : handleToggleRegister}
                       />
                     </div>
                   )}
                   {adminView === 'tracking' && (
                     <TrackingView
                       db={db}
+                      scopedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
+                      scopedCoachId={
+                        mode === 'coach'
+                          ? db.settings.activeCoachId || db.coaches?.[0]?.id
+                          : undefined
+                      }
                       onMarkAttendance={handleMarkAttendance}
                       onAddPerformance={handleAddPerformance}
                     />
@@ -6045,7 +6107,7 @@ export default function App() {
                   )}
                   {adminView === 'notifications' && (
                     <NotificationsView
-                      notifications={db.notifications}
+                      notifications={visibleNotifications}
                       onMarkAllRead={() =>
                         updateDb((prev) => ({
                           ...prev,
@@ -6060,9 +6122,13 @@ export default function App() {
                           ),
                         }))
                       }
-                      onSendAnnouncement={mode === 'visiteur' ? undefined : handleSendAnnouncement}
+                      onSendAnnouncement={
+                        mode === 'admin' || mode === 'club' ? handleSendAnnouncement : undefined
+                      }
                       onScanSmartReminders={
-                        mode === 'visiteur' ? undefined : () => handleScanSmartReminders()
+                        mode === 'admin' || mode === 'club'
+                          ? () => handleScanSmartReminders()
+                          : undefined
                       }
                       onNotify={pushToast}
                     />

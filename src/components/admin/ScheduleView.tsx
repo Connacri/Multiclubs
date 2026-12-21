@@ -57,7 +57,7 @@ export function ScheduleView({
   db: PulseClubDatabase;
   readOnly?: boolean;
   onCreateEvent?: (payload: NewEventPayload) => { ok: boolean; error?: string };
-  onToggleRegister: (eventId: string, memberId: string) => void;
+  onToggleRegister?: (eventId: string, memberId: string) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
   const today = new Date().toISOString().slice(0, 10);
@@ -508,13 +508,15 @@ export function ScheduleView({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={() => onToggleRegister(managedEvent.id, selectedMemberToAdd)}
-                className="rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer whitespace-nowrap"
-              >
-                {managedEvent.registeredMemberIds.includes(selectedMemberToAdd) ? 'Retirer' : 'Inscrire'}
-              </button>
+              {!readOnly && onToggleRegister && (
+                <button
+                  type="button"
+                  onClick={() => onToggleRegister(managedEvent.id, selectedMemberToAdd)}
+                  className="rounded-lg bg-petrol-800 px-4 py-2 text-sm font-medium text-white hover:bg-petrol-700 cursor-pointer whitespace-nowrap"
+                >
+                  {managedEvent.registeredMemberIds.includes(selectedMemberToAdd) ? 'Retirer' : 'Inscrire'}
+                </button>
+              )}
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -530,17 +532,21 @@ export function ScheduleView({
                     <div key={mid} className="flex items-center justify-between py-2.5 text-sm">
                       <div>
                         <p className="font-medium text-slate-900 dark:text-slate-100">{member.fullName}</p>
-                        <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          {member.memberCode} · {member.phone}
-                        </p>
+                        {!readOnly && (
+                          <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                            {member.memberCode} · {member.phone}
+                          </p>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onToggleRegister(managedEvent.id, mid)}
-                        className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 cursor-pointer"
-                      >
-                        Désinscrire
-                      </button>
+                      {!readOnly && onToggleRegister && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleRegister(managedEvent.id, mid)}
+                          className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 cursor-pointer"
+                        >
+                          Désinscrire
+                        </button>
+                      )}
                     </div>
                   );
                 })

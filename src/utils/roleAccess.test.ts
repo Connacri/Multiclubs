@@ -2,8 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SELECTABLE_ROLES,
+  canActivateRoleDirectly,
   canManageScheduleAndTournaments,
   canSwitchToRole,
+  filterNotificationsForRole,
   getSafeWorkspaceView,
   isPrimaryAdminEmail,
   isWorkspaceViewAllowed,
@@ -70,5 +72,42 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.equal(canManageScheduleAndTournaments('coach'), true);
     assert.equal(canManageScheduleAndTournaments('club'), true);
     assert.equal(canManageScheduleAndTournaments('admin'), true);
+  });
+
+  it('requires approval before non-admins can directly activate club, coach, or client', () => {
+    assert.equal(canActivateRoleDirectly('visiteur', { isAdmin: false }), true);
+    assert.equal(canActivateRoleDirectly('extra', { isAdmin: false }), true);
+    assert.equal(canActivateRoleDirectly('club', { isAdmin: false }), false);
+    assert.equal(canActivateRoleDirectly('coach', { isAdmin: false }), false);
+    assert.equal(canActivateRoleDirectly('client', { isAdmin: false }), false);
+    assert.equal(canActivateRoleDirectly('club', { isAdmin: false, approvedRole: 'club' }), true);
+    assert.equal(
+      canActivateRoleDirectly('coach', { isAdmin: false, cloudPreferredRole: 'coach' }),
+      true
+    );
+    assert.equal(canActivateRoleDirectly('admin', { isAdmin: false, approvedRole: 'club' }), false);
+    assert.equal(canActivateRoleDirectly('club', { isAdmin: true }), true);
+  });
+
+  it('filters admin/governance/caisse notifications out of non-admin feeds', () => {
+    const sample = [
+      { title: 'Demande de rôle Club · Marina', actionView: 'governance', category: 'info' },
+      { title: 'Paiement reçu', actionView: 'payments', category: 'paiement' },
+      { title: 'Absence répétée', actionView: 'members', category: 'absence' },
+      { title: 'Nouveau tournoi Padel', actionView: 'tournaments', category: 'tournoi' },
+    ];
+    assert.equal(filterNotificationsForRole(sample, 'admin', true).length, 4);
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'visiteur', false).map((n) => n.title),
+      ['Nouveau tournoi Padel']
+    );
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'extra', false).map((n) => n.title),
+      ['Nouveau tournoi Padel']
+    );
+    assert.deepEqual(
+      filterNotificationsForRole(sample, 'coach', false).map((n) => n.title),
+      ['Nouveau tournoi Padel']
+    );
   });
 });

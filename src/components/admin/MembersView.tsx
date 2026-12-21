@@ -56,6 +56,7 @@ export interface NewMemberPayload {
 
 export function MembersView({
   db,
+  scopedClubId,
   onAddMember,
   onRenewMember,
   onToggleSuspend,
@@ -65,6 +66,7 @@ export function MembersView({
   setShowNewModal,
 }: {
   db: PulseClubDatabase;
+  scopedClubId?: string;
   onAddMember: (payload: NewMemberPayload) => { ok: boolean; error?: string };
   onRenewMember: (memberId: string, planType: MembershipPlanType, method: PaymentMethod, cardId?: string, cashReceived?: number) => { ok: boolean; error?: string };
   onToggleSuspend: (memberId: string) => void;
@@ -74,8 +76,16 @@ export function MembersView({
   setShowNewModal: (open: boolean) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
+  const visibleClubs = useMemo(
+    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : db.clubs),
+    [db.clubs, scopedClubId]
+  );
+  const visibleMembers = useMemo(
+    () => (scopedClubId ? db.members.filter((m) => m.clubId === scopedClubId) : db.members),
+    [db.members, scopedClubId]
+  );
   const [search, setSearch] = useState('');
-  const [clubFilter, setClubFilter] = useState('all');
+  const [clubFilter, setClubFilter] = useState(scopedClubId || 'all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [renewPlan, setRenewPlan] = useState<MembershipPlanType>('mensuel');
@@ -89,7 +99,7 @@ export function MembersView({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
-  const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState(scopedClubId || db.clubs[0]?.id || '');
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const createdDisciplines = disciplineOptions;
   useEffect(() => {
@@ -130,13 +140,13 @@ export function MembersView({
     ? renewPlan
     : availablePlans[0].id;
   const selectedPlanDef = getPlanById(availablePlans, effectivePlanType) || availablePlans[0];
-  const selectedMember = db.members.find((m) => m.id === selectedMemberId) || null;
+  const selectedMember = visibleMembers.find((m) => m.id === selectedMemberId) || null;
   const activeCards = db.prepaidCards.filter((c) => c.status === 'active');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return db.members.filter((m) => {
-      if (clubFilter !== 'all' && m.clubId !== clubFilter) return false;
+    return visibleMembers.filter((m) => {
+      if (!scopedClubId && clubFilter !== 'all' && m.clubId !== clubFilter) return false;
       if (statusFilter !== 'all' && m.status !== statusFilter) return false;
       if (
         q &&
@@ -149,7 +159,7 @@ export function MembersView({
       }
       return true;
     });
-  }, [db.members, search, clubFilter, statusFilter]);
+  }, [visibleMembers, scopedClubId, search, clubFilter, statusFilter]);
 
   const toggleDiscipline = (disc: Discipline) => {
     setDisciplines((prev) =>
@@ -259,7 +269,7 @@ export function MembersView({
               Adhérents &amp; abonnements
             </h1>
             <p className="mt-1 text-sm text-white/85">
-              {db.members.length} adhérents enregistrés · Enregistrement, badges QR et renouvellements.
+              {visibleMembers.length} adhérents enregistrés · Enregistrement, badges QR et renouvellements.
             </p>
           </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -302,19 +312,21 @@ export function MembersView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={clubFilter}
-            onChange={(e) => setClubFilter(e.target.value)}
-            aria-label="Filtrer par club"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-apricot-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            <option value="all">Tous les clubs</option>
-            {db.clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          {!scopedClubId && (
+            <select
+              value={clubFilter}
+              onChange={(e) => setClubFilter(e.target.value)}
+              aria-label="Filtrer par club"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-apricot-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <option value="all">Tous les clubs</option>
+              {visibleClubs.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800 overflow-x-auto">
             {[
@@ -495,11 +507,12 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
               </label>
               <select
                 id="m-club"
-                value={clubId}
+                value={scopedClubId || clubId}
+                disabled={Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
                 className="field-select"
               >
-                {db.clubs.map((c) => (
+                {visibleClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.city})
                   </option>

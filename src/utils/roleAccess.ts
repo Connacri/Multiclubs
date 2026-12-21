@@ -158,6 +158,83 @@ export function canSwitchToRole(target: AppRole, isAdmin: boolean): boolean {
 }
 
 /**
+ * Enforces that non-admin users can only activate 'visiteur', 'extra',
+ * their Cloud-persisted preferredRole, or a role already approved ('valide').
+ * Requesting an unapproved 'club', 'coach', or 'client' role requires validation first.
+ */
+export function canActivateRoleDirectly(
+  target: AppRole,
+  context: {
+    isAdmin: boolean;
+    approvedRole?: Exclude<AppRole, 'admin'> | null;
+    cloudPreferredRole?: AppRole | null;
+  }
+): boolean {
+  if (context.isAdmin) return true;
+  if (target === 'admin') return false;
+  if (target === 'visiteur' || target === 'extra') return true;
+  if (context.approvedRole && context.approvedRole === target) return true;
+  if (context.cloudPreferredRole && context.cloudPreferredRole === target) return true;
+  return false;
+}
+
+/**
+ * Filters notifications so non-admin roles never see internal Founder/governance alerts
+ * or private admin actions intended for another role.
+ */
+export function filterNotificationsForRole<
+  T extends { actionView?: string; category?: string; title?: string; message?: string }
+>(notifications: ReadonlyArray<T>, role: AppRole, isAdmin: boolean): T[] {
+  if (isAdmin || role === 'admin') return [...notifications];
+  const adminOnlyViews = new Set(['governance', 'founder_data', 'settings', 'payments', 'map_discovery', 'innovation']);
+  return notifications.filter((n) => {
+    const view = n.actionView || '';
+    const title = (n.title || '').toLowerCase();
+    if (adminOnlyViews.has(view)) return false;
+    if (
+      title.includes('demande de rôle club') ||
+      title.includes('gouvernance') ||
+      title.includes('validation fondateur')
+    ) {
+      return false;
+    }
+    if (role === 'visiteur') {
+      if (view === 'members' || view === 'cash_register' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
+        return false;
+      }
+      if (n.category === 'paiement' || n.category === 'absence' || n.category === 'abonnement') {
+        return false;
+      }
+    }
+    if (role === 'extra') {
+      if (view === 'members' || view === 'cash_register' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
+        return false;
+      }
+      if (n.category === 'absence' || n.category === 'paiement') {
+        return false;
+      }
+    }
+    if (role === 'coach') {
+      if (view === 'cash_register' || view === 'members' || view === 'kiosk') {
+        return false;
+      }
+      if (n.category === 'paiement') {
+        return false;
+      }
+    }
+    if (role === 'client') {
+      if (view === 'cash_register' || view === 'members' || view === 'enrollments' || view === 'coach_hub' || view === 'kiosk') {
+        return false;
+      }
+      if (n.category === 'absence') {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+/**
  * Only admin, club, and coach roles may create, edit, or schedule events and tournaments.
  * Visiteur, adhérent (client), and extra are strictly read-only.
  */
