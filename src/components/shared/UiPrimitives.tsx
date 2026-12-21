@@ -121,7 +121,7 @@ export function Modal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -139,7 +139,7 @@ export function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 28 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[90dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(11,36,44,0.45)] dark:border-white/12 dark:bg-[#0F262F] overflow-hidden`}
+            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(11,36,44,0.45)] dark:border-white/12 dark:bg-[#0F262F] overflow-hidden`}
           >
             <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
             <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#0F262F]/95 shrink-0">
@@ -161,7 +161,7 @@ export function Modal({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
           </motion.div>
         </div>
       )}
