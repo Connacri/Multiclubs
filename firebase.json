@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-multiclubs-6c5e6674-01b7-411f-8eac-23dd9ab7c3ec",
+      "rules": "firestore.rules"
+    }
+  ]
+}
