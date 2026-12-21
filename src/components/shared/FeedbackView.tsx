@@ -20,13 +20,13 @@ import type {
   FeedbackStatus,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { filterFeedbacks } from '../../utils/community';
 import { formatDateShort } from '../../utils/logic';
 import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface FeedbackViewProps {
   db: PulseClubDatabase;
   role: AppRole;
@@ -89,6 +89,7 @@ export function FeedbackView({
   onUpdateFeedback,
   onSuggestGroupFromFeedback,
 }: FeedbackViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const [kindFilter, setKindFilter] = useState<FeedbackKind | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<FeedbackStatus | 'all'>('all');
   const [roleFilter, setRoleFilter] = useState<AppRole | 'all'>('all');
@@ -494,7 +495,7 @@ referrerPolicy="no-referrer"                       src={
                 className="field-select"
               >
                 <option value="">Général</option>
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
