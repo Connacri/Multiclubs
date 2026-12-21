@@ -1271,3 +1271,54 @@ L'inventaire initial repère notamment les formules dans src/data/seedData.ts, l
 Cet inventaire n'est pas une preuve d'exhaustivité. Chaque option visible dans un formulaire, filtre, calcul, rapport, valeur par défaut ou règle de validation doit être reliée à sa source de configuration et classée : globale Founder, locale au club, préférence utilisateur, constante technique/sécurité ou donnée de démonstration.
 
 **Règle documentaire :** toute modification ou amélioration fonctionnelle doit être accompagnée de la mise à jour des guides et tutoriels concernés, y compris ce guide destiné à NotebookLM.
+
+# Gestionnaire Founder — migration Firestore et listes exhaustives à chargement progressif
+
+## Objectif
+
+Les listes métier configurables ne doivent plus dépendre de tableaux et unions codés en dur dans l'application. Firestore devient la source de vérité pour les référentiels configurables. Le Founder dispose de pages dédiées pour consulter, créer et modifier ces données, avec une vue d'inventaire des données existantes.
+
+## Ce que le Founder doit pouvoir parcourir
+
+L'espace Founder doit couvrir, après inventaire réel du dépôt :
+
+- référentiels globaux : disciplines, formules/modèles d'abonnement, catégories de recettes et dépenses, moyens de paiement, types d'événements/réservations, formats et règles de tournoi, badges, défis, récompenses, règles de fidélité, services, catégories de produits, unités, règles de stock, types et statuts de commandes ;
+- paramètres et référentiels propres à chaque club, présentés séparément et avec leur club clairement identifié ;
+- données opérationnelles existantes (clubs, profils/rôles, coachs, adhérents, inscriptions, abonnements, paiements, cartes, caisse, événements, tournois, présences, réservations, produits, commandes, annonces, demandes et journaux), dans les limites des droits et avec des actions adaptées au type de donnée.
+
+Cette liste est un périmètre fonctionnel à vérifier contre les collections et modèles réellement présents. Une donnée transactionnelle ne doit pas être modifiable comme un simple élément de catalogue : les paiements, soldes, présences et historiques nécessitent des opérations métier contrôlées et auditables.
+
+## Comportement des listes — Lazy loading
+
+1. À l'ouverture d'une page, charger uniquement un premier lot borné (par exemple 25 ou 50 éléments selon le coût et le type de données).
+2. Utiliser une pagination Firestore par curseur (limit et startAfter) avec un ordre stable et un champ de tri indexé.
+3. Charger le lot suivant à la demande (défilement infini ou bouton « Charger plus »). Ne pas récupérer toute la collection en mémoire.
+4. Afficher les états de chargement, erreur, liste vide, nombre connu si disponible et indicateur de fin de liste.
+5. Préserver les filtres et le tri pendant la pagination. Les filtres et recherches doivent être exécutés côté Firestore lorsque possible ; une recherche limitée aux éléments déjà chargés doit être explicitement présentée comme locale à la page.
+6. Prévoir actualisation, réinitialisation des filtres, pagination sans doublon et rafraîchissement après création/modification.
+7. Le Founder peut consulter les éléments actifs, inactifs et archivés. Les éléments archivés restent consultables et ne sont plus proposés dans les formulaires métier.
+
+## Pages de gestion
+
+Chaque famille de référentiels dispose d'une page dédiée avec liste, recherche, filtres, détail et formulaire de création/édition. Les champs communs incluent identifiant stable, libellé, description, portée globale/club, statut, ordre, auteur et dates serveur. Les champs métier spécifiques sont validés selon leur domaine. Les opérations sensibles affichent une confirmation et produisent une entrée d'audit.
+
+## Portée multiclubs
+
+- Global : administré par Founder, disponible comme valeur de référence pour les clubs.
+- Club : appartient à un clubId, modifiable uniquement dans ce périmètre par les rôles habilités ; jamais partagé accidentellement entre clubs.
+- Utilisateur : préférence personnelle, sans effet sur les autres profils.
+- Transactionnel : donnée opérationnelle consultable selon permissions et modifiable uniquement via une action métier sécurisée.
+- Technique/sécurité : reste contrôlé par le code, les règles Firestore et les mécanismes d'autorisation fiables.
+- Démonstration : isolée de la production et initialisée de façon idempotente.
+
+## Migration sans perte
+
+La migration doit importer les valeurs existantes sans écraser les paramètres déjà modifiés. Les IDs doivent être stables. Les données déjà référencées dans des paiements, abonnements, réservations ou rapports conservent leur signification historique même si le référentiel est renommé ou archivé. Les seeds ne doivent jamais se réexécuter en écrasant les données réelles.
+
+## Sécurité
+
+Le statut Founder doit être validé par une source d'autorité fiable côté Firebase, et non par une simple condition d'affichage ou un email contrôlé uniquement dans le navigateur. Les règles Firestore doivent contrôler chaque lecture et écriture, y compris l'accès aux données de chaque club. Un écran Founder ne doit jamais offrir un CRUD générique sur les données financières ou les permissions.
+
+## État de réalisation
+
+Le dépôt contient déjà quelques collections Firestore (notamment catalogue de produits et profils de rôles) et des constantes métier locales. Le plan de migration et les exigences de lazy loading sont documentés, mais la migration de tous les référentiels et le gestionnaire Founder complet restent à implémenter et tester. Ne pas présenter cette fonctionnalité comme disponible avant validation du code, des règles Firestore et des tests Emulator.
