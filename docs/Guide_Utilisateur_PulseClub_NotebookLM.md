@@ -1362,3 +1362,23 @@ Les formules reçoivent également des champs structurés (type, durée en jours
 Cet import ne migre pas encore les références utilisées par les anciens formulaires, les fiches de clubs, les membres, les coachs, les événements ou les données locales IndexedDB. Les écrans continuent donc à utiliser certaines constantes historiques. L'import du catalogue n'est pas la preuve que tous les parcours consomment déjà Firestore.
 
 La compilation, les tests Firebase et le déploiement doivent être vérifiés séparément. Ne pas déployer les règles Firestore ni considérer la migration comme terminée sans validation sur un projet de test.
+
+
+---
+
+# Mise à jour — Catalogue de disciplines dans les formulaires de clubs (21 décembre 2026)
+
+Le formulaire de création et de modification d'un club lit maintenant les disciplines actives du catalogue global Firestore (`platform_catalogs/disciplines/items`).
+
+## Fonctionnement
+
+- Les éléments actifs sont lus dans l'ordre du champ `sortOrder`.
+- Les valeurs historiques locales sont fusionnées aux valeurs distantes. Les anciens clubs restent donc modifiables même si certaines anciennes disciplines ont été archivées dans le catalogue.
+- Si Firestore est indisponible, si l'utilisateur est hors ligne ou si les règles ne sont pas encore déployées, le formulaire conserve les disciplines historiques locales.
+- La lecture du catalogue est ouverte aux utilisateurs authentifiés vérifiés ; les créations, modifications et suppressions restent réservées au Founder principal.
+
+## Portée actuelle
+
+Ce premier raccordement concerne uniquement le formulaire des clubs. Les formulaires de planning, tournois, extras, suivi, profils et coachs utilisent encore en partie leurs listes historiques. Les valeurs du catalogue ne doivent pas être considérées comme entièrement propagées à l'application avant la fin de ces raccordements.
+
+La règle Firestore modifiée est dans le dépôt mais doit être testée puis déployée explicitement dans Firebase. Le hook utilise une lecture ponctuelle au montage ; il ne reçoit pas encore les modifications en temps réel. En cas de changement du catalogue, recharger la page ou remonter le formulaire pour récupérer la dernière liste.
