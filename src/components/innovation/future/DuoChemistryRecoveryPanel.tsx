@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useDisciplineCatalog } from '../../../hooks/useDisciplineCatalog';
 import { Activity, HeartPulse, RotateCcw, Sparkles, Swords } from 'lucide-react';
 import type {
   BodyZoneId,
@@ -34,6 +35,7 @@ export function DuoChemistryRecoveryPanel({
   onResetBodyRecovery,
   onCreateMatchProposal,
 }: DuoChemistryRecoveryPanelProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const me = activeMember || db.members[0];
   const pairs = useMemo(() => computeDuoChemistry(db, me), [db, me]);
 
@@ -41,7 +43,7 @@ export function DuoChemistryRecoveryPanel({
   const zoneLevels: Record<BodyZoneId, 0 | 1 | 2> =
     savedState?.zoneLevels || createEmptyZoneLevels();
 
-  const rec = useMemo(() => computeRecommendedIntensity(zoneLevels), [zoneLevels]);
+  const rec = useMemo(() => computeRecommendedIntensity(zoneLevels, disciplineOptions.filter((discipline) => me?.disciplines.includes(discipline))), [zoneLevels, disciplineOptions, me?.disciplines]);
 
   const matchingEvents = useMemo(
     () =>
@@ -63,7 +65,7 @@ export function DuoChemistryRecoveryPanel({
         <div>
           <h3 className="font-display text-lg font-bold text-[#14404E] dark:text-white flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-[#F5AA46]" />
-            Radar de « Chimie de Duo » (Padel / Tennis)
+            Radar de « Chimie de Duo »
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Croise les styles (Attaquant / Défenseur / Polyvalent), les scores et le club pour révéler des binômes surprises.
