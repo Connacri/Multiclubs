@@ -226,11 +226,11 @@ export function MembersView({
     e.preventDefault();
     if (!selectedMember) return;
     setRenewError('');
-    const plan = getPlanById(availablePlans, renewPlan);
+    const plan = getPlanById(availablePlans, renewPlan) || availablePlans[0];
     if (!plan) return;
     const res = onRenewMember(
       selectedMember.id,
-      renewPlan,
+      plan.id,
       renewMethod,
       renewMethod === 'carte_prepayee' ? renewCardId || selectedMember.prepaidCardId : undefined,
       renewMethod === 'cash' ? Number(renewCash || plan.price) : undefined
@@ -371,7 +371,7 @@ export function MembersView({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {filtered.map((m) => {
                   const rate = calculateAttendanceRate(db.attendance, m.id);
-                  const plan = getPlanById(db.plans, m.planType);
+                  const plan = getPlanById(availablePlans, m.planType);
                   return (
                     <motion.tr
                       key={m.id}
@@ -722,7 +722,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
               <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0">
                 <StatusText status={selectedMember.status} />
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {getPlanById(db.plans, selectedMember.planType)?.label}
+                  {getPlanById(availablePlans, selectedMember.planType)?.label}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Valide du {formatDateShort(selectedMember.startDate)} au {formatDateShort(selectedMember.endDate)}
@@ -810,7 +810,7 @@ referrerPolicy="no-referrer"                 src={getMemberAvatar(selectedMember
                   type="number"
                   value={renewCash}
                   onChange={(e) => setRenewCash(e.target.value)}
-                  placeholder={`Montant reçu (défaut ${getPlanById(db.plans, renewPlan)?.price || 4500})`}
+                  placeholder={`Montant reçu (défaut ${getPlanById(availablePlans, renewPlan)?.price || 4500})`}
                   className="field-input font-mono tabular-nums"
                 />
               )}
