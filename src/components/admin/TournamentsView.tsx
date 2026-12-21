@@ -21,7 +21,7 @@ import type {
   TournamentMatch,
   TournamentParticipant,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { CLUB_IMAGES } from '../../data/seedData';
 import { formatDateShort } from '../../utils/logic';
 import {
   buildKnockoutBracket,
@@ -35,6 +35,7 @@ import { AdSlotBanner } from '../shared/AdSlotBanner';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { DatePickerField } from '../shared/FormWidgets';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface TournamentsViewProps {
   db: PulseClubDatabase;
   readOnly?: boolean;
@@ -73,6 +74,7 @@ export function TournamentsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: TournamentsViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const tournaments = db.tournaments || [];
   const [selectedId, setSelectedId] = useState<string>(tournaments[0]?.id || '');
   const activeTournament =
@@ -82,7 +84,7 @@ export function TournamentsView({
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [discipline, setDiscipline] = useState<Discipline>('Padel');
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [format, setFormat] = useState<TournamentFormat>('poules_elimination');
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [entryFee, setEntryFee] = useState(2000);
@@ -157,7 +159,7 @@ export function TournamentsView({
 
   const handleOpenCreate = () => {
     const rec = INTERNATIONAL_STANDARDS[discipline];
-    setFormat(rec.recommendedFormat);
+    setFormat(rec?.recommendedFormat || 'elimination_directe');
     setCreateError('');
     setCreateOpen(true);
   };
@@ -623,11 +625,11 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
                 onChange={(e) => {
                   const nextDisc = e.target.value as Discipline;
                   setDiscipline(nextDisc);
-                  setFormat(INTERNATIONAL_STANDARDS[nextDisc].recommendedFormat);
+                  setFormat(INTERNATIONAL_STANDARDS[nextDisc]?.recommendedFormat || 'elimination_directe');
                 }}
                 className="field-select"
               >
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
