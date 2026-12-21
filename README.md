@@ -182,6 +182,8 @@ Gestion des établissements du réseau :
 - Sélection ou ajustement de la position sur une carte.
 - Carte des clubs et découverte géographique du réseau.
 - Recherche de lieux pour faciliter l’ajout d’un établissement.
+- Cartographie OpenStreetMap sans clé Google Maps : recherche Nominatim, découverte sportive Overpass et cache local.
+- Suggestions de saisie dans les champs de club, planning, adhérents et pass extras à partir des données déjà chargées pour le club.
 
 ## 4. Adhérents et abonnements
 
