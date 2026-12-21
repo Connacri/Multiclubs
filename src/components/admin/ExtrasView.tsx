@@ -16,6 +16,7 @@ import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
 import { THEME_ASSETS } from '../../data/themeAssets';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { AutocompleteField } from '../shared/AutocompleteField';
 export interface NewExtraPayload {
   guestName: string;
   phone: string;
@@ -295,27 +296,13 @@ export function ExtrasView({
               <label htmlFor="ex-name" className="field-label">
                 Nom du visiteur *
               </label>
-              <input
-                id="ex-name"
-                type="text"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Ex: Karim Boudiaf"
-                className="field-input"
-              />
+              <AutocompleteField id="ex-name" type="text" value={guestName} onChange={setGuestName} options={db.extras.filter((extra) => extra.clubId === clubId).map((extra) => extra.guestName)} placeholder="Ex: Karim Boudiaf" />
             </div>
             <div>
               <label htmlFor="ex-phone" className="field-label">
                 Téléphone (Algérie) *
               </label>
-              <input
-                id="ex-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Ex: 0551 23 45 67"
-                className="field-input font-mono"
-              />
+              <AutocompleteField id="ex-phone" type="tel" value={phone} onChange={setPhone} options={db.extras.filter((extra) => extra.clubId === clubId).map((extra) => extra.phone)} placeholder="Ex: 0551 23 45 67" className="field-input font-mono" />
             </div>
             <div>
               <label htmlFor="ex-club" className="field-label">
