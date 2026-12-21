@@ -558,7 +558,7 @@ Les disciplines référencées dans le modèle applicatif sont :
 | Authentification | Firebase Authentication |
 | Base de données distante | Cloud Firestore |
 | Stockage local navigateur | IndexedDB avec solution de repli localStorage |
-| Cartographie | Composants Google Maps / Places (clé API requise pour les fonctions concernées) |
+| Cartographie | OpenStreetMap (tuiles OSM, géocodage Nominatim et découverte Overpass avec cache local) |
 | Application installable | PWA |
 | Hébergement cible | GitHub Pages |
 | Automatisation | GitHub Actions |
@@ -716,7 +716,6 @@ Variables documentées :
 |---|---|
 | `DISABLE_HMR` | Contrôle lié au Hot Module Replacement en développement. |
 | `FIREBASE_API_KEY` | Paramètre Firebase si l’environnement de build le requiert. |
-| `VITE_GOOGLE_MAPS_API_KEY` | Clé Google Maps/Places utilisée par les fonctionnalités cartographiques. |
 
 Ne pas committer de secret. Les variables préfixées par `VITE_` sont exposées au code client après compilation : elles ne doivent donc jamais contenir de secret privé.
 
