@@ -495,3 +495,16 @@ Règles de portée et de gouvernance :
 - [ ] Vérifier le build TypeScript et le déploiement des règles Firestore avant mise en production.
 
 **Limite de cette première livraison :** les collections globales sont créées à la demande par les formulaires Founder. Les référentiels actuels codés en dur ne sont pas encore migrés automatiquement et les listes des autres collections opérationnelles ne sont pas encore toutes présentes dans l'inventaire. Ne pas supprimer les anciennes constantes tant que chaque consommateur n'a pas été migré et testé.
+
+ 
+### Migration initiale des référentiels — disciplines et abonnements (2026-12-21)
+- [x] Ajouter une action Founder d'import initial des disciplines et formules historiques vers `platform_catalogs`.
+- [x] Utiliser des identifiants déterministes pour les disciplines et les formules.
+- [x] Préserver strictement tout document déjà présent : l'import vérifie l'existence avant création et ne met jamais à jour un élément existant.
+- [x] Enregistrer les métadonnées structurées utiles des formules (durée, prix indicatif, devise, portée multi-clubs, cours inclus).
+- [x] Importer également les moyens de paiement et les types/formats d'événements historiques connus.
+- [x] Tracer chaque création d'import dans le journal d'audit Founder.
+- [ ] Vérifier la compilation et les règles Firestore sur un environnement Firebase de test avant toute activation en production.
+- [ ] Raccorder les écrans de création/édition de clubs, adhérents, coachs, événements et tournois au catalogue Firestore.
+- [ ] Remplacer les chaînes de discipline par des IDs stables dans les modèles et données historiques ; prévoir une migration réversible et conserver l'affichage des anciens libellés.
+- [ ] Ne pas retirer les constantes historiques tant que tous les consommateurs et les parcours hors ligne ne sont pas migrés et testés.
