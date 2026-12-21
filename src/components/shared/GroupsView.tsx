@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check,
@@ -15,7 +15,6 @@ import type {
   InterestGroup,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { getCreatedDisciplines } from '../../utils/disciplineColors';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import {
   assembleMembersByDemographics,
@@ -26,6 +25,7 @@ import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import { AdSlotBanner } from './AdSlotBanner';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface GroupsViewProps {
   db: PulseClubDatabase;
   role: AppRole;
@@ -65,6 +65,7 @@ export function GroupsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: GroupsViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const canManage = role === 'admin' || role === 'club' || role === 'coach';
   const groups = db.groups || [];
   const clubMap = useMemo(
@@ -94,10 +95,12 @@ export function GroupsView({
     const created = getCreatedDisciplines(db.clubs, db.events);
     return created.length > 0 ? [created[0]] : [];
   });
-  const createdDisciplines = useMemo(
-    () => getCreatedDisciplines(db.clubs, db.events, disciplines),
-    [db.clubs, db.events, disciplines]
-  );
+  const createdDisciplines = disciplineOptions;
+  useEffect(() => {
+    if (disciplines.length === 0 && disciplineOptions.length > 0) {
+      setDisciplines([disciplineOptions[0]]);
+    }
+  }, [disciplines.length, disciplineOptions]);
   const [interestsRaw, setInterestsRaw] = useState('compétition, convivialité');
   const [imageUrl, setImageUrl] = useState<string>(THEME_ASSETS.groups);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
@@ -152,13 +155,13 @@ export function GroupsView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || disciplines.length === 0) return;
     onCreateGroup({
       name: name.trim(),
       description:
         description.trim() || 'Groupe sportif communautaire PulseClub.',
       clubId,
-      disciplines: disciplines.length > 0 ? disciplines : ['Musculation'],
+      disciplines,
       interests: interestsRaw
         .split(',')
         .map((s) => s.trim())
