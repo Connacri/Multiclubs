@@ -4681,7 +4681,7 @@ export default function App() {
           </header>
 
           {/* Main Content Viewport */}
-          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-32 md:pb-12 min-w-0 overflow-x-clip">
+          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-12 min-w-0 overflow-x-clip">
             {(mode === 'club' || mode === 'coach') && (() => {
               const threshold = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
               const targetClub = mode === 'club'
