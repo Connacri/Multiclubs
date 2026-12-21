@@ -21,12 +21,8 @@ export interface DuoChemistryPair {
 
 export function inferPlayerRole(member: Member): 'Attaquant' | 'Défenseur' | 'Polyvalent' {
   const s = member.performanceScore;
-  if (s >= 82 || member.disciplines.includes('Boxe & MMA') || member.disciplines.includes('CrossFit')) {
-    return 'Attaquant';
-  }
-  if (member.disciplines.includes('Natation') || member.disciplines.includes('Yoga & Pilates')) {
-    return 'Défenseur';
-  }
+  if (s >= 80) return 'Attaquant';
+  if (s <= 55) return 'Défenseur';
   return 'Polyvalent';
 }
 
@@ -34,12 +30,7 @@ export function computeDuoChemistry(
   db: PulseClubDatabase,
   focusMember?: Member
 ): DuoChemistryPair[] {
-  const pool = db.members.filter(
-    (m) =>
-      m.disciplines.includes('Padel') ||
-      m.disciplines.includes('Tennis') ||
-      m.disciplines.includes('Musculation')
-  );
+  const pool = db.members.filter((member) => member.disciplines.length > 0);
   const candidates = pool.length >= 2 ? pool : db.members;
   const pairs: DuoChemistryPair[] = [];
 
@@ -64,12 +55,9 @@ export function computeDuoChemistry(
       if (focusMember && (a.id === focusMember.id || b.id === focusMember.id)) score += 2;
       score = Math.max(52, Math.min(99, score));
 
-      const discipline: Discipline =
-        a.disciplines.includes('Padel') && b.disciplines.includes('Padel')
-          ? 'Padel'
-          : a.disciplines.includes('Tennis') && b.disciplines.includes('Tennis')
-          ? 'Tennis'
-          : 'Padel';
+      const sharedDisciplines = a.disciplines.filter((discipline) => b.disciplines.includes(discipline));
+      if (sharedDisciplines.length === 0) continue;
+      const discipline: Discipline = sharedDisciplines[0];
 
       const reason = complementary
         ? `Duo miroir ${roleA} + ${roleB}`
@@ -118,7 +106,7 @@ export function createEmptyZoneLevels(): Record<BodyZoneId, 0 | 1 | 2> {
   };
 }
 
-export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1 | 2>): {
+export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1 | 2>, availableDisciplines: Discipline[] = []): {
   readiness: number;
   label: string;
   tone: 'emerald' | 'amber' | 'rose';
@@ -134,7 +122,7 @@ export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1
       label: 'Feu vert · Intensité max',
       tone: 'emerald',
       advice: 'Corps frais : idéal pour HIIT, Boxe, Padel compétitif ou record personnel.',
-      preferredDisciplines: ['CrossFit', 'Boxe & MMA', 'Padel', 'Tennis'],
+      preferredDisciplines: availableDisciplines.slice(0, 4),
     };
   }
   if (totalFatigue <= 7) {
@@ -143,7 +131,7 @@ export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1
       label: 'Zone modérée · Travail technique',
       tone: 'amber',
       advice: 'Allégez la charge sur les zones ambre/rouge et privilégiez la technique.',
-      preferredDisciplines: ['Musculation', 'Tennis', 'Natation', 'Padel'],
+      preferredDisciplines: availableDisciplines.slice(0, 4),
     };
   }
   return {
@@ -151,7 +139,7 @@ export function computeRecommendedIntensity(zoneLevels: Record<BodyZoneId, 0 | 1
     label: 'Récupération active conseillée',
     tone: 'rose',
     advice: 'Protégez vos articulations : mobilité douce, yoga ou nage légère.',
-    preferredDisciplines: ['Yoga & Pilates', 'Natation'],
+    preferredDisciplines: availableDisciplines.slice(0, 2),
   };
 }
 
@@ -214,43 +202,18 @@ export function buildFlashCourtSlots(db: PulseClubDatabase): FlashCourtSlot[] {
   const hh = now.getHours();
   const pad = (n: number) => String(n % 24).padStart(2, '0');
 
-  const specs: {
-    clubIdx: number;
-    spaceName: string;
-    discipline: Discipline;
-    offsetMin: number;
-    durationMin: number;
-    distanceMeters: number;
-    discountPercent: number;
-  }[] = [
-    {
-      clubIdx: 0,
-      spaceName: 'Padel #2 (Panoramique)',
-      discipline: 'Padel',
-      offsetMin: 15,
-      durationMin: 60,
-      distanceMeters: 180,
-      discountPercent: 30,
-    },
-    {
-      clubIdx: Math.min(1, clubs.length - 1),
-      spaceName: 'Court Tennis Terre #1',
-      discipline: 'Tennis',
-      offsetMin: 25,
-      durationMin: 60,
-      distanceMeters: 420,
-      discountPercent: 25,
-    },
-    {
-      clubIdx: Math.min(2, clubs.length - 1),
-      spaceName: 'Studio Boxe / Sacs',
-      discipline: 'Boxe & MMA',
-      offsetMin: 10,
+  const specs = clubs.flatMap((club, clubIdx) =>
+    (club.disciplines || []).slice(0, 2).map((discipline, slotIdx) => ({
+      clubIdx,
+      spaceName: `${discipline} · espace ${slotIdx + 1}`,
+      discipline,
+      offsetMin: 10 + slotIdx * 8,
       durationMin: 45,
-      distanceMeters: 90,
-      discountPercent: 35,
-    },
-  ];
+      distanceMeters: 120 + clubIdx * 80 + slotIdx * 40,
+      discountPercent: 20 + slotIdx * 5,
+    }))
+  ).slice(0, 3);
+  if (specs.length === 0) return [];
 
   return specs.map((sp, i) => {
     const c = clubs[sp.clubIdx] || clubs[0];
