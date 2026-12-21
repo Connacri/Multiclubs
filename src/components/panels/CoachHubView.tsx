@@ -243,11 +243,12 @@ export function CoachHubView({
   const submitApplicationForm = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setAppFeedback(null);
+    const selectedDisciplines = appDisciplines.filter((discipline) => disciplineOptions.includes(discipline));
     const check = validateCoachApplication({
       coachName: appName,
       phone: appPhone,
       clubId: targetClubId,
-      proposedDisciplines: appDisciplines,
+      proposedDisciplines: selectedDisciplines,
       hourlyRateDzd: appHourlyRate,
     });
     if (!check.ok) {
