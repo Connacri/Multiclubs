@@ -55,6 +55,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'public_preview',
     'profile',
     'governance',
+    'founder_data',
     'settings',
     'tutorial',
     'about',
