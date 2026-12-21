@@ -85,7 +85,7 @@ export function TrackingView({
 
   const handleAddPerf = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!metricName.trim() || !selectedMemberId) return;
+    if (!discipline || !metricName.trim() || !selectedMemberId) return;
     onAddPerformance({
       memberId: selectedMemberId,
       discipline,
