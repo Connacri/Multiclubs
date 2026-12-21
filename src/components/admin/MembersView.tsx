@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { DEFAULT_PLANS } from '../../data/seedData';
 import { motion } from 'framer-motion';
@@ -16,7 +16,7 @@ import type {
   PaymentMethod,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { getCreatedDisciplines } from '../../utils/disciplineColors';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import {
   addDays,
   buildMembersCsv,
@@ -72,6 +72,7 @@ export function MembersView({
   showNewModal: boolean;
   setShowNewModal: (open: boolean) => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const [search, setSearch] = useState('');
   const [clubFilter, setClubFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -88,23 +89,11 @@ export function MembersView({
   const [phone, setPhone] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [disciplines, setDisciplines] = useState<Discipline[]>(() => {
-    const initialClub = db.clubs[0];
-    const created = getCreatedDisciplines(initialClub ? [initialClub] : db.clubs, db.events);
-    return created.length > 0 ? [created[0]] : [];
-  });
-  const createdDisciplines = useMemo(() => {
-    const selectedClub = db.clubs.find((c) => c.id === clubId);
-    const clubEvents = selectedClub
-      ? db.events.filter((e) => e.clubId === selectedClub.id)
-      : [];
-    const scoped = getCreatedDisciplines(
-      selectedClub ? [selectedClub] : db.clubs,
-      clubEvents,
-      disciplines
-    );
-    return scoped.length > 0 ? scoped : getCreatedDisciplines(db.clubs, db.events, disciplines);
-  }, [db.clubs, db.events, clubId, disciplines]);
+  const [disciplines, setDisciplines] = useState<Discipline[]>([]);
+  const createdDisciplines = disciplineOptions;
+  useEffect(() => {
+    if (disciplines.length === 0 && disciplineOptions.length > 0) setDisciplines([disciplineOptions[0]]);
+  }, [disciplines.length, disciplineOptions]);
   const [planType, setPlanType] = useState<MembershipPlanType>('mensuel');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState(db.prepaidCards[0]?.id || '');
@@ -222,7 +211,7 @@ export function MembersView({
     setPhone('');
     setEmergencyContact('');
     setNotes('');
-    setDisciplines(['Musculation']);
+    setDisciplines(disciplineOptions.slice(0, 1));
     setShowNewModal(false);
   };
 
