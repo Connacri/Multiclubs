@@ -630,14 +630,15 @@ Règles de portée et de gouvernance :
 
 ### 8.2 Autocomplétion et cache Firestore transversaux
 
-- [ ] Cartographier les champs correspondant à des entités/référentiels (club, discipline, coach, adhérent, catégorie, formule, moyen de paiement, lieu, etc.).
-- [ ] Construire un composant d'autocomplétion réutilisable, accessible clavier et mobile.
-- [ ] Lire d'abord cache local et données déjà chargées ; interroger Firestore uniquement en cache miss.
-- [ ] Borner les lectures avec filtres, limit et curseurs ; éviter les getDocs complets et listeners superflus.
-- [ ] Mettre en cache par club et portée réseau, avec séparation stricte des données de chaque club.
-- [ ] Invalider après création/modification/archivage et changement de club/session.
-- [ ] Autoriser la création de valeur manquante uniquement aux rôles permis, avec traçabilité et validation du référentiel.
-- [ ] Tester cache hit/miss, TTL, invalidation, hors ligne, pagination et isolation entre clubs.
+- [x] Cartographier et raccorder une première série de champs d'entités/référentiels (club, coach, adhérent, salle, visiteur et discipline).
+- [x] Créer le composant réutilisable AutocompleteField basé sur le datalist natif : saisie libre conservée, suggestions facultatives et accessibilité clavier native.
+- [x] Lire d'abord les données déjà chargées depuis le snapshot local synchronisé avec Firestore ; aucune lecture Firestore par frappe.
+- [x] Utiliser les données locales persistées par la base IndexedDB existante pour réafficher rapidement les suggestions déjà synchronisées.
+- [x] Séparer les suggestions membres, coachs, salles et pass extras par club dans les formulaires concernés.
+- [x] Réactualiser les suggestions à partir des données d'écran lorsque le snapshot local est modifié.
+- [ ] Ajouter une recherche Firestore bornée en cache miss pour les entités absentes du snapshot local, sans lecture complète de collection.
+- [ ] Définir les politiques de création de valeurs manquantes selon les rôles et référentiels ; conserver la saisie libre quand elle est appropriée.
+- [ ] Tester les suggestions, les changements de club, les mises à jour du snapshot, le mode hors ligne et l'absence de lectures répétées.
 
 ### 8.3 Illustrations et identité visuelle
 
