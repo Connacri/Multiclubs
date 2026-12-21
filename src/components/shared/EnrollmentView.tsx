@@ -35,6 +35,7 @@ import {
   PRIVACY_CLAUSES,
 } from '../../data/privacyClauses';
 import { computeMemberRank } from '../../utils/badges';
+import { DEFAULT_PLANS } from '../../data/seedData';
 import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import { DatePickerField } from './FormWidgets';
@@ -60,6 +61,24 @@ interface EnrollmentViewProps {
   ) => void;
 }
 
+function getAvailableMembershipPlans(plans: PulseClubDatabase['plans'] | null | undefined) {
+  const validPlans = (Array.isArray(plans) ? plans : [])
+    .filter((plan) =>
+      Boolean(
+        plan && plan.id && plan.label &&
+        Number.isFinite(Number(plan.price)) && Number(plan.price) >= 0 &&
+        Number.isFinite(Number(plan.durationDays)) && Number(plan.durationDays) > 0
+      )
+    )
+    .map((plan) => ({
+      ...plan,
+      price: Number(plan.price),
+      durationDays: Number(plan.durationDays),
+    }));
+
+  return validPlans.length > 0 ? validPlans : DEFAULT_PLANS;
+}
+
 function triggerSheetPrint() {
   document.body.classList.add('printing-sheet');
   window.setTimeout(() => {
@@ -82,7 +101,7 @@ function AttestationModal({
 }) {
   if (!application) return null;
   const club = db.clubs.find((c) => c.id === application.clubId) || db.clubs[0];
-  const plan = getPlanById(db.plans, application.planType);
+  const plan = getPlanById(getAvailableMembershipPlans(db.plans), application.planType);
   const insurance = INSURANCE_PLANS.find((p) => p.id === application.insurancePlan);
   const member = db.members.find(
     (m) =>
@@ -394,6 +413,10 @@ export function EnrollmentView({
   const [planType, setPlanType] = useState<MembershipPlanType>(
     role === 'client' && activeMember ? activeMember.planType : 'trimestriel'
   );
+  const availablePlans = useMemo(() => getAvailableMembershipPlans(db.plans), [db.plans]);
+  const effectivePlanType = availablePlans.some((plan) => plan.id === planType)
+    ? planType
+    : availablePlans[0].id;
   const [insuranceIncluded, setInsuranceIncluded] = useState(true);
   const [insurancePlan, setInsurancePlan] = useState<
     'basique_rc' | 'confort_corporelle' | 'premium_competition'
@@ -541,6 +564,10 @@ export function EnrollmentView({
 
   const handleSubmit = () => {
     setFormError('');
+    if (!availablePlans.length || !effectivePlanType) {
+      setFormError('Aucune formule d’abonnement valide n’est disponible. Réessayez après l’initialisation des formules.');
+      return;
+    }
     if (!requiredDocsPresent) {
       setFormError('Veuillez joindre les 3 pièces obligatoires du dossier.');
       setStep(2);
@@ -567,7 +594,7 @@ export function EnrollmentView({
       emergencyContact: emergencyContact.trim() || phone.trim(),
       clubId,
       disciplines,
-      planType,
+      planType: effectivePlanType,
       insuranceIncluded,
       insurancePlan,
       documents,
@@ -609,7 +636,7 @@ export function EnrollmentView({
     [db.clubs]
   );
 
-  const selectedPlan = getPlanById(db.plans, planType);
+  const selectedPlan = getPlanById(availablePlans, effectivePlanType);
   const selectedIns = INSURANCE_PLANS.find((p) => p.id === insurancePlan);
   const estimatedTotal =
     (selectedPlan?.price || 0) + (insuranceIncluded ? selectedIns?.annualPriceDzd || 0 : 0);
@@ -796,11 +823,11 @@ export function EnrollmentView({
                 <div>
                   <label className="field-label">Formule d’abonnement</label>
                   <select
-                    value={planType}
+                    value={effectivePlanType}
                     onChange={(e) => setPlanType(e.target.value as MembershipPlanType)}
                     className="field-select"
                   >
-                    {db.plans.map((p) => (
+                    {availablePlans.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.label} — {formatCurrency(p.price, db.settings.currency)} ({p.durationDays} j)
                       </option>
