@@ -1333,3 +1333,32 @@ La liste charge 25 éléments au maximum par requête, puis le bouton « Charger
 Les collections utilisées sont platform_catalogs/{categoryId}/items/{itemId} et platform_catalog_audit/{auditId}. Les règles Firestore réservent lecture/écriture de ces données au Founder principal. Cette restriction doit être déployée avec les règles Firebase avant utilisation effective.
 
 **Attention :** cette page constitue la première brique du chantier. Elle ne remplace pas encore les constantes des formulaires et des règles métier existants ; la migration de chaque consommateur, ainsi que l'inventaire paginé des données opérationnelles, doivent être réalisés progressivement et vérifiés avant de supprimer les anciennes valeurs locales.
+
+
+---
+
+# Mise à jour — Import initial des référentiels Founder (21 décembre 2026)
+
+La page « Données & Référentiels » propose maintenant l'action **Importer les valeurs initiales**.
+
+Cette opération publie dans Firestore les valeurs historiques connues pour les disciplines sportives, les formules d'abonnement, les moyens de paiement, les types d'événements et les formats de tournois.
+
+## Procédure
+
+1. Se connecter avec le compte Founder autorisé.
+2. Ouvrir Administration puis « Données & Référentiels ».
+3. Cliquer sur « Importer les valeurs initiales ».
+4. Attendre le résultat indiquant le nombre d'éléments créés et le nombre d'éléments déjà présents.
+5. Sélectionner chaque famille dans la liste pour vérifier les entrées.
+
+## Garantie de préservation
+
+L'import utilise des identifiants déterministes et vérifie chaque document avant création. Si un document portant cet identifiant existe déjà, il est conservé tel quel : son libellé, sa description, son statut et ses réglages ne sont pas écrasés. Chaque nouvelle création est inscrite dans le journal d'audit Founder.
+
+Les formules reçoivent également des champs structurés (type, durée en jours, prix indicatif, devise, accès multi-clubs et cours inclus).
+
+## Limites importantes
+
+Cet import ne migre pas encore les références utilisées par les anciens formulaires, les fiches de clubs, les membres, les coachs, les événements ou les données locales IndexedDB. Les écrans continuent donc à utiliser certaines constantes historiques. L'import du catalogue n'est pas la preuve que tous les parcours consomment déjà Firestore.
+
+La compilation, les tests Firebase et le déploiement doivent être vérifiés séparément. Ne pas déployer les règles Firestore ni considérer la migration comme terminée sans validation sur un projet de test.
