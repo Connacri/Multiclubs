@@ -1,137 +1,416 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ClubRoleRequest, RoleChangeRequest } from '../types/pulseclub';
-import { findUserRoleRequest, upsertSingleRoleRequest } from './roleRequestLogic';
+import type { PulseClubDatabase } from '../types/pulseclub';
+import { PRIMARY_ADMIN_EMAIL } from './governance';
+import {
+  applyRoleRequestModeration,
+  canActorReviewRoleRequest,
+  deleteLinkedRoleRequest,
+  markMatchingPendingRoleRequestValidated,
+  resolveApprovedRoleForUser,
+  upsertSingleRoleRequest,
+} from './roleRequestLogic';
+
+function makeDb(overrides: Partial<PulseClubDatabase> = {}): PulseClubDatabase {
+  return {
+    version: 1,
+    clubs: [
+      {
+        id: 'club-1',
+        name: 'Marina Club',
+        city: 'Alger',
+        address: 'Port',
+        managerName: 'Karim',
+        phone: '0550',
+        openingHours: '08:00-22:00',
+        capacity: 120,
+        rating: 4.8,
+        imageUrl: '',
+        disciplines: ['Padel'],
+        moderationStatus: 'en_attente',
+        isPublic: false,
+      },
+    ],
+    coaches: [],
+    members: [],
+    plans: [
+      {
+        id: 'mensuel',
+        label: 'Mensuel',
+        audience: 'Adultes',
+        durationDays: 30,
+        price: 4000,
+        multiClub: false,
+        includesClasses: true,
+      },
+    ],
+    payments: [],
+    prepaidCards: [],
+    extras: [],
+    events: [],
+    attendance: [],
+    performances: [],
+    holidays: [],
+    feedbacks: [],
+    notifications: [],
+    tournaments: [],
+    groups: [],
+    catalog: [],
+    catalogOrders: [],
+    ads: [],
+    enrollments: [],
+    coachApplications: [],
+    membershipCoachingRequests: [],
+    matchRequests: [],
+    clubRoleRequests: [],
+    roleRequests: [],
+    syncQueue: [],
+    settings: {
+      organizationName: 'PulseClub',
+      activeRole: 'visiteur',
+      currency: 'DZD',
+      expiryAlertDays: 7,
+      lowBalanceThreshold: 1,
+      defaultClubId: 'club-1',
+      darkMode: false,
+      activeClubManagerId: 'club-1',
+      activeClientMemberId: '',
+    },
+    ...overrides,
+  };
+}
 
 describe('upsertSingleRoleRequest', () => {
   it('creates a single request for a new user and links clubRoleRequests when requesting club', () => {
     const res = upsertSingleRoleRequest([], [], {
-      userId: 'u-1',
+      userId: 'u1',
       applicantName: 'Nadia',
-      email: 'nadia@dz.com',
+      email: 'nadia@example.com',
       currentRole: 'visiteur',
       requestedRole: 'club',
       targetType: 'admin',
-      message: 'PulseClub Tipaza',
-      nowIso: '2026-12-21T10:00:00Z',
+      targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+      message: 'Ouverture Club Oran',
+      nowIso: '2026-12-21T10:00:00.000Z',
     });
-
     assert.equal(res.isUpdate, false);
     assert.equal(res.roleRequests.length, 1);
     assert.equal(res.clubRoleRequests.length, 1);
-    assert.equal(res.request.status, 'en_attente');
-  });
-
-  it('updates the existing request in place, resets validation status, and deduplicates legacy entries', () => {
-    const prevRoles: RoleChangeRequest[] = [
-      {
-        id: 'rr-old',
-        userId: 'u-1',
-        applicantName: 'Nadia',
-        email: 'nadia@dz.com',
-        currentRole: 'visiteur',
-        requestedRole: 'club',
-        status: 'refusee',
-        reviewedAt: '2026-12-19T10:00:00Z',
-        reviewedBy: 'forslog@gmail.com',
-        moderationReason: 'Manque de détails',
-        requestedAt: '2026-12-18T10:00:00Z',
-      },
-      {
-        id: 'rr-dup',
-        applicantName: 'Nadia',
-        email: 'NADIA@dz.com',
-        currentRole: 'visiteur',
-        requestedRole: 'coach',
-        status: 'en_attente',
-        requestedAt: '2026-12-17T10:00:00Z',
-      },
-      {
-        id: 'rr-other',
-        userId: 'u-2',
-        applicantName: 'Karim',
-        email: 'karim@dz.com',
-        currentRole: 'visiteur',
-        requestedRole: 'coach',
-        status: 'en_attente',
-        requestedAt: '2026-12-18T10:00:00Z',
-      },
-    ];
-    const prevClubReqs: ClubRoleRequest[] = [
-      {
-        id: 'cr-old',
-        userId: 'u-1',
-        applicantName: 'Nadia',
-        email: 'nadia@dz.com',
-        clubName: 'Old Name',
-        status: 'refusee',
-        requestedAt: '2026-12-18T10:00:00Z',
-      },
-    ];
-
-    const res = upsertSingleRoleRequest(prevRoles, prevClubReqs, {
-      userId: 'u-1',
-      applicantName: 'Nadia B.',
-      email: 'nadia@dz.com',
-      currentRole: 'visiteur',
-      requestedRole: 'club',
-      targetType: 'admin',
-      message: 'Nouveau Club Tipaza complet',
-      nowIso: '2026-12-21T12:00:00Z',
-    });
-
-    assert.equal(res.isUpdate, true);
-    assert.equal(res.request.id, 'rr-old');
-    assert.equal(res.request.status, 'en_attente');
-    assert.equal(res.request.moderationReason, undefined);
-    assert.equal(res.request.reviewedAt, undefined);
-    assert.equal(res.roleRequests.length, 2); // u-1 (deduped) + u-2
-    assert.equal(res.clubRoleRequests.length, 1);
-    assert.equal(res.clubRoleRequests[0].id, 'cr-old');
+    assert.equal(res.request.requestedRole, 'club');
     assert.equal(res.clubRoleRequests[0].status, 'en_attente');
   });
 
-  it('removes stale pending clubRoleRequest when user changes their request away from club', () => {
-    const prevRoles: RoleChangeRequest[] = [
+  it('updates the existing request in place, resets validation status, and deduplicates legacy entries', () => {
+    const res = upsertSingleRoleRequest(
+      [
+        {
+          id: 'rr-old',
+          userId: 'u1',
+          applicantName: 'Nadia',
+          email: 'nadia@example.com',
+          currentRole: 'client',
+          requestedRole: 'coach',
+          status: 'valide',
+          requestedAt: '2026-12-01T00:00:00.000Z',
+          reviewedAt: '2026-12-02T00:00:00.000Z',
+          reviewedBy: 'admin',
+        },
+        {
+          id: 'rr-dup',
+          email: 'NADIA@example.com',
+          applicantName: 'Nadia',
+          currentRole: 'visiteur',
+          requestedRole: 'client',
+          status: 'refusee',
+          requestedAt: '2026-11-01T00:00:00.000Z',
+        },
+      ],
+      [],
       {
-        id: 'rr-1',
-        userId: 'u-1',
-        applicantName: 'Ali',
-        email: 'ali@dz.com',
-        currentRole: 'visiteur',
+        userId: 'u1',
+        applicantName: 'Nadia',
+        email: 'nadia@example.com',
+        currentRole: 'client',
         requestedRole: 'club',
-        status: 'en_attente',
-        requestedAt: '2026-12-20T10:00:00Z',
-      },
-    ];
-    const prevClubReqs: ClubRoleRequest[] = [
-      {
-        id: 'cr-1',
-        userId: 'u-1',
-        applicantName: 'Ali',
-        email: 'ali@dz.com',
-        clubName: 'Ali Club',
-        status: 'en_attente',
-        requestedAt: '2026-12-20T10:00:00Z',
-      },
-    ];
-
-    const res = upsertSingleRoleRequest(prevRoles, prevClubReqs, {
-      userId: 'u-1',
-      applicantName: 'Ali',
-      email: 'ali@dz.com',
-      currentRole: 'visiteur',
-      requestedRole: 'coach',
-      targetType: 'club',
-      targetId: 'club-a',
-      targetName: 'PulseClub Centre',
-      nowIso: '2026-12-21T14:00:00Z',
-    });
-
+        targetType: 'admin',
+        clubName: 'Club Oran',
+        message: 'Je souhaite ouvrir Club Oran',
+        nowIso: '2026-12-21T12:00:00.000Z',
+      }
+    );
     assert.equal(res.isUpdate, true);
     assert.equal(res.roleRequests.length, 1);
-    assert.equal(res.roleRequests[0].requestedRole, 'coach');
+    assert.equal(res.roleRequests[0].requestedRole, 'club');
+    assert.equal(res.roleRequests[0].status, 'en_attente');
+    assert.equal(res.roleRequests[0].reviewedAt, undefined);
+    assert.equal(res.clubRoleRequests.length, 1);
+    assert.equal(res.clubRoleRequests[0].clubName, 'Club Oran');
+  });
+
+  it('removes stale pending clubRoleRequest when user changes their request away from club', () => {
+    const res = upsertSingleRoleRequest(
+      [
+        {
+          id: 'rr-1',
+          userId: 'u1',
+          applicantName: 'Nadia',
+          email: 'nadia@example.com',
+          currentRole: 'visiteur',
+          requestedRole: 'club',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T00:00:00.000Z',
+        },
+      ],
+      [
+        {
+          id: 'cr-1',
+          userId: 'u1',
+          applicantName: 'Nadia',
+          email: 'nadia@example.com',
+          clubName: 'Club Oran',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T00:00:00.000Z',
+        },
+      ],
+      {
+        userId: 'u1',
+        applicantName: 'Nadia',
+        email: 'nadia@example.com',
+        currentRole: 'visiteur',
+        requestedRole: 'coach',
+        targetType: 'club',
+        targetId: 'club-1',
+        nowIso: '2026-12-21T12:00:00.000Z',
+      }
+    );
     assert.equal(res.clubRoleRequests.length, 0);
-    assert.equal(findUserRoleRequest(res.roleRequests, { userId: 'u-1' })?.targetName, 'PulseClub Centre');
+    assert.equal(res.roleRequests[0].requestedRole, 'coach');
+  });
+});
+
+describe('applyRoleRequestModeration & authorization', () => {
+  it('Founder approving a clubRoleRequest syncs roleRequests to club, validates the Club, and never turns applicant into client', () => {
+    const db = makeDb({
+      clubRoleRequests: [
+        {
+          id: 'cr-1',
+          userId: 'u-club',
+          applicantName: 'Samir',
+          email: 'samir@club.dz',
+          clubId: 'club-1',
+          clubName: 'Marina Club',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+      roleRequests: [
+        {
+          id: 'rr-1',
+          userId: 'u-club',
+          applicantName: 'Samir',
+          email: 'samir@club.dz',
+          currentRole: 'client',
+          requestedRole: 'club',
+          targetType: 'admin',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId: 'cr-1',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.grantedRole, 'club');
+    assert.equal(result.targetUserId, 'u-club');
+    assert.equal(result.next.clubRoleRequests?.[0].status, 'valide');
+    assert.equal(result.next.roleRequests?.[0].status, 'valide');
+    assert.equal(result.next.roleRequests?.[0].requestedRole, 'club');
+    assert.equal(result.next.clubs[0].moderationStatus, 'valide');
+    assert.equal(result.next.clubs[0].isPublic, true);
+
+    const resolved = resolveApprovedRoleForUser(
+      result.next.roleRequests || [],
+      result.next.clubRoleRequests || [],
+      { userId: 'u-club', email: 'samir@club.dz' }
+    );
+    assert.equal(resolved, 'club');
+  });
+
+  it('blocks delegated admin from approving a club role request', () => {
+    const check = canActorReviewRoleRequest(
+      { requestedRole: 'club', targetType: 'admin', userId: 'u-club', email: 'samir@club.dz' },
+      {
+        userId: 'delegate-uid',
+        email: 'delegate@pulseclub.dz',
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: false,
+      },
+      'valide'
+    );
+    assert.equal(check.allowed, false);
+  });
+
+  it('creates a validated CoachProfile when a club approves a coach request targeted at that club', () => {
+    const db = makeDb({
+      roleRequests: [
+        {
+          id: 'rr-coach',
+          userId: 'u-coach',
+          applicantName: 'Yacine Coach',
+          email: 'yacine@coach.dz',
+          phone: '0551',
+          currentRole: 'visiteur',
+          requestedRole: 'coach',
+          targetType: 'club',
+          targetId: 'club-1',
+          discipline: 'Padel',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T09:00:00.000Z',
+        },
+      ],
+    });
+
+    const wrongClub = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-coach',
+      status: 'valide',
+      actor: {
+        userId: 'mgr-2',
+        email: 'other@club.dz',
+        mode: 'club',
+        isAdmin: false,
+        isPrimaryAdmin: false,
+        activeClubId: 'club-other',
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(wrongClub.ok, false);
+
+    const rightClub = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-coach',
+      status: 'valide',
+      actor: {
+        userId: 'mgr-1',
+        email: 'karim@club.dz',
+        mode: 'club',
+        isAdmin: false,
+        isPrimaryAdmin: false,
+        activeClubId: 'club-1',
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(rightClub.ok, true);
+    assert.equal(rightClub.grantedRole, 'coach');
+    assert.equal(rightClub.next.coaches?.length, 1);
+    assert.equal(rightClub.next.coaches?.[0].status, 'valide');
+    assert.equal(rightClub.next.coaches?.[0].primaryClubId, 'club-1');
+    assert.deepEqual(rightClub.next.coaches?.[0].specialties, ['Padel']);
+  });
+
+  it('creates a validated Member with personalCoachId when a coach approves a direct client request', () => {
+    const db = makeDb({
+      roleRequests: [
+        {
+          id: 'rr-client',
+          userId: 'u-client',
+          applicantName: 'Meriem',
+          email: 'meriem@user.dz',
+          phone: '0552',
+          currentRole: 'visiteur',
+          requestedRole: 'client',
+          targetType: 'coach',
+          targetId: 'coach-7',
+          discipline: 'Tennis',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T08:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-client',
+      status: 'valide',
+      actor: {
+        userId: 'c-7',
+        email: 'coach7@pulseclub.dz',
+        mode: 'coach',
+        isAdmin: false,
+        isPrimaryAdmin: false,
+        activeCoachId: 'coach-7',
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.grantedRole, 'client');
+    assert.equal(result.next.members.length, 1);
+    assert.equal(result.next.members[0].approvalStatus, 'valide');
+    assert.equal(result.next.members[0].personalCoachId, 'coach-7');
+  });
+
+  it('deletes linked mirror entry across clubRoleRequests and roleRequests and syncs domain approvals', () => {
+    const db = makeDb({
+      clubRoleRequests: [
+        {
+          id: 'cr-1',
+          userId: 'u1',
+          applicantName: 'Samir',
+          email: 'samir@club.dz',
+          clubName: 'Marina Club',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+      roleRequests: [
+        {
+          id: 'rr-1',
+          userId: 'u1',
+          applicantName: 'Samir',
+          email: 'samir@club.dz',
+          currentRole: 'visiteur',
+          requestedRole: 'club',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+    });
+    const afterDelete = deleteLinkedRoleRequest(db, { source: 'club_role', requestId: 'cr-1' });
+    assert.equal(afterDelete.clubRoleRequests?.length, 0);
+    assert.equal(afterDelete.roleRequests?.length, 0);
+
+    const synced = markMatchingPendingRoleRequestValidated(
+      [
+        {
+          id: 'rr-2',
+          userId: 'u2',
+          applicantName: 'Lina',
+          email: 'lina@example.com',
+          currentRole: 'visiteur',
+          requestedRole: 'coach',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+      { email: 'LINA@example.com' },
+      'coach',
+      'club-1',
+      '2026-12-21T12:00:00.000Z'
+    );
+    assert.equal(synced[0].status, 'valide');
   });
 });

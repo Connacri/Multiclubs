@@ -1,4 +1,13 @@
-import type { AppRole, ClubRoleRequest, RoleChangeRequest } from '../types/pulseclub';
+import type {
+  AppRole,
+  ClubRoleRequest,
+  CoachProfile,
+  Member,
+  ModerationStatus,
+  PulseClubDatabase,
+  RoleChangeRequest,
+} from '../types/pulseclub';
+import { PRIMARY_ADMIN_EMAIL } from './governance';
 
 export interface RoleRequestIdentity {
   userId?: string;
@@ -15,22 +24,53 @@ export interface UpsertRoleRequestInput {
   targetType?: 'admin' | 'club' | 'coach';
   targetId?: string;
   targetName?: string;
+  clubId?: string;
+  clubName?: string;
+  city?: string;
   discipline?: string;
   message?: string;
   nowIso: string;
+}
+
+export interface RoleRequestActor {
+  userId?: string;
+  email?: string | null;
+  mode: AppRole;
+  isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  activeClubId?: string;
+  activeCoachId?: string;
+}
+
+export interface RoleModerationResult {
+  ok: boolean;
+  error?: string;
+  next: PulseClubDatabase;
+  grantedRole?: Exclude<AppRole, 'admin'>;
+  targetUserId?: string;
+  targetEmail?: string;
+  targetName?: string;
+  targetClubId?: string;
+  linkedCoachId?: string;
+  linkedMemberId?: string;
 }
 
 function normEmail(email?: string | null): string {
   return (email || '').trim().toLowerCase();
 }
 
+function normText(val?: string | null): string {
+  return (val || '').trim().toLowerCase();
+}
+
 export function matchesRoleRequestUser(
-  req: { userId?: string; email: string },
+  req: { userId?: string; email?: string | null },
   identity: RoleRequestIdentity
 ): boolean {
   if (identity.userId && req.userId && req.userId === identity.userId) return true;
   const targetEmail = normEmail(identity.email);
-  if (targetEmail && normEmail(req.email) === targetEmail) return true;
+  const reqEmail = normEmail(req.email);
+  if (targetEmail && reqEmail && reqEmail === targetEmail) return true;
   return false;
 }
 
@@ -38,6 +78,13 @@ export function findUserRoleRequest(
   requests: RoleChangeRequest[],
   identity: RoleRequestIdentity
 ): RoleChangeRequest | undefined {
+  return requests.find((r) => matchesRoleRequestUser(r, identity));
+}
+
+export function findUserClubRoleRequest(
+  requests: ClubRoleRequest[],
+  identity: RoleRequestIdentity
+): ClubRoleRequest | undefined {
   return requests.find((r) => matchesRoleRequestUser(r, identity));
 }
 
@@ -59,7 +106,11 @@ export function upsertSingleRoleRequest(
 } {
   const identity: RoleRequestIdentity = { userId: input.userId, email: input.email };
   const existing = findUserRoleRequest(prevRoleRequests, identity);
-  const isUpdate = Boolean(existing);
+  const existingClubReq = findUserClubRoleRequest(prevClubRoleRequests, identity);
+  const isUpdate = Boolean(existing || existingClubReq);
+
+  const safeRequestedRole: AppRole =
+    input.requestedRole === 'admin' ? 'visiteur' : input.requestedRole;
 
   const request: RoleChangeRequest = existing
     ? {
@@ -69,7 +120,7 @@ export function upsertSingleRoleRequest(
         email: input.email,
         phone: input.phone,
         currentRole: input.currentRole,
-        requestedRole: input.requestedRole,
+        requestedRole: safeRequestedRole,
         targetType: input.targetType,
         targetId: input.targetId,
         targetName: input.targetName,
@@ -88,7 +139,7 @@ export function upsertSingleRoleRequest(
         email: input.email,
         phone: input.phone,
         currentRole: input.currentRole,
-        requestedRole: input.requestedRole,
+        requestedRole: safeRequestedRole,
         targetType: input.targetType,
         targetId: input.targetId,
         targetName: input.targetName,
@@ -104,15 +155,17 @@ export function upsertSingleRoleRequest(
   );
   const roleRequests = [request, ...remainingRoleRequests];
 
-  const existingClubReq = prevClubRoleRequests.find((r) =>
-    matchesRoleRequestUser(r, identity)
-  );
   const remainingClubReqs = prevClubRoleRequests.filter(
     (r) => !matchesRoleRequestUser(r, identity)
   );
 
   let clubRoleRequests: ClubRoleRequest[];
-  if (input.requestedRole === 'club') {
+  if (safeRequestedRole === 'club') {
+    const resolvedClubName =
+      input.clubName?.trim() ||
+      input.message?.trim().slice(0, 60) ||
+      existingClubReq?.clubName ||
+      'Nouveau Club';
     const clubReq: ClubRoleRequest = existingClubReq
       ? {
           ...existingClubReq,
@@ -120,7 +173,9 @@ export function upsertSingleRoleRequest(
           applicantName: input.applicantName,
           email: input.email,
           phone: input.phone,
-          clubName: input.message?.slice(0, 60) || existingClubReq.clubName || 'Nouveau Club',
+          clubId: input.clubId ?? existingClubReq.clubId,
+          clubName: resolvedClubName,
+          city: input.city ?? existingClubReq.city,
           message: input.message,
           status: 'en_attente',
           requestedAt: input.nowIso,
@@ -134,14 +189,16 @@ export function upsertSingleRoleRequest(
           applicantName: input.applicantName,
           email: input.email,
           phone: input.phone,
-          clubName: input.message?.slice(0, 60) || 'Nouveau Club',
+          clubId: input.clubId,
+          clubName: resolvedClubName,
+          city: input.city,
           status: 'en_attente',
           requestedAt: input.nowIso,
           message: input.message,
         };
     clubRoleRequests = [clubReq, ...remainingClubReqs];
   } else {
-    // If the user switched their pending request away from 'club', drop their stale pending club request
+    // If the user switched their request away from 'club', drop their stale pending club request
     const nonPendingOwned = prevClubRoleRequests.filter(
       (r) => matchesRoleRequestUser(r, identity) && r.status !== 'en_attente'
     );
@@ -154,4 +211,557 @@ export function upsertSingleRoleRequest(
     request,
     isUpdate,
   };
+}
+
+/**
+ * Single source of truth for who is allowed to validate or moderate a role request.
+ */
+export function canActorReviewRoleRequest(
+  req: {
+    requestedRole: AppRole;
+    targetType?: 'admin' | 'club' | 'coach';
+    targetId?: string;
+    userId?: string;
+    email?: string;
+  },
+  actor: RoleRequestActor,
+  nextStatus: ModerationStatus
+): { allowed: boolean; reason?: string } {
+  if (req.requestedRole === 'admin') {
+    return {
+      allowed: false,
+      reason: 'Le rôle administrateur ne peut pas être accordé via une demande de rôle.',
+    };
+  }
+
+  const isSelf = matchesRoleRequestUser(req, {
+    userId: actor.userId,
+    email: actor.email,
+  });
+  if (isSelf && !actor.isAdmin && nextStatus === 'valide') {
+    return {
+      allowed: false,
+      reason: 'Vous ne pouvez pas auto-valider votre propre demande.',
+    };
+  }
+
+  if (req.requestedRole === 'club') {
+    if (nextStatus === 'valide' && !actor.isPrimaryAdmin) {
+      return {
+        allowed: false,
+        reason: `Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle Club.`,
+      };
+    }
+    if (!actor.isAdmin) {
+      return {
+        allowed: false,
+        reason: 'Seul un administrateur peut modérer une demande de rôle Club.',
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (req.requestedRole === 'extra') {
+    if (!actor.isAdmin) {
+      return {
+        allowed: false,
+        reason: 'Seul un administrateur peut modérer une demande Extra.',
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (req.requestedRole === 'coach') {
+    if (actor.isAdmin) return { allowed: true };
+    if (
+      req.targetType === 'club' &&
+      actor.mode === 'club' &&
+      (!req.targetId || !actor.activeClubId || req.targetId === actor.activeClubId)
+    ) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: 'Cette demande Coach doit être validée par le club ciblé ou un administrateur.',
+    };
+  }
+
+  if (req.requestedRole === 'client') {
+    if (actor.isAdmin) return { allowed: true };
+    if (
+      req.targetType === 'club' &&
+      actor.mode === 'club' &&
+      (!req.targetId || !actor.activeClubId || req.targetId === actor.activeClubId)
+    ) {
+      return { allowed: true };
+    }
+    if (
+      req.targetType === 'coach' &&
+      actor.mode === 'coach' &&
+      (!req.targetId || !actor.activeCoachId || req.targetId === actor.activeCoachId)
+    ) {
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: 'Cette demande Adhérent doit être validée par le club ou coach ciblé.',
+    };
+  }
+
+  return actor.isAdmin
+    ? { allowed: true }
+    : { allowed: false, reason: 'Validation réservée à l’administrateur.' };
+}
+
+/**
+ * Applies a moderation decision from EITHER `clubRoleRequests` OR `roleRequests`,
+ * keeps both collections strictly synchronized, enforces authorization, and
+ * creates/updates the matching domain entity (`Club`, `CoachProfile`, `Member`).
+ */
+export function applyRoleRequestModeration(
+  prev: PulseClubDatabase,
+  params: {
+    source: 'club_role' | 'role_request';
+    requestId: string;
+    status: ModerationStatus;
+    reason?: string;
+    actor: RoleRequestActor;
+    nowIso: string;
+  }
+): RoleModerationResult {
+  const { source, requestId, status, reason, actor, nowIso } = params;
+  const prevRoleReqs = prev.roleRequests || [];
+  const prevClubReqs = prev.clubRoleRequests || [];
+
+  const clubTarget =
+    source === 'club_role' ? prevClubReqs.find((r) => r.id === requestId) : undefined;
+  const roleTarget =
+    source === 'role_request' ? prevRoleReqs.find((r) => r.id === requestId) : undefined;
+
+  if (!clubTarget && !roleTarget) {
+    return { ok: false, error: 'Demande introuvable.', next: prev };
+  }
+
+  const effectiveRole: AppRole = clubTarget ? 'club' : roleTarget!.requestedRole;
+  const identity: RoleRequestIdentity = {
+    userId: clubTarget?.userId || roleTarget?.userId,
+    email: clubTarget?.email || roleTarget?.email,
+  };
+  const applicantName =
+    clubTarget?.applicantName || roleTarget?.applicantName || 'Utilisateur PulseClub';
+  const applicantEmail =
+    clubTarget?.email || roleTarget?.email || 'visiteur@pulseclub.dz';
+  const applicantPhone = clubTarget?.phone || roleTarget?.phone || '';
+
+  const authCheck = canActorReviewRoleRequest(
+    {
+      requestedRole: effectiveRole,
+      targetType: clubTarget ? 'admin' : roleTarget?.targetType,
+      targetId: clubTarget ? undefined : roleTarget?.targetId,
+      userId: identity.userId ?? undefined,
+      email: identity.email ?? undefined,
+    },
+    actor,
+    status
+  );
+  if (!authCheck.allowed) {
+    return { ok: false, error: authCheck.reason, next: prev };
+  }
+
+  const reviewerLabel =
+    effectiveRole === 'club' && actor.isPrimaryAdmin
+      ? PRIMARY_ADMIN_EMAIL
+      : actor.email || actor.mode;
+  const moderationReason = status === 'valide' ? undefined : reason;
+
+  // 1. Synchronize clubRoleRequests
+  let nextClubReqs = [...prevClubReqs];
+  if (effectiveRole === 'club') {
+    const hasMatchingClubReq =
+      Boolean(clubTarget) ||
+      nextClubReqs.some((r) => matchesRoleRequestUser(r, identity));
+    if (hasMatchingClubReq) {
+      nextClubReqs = nextClubReqs.map((r) =>
+        (clubTarget && r.id === clubTarget.id) || matchesRoleRequestUser(r, identity)
+          ? {
+              ...r,
+              status,
+              reviewedAt: nowIso,
+              reviewedBy: reviewerLabel,
+              moderationReason,
+            }
+          : r
+      );
+    } else if (roleTarget) {
+      nextClubReqs = [
+        {
+          id: `cr-${Date.now()}`,
+          userId: roleTarget.userId,
+          applicantName: roleTarget.applicantName,
+          email: roleTarget.email,
+          phone: roleTarget.phone,
+          clubName: roleTarget.message?.slice(0, 60) || roleTarget.targetName || 'Nouveau Club',
+          message: roleTarget.message,
+          status,
+          requestedAt: roleTarget.requestedAt,
+          reviewedAt: nowIso,
+          reviewedBy: reviewerLabel,
+          moderationReason,
+        },
+        ...nextClubReqs,
+      ];
+    }
+  }
+
+  // 2. Synchronize roleRequests (guarantees the applicant ALWAYS sees the exact accepted role!)
+  let nextRoleReqs = [...prevRoleReqs];
+  const hasMatchingRoleReq =
+    Boolean(roleTarget) ||
+    nextRoleReqs.some(
+      (r) =>
+        matchesRoleRequestUser(r, identity) &&
+        (effectiveRole !== 'club' || r.requestedRole === 'club')
+    );
+
+  if (hasMatchingRoleReq) {
+    nextRoleReqs = nextRoleReqs.map((r) => {
+      const isDirect = roleTarget && r.id === roleTarget.id;
+      const isLinkedClub =
+        effectiveRole === 'club' &&
+        matchesRoleRequestUser(r, identity) &&
+        (r.requestedRole === 'club' || !roleTarget);
+      if (isDirect || isLinkedClub) {
+        return {
+          ...r,
+          requestedRole: effectiveRole === 'club' ? 'club' : r.requestedRole,
+          status,
+          reviewedAt: nowIso,
+          reviewedBy: reviewerLabel,
+          moderationReason,
+        };
+      }
+      return r;
+    });
+  } else if (clubTarget) {
+    const mirror: RoleChangeRequest = {
+      id: `rr-${Date.now()}`,
+      userId: clubTarget.userId,
+      applicantName: clubTarget.applicantName,
+      email: clubTarget.email,
+      phone: clubTarget.phone,
+      currentRole: 'visiteur',
+      requestedRole: 'club',
+      targetType: 'admin',
+      targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+      message: clubTarget.message || clubTarget.clubName,
+      status,
+      requestedAt: clubTarget.requestedAt,
+      reviewedAt: nowIso,
+      reviewedBy: reviewerLabel,
+      moderationReason,
+    };
+    // Keep strictly one roleRequest per user: replace any older request for this user
+    nextRoleReqs = [
+      mirror,
+      ...nextRoleReqs.filter((r) => !matchesRoleRequestUser(r, identity)),
+    ];
+  }
+
+  // 3. Apply domain side-effects on approval
+  let nextClubs = prev.clubs;
+  let nextCoaches = prev.coaches || [];
+  let nextMembers = prev.members;
+  let targetClubId = clubTarget?.clubId;
+  let linkedCoachId: string | undefined;
+  let linkedMemberId: string | undefined;
+
+  if (status === 'valide') {
+    if (effectiveRole === 'club') {
+      const targetClubNameNorm = normText(clubTarget?.clubName);
+      nextClubs = prev.clubs.map((c) => {
+        const matchesId = Boolean(clubTarget?.clubId && c.id === clubTarget.clubId);
+        const matchesName = Boolean(
+          targetClubNameNorm && normText(c.name) === targetClubNameNorm
+        );
+        if (matchesId || matchesName) {
+          targetClubId = c.id;
+          if (c.moderationStatus === 'en_attente') {
+            return {
+              ...c,
+              moderationStatus: 'valide',
+              isPublic: true,
+              validatedBy: PRIMARY_ADMIN_EMAIL,
+              validatedAt: nowIso,
+              moderationReason: undefined,
+            };
+          }
+        }
+        return c;
+      });
+    } else if (effectiveRole === 'coach') {
+      const resolvedClubId =
+        roleTarget?.targetType === 'club' && roleTarget.targetId
+          ? roleTarget.targetId
+          : prev.clubs[0]?.id || '';
+      const emailNorm = normEmail(applicantEmail);
+      const nameNorm = normText(applicantName);
+      const existingCoach = nextCoaches.find(
+        (c) =>
+          (emailNorm && normEmail(c.email) === emailNorm) ||
+          (nameNorm && normText(c.name) === nameNorm)
+      );
+      if (existingCoach) {
+        linkedCoachId = existingCoach.id;
+        nextCoaches = nextCoaches.map((c) =>
+          c.id === existingCoach.id
+            ? {
+                ...c,
+                status: 'valide',
+                isPublic: true,
+                primaryClubId:
+                  roleTarget?.targetType === 'club' && roleTarget.targetId
+                    ? roleTarget.targetId
+                    : c.primaryClubId,
+                specialties:
+                  roleTarget?.discipline &&
+                  !c.specialties.includes(roleTarget.discipline)
+                    ? [...c.specialties, roleTarget.discipline]
+                    : c.specialties,
+                validatedByClubId:
+                  roleTarget?.targetType === 'club' ? roleTarget.targetId : c.validatedByClubId,
+                validatedBy: reviewerLabel,
+                validatedAt: nowIso,
+                moderationReason: undefined,
+              }
+            : c
+        );
+      } else {
+        const newCoachId = `coach-${Date.now()}`;
+        linkedCoachId = newCoachId;
+        const createdCoach: CoachProfile = {
+          id: newCoachId,
+          name: applicantName,
+          email: applicantEmail,
+          phone: applicantPhone,
+          primaryClubId: resolvedClubId,
+          affiliationType:
+            roleTarget?.targetType === 'club' ? 'club' : 'independant',
+          specialties: roleTarget?.discipline ? [roleTarget.discipline] : [],
+          weeklyHoursTarget: 16,
+          bio: roleTarget?.message || 'Coach validé via demande de rôle PulseClub.',
+          worksOnHolidays: false,
+          acceptsNewClients: true,
+          status: 'valide',
+          isPublic: true,
+          validatedByClubId:
+            roleTarget?.targetType === 'club' ? roleTarget.targetId : undefined,
+          validatedBy: reviewerLabel,
+          validatedAt: nowIso,
+          lastUpdatedAt: nowIso,
+          scheduleUpdatedAt: nowIso,
+        };
+        nextCoaches = [...nextCoaches, createdCoach];
+      }
+    } else if (effectiveRole === 'client') {
+      const resolvedClubId =
+        roleTarget?.targetType === 'club' && roleTarget.targetId
+          ? roleTarget.targetId
+          : prev.clubs[0]?.id || '';
+      const resolvedCoachId =
+        roleTarget?.targetType === 'coach' ? roleTarget.targetId : undefined;
+      const emailNorm = normEmail(applicantEmail);
+      const existingMember = nextMembers.find(
+        (m) => emailNorm && normEmail(m.email) === emailNorm
+      );
+      if (existingMember) {
+        linkedMemberId = existingMember.id;
+        nextMembers = nextMembers.map((m) =>
+          m.id === existingMember.id
+            ? {
+                ...m,
+                approvalStatus: 'valide',
+                clubId: resolvedClubId || m.clubId,
+                personalCoachId: resolvedCoachId || m.personalCoachId,
+                disciplines:
+                  roleTarget?.discipline &&
+                  !m.disciplines.includes(roleTarget.discipline)
+                    ? [...m.disciplines, roleTarget.discipline]
+                    : m.disciplines,
+                validatedByClubId:
+                  roleTarget?.targetType === 'club'
+                    ? resolvedClubId
+                    : m.validatedByClubId,
+                validatedBy: reviewerLabel,
+                validatedAt: nowIso,
+                moderationReason: undefined,
+                updatedAt: nowIso,
+              }
+            : m
+        );
+      } else {
+        const newMemberId = `mb-role-${Date.now()}`;
+        linkedMemberId = newMemberId;
+        const today = nowIso.slice(0, 10);
+        const endDate = new Date(Date.now() + 30 * 86400000)
+          .toISOString()
+          .slice(0, 10);
+        const createdMember: Member = {
+          id: newMemberId,
+          memberCode: `MB-${Math.floor(1000 + Math.random() * 8999)}`,
+          fullName: applicantName,
+          email: applicantEmail,
+          phone: applicantPhone,
+          emergencyContact: applicantPhone,
+          clubId: resolvedClubId,
+          personalCoachId: resolvedCoachId,
+          disciplines: roleTarget?.discipline ? [roleTarget.discipline] : [],
+          planType: prev.plans[0]?.id || 'mensuel',
+          startDate: today,
+          endDate,
+          status: 'actif',
+          performanceScore: 70,
+          sessionsGoalPerWeek: 3,
+          createdAt: nowIso,
+          approvalStatus: 'valide',
+          validatedByClubId:
+            roleTarget?.targetType === 'club' ? resolvedClubId : undefined,
+          validatedBy: reviewerLabel,
+          validatedAt: nowIso,
+          updatedAt: nowIso,
+        };
+        nextMembers = [createdMember, ...nextMembers];
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    next: {
+      ...prev,
+      clubs: nextClubs,
+      coaches: nextCoaches,
+      members: nextMembers,
+      roleRequests: nextRoleReqs,
+      clubRoleRequests: nextClubReqs,
+    },
+    grantedRole:
+      status === 'valide' && effectiveRole !== 'admin'
+        ? (effectiveRole as Exclude<AppRole, 'admin'>)
+        : undefined,
+    targetUserId: identity.userId,
+    targetEmail: applicantEmail,
+    targetName: clubTarget?.clubName || applicantName,
+    targetClubId,
+    linkedCoachId,
+    linkedMemberId,
+  };
+}
+
+/**
+ * Deletes a role request AND its linked mirror record (clubRoleRequests ↔ roleRequests)
+ * so no ghost pending badges remain.
+ */
+export function deleteLinkedRoleRequest(
+  prev: PulseClubDatabase,
+  params: { source: 'club_role' | 'role_request'; requestId: string }
+): PulseClubDatabase {
+  const prevRoleReqs = prev.roleRequests || [];
+  const prevClubReqs = prev.clubRoleRequests || [];
+
+  if (params.source === 'club_role') {
+    const target = prevClubReqs.find((r) => r.id === params.requestId);
+    return {
+      ...prev,
+      clubRoleRequests: prevClubReqs.filter((r) => r.id !== params.requestId),
+      roleRequests: target
+        ? prevRoleReqs.filter(
+            (r) =>
+              !(
+                r.requestedRole === 'club' &&
+                matchesRoleRequestUser(r, { userId: target.userId, email: target.email })
+              )
+          )
+        : prevRoleReqs,
+    };
+  }
+
+  const target = prevRoleReqs.find((r) => r.id === params.requestId);
+  return {
+    ...prev,
+    roleRequests: prevRoleReqs.filter((r) => r.id !== params.requestId),
+    clubRoleRequests:
+      target && target.requestedRole === 'club'
+        ? prevClubReqs.filter(
+            (r) =>
+              !matchesRoleRequestUser(r, { userId: target.userId, email: target.email })
+          )
+        : prevClubReqs,
+  };
+}
+
+/**
+ * Marks a matching pending role request as validated when approved via a domain
+ * queue (e.g. Coach Application or Enrollment Dossier).
+ */
+export function markMatchingPendingRoleRequestValidated(
+  roleRequests: RoleChangeRequest[],
+  identity: RoleRequestIdentity,
+  expectedRole: 'coach' | 'client',
+  reviewedBy: string,
+  nowIso: string
+): RoleChangeRequest[] {
+  return roleRequests.map((r) => {
+    if (
+      r.status === 'en_attente' &&
+      r.requestedRole === expectedRole &&
+      matchesRoleRequestUser(r, identity)
+    ) {
+      return {
+        ...r,
+        status: 'valide',
+        reviewedAt: nowIso,
+        reviewedBy,
+        moderationReason: undefined,
+      };
+    }
+    return r;
+  });
+}
+
+/**
+ * Resolves the latest validated role granted to a user across both `roleRequests`
+ * and `clubRoleRequests`. Never returns `'admin'`.
+ * Guarantees an approved `'club'` (or `'coach'`/`'extra'`) request is never
+ * downgraded to `'client'` or `'visiteur'` when hydrating from stale cloud prefs.
+ */
+export function resolveApprovedRoleForUser(
+  roleRequests: RoleChangeRequest[],
+  clubRoleRequests: ClubRoleRequest[],
+  identity: RoleRequestIdentity
+): Exclude<AppRole, 'admin'> | null {
+  let latestRole: Exclude<AppRole, 'admin'> | null = null;
+  let latestTime = '';
+
+  for (const r of roleRequests) {
+    if (r.status !== 'valide') continue;
+    if (r.requestedRole === 'admin') continue;
+    if (!matchesRoleRequestUser(r, identity)) continue;
+    const ts = r.reviewedAt || r.requestedAt || '';
+    if (!latestRole || ts >= latestTime) {
+      latestRole = r.requestedRole as Exclude<AppRole, 'admin'>;
+      latestTime = ts;
+    }
+  }
+
+  for (const cr of clubRoleRequests) {
+    if (cr.status !== 'valide') continue;
+    if (!matchesRoleRequestUser(cr, identity)) continue;
+    const ts = cr.reviewedAt || cr.requestedAt || '';
+    if (!latestRole || ts >= latestTime) {
+      latestRole = 'club';
+      latestTime = ts;
+    }
+  }
+
+  return latestRole;
 }

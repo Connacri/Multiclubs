@@ -470,7 +470,41 @@ export function ClientPortal({
   const activeHub =
     hubs.find((hub) => hub.items.some((item) => item.id === activeView)) || hubs[0];
 
-  if (!member) return null;
+  if (!member) {
+    if (activeView === 'profile') {
+      return (
+        <div className="space-y-4 sm:space-y-5 pb-28 md:pb-8 w-full min-w-0">
+          <ProfileManagerView
+            currentRole="client"
+            clubs={db.clubs}
+            db={db}
+            onOpenAuthModal={() => onOpenAuthModal?.()}
+            onSwitchRole={(r) => onSwitchRole?.(r)}
+            onOpenRoleAssistant={onOpenRoleAssistant}
+            onToast={(msg, tone) => onNotify?.(msg, tone)}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="card-porcelain rounded-3xl p-6 text-center space-y-3">
+        <p className="text-sm font-bold text-petrol-900 dark:text-white">
+          Aucune fiche adhérent active pour le moment.
+        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Ouvrez votre profil pour gérer vos informations et votre statut.
+        </p>
+        <button
+          type="button"
+          onClick={() => onChangeView('profile')}
+          className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-xs font-bold text-white hover:bg-petrol-700 cursor-pointer"
+        >
+          <UserCog className="h-4 w-4 text-apricot-400" />
+          <span>Ouvrir mon Profil &amp; Rôles</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-28 md:pb-8 w-full min-w-0">

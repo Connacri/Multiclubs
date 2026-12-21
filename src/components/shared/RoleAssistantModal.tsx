@@ -27,7 +27,11 @@ import type {
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { formatDateShort } from '../../utils/logic';
-import { findUserRoleRequest } from '../../utils/roleRequestLogic';
+import {
+  canActorReviewRoleRequest,
+  findUserClubRoleRequest,
+  findUserRoleRequest,
+} from '../../utils/roleRequestLogic';
 import { Modal } from './UiPrimitives';
 
 export interface RoleRequestPayload {
@@ -201,11 +205,32 @@ export function RoleAssistantModal({
   const activeCoachId = db.settings.activeCoachId || db.coaches?.[0]?.id;
 
   const allRoleRequests: RoleChangeRequest[] = db.roleRequests || [];
+  const allClubRoleRequests = db.clubRoleRequests || [];
 
   const existingRequest = useMemo(() => {
     if (!userId && !userEmail) return undefined;
-    return findUserRoleRequest(allRoleRequests, { userId, email: userEmail });
-  }, [allRoleRequests, userId, userEmail]);
+    const direct = findUserRoleRequest(allRoleRequests, { userId, email: userEmail });
+    if (direct) return direct;
+    const clubReq = findUserClubRoleRequest(allClubRoleRequests, { userId, email: userEmail });
+    if (!clubReq) return undefined;
+    return {
+      id: clubReq.id,
+      userId: clubReq.userId,
+      applicantName: clubReq.applicantName,
+      email: clubReq.email,
+      phone: clubReq.phone,
+      currentRole,
+      requestedRole: 'club' as AppRole,
+      targetType: 'admin' as const,
+      targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+      message: clubReq.message || clubReq.clubName,
+      status: clubReq.status,
+      requestedAt: clubReq.requestedAt,
+      reviewedAt: clubReq.reviewedAt,
+      reviewedBy: clubReq.reviewedBy,
+      moderationReason: clubReq.moderationReason,
+    };
+  }, [allRoleRequests, allClubRoleRequests, userId, userEmail, currentRole]);
 
   const myRequests = useMemo(() => {
     if (existingRequest) return [existingRequest];
@@ -580,14 +605,40 @@ export function RoleAssistantModal({
                           </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onReviewRoleRequest(req.id, 'valide')}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
-                        </button>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {(() => {
+                          const canApprove = canActorReviewRoleRequest(
+                            req,
+                            {
+                              userId,
+                              email: userEmail,
+                              mode: currentRole,
+                              isAdmin,
+                              isPrimaryAdmin,
+                              activeClubId,
+                              activeCoachId,
+                            },
+                            'valide'
+                          );
+                          if (!canApprove.allowed) {
+                            return (
+                              <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 px-2">
+                                {req.requestedRole === 'club'
+                                  ? `Réservé à ${PRIMARY_ADMIN_EMAIL}`
+                                  : 'Validation restreinte'}
+                              </span>
+                            );
+                          }
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => onReviewRoleRequest(req.id, 'valide')}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                            </button>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() =>

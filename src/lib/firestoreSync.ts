@@ -609,10 +609,17 @@ export async function saveMyUserProfile(
       await setDoc(userRef, {
         uid,
         ...basePayload,
+        preferredRole: 'visiteur',
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(userRef, basePayload);
+      const currentCloudRole = existingSnap.data().preferredRole as AppRole | undefined;
+      const safeUpdatePayload: Record<string, unknown> = {
+        ...basePayload,
+        // Security rules forbid non-admins from changing preferredRole directly.
+        preferredRole: currentCloudRole || 'visiteur',
+      };
+      await updateDoc(userRef, safeUpdatePayload);
     }
 
     const privSnap = await getDoc(privateRef);
@@ -626,6 +633,32 @@ export async function saveMyUserProfile(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+  }
+}
+
+/**
+ * Persists an approved role change to the applicant's Firestore user profile.
+ * Requires the caller to be an authenticated Admin (or Primary Admin for 'club'),
+ * matching `firestore.rules` `match /users/{userId} { allow update: if isAdmin() }`.
+ */
+export async function updateUserPreferredRoleByAdmin(
+  adminUser: User,
+  targetUid: string,
+  nextRole: Exclude<AppRole, 'admin'>
+): Promise<boolean> {
+  if (!adminUser.emailVerified || !targetUid?.trim()) return false;
+  const safeTargetUid = sanitizeId(targetUid);
+  const userRef = doc(firestoreDb, 'users', safeTargetUid);
+  try {
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) return false;
+    await updateDoc(userRef, {
+      preferredRole: nextRole,
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${safeTargetUid}`);
   }
 }
 

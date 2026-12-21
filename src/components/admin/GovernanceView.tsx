@@ -585,15 +585,22 @@ export function GovernanceView({
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {req.status !== 'valide' && actions.onModerateRoleRequest && (
-                        <button
-                          type="button"
-                          onClick={() => actions.onModerateRoleRequest?.(req.id, 'valide')}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
-                        </button>
+                      {req.requestedRole === 'club' && !canPubliclyApproveClubOrAd && req.status !== 'valide' && (
+                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                          Validation réservée à {PRIMARY_ADMIN_EMAIL}
+                        </span>
                       )}
+                      {req.status !== 'valide' &&
+                        actions.onModerateRoleRequest &&
+                        (req.requestedRole !== 'club' || canPubliclyApproveClubOrAd) && (
+                          <button
+                            type="button"
+                            onClick={() => actions.onModerateRoleRequest?.(req.id, 'valide')}
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Accepter
+                          </button>
+                        )}
                       {req.status === 'en_attente' && actions.onModerateRoleRequest && (
                         <button
                           type="button"

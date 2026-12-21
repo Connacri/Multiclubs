@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
@@ -173,36 +173,53 @@ export function ProfileManagerView({
   );
   const [deleteTarget, setDeleteTarget] = useState<RoleProfileEntry | null>(null);
   const [seedingAll, setSeedingAll] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const onToastRef = useRef(onToast);
+
+  useEffect(() => {
+    onToastRef.current = onToast;
+  }, [onToast]);
 
   const loadAll = useCallback(async () => {
     if (!authReady || !user) return;
     setLoadingProfile(true);
     setLoadingRoles(true);
-    try {
-      const [mine, list] = await Promise.all([
-        fetchMyUserProfile(user),
-        fetchRoleProfiles(user, isAdmin, 50),
-      ]);
-      if (mine) setProfileForm(mine);
-      setRoleEntries(list);
-    } catch (err) {
-      onToast(
-        isQuotaExceededError(err)
-          ? 'Quota Cloud dépassé pour aujourd’hui.'
-          : 'Impossible de charger les profils Cloud pour le moment.',
-        'error'
-      );
-    } finally {
-      setLoadingProfile(false);
-      setLoadingRoles(false);
+    setLoadError(null);
+    const results = await Promise.allSettled([
+      fetchMyUserProfile(user),
+      fetchRoleProfiles(user, isAdmin, 50),
+    ]);
+    const mineResult = results[0];
+    const listResult = results[1];
+    if (mineResult.status === 'fulfilled' && mineResult.value) {
+      setProfileForm(mineResult.value);
     }
-  }, [authReady, user, isAdmin, onToast]);
+    if (listResult.status === 'fulfilled') {
+      setRoleEntries(listResult.value);
+    }
+    if (mineResult.status === 'rejected' || listResult.status === 'rejected') {
+      const err =
+        mineResult.status === 'rejected'
+          ? mineResult.reason
+          : listResult.status === 'rejected'
+          ? listResult.reason
+          : null;
+      const msg = isQuotaExceededError(err)
+        ? 'Quota Cloud dépassé pour aujourd’hui.'
+        : 'Impossible de charger les profils Cloud pour le moment.';
+      setLoadError(msg);
+      onToastRef.current(msg, 'error');
+    }
+    setLoadingProfile(false);
+    setLoadingRoles(false);
+  }, [authReady, user, isAdmin]);
 
   useEffect(() => {
     if (authReady && user) {
       void loadAll();
     } else {
       setRoleEntries([]);
+      setLoadError(null);
     }
   }, [authReady, user, isAdmin, loadAll]);
 
@@ -224,7 +241,9 @@ export function ProfileManagerView({
           ? { ...profileForm, preferredRole: 'visiteur' as AppRole }
           : profileForm;
       await saveMyUserProfile(user, safeForm);
-      onSwitchRole(safeForm.preferredRole);
+      if (isAdmin && safeForm.preferredRole !== currentRole) {
+        onSwitchRole(safeForm.preferredRole);
+      }
       onToast('Profil Cloud enregistré avec succès.', 'success');
     } catch (err) {
       onToast(
@@ -273,6 +292,11 @@ export function ProfileManagerView({
 
   const openCreateRoleProfile = (role?: AppRole) => {
     if (!user) {
+      onOpenAuthModal();
+      return;
+    }
+    if (!user.emailVerified) {
+      onToast('Veuillez vérifier votre adresse e-mail avant de créer un profil Cloud.', 'info');
       onOpenAuthModal();
       return;
     }
@@ -530,6 +554,19 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         </div>
       )}
 
+      {loadError && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-100">
+          <p className="font-medium">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            className="shrink-0 rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
+          >
+            Réessayer
+          </button>
+        </div>
+      )}
+
       {/* Section A: My Personal Cloud Profile CRUD */}
       <form
         onSubmit={handleSaveMyProfile}
@@ -769,9 +806,12 @@ referrerPolicy="no-referrer"               src={user.photoURL}
           </div>
           <button
             type="button"
-            disabled={!user.emailVerified}
             onClick={() => openCreateRoleProfile()}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-xs sm:text-sm font-bold text-white hover:bg-petrol-700 cursor-pointer disabled:opacity-60"
+            className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full px-5 text-xs sm:text-sm font-bold text-white cursor-pointer ${
+              !user.emailVerified
+                ? 'bg-petrol-700/70 hover:bg-petrol-700'
+                : 'bg-petrol-800 hover:bg-petrol-700'
+            }`}
           >
             <Plus className="h-4 w-4 text-apricot-400" />
             <span>Nouveau profil de rôle</span>
@@ -824,8 +864,8 @@ referrerPolicy="no-referrer"               src={user.photoURL}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredEntries.map((entry) => {
               const canManage = isAdmin || entry.ownerUid === user.uid;
-              const roleInfo = ROLE_META[entry.role];
-              const statusInfo = STATUS_META[entry.status];
+              const roleInfo = ROLE_META[entry.role] || ROLE_META.client;
+              const statusInfo = STATUS_META[entry.status] || STATUS_META.actif;
               return (
                 <div
                   key={entry.id}

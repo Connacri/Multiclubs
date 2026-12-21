@@ -188,6 +188,7 @@ import {
   subscribePublicTournaments,
   updateAdStatusInCloud,
   updateCatalogOrderStatusCloud,
+  updateUserPreferredRoleByAdmin,
 } from './lib/firestoreSync';
 import { AuthModal } from './components/shared/AuthModal';
 import { ProfileManagerView } from './components/shared/ProfileManagerView';
@@ -268,7 +269,14 @@ import {
   CoCreationPage,
   type CoCreationSubmission,
 } from './components/shared/CoCreationPage';
-import { upsertSingleRoleRequest } from './utils/roleRequestLogic';
+import {
+  applyRoleRequestModeration,
+  deleteLinkedRoleRequest,
+  markMatchingPendingRoleRequestValidated,
+  matchesRoleRequestUser,
+  resolveApprovedRoleForUser,
+  upsertSingleRoleRequest,
+} from './utils/roleRequestLogic';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
 
 function getSafeMembershipPlan(
@@ -567,7 +575,7 @@ export default function App() {
       autoRoleAppliedUidRef.current = null;
       return;
     }
-    if (!authReady || !adminResolved || !userPreferredRoleResolved) return;
+    if (!authReady || !adminResolved || !userPreferredRoleResolved || !db) return;
     if (isAdmin) {
       if (autoRoleAppliedUidRef.current !== user.uid) {
         autoRoleAppliedUidRef.current = user.uid;
@@ -578,7 +586,14 @@ export default function App() {
     }
     if (autoRoleAppliedUidRef.current !== user.uid) {
       autoRoleAppliedUidRef.current = user.uid;
-      const nextRole = resolveEffectiveRole(userPreferredRole, false);
+      const approvedFromRequests = resolveApprovedRoleForUser(
+        db.roleRequests || [],
+        db.clubRoleRequests || [],
+        { userId: user.uid, email: user.email }
+      );
+      const preferredCandidate =
+        approvedFromRequests || userPreferredRole || 'visiteur';
+      const nextRole = resolveEffectiveRole(preferredCandidate, false);
       setMode(nextRole);
       if (nextRole === 'client') {
         setClientView('home');
@@ -598,7 +613,7 @@ export default function App() {
       setMode('visiteur');
       setAdminView(ROLE_DEFAULT_VIEW.visiteur);
     }
-  }, [user, authReady, adminResolved, isAdmin, userPreferredRole, userPreferredRoleResolved, mode]);
+  }, [user, authReady, adminResolved, isAdmin, userPreferredRole, userPreferredRoleResolved, mode, db]);
 
   // Enforce per-role workspace view allowlists so restricted panels can never stay open after a role change.
   useEffect(() => {
@@ -1551,12 +1566,35 @@ export default function App() {
     if (!db) return;
     const target = (db.coachApplications || []).find((a) => a.id === appId);
     if (!target) return;
+    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    const canReviewApp =
+      isAdmin ||
+      mode === 'admin' ||
+      (mode === 'club' && (!target.clubId || !activeClubId || target.clubId === activeClubId));
+    if (!canReviewApp) {
+      pushToast('Action réservée au club concerné ou à l’administrateur.', 'error');
+      return;
+    }
     const nowIso = new Date().toISOString();
     const clubName = db.clubs.find((c) => c.id === target.clubId)?.name || 'le club';
+    const reviewerLabel =
+      mode === 'club'
+        ? db.clubs.find((c) => c.id === activeClubId)?.managerName || 'Direction Club'
+        : user?.email || 'Admin';
     updateDb((prev) => {
       const nextApps = (prev.coachApplications || []).map((a) =>
         a.id === appId ? { ...a, status, reviewedAt: nowIso, reviewNote } : a
       );
+      const nextRoleRequests =
+        status === 'acceptee'
+          ? markMatchingPendingRoleRequestValidated(
+              prev.roleRequests || [],
+              { email: target.email },
+              'coach',
+              reviewerLabel,
+              nowIso
+            )
+          : prev.roleRequests || [];
       let nextCoaches = prev.coaches || [];
       if (status === 'acceptee') {
         const matchIdx = nextCoaches.findIndex(
@@ -1640,6 +1678,7 @@ export default function App() {
       return {
         ...prev,
         coachApplications: nextApps,
+        roleRequests: nextRoleRequests,
         coaches: nextCoaches,
         notifications: [
           {
@@ -3468,10 +3507,27 @@ export default function App() {
     reason?: string
   ) => {
     if (!db) return;
+    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    if (!isAdmin && mode !== 'admin' && mode !== 'club') {
+      pushToast('Action réservée aux responsables Club et Admin.', 'error');
+      return;
+    }
+    const targetEnrollment = (db.enrollments || []).find((e) => e.id === id);
+    if (!targetEnrollment) return;
+    if (
+      !isAdmin &&
+      mode === 'club' &&
+      targetEnrollment.clubId &&
+      activeClubId &&
+      targetEnrollment.clubId !== activeClubId
+    ) {
+      pushToast('Ce dossier appartient à un autre club.', 'error');
+      return;
+    }
     const reviewer =
       mode === 'club'
-        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
-        : 'Amira Benali';
+        ? db.clubs.find((c) => c.id === activeClubId)?.managerName || 'Direction Club'
+        : user?.displayName || user?.email || 'Administration';
     const nowIso = new Date().toISOString();
     const attSeq = `ATT-DZ-2026-${String(420 + (db.enrollments?.length || 0)).padStart(5, '0')}`;
 
@@ -3488,6 +3544,16 @@ export default function App() {
           attestationNumber: decision === 'valide' ? e.attestationNumber || attSeq : e.attestationNumber,
         };
       }),
+      roleRequests:
+        decision === 'valide'
+          ? markMatchingPendingRoleRequestValidated(
+              prev.roleRequests || [],
+              { email: targetEnrollment.email },
+              'client',
+              reviewer,
+              nowIso
+            )
+          : prev.roleRequests,
     }));
 
     if (decision === 'valide') {
@@ -3766,54 +3832,107 @@ export default function App() {
   };
 
   const handleModerateClubRole = (requestId: string, status: ModerationStatus, reason?: string) => {
-    if (status === 'valide' && !isPrimaryAdmin) {
-      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle club.`, 'error');
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    const result = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId,
+      status,
+      reason,
+      actor: {
+        userId: user?.uid,
+        email: user?.email,
+        mode,
+        isAdmin,
+        isPrimaryAdmin,
+        activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
+        activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+      },
+      nowIso,
+    });
+    if (!result.ok) {
+      pushToast(result.error || `Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle club.`, 'error');
       return;
     }
-    const targetReq = (db?.clubRoleRequests || []).find((r) => r.id === requestId);
-    const nowIso = new Date().toISOString();
-    updateDb((prev) => ({
-      ...prev,
-      clubRoleRequests: (prev.clubRoleRequests || []).map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              status,
-              reviewedAt: nowIso,
-              reviewedBy: isPrimaryAdmin ? PRIMARY_ADMIN_EMAIL : user?.email || 'Admin',
-              moderationReason: status === 'valide' ? undefined : reason,
-            }
-          : r
-      ),
-      notifications: [
-        {
-          id: `nt-${Date.now()}`,
-          title:
-            status === 'valide'
-              ? `Rôle club validé · ${targetReq?.clubName || 'Club'}`
-              : `Demande de rôle club · ${status}`,
-          message:
-            status === 'valide'
-              ? `La demande de ${targetReq?.applicantName || 'le responsable'} pour ${targetReq?.clubName || 'le club'} a été acceptée par ${PRIMARY_ADMIN_EMAIL}.`
-              : reason ||
-                `La demande de ${targetReq?.applicantName || 'le responsable'} (${targetReq?.clubName || 'club'}) a été passée à « ${status} ».`,
-          category: 'info',
-          severity: status === 'valide' ? 'normal' : 'warning',
-          createdAt: nowIso,
-          read: false,
-          actionView: 'governance',
+    const targetReq = (db.clubRoleRequests || []).find((r) => r.id === requestId);
+    updateDb((prev) => {
+      const applied = applyRoleRequestModeration(prev, {
+        source: 'club_role',
+        requestId,
+        status,
+        reason,
+        actor: {
+          userId: user?.uid,
+          email: user?.email,
+          mode,
+          isAdmin,
+          isPrimaryAdmin,
+          activeClubId: prev.settings.activeClubManagerId || prev.clubs[0]?.id,
+          activeCoachId: prev.settings.activeCoachId || prev.coaches?.[0]?.id,
         },
-        ...prev.notifications,
-      ],
-    }));
-    pushToast(`Rôle club : ${status}.`, status === 'valide' ? 'success' : 'info');
+        nowIso,
+      });
+      const baseNext = applied.ok ? applied.next : prev;
+      return {
+        ...baseNext,
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title:
+              status === 'valide'
+                ? `Rôle Club validé · ${targetReq?.clubName || 'Club'}`
+                : `Demande de rôle club · ${status}`,
+            message:
+              status === 'valide'
+                ? `La demande de ${targetReq?.applicantName || 'le responsable'} pour ${targetReq?.clubName || 'le club'} a été acceptée par ${PRIMARY_ADMIN_EMAIL}. Le rôle actif attribué est Club.`
+                : reason ||
+                  `La demande de ${targetReq?.applicantName || 'le responsable'} (${targetReq?.clubName || 'club'}) a été passée à « ${status} ».`,
+            category: 'info',
+            severity: status === 'valide' ? 'normal' : 'warning',
+            createdAt: nowIso,
+            read: false,
+            actionView: 'governance',
+          },
+          ...baseNext.notifications,
+        ],
+      };
+    });
+    if (status === 'valide' && user && isAdmin && user.emailVerified && result.targetUserId) {
+      void updateUserPreferredRoleByAdmin(user, result.targetUserId, 'club').catch(() => {
+        pushToast(
+          'Rôle Club validé localement, mais la mise à jour Cloud du compte a échoué.',
+          'info'
+        );
+      });
+    }
+    if (
+      status === 'valide' &&
+      matchesRoleRequestUser(
+        { userId: result.targetUserId, email: result.targetEmail },
+        { userId: user?.uid, email: user?.email }
+      )
+    ) {
+      setMode('club');
+      handleUpdateSettings({
+        activeRole: 'club',
+        ...(result.targetClubId ? { activeClubManagerId: result.targetClubId } : {}),
+      });
+      setAdminView(ROLE_DEFAULT_VIEW.club);
+    }
+    pushToast(
+      status === 'valide'
+        ? `Rôle Club accepté pour ${result.targetName || 'le demandeur'}.`
+        : `Rôle club : ${status}.`,
+      status === 'valide' ? 'success' : 'info'
+    );
   };
 
   const handleDeleteClubRole = (requestId: string) => {
-    updateDb((prev) => ({
-      ...prev,
-      clubRoleRequests: (prev.clubRoleRequests || []).filter((r) => r.id !== requestId),
-    }));
+    if (!isAdmin) {
+      pushToast('Action réservée à l’administration.', 'error');
+      return;
+    }
+    updateDb((prev) => deleteLinkedRoleRequest(prev, { source: 'club_role', requestId }));
     pushToast('Demande de rôle club supprimée.', 'info');
   };
 
@@ -3880,70 +3999,127 @@ export default function App() {
     reason?: string
   ) => {
     if (!db) return;
-    const targetReq = (db.roleRequests || []).find((r) => r.id === requestId);
-    if (!targetReq) return;
-    if (targetReq.requestedRole === 'club' && status === 'valide' && !isPrimaryAdmin) {
-      pushToast(`Seul ${PRIMARY_ADMIN_EMAIL} peut valider un rôle Club.`, 'error');
+    const nowIso = new Date().toISOString();
+    const result = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId,
+      status,
+      reason,
+      actor: {
+        userId: user?.uid,
+        email: user?.email,
+        mode,
+        isAdmin,
+        isPrimaryAdmin,
+        activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
+        activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+      },
+      nowIso,
+    });
+    if (!result.ok) {
+      pushToast(result.error || 'Action non autorisée pour cette demande.', 'error');
       return;
     }
-    const nowIso = new Date().toISOString();
-    updateDb((prev) => ({
-      ...prev,
-      roleRequests: (prev.roleRequests || []).map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              status,
-              reviewedAt: nowIso,
-              reviewedBy: user?.email || mode,
-              moderationReason: status === 'valide' ? undefined : reason,
-            }
-          : r
-      ),
-      notifications: [
-        {
-          id: `nt-${Date.now()}`,
-          title:
-            status === 'valide'
-              ? `Statut ${targetReq.requestedRole} accepté`
-              : `Demande ${targetReq.requestedRole} refusée`,
-          message:
-            status === 'valide'
-              ? `La demande de ${targetReq.applicantName} pour devenir ${targetReq.requestedRole} a été validée.`
-              : reason || `La demande de ${targetReq.applicantName} n’a pas été retenue.`,
-          category: 'info',
-          severity: status === 'valide' ? 'normal' : 'warning',
-          createdAt: nowIso,
-          read: false,
-          actionView: 'profile',
+    const targetReq = (db.roleRequests || []).find((r) => r.id === requestId);
+    const grantedRole = result.grantedRole;
+    updateDb((prev) => {
+      const applied = applyRoleRequestModeration(prev, {
+        source: 'role_request',
+        requestId,
+        status,
+        reason,
+        actor: {
+          userId: user?.uid,
+          email: user?.email,
+          mode,
+          isAdmin,
+          isPrimaryAdmin,
+          activeClubId: prev.settings.activeClubManagerId || prev.clubs[0]?.id,
+          activeCoachId: prev.settings.activeCoachId || prev.coaches?.[0]?.id,
         },
-        ...prev.notifications,
-      ],
-    }));
+        nowIso,
+      });
+      const baseNext = applied.ok ? applied.next : prev;
+      return {
+        ...baseNext,
+        notifications: [
+          {
+            id: `nt-${Date.now()}`,
+            title:
+              status === 'valide' && grantedRole
+                ? `Statut ${grantedRole.toUpperCase()} accepté`
+                : `Demande ${targetReq?.requestedRole || ''} refusée`,
+            message:
+              status === 'valide' && grantedRole
+                ? `La demande de ${targetReq?.applicantName || result.targetName || 'le demandeur'} pour devenir ${grantedRole} a été validée.`
+                : reason ||
+                  `La demande de ${targetReq?.applicantName || 'le demandeur'} n’a pas été retenue.`,
+            category: 'info',
+            severity: status === 'valide' ? 'normal' : 'warning',
+            createdAt: nowIso,
+            read: false,
+            actionView: grantedRole === 'club' ? 'governance' : 'profile',
+          },
+          ...baseNext.notifications,
+        ],
+      };
+    });
     if (
       status === 'valide' &&
-      ((user?.uid && targetReq.userId === user.uid) ||
-        (user?.email && targetReq.email.toLowerCase() === user.email.toLowerCase()))
+      grantedRole &&
+      user &&
+      isAdmin &&
+      user.emailVerified &&
+      result.targetUserId
     ) {
-      setMode(targetReq.requestedRole);
-      handleUpdateSettings({ activeRole: targetReq.requestedRole === 'admin' ? 'visiteur' : targetReq.requestedRole });
-      if (targetReq.requestedRole === 'client') {
+      void updateUserPreferredRoleByAdmin(user, result.targetUserId, grantedRole).catch(() => {
+        pushToast(
+          `Rôle ${grantedRole} validé localement, mais la mise à jour Cloud du compte a échoué.`,
+          'info'
+        );
+      });
+    }
+    if (
+      status === 'valide' &&
+      grantedRole &&
+      matchesRoleRequestUser(
+        { userId: result.targetUserId, email: result.targetEmail },
+        { userId: user?.uid, email: user?.email }
+      )
+    ) {
+      setMode(grantedRole);
+      handleUpdateSettings({
+        activeRole: grantedRole,
+        ...(grantedRole === 'club' && result.targetClubId
+          ? { activeClubManagerId: result.targetClubId }
+          : {}),
+        ...(grantedRole === 'coach' && result.linkedCoachId
+          ? { activeCoachId: result.linkedCoachId }
+          : {}),
+        ...(grantedRole === 'client' && result.linkedMemberId
+          ? { activeClientMemberId: result.linkedMemberId }
+          : {}),
+      });
+      if (grantedRole === 'client') {
         setClientView('home');
       } else {
-        setAdminView(ROLE_DEFAULT_VIEW[targetReq.requestedRole]);
+        setAdminView(ROLE_DEFAULT_VIEW[grantedRole]);
       }
     }
     pushToast(
-      status === 'valide' ? `Demande acceptée (${targetReq.requestedRole}).` : 'Demande refusée.',
+      status === 'valide' && grantedRole
+        ? `Demande acceptée : rôle ${grantedRole} attribué.`
+        : 'Demande refusée.',
       status === 'valide' ? 'success' : 'info'
     );
   };
 
   const handleDeleteRoleRequest = (requestId: string) => {
-    updateDb((prev) => ({
-      ...prev,
-      roleRequests: (prev.roleRequests || []).filter((r) => r.id !== requestId),
-    }));
+    if (!isAdmin) {
+      pushToast('Action réservée à l’administration.', 'error');
+      return;
+    }
+    updateDb((prev) => deleteLinkedRoleRequest(prev, { source: 'role_request', requestId }));
     pushToast('Demande de statut supprimée.', 'info');
   };
 
@@ -4007,17 +4183,25 @@ export default function App() {
     options?: ClubReviewOptions
   ) => {
     if (!db) return;
-    if (mode !== 'admin' && mode !== 'club') {
+    if (!isAdmin && mode !== 'admin' && mode !== 'club') {
       pushToast('Action réservée aux responsables Club et Admin.', 'error');
       return;
     }
     const target = (db.membershipCoachingRequests || []).find((r) => r.id === requestId);
     if (!target) return;
+    if (target.requestKind === 'direct_coach') {
+      pushToast('Cette demande directe doit être traitée par le coach demandé.', 'error');
+      return;
+    }
+    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    if (!isAdmin && mode === 'club' && target.clubId && activeClubId && target.clubId !== activeClubId) {
+      pushToast('Cette demande appartient à un autre club.', 'error');
+      return;
+    }
 
     const reviewerName =
       mode === 'club'
-        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName ||
-          'Direction Club'
+        ? db.clubs.find((c) => c.id === activeClubId)?.managerName || 'Direction Club'
         : user?.displayName || user?.email || 'Administration';
     const nowIso = new Date().toISOString();
 
@@ -4054,11 +4238,21 @@ export default function App() {
     }
 
     if (target.requestKind === 'club_slot') {
-      const approval = applyClubSlotApproval(db, target, reviewerName, nowIso);
+      const resultHolder: { outcome: 'registered' | 'waitlisted' | 'attached_only' } = {
+        outcome: 'attached_only',
+      };
       updateDb((prev) => {
         const res = applyClubSlotApproval(prev, target, reviewerName, nowIso);
+        resultHolder.outcome = res.outcome;
         return {
           ...res.next,
+          roleRequests: markMatchingPendingRoleRequestValidated(
+            res.next.roleRequests || [],
+            { userId: target.userId, email: target.email },
+            'client',
+            reviewerName,
+            nowIso
+          ),
           notifications: [
             {
               id: `nt-mcr-ok-${Date.now()}`,
@@ -4081,9 +4275,9 @@ export default function App() {
       });
       setCelebrationTrigger((c) => c + 1);
       pushToast(
-        approval.outcome === 'registered'
+        resultHolder.outcome === 'registered'
           ? 'Adhérent validé et inscrit au créneau.'
-          : approval.outcome === 'waitlisted'
+          : resultHolder.outcome === 'waitlisted'
           ? 'Créneau complet : adhérent ajouté en liste d’attente.'
           : 'Adhérent rattaché au club.',
         'success'
@@ -4172,14 +4366,28 @@ export default function App() {
     reason?: string
   ) => {
     if (!db) return;
-    if (mode !== 'admin' && mode !== 'coach') {
+    if (!isAdmin && mode !== 'admin' && mode !== 'coach') {
       pushToast('Action réservée au Coach ou à l’Admin.', 'error');
       return;
     }
     const target = (db.membershipCoachingRequests || []).find((r) => r.id === requestId);
     if (!target) return;
 
-    const coachId = target.assignedCoachId || target.requestedCoachId || db.settings.activeCoachId || '';
+    const canCoachReviewStatus =
+      (target.requestKind === 'direct_coach' && target.status === 'en_attente') ||
+      (target.requestKind === 'club_assigned_coach' && target.status === 'en_attente_coach');
+    if (!canCoachReviewStatus) {
+      pushToast('Cette demande n’est pas en attente de validation coach.', 'error');
+      return;
+    }
+    const targetCoachId = target.assignedCoachId || target.requestedCoachId || '';
+    const activeCoachId = db.settings.activeCoachId || '';
+    if (!isAdmin && mode === 'coach' && targetCoachId && activeCoachId && targetCoachId !== activeCoachId) {
+      pushToast('Cette demande est adressée à un autre coach.', 'error');
+      return;
+    }
+
+    const coachId = targetCoachId || activeCoachId;
     const coachName =
       (db.coaches || []).find((c) => c.id === coachId)?.name ||
       user?.displayName ||
@@ -4258,6 +4466,17 @@ export default function App() {
   };
 
   const handleModerateCoach = (coachId: string, status: ModerationStatus, reason?: string) => {
+    if (!db) return;
+    if (!isAdmin && mode !== 'admin' && mode !== 'club') {
+      pushToast('Action réservée aux responsables Club et Admin.', 'error');
+      return;
+    }
+    const targetCoach = (db.coaches || []).find((co) => co.id === coachId);
+    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    if (!isAdmin && mode === 'club' && targetCoach?.primaryClubId && activeClubId && targetCoach.primaryClubId !== activeClubId) {
+      pushToast('Ce coach est rattaché à un autre club.', 'error');
+      return;
+    }
     const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
@@ -4297,6 +4516,17 @@ export default function App() {
   };
 
   const handleModerateMember = (memberId: string, status: ModerationStatus, reason?: string) => {
+    if (!db) return;
+    if (!isAdmin && mode !== 'admin' && mode !== 'club') {
+      pushToast('Action réservée aux responsables Club et Admin.', 'error');
+      return;
+    }
+    const targetMember = db.members.find((m) => m.id === memberId);
+    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    if (!isAdmin && mode === 'club' && targetMember?.clubId && activeClubId && targetMember.clubId !== activeClubId) {
+      pushToast('Cet adhérent est rattaché à un autre club.', 'error');
+      return;
+    }
     const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
@@ -4785,42 +5015,49 @@ export default function App() {
     closeAdDetail();
     if (nextRole === 'club' && !isPrimaryAdmin && db) {
       const myEmail = (user?.email || '').trim().toLowerCase();
-      const existingReq = (db.clubRoleRequests || []).find(
-        (r) =>
-          (user?.uid && r.userId === user.uid) ||
-          (myEmail && r.email.toLowerCase() === myEmail)
+      const existingReq = (db.clubRoleRequests || []).find((r) =>
+        matchesRoleRequestUser(r, { userId: user?.uid, email: myEmail })
       );
       if (!existingReq) {
         const nowIso = new Date().toISOString();
         const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
-        const req: ClubRoleRequest = {
-          id: `cr-${Date.now()}`,
-          userId: user?.uid,
-          applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
-          email: user?.email || 'club@pulseclub.dz',
-          clubId: activeClub?.id,
-          clubName: activeClub?.name || 'Nouveau Club',
-          city: activeClub?.city,
-          status: 'en_attente',
-          requestedAt: nowIso,
-        };
-        updateDb((prev) => ({
-          ...prev,
-          clubRoleRequests: [req, ...(prev.clubRoleRequests || [])],
-          notifications: [
+        updateDb((prev) => {
+          const synced = upsertSingleRoleRequest(
+            prev.roleRequests || [],
+            prev.clubRoleRequests || [],
             {
-              id: `nt-${Date.now()}`,
-              title: `Demande de rôle Club · ${req.clubName}`,
-              message: `${req.applicantName} (${req.email}) demande un accès Club — validation requise par ${PRIMARY_ADMIN_EMAIL}.`,
-              category: 'info',
-              severity: 'warning',
-              createdAt: nowIso,
-              read: false,
-              actionView: 'governance',
-            },
-            ...prev.notifications,
-          ],
-        }));
+              userId: user?.uid,
+              applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
+              email: user?.email || 'club@pulseclub.dz',
+              currentRole: mode,
+              requestedRole: 'club',
+              targetType: 'admin',
+              targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+              clubId: activeClub?.id,
+              clubName: activeClub?.name || 'Nouveau Club',
+              city: activeClub?.city,
+              nowIso,
+            }
+          );
+          return {
+            ...prev,
+            roleRequests: synced.roleRequests,
+            clubRoleRequests: synced.clubRoleRequests,
+            notifications: [
+              {
+                id: `nt-${Date.now()}`,
+                title: `Demande de rôle Club · ${activeClub?.name || 'Nouveau Club'}`,
+                message: `${synced.request.applicantName} (${synced.request.email}) demande un accès Club — validation requise par ${PRIMARY_ADMIN_EMAIL}.`,
+                category: 'info',
+                severity: 'warning',
+                createdAt: nowIso,
+                read: false,
+                actionView: 'governance',
+              },
+              ...prev.notifications,
+            ],
+          };
+        });
       }
     }
     setMode(nextRole);
@@ -4897,6 +5134,9 @@ export default function App() {
                       onClick={() => {
                         closeAdDetail();
                         setAdminView(item.id);
+                        if (item.id === 'profile' && typeof window !== 'undefined') {
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
                       }}
                       className={`relative w-full flex min-h-[40px] items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
                         active
@@ -5088,6 +5328,9 @@ export default function App() {
                           closeAdDetail();
                           setAdminView(item.id);
                           setMobileMenuOpen(false);
+                          if (item.id === 'profile' && typeof window !== 'undefined') {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }
                         }}
                         className={`w-full flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium ${
                           active
@@ -6351,11 +6594,21 @@ export default function App() {
           currentRole={mode}
           db={db}
           onOpenProfileView={() => {
+            setAccountModalOpen(false);
+            setMobileMenuOpen(false);
+            setRoleAssistantOpen(false);
+            setMembershipModalOpen(false);
+            setPrivacyModalOpen(false);
+            setSyncModalOpen(false);
+            setCoCreationOpen(false);
             closeAdDetail();
             if (mode === 'client') {
               setClientView('profile');
             } else {
               setAdminView('profile');
+            }
+            if (typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
           onOpenRoleAssistant={() => {
