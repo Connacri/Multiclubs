@@ -16,6 +16,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { auth, firestoreDb } from '../../lib/firebase';
+import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { ALL_DISCIPLINES, DEFAULT_PLANS } from '../../data/seedData';
 
 type CatalogCategory = {
@@ -49,6 +50,25 @@ const CATEGORIES: CatalogCategory[] = [
 ];
 
 const PAGE_SIZE = 25;
+
+async function requireVerifiedFounder() {
+  const actor = auth.currentUser;
+  if (!actor) throw new Error('Votre session a expiré. Reconnectez-vous avec le compte Founder.');
+  await actor.reload();
+  await actor.getIdToken(true);
+  if (!actor.emailVerified || actor.email?.trim().toLowerCase() !== PRIMARY_ADMIN_EMAIL) {
+    throw new Error('Accès refusé : connectez-vous avec ' + PRIMARY_ADMIN_EMAIL + ' et vérifiez son adresse e-mail, puis rechargez votre session.');
+  }
+  return actor;
+}
+
+function readableFirestoreError(error: unknown, action: string): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.toLowerCase().includes('permission-denied') || message.toLowerCase().includes('missing or insufficient permissions')) {
+    return 'Accès Firestore refusé pendant ' + action + '. Vérifiez que les règles du projet et de la base Firestore PulseClub sont publiées, puis reconnectez le compte Founder si une écriture est refusée.';
+  }
+  return message || 'Une erreur Firestore est survenue.';
+}
 
 type InitialCatalogSeed = {
   categoryId: string;
@@ -143,7 +163,7 @@ export function FounderDataManagerView() {
       setCursor(snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : reset ? null : cursor);
       setHasMore(snapshot.docs.length === PAGE_SIZE);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de charger les données Firestore.');
+      setError(readableFirestoreError(err, 'le chargement du référentiel'));
     } finally {
       setLoading(false);
     }
@@ -171,16 +191,16 @@ export function FounderDataManagerView() {
 
   const saveEntry = async (event: React.FormEvent) => {
     event.preventDefault();
-    const actor = auth.currentUser;
     const cleanLabel = label.trim();
-    if (!actor || !cleanLabel) {
-      setError('Connectez-vous avec le compte Founder et indiquez un libellé.');
+    if (!cleanLabel) {
+      setError('Indiquez un libellé.');
       return;
     }
     setSaving(true);
     setError('');
     setNotice('');
     try {
+      const actor = await requireVerifiedFounder();
       const payload = {
         label: cleanLabel.slice(0, 120),
         labelLower: cleanLabel.toLocaleLowerCase('fr'),
@@ -213,7 +233,7 @@ export function FounderDataManagerView() {
       setHasMore(true);
       await loadPage(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec de l’enregistrement.');
+      setError(readableFirestoreError(err, 'l’enregistrement du référentiel'));
     } finally {
       setSaving(false);
     }
@@ -228,11 +248,10 @@ export function FounderDataManagerView() {
   };
 
   const toggleActive = async (entry: CatalogEntry) => {
-    const actor = auth.currentUser;
-    if (!actor) return;
     setError('');
     setNotice('');
     try {
+      const actor = await requireVerifiedFounder();
       await updateDoc(doc(itemsPath, entry.id), {
         active: !entry.active,
         updatedBy: actor.uid,
@@ -246,22 +265,18 @@ export function FounderDataManagerView() {
       setItems((previous) => previous.map((item) => item.id === entry.id ? { ...item, active: !entry.active } : item));
       setNotice(entry.active ? 'Élément désactivé (historique conservé).' : 'Élément réactivé.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de modifier le statut.');
+      setError(readableFirestoreError(err, 'la modification du statut'));
     }
   };
 
   const importInitialCatalog = async () => {
-    const actor = auth.currentUser;
-    if (!actor) {
-      setError('Connectez-vous avec le compte Founder pour importer les valeurs initiales.');
-      return;
-    }
     setSaving(true);
     setError('');
     setNotice('');
     let createdCount = 0;
     let existingCount = 0;
     try {
+      const actor = await requireVerifiedFounder();
       for (const entry of INITIAL_CATALOG_SEED) {
         const ref = doc(firestoreDb, 'platform_catalogs', entry.categoryId, 'items', entry.id);
         const existing = await getDoc(ref);
@@ -300,7 +315,7 @@ export function FounderDataManagerView() {
       setHasMore(true);
       await loadPage(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec de l’import initial.');
+      setError(readableFirestoreError(err, 'l’import initial des référentiels'));
     } finally {
       setSaving(false);
     }
