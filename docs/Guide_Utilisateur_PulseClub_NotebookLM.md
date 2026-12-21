@@ -1228,3 +1228,46 @@ Pour approfondir une question, les fichiers les plus utiles sont :
 ---
 
 **Fin du guide — PulseClub, documentation utilisateur et base de connaissance NotebookLM.**
+---
+
+# Console Founder — gestion des référentiels et paramètres
+
+PulseClub doit permettre au Founder de gérer les référentiels de l'application depuis des pages dédiées, sans modifier le code à chaque évolution métier.
+
+## Principes de gouvernance
+
+- Le Founder administre les référentiels globaux et les modèles proposés aux nouveaux clubs.
+- Chaque club conserve ses propres paramètres, tarifs et choix locaux, isolés des autres établissements.
+- Les administrateurs de club configurent uniquement les éléments autorisés dans leur périmètre.
+- Les coaches et autres profils peuvent utiliser les référentiels et proposer de nouveaux éléments lorsque leurs permissions le permettent.
+- Une proposition n'est pas automatiquement une donnée globale publiée : son statut et son circuit de validation dépendent du type de référentiel.
+- Les droits doivent être appliqués dans Firestore Security Rules ou dans un backend de confiance ; cacher un bouton ne suffit pas.
+
+## Pages d'administration Founder à prévoir
+
+1. **Disciplines sportives** : créer, modifier, classer, activer, désactiver et archiver les disciplines. Les formulaires d'autocomplétion consomment le catalogue central.
+2. **Abonnements** : gérer les modèles de formules, durées, avantages, règles d'éligibilité et valeurs suggérées. Les prix appliqués par un club peuvent rester locaux.
+3. **Caisse** : gérer les catégories de recettes et dépenses, ainsi que les moyens de paiement autorisés.
+4. **Événements et réservations** : gérer les types d'événements, formats de tournoi, types de réservation et règles communes.
+5. **Fidélité et gamification** : gérer badges, défis, récompenses, points et règles de fidélité.
+6. **Services et commerce** : gérer types de services, catégories de produits, unités, règles de stock, types de commandes et statuts configurables.
+7. **Profils et permissions** : administrer les modèles de rôles et les délégations. Les permissions sensibles restent protégées par des contrôles de sécurité non contournables depuis l'interface.
+8. **Modèles de clubs** : définir les paramètres par défaut, modules activés, valeurs initiales et données de démonstration.
+
+## Cycle de vie d'un élément de catalogue
+
+Chaque élément administrable devrait avoir un identifiant stable, un nom, une description éventuelle, une portée (globale ou club), un statut, un auteur, une date de création et une date de modification. Selon le besoin, ajouter catégorie, icône, ordre d'affichage et version.
+
+Pour un élément déjà utilisé, privilégier la désactivation ou l'archivage plutôt que la suppression physique. Les historiques de paiement, réservations, abonnements, stocks et rapports doivent continuer à afficher les libellés associés à l'époque de l'opération.
+
+## Données de démonstration et valeurs initiales
+
+Les seeds sont réservés à la démonstration ou à l'initialisation contrôlée. Ils doivent être isolés des données de production, importés de façon idempotente et ne jamais écraser les réglages modifiés par Founder ou les données réelles d'un club.
+
+## À vérifier pendant l'audit technique
+
+L'inventaire initial repère notamment les formules dans src/data/seedData.ts, les unions métier dans src/types/pulseclub.ts, les agrégations de caisse dans src/utils/logic.ts, les clauses et assurances dans src/data/privacyClauses.ts, les règles de récompenses dans src/utils/joyLab.ts, les configurations publicitaires et les valeurs de secours dans les couches locale et Firestore.
+
+Cet inventaire n'est pas une preuve d'exhaustivité. Chaque option visible dans un formulaire, filtre, calcul, rapport, valeur par défaut ou règle de validation doit être reliée à sa source de configuration et classée : globale Founder, locale au club, préférence utilisateur, constante technique/sécurité ou donnée de démonstration.
+
+**Règle documentaire :** toute modification ou amélioration fonctionnelle doit être accompagnée de la mise à jour des guides et tutoriels concernés, y compris ce guide destiné à NotebookLM.
