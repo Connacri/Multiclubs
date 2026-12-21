@@ -526,6 +526,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
               </div>
 
               {/* International Standards & Organizer Suggestions Card */}
+              {activeStd && (
               <div className="rounded-2xl border border-emerald-200/80 bg-[#F4F9F5] p-5 dark:border-petrol-700/50 dark:bg-petrol-900/25">
                 <div className="flex items-start gap-3">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-petrol-800 text-white">
@@ -556,6 +557,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
                   </div>
                 </div>
               </div>
+              )}
             </div>
           )}
         </>

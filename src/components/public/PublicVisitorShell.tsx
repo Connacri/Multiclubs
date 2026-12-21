@@ -405,12 +405,17 @@ export function PublicVisitorShell({
               )}
 
               {/* Public Hero */}
-              <section className="card-petrol relative overflow-hidden rounded-3xl p-6 sm:p-10">
+              <section className="card-petrol relative overflow-hidden rounded-3xl">
+                <ProfileBanner
+                  tone="visiteur"
+                  label="Réseau sportif multi-clubs"
+                  affiliation="Clubs, coachs & séances ouvertes"
+                  visibility="public"
+                  visibilityLabel="Espace public"
+                  size="hero"
+                />
+                <div className="p-6 sm:p-10">
                 <div className="relative z-10 max-w-3xl space-y-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1 text-[11px] font-bold text-apricot-300 border border-white/15">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Réseau sportif multi-clubs</span>
-                  </span>
                   <h1 className="font-display text-[clamp(1.625rem,1.2rem+2vw,2.75rem)] font-extrabold text-white leading-tight [text-wrap:balance]">
                     Découvrez nos clubs, séances publiques, tournois et offres partenaires
                   </h1>
@@ -463,6 +468,7 @@ export function PublicVisitorShell({
                     <p className="font-display text-2xl font-extrabold text-apricot-300 tabular-nums">{publishedAds.length}</p>
                     <p className="text-xs font-semibold text-white/75">Annonces publiées</p>
                   </div>
+                </div>
                 </div>
               </section>
 
@@ -712,13 +718,23 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
               transition={{ duration: 0.22, ease: EASE_SMOOTH }}
               className="space-y-5"
             >
-              <div className="card-petrol rounded-3xl p-6">
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  Planning public des séances
-                </h1>
-                <p className="text-sm text-white/80 mt-1 max-w-2xl">
-                  Consultez les horaires des cours collectifs, séances libres et tournois. Connectez-vous pour réserver votre place.
-                </p>
+              <div className="card-petrol overflow-hidden rounded-3xl">
+                <ProfileBanner
+                  tone="visiteur"
+                  label="Planning public"
+                  affiliation="Créneaux ouverts sans connexion"
+                  visibility="public"
+                  visibilityLabel="Public"
+                  size="strip"
+                />
+                <div className="p-6">
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                    Planning public des séances
+                  </h1>
+                  <p className="text-sm text-white/80 mt-1 max-w-2xl">
+                    Consultez les horaires des cours collectifs, séances libres et tournois. Connectez-vous pour réserver votre place.
+                  </p>
+                </div>
               </div>
 
               <div className="card-porcelain rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -801,13 +817,23 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
               transition={{ duration: 0.22, ease: EASE_SMOOTH }}
               className="space-y-5"
             >
-              <div className="card-petrol rounded-3xl p-6">
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
-                  Tournois &amp; compétitions publiques
-                </h1>
-                <p className="text-sm text-white/80 mt-1 max-w-2xl">
-                  Découvrez les tournois programmés dans nos clubs, les dotations et les formats officiels. Connectez-vous pour vous inscrire.
-                </p>
+              <div className="card-petrol overflow-hidden rounded-3xl">
+                <ProfileBanner
+                  tone="visiteur"
+                  label="Tournois & compétitions"
+                  affiliation="Ouverts aux inscriptions"
+                  visibility="public"
+                  visibilityLabel="Public"
+                  size="strip"
+                />
+                <div className="p-6">
+                  <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                    Tournois &amp; compétitions publiques
+                  </h1>
+                  <p className="text-sm text-white/80 mt-1 max-w-2xl">
+                    Découvrez les tournois programmés dans nos clubs, les dotations et les formats officiels. Connectez-vous pour vous inscrire.
+                  </p>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

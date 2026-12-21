@@ -682,7 +682,7 @@ export function ScheduleView({
               <label htmlFor="ev-coach" className="field-label">
                 Coach / Arbitre
               </label>
-              <AutocompleteField id="ev-coach" type="text" value={coach} onChange={setCoach} options={[...db.coaches.filter((item) => item.primaryClubId === clubId).map((item) => item.name), ...db.events.filter((event) => event.clubId === clubId).map((event) => event.coach)]} />
+              <AutocompleteField id="ev-coach" type="text" value={coach} onChange={setCoach} options={[...(db.coaches || []).filter((item) => item.primaryClubId === clubId).map((item) => item.name), ...db.events.filter((event) => event.clubId === clubId).map((event) => event.coach)]} />
             </div>
             <div>
               <label htmlFor="ev-room" className="field-label">

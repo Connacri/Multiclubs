@@ -764,7 +764,16 @@ export function ClientPortal({
                 </div>
 
                 {/* Member Quick Summary */}
-                <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between gap-5">
+                <div className="lg:col-span-5 overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+                  <ProfileBanner
+                    tone="client"
+                    label="Adhérent"
+                    affiliation={member.memberCode}
+                    visibility="private"
+                    visibilityLabel="Fiche privée"
+                    size="compact"
+                  />
+                  <div className="flex-1 p-6 flex flex-col justify-between gap-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <img
@@ -805,6 +814,7 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
                         {card ? formatCurrency(card.balance, currency) : '—'}
                       </p>
                     </div>
+                  </div>
                   </div>
                 </div>
               </div>

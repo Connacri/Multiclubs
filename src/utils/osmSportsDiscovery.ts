@@ -114,7 +114,7 @@ export async function searchOsmSportsPlaces(
     const payload = await response.json() as { elements?: OverpassElement[] };
     const needle = customQuery.trim().toLocaleLowerCase();
     const items = (payload.elements || [])
-      .map((element) => {
+      .map((element): OsmSportsPlace | null => {
         const tags = element.tags || {};
         const point = element.center || (typeof element.lat === 'number' && typeof element.lon === 'number'
           ? { lat: element.lat, lon: element.lon } : null);
@@ -132,7 +132,7 @@ export async function searchOsmSportsPlaces(
           distanceKm,
           primaryType: tags.sport || tags.leisure || tags.club || 'Équipement sportif',
           website: tags.website,
-        } satisfies OsmSportsPlace;
+        };
       })
       .filter((item): item is OsmSportsPlace => item !== null)
       .sort((a, b) => a.distanceKm - b.distanceKm);

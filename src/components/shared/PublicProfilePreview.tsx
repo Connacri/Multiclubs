@@ -326,7 +326,6 @@ export function PublicProfilePreview({
                 </div>
               </div>
               </div>
-              </div>
 
               <div className="flex flex-wrap gap-1.5">
                 {activeClub.disciplines.map((disc) => {
@@ -436,6 +435,7 @@ export function PublicProfilePreview({
                     })}
                   </div>
                 </div>
+              </div>
               </div>
 
               <div className={`grid gap-3 ${device === 'mobile' ? 'grid-cols-2' : 'grid-cols-3'}`}>

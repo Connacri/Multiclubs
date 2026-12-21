@@ -31,6 +31,7 @@ import { computeClubOccupancy } from '../../utils/clubInsights';
 import { getTodayIsoLocal } from '../../utils/smartReminders';
 import { getClubLogo } from '../../utils/seasons';
 import { PlaceSearchInput, type SelectedPlaceResult } from './PlaceSearchInput';
+import { ProfileBanner } from './ProfileBanner';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface ClubsMapViewProps {
@@ -171,12 +172,17 @@ export function ClubsMapView({
   return (
     <div className="space-y-5 w-full min-w-0">
       {/* Header */}
-      <div className="card-petrol rounded-[28px] p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="card-petrol overflow-hidden rounded-[28px]">
+        <ProfileBanner
+          tone="club"
+          label="Clubs & Carte"
+          affiliation={`${db.clubs.length} salles actives`}
+          visibility="public"
+          visibilityLabel="Profils publics"
+          size="strip"
+        />
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
-            <p className="text-xs font-semibold text-apricot-400">
-              Géolocalisation multi-clubs · {db.clubs.length} salles actives
-            </p>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight [text-wrap:balance]">
               {heading}
             </h1>
@@ -386,10 +392,19 @@ export function ClubsMapView({
                     setSelectedClubId(club.id);
                     setFocusTarget({ pt: coords, zoom: 14 });
                   }}
-                  className={`card-porcelain rounded-[24px] p-4 transition-all cursor-pointer space-y-3 min-w-0 ${
+                  className={`card-porcelain overflow-hidden rounded-[24px] transition-all cursor-pointer min-w-0 ${
                     active ? 'ring-2 ring-apricot-500' : 'hover:ring-1 hover:ring-petrol-300'
                   }`}
                 >
+                  <ProfileBanner
+                    tone="club"
+                    label="Club sportif"
+                    affiliation={club.city}
+                    visibility={club.isPublic === false ? 'private' : 'public'}
+                    visibilityLabel={club.isPublic === false ? 'Privé' : 'Public'}
+                    size="compact"
+                  />
+                  <div className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
@@ -546,6 +561,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                       <span>Itinéraire</span>
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
+                  </div>
                   </div>
                 </article>
               );

@@ -443,7 +443,7 @@ export function CoachHubView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      {isCoach && activeCoach && (
+      {isCoach && activeCoach ? (
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <ProfileBanner
             tone={isCoachIndependant(activeCoach, db.clubs) ? 'coach_indep' : 'coach'}
@@ -468,6 +468,21 @@ export function CoachHubView({
               />
             </div>
           </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <ProfileBanner
+            tone={scopeRole === 'club' ? 'club' : 'admin'}
+            label={scopeRole === 'club' ? 'Club sportif' : 'Administrateur'}
+            affiliation={
+              scopeRole === 'club'
+                ? activeClub?.name || 'Gestion club'
+                : 'Recrutement & Masterclasses réseau'
+            }
+            visibility="private"
+            visibilityLabel="Espace privé"
+            size="hero"
+          />
         </div>
       )}
 

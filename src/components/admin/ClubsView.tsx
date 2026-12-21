@@ -545,7 +545,7 @@ referrerPolicy="no-referrer"                 src={logoUrl}
               <label htmlFor="cl-mgr" className="field-label">
                 Responsable
               </label>
-              <AutocompleteField id="cl-mgr" type="text" value={managerName} onChange={setManagerName} options={[...db.coaches.map((coach) => coach.name), ...db.clubs.map((club) => club.managerName)]} placeholder="Ex: Sofiane Haddad" />
+              <AutocompleteField id="cl-mgr" type="text" value={managerName} onChange={setManagerName} options={[...(db.coaches || []).map((coach) => coach.name), ...db.clubs.map((club) => club.managerName)]} placeholder="Ex: Sofiane Haddad" />
             </div>
           </div>
 

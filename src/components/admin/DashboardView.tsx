@@ -29,6 +29,7 @@ import { THEME_ASSETS } from '../../data/themeAssets';
 import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, SafeImage } from '../shared/UiPrimitives';
 import { SeasonBanner } from '../shared/SeasonBanner';
+import { ProfileBanner } from '../shared/ProfileBanner';
 import { ProfileHomeAds } from '../shared/AdSlotBanner';
 import {
   BentoScheduleWidget,
@@ -104,60 +105,79 @@ export function DashboardView({
   return (
     <div className="space-y-6">
       {/* Header + Club Filter */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Tableau de bord analytique
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Vue consolidée multi-salles des adhésions, encaissements, extras et présences.
-          </p>
-        </div>
+      {(() => {
+        const selectedClub =
+          selectedClubId === 'all'
+            ? undefined
+            : db.clubs.find((c) => c.id === selectedClubId);
+        return (
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <ProfileBanner
+              tone={selectedClub ? 'club' : 'admin'}
+              label={selectedClub ? 'Club sportif' : 'Administrateur'}
+              affiliation={selectedClub ? `${selectedClub.name} · ${selectedClub.city}` : 'Pilotage réseau multi-clubs'}
+              visibility="private"
+              visibilityLabel="Espace privé"
+              size="hero"
+            />
+            <div className="p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  Tableau de bord analytique
+                </h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Vue consolidée multi-salles des adhésions, encaissements, extras et présences.
+                </p>
+              </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 min-w-0 max-w-full">
-          <div className="flex items-center gap-1 rounded-2xl border border-petrol-900/10 bg-white p-1 dark:border-white/10 dark:bg-petrol-900 overflow-x-auto no-scrollbar max-w-full">
-            <button
-              type="button"
-              onClick={() => onSelectClub('all')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                selectedClubId === 'all'
-                  ? 'bg-petrol-800 text-white'
-                  : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              Tous les clubs
-            </button>
-            {db.clubs.map((club) => (
-              <button
-                key={club.id}
-                type="button"
-                onClick={() => onSelectClub(club.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  selectedClubId === club.id
-                    ? 'bg-petrol-800 text-white'
-                    : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
-                }`}
-              >
-                <img
-referrerPolicy="no-referrer"                   src={getClubLogo(club)}
-                  alt=""
-                  className="h-4 w-4 rounded-full object-cover bg-white shrink-0"
-                />
-                <span>{club.name.replace('PulseClub ', '')}</span>
-              </button>
-            ))}
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 min-w-0 max-w-full">
+                <div className="flex items-center gap-1 rounded-2xl border border-petrol-900/10 bg-slate-50/70 p-1 dark:border-white/10 dark:bg-petrol-900 overflow-x-auto no-scrollbar max-w-full">
+                  <button
+                    type="button"
+                    onClick={() => onSelectClub('all')}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      selectedClubId === 'all'
+                        ? 'bg-petrol-800 text-white'
+                        : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    Tous les clubs
+                  </button>
+                  {db.clubs.map((club) => (
+                    <button
+                      key={club.id}
+                      type="button"
+                      onClick={() => onSelectClub(club.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedClubId === club.id
+                          ? 'bg-petrol-800 text-white'
+                          : 'text-petrol-700 hover:text-petrol-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      <img
+                        referrerPolicy="no-referrer"
+                        src={getClubLogo(club)}
+                        alt=""
+                        className="h-4 w-4 rounded-full object-cover bg-white shrink-0"
+                      />
+                      <span>{club.name.replace('PulseClub ', '')}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenNewMember}
+                  className="btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-4 py-2 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span>Nouvel adhérent</span>
+                </button>
+              </div>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onOpenNewMember}
-            className="btn-amber inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-4 py-2 text-sm font-bold text-petrol-950 hover:bg-apricot-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Nouvel adhérent</span>
-          </button>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Sponsored Homepage Showcase (top of targeted role homepage) */}
       <ProfileHomeAds

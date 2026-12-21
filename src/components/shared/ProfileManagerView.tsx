@@ -476,24 +476,34 @@ export function ProfileManagerView({
   if (!user) {
     return (
       <div className="space-y-6">
-        <div className="card-petrol rounded-3xl p-8 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-apricot-400">
-            <UserCheck className="h-7 w-7" />
+        <div className="card-petrol overflow-hidden rounded-3xl">
+          <ProfileBanner
+            tone="visiteur"
+            label="Profils & Rôles"
+            affiliation="Comptes publics & privés"
+            visibility="public"
+            visibilityLabel="Découverte"
+            size="hero"
+          />
+          <div className="p-8 text-center space-y-4">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-apricot-400">
+              <UserCheck className="h-7 w-7" />
+            </div>
+            <h1 className="font-display text-2xl font-extrabold text-white">
+              Profils &amp; Gestion des Rôles (Cloud CRUD)
+            </h1>
+            <p className="mx-auto max-w-xl text-sm text-white/80 leading-relaxed">
+              Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Visiteur, Adhérent, Coach, Club) synchronisées dans le Cloud.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              className="btn-amber inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>Se connecter / Créer un compte</span>
+            </button>
           </div>
-          <h1 className="font-display text-2xl font-extrabold text-white">
-            Profils &amp; Gestion des Rôles (Cloud CRUD)
-          </h1>
-          <p className="mx-auto max-w-xl text-sm text-white/80 leading-relaxed">
-            Connectez-vous (E-mail/Mot de passe ou Google Sign-In) pour créer, consulter, modifier et supprimer votre profil ainsi que les fiches par rôle (Visiteur, Adhérent, Coach, Club) synchronisées dans le Cloud.
-          </p>
-          <button
-            type="button"
-            onClick={onOpenAuthModal}
-            className="btn-amber inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
-          >
-            <LogIn className="h-4 w-4" />
-            <span>Se connecter / Créer un compte</span>
-          </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -511,7 +521,6 @@ export function ProfileManagerView({
               </p>
             </div>
           ))}
-        </div>
         </div>
       </div>
     );
@@ -573,6 +582,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               <span>{seedingAll ? 'Initialisation…' : 'Initialiser les DBs'}</span>
             </button>
           )}
+        </div>
         </div>
       </div>
 
