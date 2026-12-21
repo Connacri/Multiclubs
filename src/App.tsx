@@ -2238,6 +2238,11 @@ export default function App() {
     if (!db) return;
     const member = db.members.find((m) => m.id === memberId);
     if (!member) return;
+    const discipline = member.disciplines[0];
+    if (!discipline) {
+      pushToast('Aucune discipline active n’est associée à cet adhérent.', 'error');
+      return;
+    }
     const now = new Date();
     updateDb((prev) => ({
       ...prev,
@@ -2246,7 +2251,7 @@ export default function App() {
           id: `att-kiosk-${Date.now()}`,
           memberId,
           clubId,
-          discipline: member.disciplines[0] || 'Musculation',
+          discipline,
           date: now.toISOString().slice(0, 10),
           checkInTime: now.toTimeString().slice(0, 5),
           status: 'present',
@@ -2575,13 +2580,18 @@ export default function App() {
     const member =
       db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
     if (!member) return;
+    const discipline = member.disciplines[0];
+    if (!discipline) {
+      pushToast('Aucune discipline active n’est associée à cet adhérent.', 'error');
+      return;
+    }
     const now = new Date();
     const entry: TrainingPlanItem = {
       id: `tp-${Date.now()}`,
       memberId: member.id,
       clubId: member.clubId,
       title,
-      discipline: member.disciplines[0] || 'Musculation',
+      discipline,
       setsReps: `${durationMinutes} min chrono`,
       coachName: 'Chrono Coach Live',
       dayLabel: now.toISOString().slice(0, 10),
