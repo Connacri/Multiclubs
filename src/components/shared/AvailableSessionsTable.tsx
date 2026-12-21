@@ -13,12 +13,12 @@ import type {
   PulseClubDatabase,
   ScheduleEvent,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import { findMemberEventConflicts, formatCurrency, formatDateShort } from '../../utils/logic';
 import { getDisciplineColor } from '../../utils/disciplineColors';
 import { getCoachAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH } from './UiPrimitives';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface AvailableSessionsTableProps {
   db: PulseClubDatabase;
   mode: 'admin' | 'client';
@@ -34,6 +34,7 @@ export function AvailableSessionsTable({
   onAction,
   title = 'Tableau des séances disponibles',
 }: AvailableSessionsTableProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const [search, setSearch] = useState('');
   const [clubFilter, setClubFilter] = useState('all');
   const [discFilter, setDiscFilter] = useState<'all' | Discipline>('all');
@@ -152,7 +153,7 @@ export function AvailableSessionsTable({
               className="field-select"
             >
               <option value="all">Toutes disciplines</option>
-              {ALL_DISCIPLINES.map((d) => (
+              {disciplineOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
