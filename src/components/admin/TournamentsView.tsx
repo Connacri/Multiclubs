@@ -126,8 +126,8 @@ export function TournamentsView({
   );
 
   const activeStd = activeTournament
-    ? INTERNATIONAL_STANDARDS[activeTournament.discipline]
-    : INTERNATIONAL_STANDARDS.Padel;
+    ? suggestTournamentConfig(activeTournament.discipline, activeTournament.participants.length).standard
+    : undefined;
 
   const groupedRounds = useMemo(() => {
     if (!activeTournament) return [];
@@ -167,6 +167,10 @@ export function TournamentsView({
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError('');
+    if (!discipline) {
+      setCreateError('Sélectionnez une discipline active du catalogue.');
+      return;
+    }
     if (!title.trim()) {
       setCreateError('Veuillez indiquer un nom pour le tournoi.');
       return;
