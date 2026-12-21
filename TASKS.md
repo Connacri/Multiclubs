@@ -576,3 +576,5 @@ Règles de portée et de gouvernance :
 - [ ] Relancer build, lint et tests après intégration.
 
 **Règle de compatibilité :** ne pas réécrire les tarifs ou les formules historiques des dossiers existants ; le fallback sert à permettre la saisie et l'affichage, pas à modifier rétroactivement les données métier.
+
+- [x] Aligner la validation métier centrale de création et de renouvellement sur les formules valides affichées, avec fallback standard lorsque le catalogue local est absent ou vide.
