@@ -159,7 +159,7 @@ export function assembleMembersByDemographics(
       }
       const topDiscipline = (Object.entries(discCounts).sort(
         (a, b) => (b[1] || 0) - (a[1] || 0)
-      )[0]?.[0] || 'Musculation') as Discipline;
+      )[0]?.[0] || '') as Discipline;
 
       const genderLabel = gender === 'femme' ? 'Femmes' : 'Hommes';
       buckets.push({
@@ -171,7 +171,7 @@ export function assembleMembersByDemographics(
         maxAge: r.max,
         members: matched,
         topDiscipline,
-        suggestedTitle: `Cercle ${topDiscipline} · ${genderLabel} ${r.label}`,
+        suggestedTitle: topDiscipline ? `Cercle ${topDiscipline} · ${genderLabel} ${r.label}` : `Cercle sportif · ${genderLabel} ${r.label}`,
       });
     }
   }
