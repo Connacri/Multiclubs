@@ -91,10 +91,7 @@ export function GroupsView({
   const [maxCapacity, setMaxCapacity] = useState(14);
   const [level, setLevel] = useState<InterestGroup['level']>('Tous niveaux');
   const [scheduleNote, setScheduleNote] = useState('Sam · 10h00 – 11h30');
-  const [disciplines, setDisciplines] = useState<Discipline[]>(() => {
-    const created = getCreatedDisciplines(db.clubs, db.events);
-    return created.length > 0 ? [created[0]] : [];
-  });
+  const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const createdDisciplines = disciplineOptions;
   useEffect(() => {
     if (disciplines.length === 0 && disciplineOptions.length > 0) {
