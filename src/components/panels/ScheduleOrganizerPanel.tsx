@@ -329,7 +329,11 @@ export function ScheduleOrganizerPanel({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError('');
-    if (!discipline) {\n      setSubmitError('Sélectionnez une discipline active du catalogue.');\n      return;\n    }\n    if (!title.trim()) {
+    if (!discipline) {
+      setSubmitError('Sélectionnez une discipline active du catalogue.');
+      return;
+    }
+    if (!title.trim()) {
       setSubmitError('Veuillez saisir un intitulé de séance.');
       return;
     }
