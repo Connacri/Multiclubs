@@ -562,3 +562,17 @@ Règles de portée et de gouvernance :
 
 - [x] Normaliser les erreurs de connexion et de profil avant affichage : les messages bruts ne doivent pas révéler le nom des services techniques.
 - [x] Remplacer également les mentions de base temps réel dans la présentation publique par « Cloud synchronisation ».
+
+
+## 2026-12-21 — Sécurisation du formulaire Inscriptions & Assurance
+
+- [x] Valider les formules d'abonnement avant de les afficher dans le formulaire d'inscription.
+- [x] Écarter les formules incomplètes, avec prix non numérique/négatif ou durée invalide.
+- [x] Utiliser les formules standard comme solution de secours lorsque le catalogue local est absent ou vide.
+- [x] Recalculer une sélection effective valide si la formule conservée dans l'état du formulaire n'est plus disponible.
+- [x] Bloquer l'envoi si aucune formule exploitable n'est disponible et transmettre l'identifiant effectif au dossier.
+- [x] Sécuriser également l'affichage des attestations pour les anciennes bases sans catalogue valide.
+- [ ] Tester inscription standard, compte adhérent avec formule historique, catalogue vide, formule mal formée et génération d'attestation.
+- [ ] Relancer build, lint et tests après intégration.
+
+**Règle de compatibilité :** ne pas réécrire les tarifs ou les formules historiques des dossiers existants ; le fallback sert à permettre la saisie et l'affichage, pas à modifier rétroactivement les données métier.
