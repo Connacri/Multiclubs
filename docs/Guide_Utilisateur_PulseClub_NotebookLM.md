@@ -1469,3 +1469,8 @@ Le formulaire d'inscription utilise désormais une liste de formules vérifiée 
 Avant l'envoi, l'écran vérifie qu'une formule exploitable existe. Le dossier conserve alors l'identifiant de la formule effective. L'attestation retrouve également le libellé de la formule dans la liste sécurisée et reste consultable même si une ancienne base ne contient plus son catalogue local.
 
 Ce mécanisme évite de confondre une formule manquante avec un prix nul et ne déclenche aucune modification du tarif historique des dossiers déjà enregistrés.
+
+
+## Contrôle métier central des formules
+
+La vérification ne se limite pas à l'interface. Lorsqu'un nouvel adhérent est enregistré ou qu'un abonnement est renouvelé, le traitement métier résout à nouveau la formule à partir du catalogue local validé. Si le catalogue est absent ou ne contient aucune formule exploitable, il utilise les formules standard de secours. Le paiement, le débit de carte et le calcul d'échéance utilisent uniquement cette formule résolue. Ainsi, une formule de secours proposée par le formulaire n'est pas rejetée simplement parce que l'ancien stockage local n'a pas encore été initialisé.
