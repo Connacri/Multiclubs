@@ -319,7 +319,7 @@ Un club non public ou en attente de modération peut ne pas apparaître dans l�
 
 ## 5.3 Découverte de nouveaux lieux
 
-Le module « Découverte Carte & Lieux » permet de rechercher une ville, un quartier ou une installation sportive, de comparer les résultats sur une carte puis de reprendre les coordonnées pour préparer une fiche club. Cette fonction dépend de la configuration Google Maps/Places et de ses quotas.
+Le module « Découverte Carte & Lieux » utilise OpenStreetMap et Overpass pour rechercher les équipements sportifs répertoriés dans une zone. Les résultats sont triés par distance et mis en cache localement. La couverture dépend des contributions OpenStreetMap ; les services publics appliquent des limites d’utilisation.
 
 ## 5.4 Bonnes pratiques
 
