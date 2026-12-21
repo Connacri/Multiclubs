@@ -123,7 +123,7 @@ export async function searchOsmSportsPlaces(
         if (!name) return null;
         const distanceKm = calculateDistanceKm(center, { lat: point.lat, lng: point.lon });
         if (distanceKm > radius / 1000) return null;
-        if (needle && ![`${name} ${Object.values(tags).join(' ')}`.toLocaleLowerCase().includes(needle)) return null;
+        if (needle && !`${name} ${Object.values(tags).join(' ')}`.toLocaleLowerCase().includes(needle)) return null;
         return {
           id: `osm:${element.type}:${element.id}`,
           name,
