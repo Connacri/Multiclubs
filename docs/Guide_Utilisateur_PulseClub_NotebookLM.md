@@ -1491,7 +1491,7 @@ La vérification ne se limite pas à l'interface. Lorsqu'un nouvel adhérent est
 
 ---
 
-# Annexe — Chantier cartographique OpenStreetMap (migration planifiée)
+# Annexe — Migration cartographique OpenStreetMap
 
 PulseClub a commencé la migration effective vers OpenStreetMap : recherche d’adresse Nominatim, découverte sportive Overpass et cartes intégrées OpenStreetMap sont maintenant présentes dans les parcours Clubs & Salles et Découverte Carte. Les contrôles de build, tests et validation navigateur restent nécessaires avant clôture définitive.
 
@@ -1510,3 +1510,23 @@ Les recherches doivent être temporisées, dédupliquées et servies d'abord dep
 ## État du chantier
 
 Le chantier est suivi dans docs/chantiers/OSM_Migration.md. L'intégration initiale est réalisée ; les validations de non-régression et de déploiement restent ouvertes.
+
+---
+
+# Mise à jour — Autocomplétion et réutilisation du cache local
+
+PulseClub propose désormais des suggestions natives dans plusieurs formulaires. Elles sont alimentées par les données déjà présentes dans l'état local synchronisé avec Firestore et par le cache IndexedDB de l'application. L'objectif est de réutiliser les données déjà lues plutôt que de lancer une nouvelle lecture Firestore à chaque caractère.
+
+## Champs déjà raccordés
+
+- **Clubs & Salles :** nom, ville, adresse et responsable ; suggestions à partir des autres clubs et des coachs déjà chargés.
+- **Planning :** titre d'activité, coach et salle/terrain ; suggestions limitées au club sélectionné.
+- **Adhérents :** nom, téléphone et e-mail ; suggestions limitées aux membres du club sélectionné.
+- **Pass extras :** nom du visiteur et téléphone ; suggestions limitées aux pass du club sélectionné.
+- **Disciplines :** catalogue central Firestore, partagé entre les formulaires, avec cache local.
+
+## Fonctionnement et limites actuelles
+
+Le composant utilise le datalist natif du navigateur : la saisie reste libre, les suggestions sont facultatives et aucune valeur n'est imposée. Les listes proposées proviennent du snapshot local déjà chargé. Aucune requête Firestore supplémentaire n'est déclenchée à chaque frappe. Si une donnée existe dans Firestore mais n'a pas encore été synchronisée dans le snapshot local du formulaire, le mécanisme de recherche Firestore à la demande reste à compléter dans le chantier TASKS.md.
+
+Les suggestions membres et pass extras sont filtrées par club afin d'éviter de mélanger les données entre établissements. Les listes se mettent à jour lorsque le snapshot local est actualisé après une modification.
