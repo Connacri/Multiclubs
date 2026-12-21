@@ -545,3 +545,15 @@ Règles de portée et de gouvernance :
 - [ ] Exécuter les tests d'émulateur et vérifier les rôles non-Founder.
 
 **Déploiement requis :** GitHub Pages ne publie pas les règles Firestore. Après authentification Firebase CLI, exécuter `firebase deploy --only firestore:rules --project resonant-botany-0drm3`. Cible : base `ai-studio-multiclubs-6c5e6674-01b7-411f-8eac-23dd9ab7c3ec`.
+
+
+## 2026-12-21 — Création d'adhérent et vocabulaire Cloud
+
+- [x] Protéger le formulaire d'adhésion contre une liste de formules vide, absente ou contenant un prix/durée invalide.
+- [x] Utiliser une formule de secours valide lorsque les données locales historiques n'ont pas encore de formule.
+- [x] Garantir qu'une formule existante est choisie avant le calcul du paiement et l'enregistrement de l'adhérent.
+- [x] Remplacer les mentions techniques visibles dans les écrans par le vocabulaire « Cloud ».
+- [ ] Valider le parcours complet avec formules vides, espèces et carte prépayée.
+- [ ] Auditer tous les textes UI, traductions et messages d'erreur pour supprimer les noms de fournisseurs techniques affichés.
+
+**Règle UI :** utiliser exclusivement « Cloud », « synchronisation Cloud », « compte Cloud » et « espace Cloud » dans les boutons, toasts, erreurs, aides et tutoriels visibles. Les identifiants techniques internes ne sont pas affichés.
