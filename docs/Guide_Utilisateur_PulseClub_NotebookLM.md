@@ -71,7 +71,7 @@ Les clubs peuvent proposer une ou plusieurs disciplines. Les cours, événements
 - Le Founder peut ajouter une discipline, modifier son libellé, l’activer, la désactiver ou la restaurer. La désactivation la retire des nouvelles sélections sans effacer les anciennes fiches ni l’historique.
 - Les formulaires de clubs, adhérents, coachs, inscriptions, planning, présences, performances, tournois, groupes et modules communautaires lisent le même catalogue actif.
 - Le portail adhérent et le planning hebdomadaire utilisent aussi le catalogue actif, tout en conservant les disciplines déjà présentes dans les historiques affichés.
-- Le catalogue est chargé avec une écoute partagée et conservé dans un cache local du navigateur. À la navigation suivante, les choix déjà chargés sont réutilisés pendant l’actualisation du catalogue.
+- Le catalogue est chargé avec une écoute unique conservée pendant toute la session applicative et conservé dans un cache local du navigateur. Les changements d’écran ne relancent donc pas une lecture complète ; les valeurs du cache restent disponibles pendant l’actualisation.
 - Une discipline historique déjà enregistrée reste affichable dans les fiches et événements même si elle est ensuite désactivée. Elle ne doit simplement plus être proposée pour une nouvelle création.
 - Les suggestions de groupes et les nouvelles propositions de coach filtrent également les disciplines inactives ; les données historiques restent conservées.
 - Si le catalogue n’a encore aucune discipline active, les formulaires ne doivent pas inventer de valeur par défaut : le Founder doit d’abord ajouter ou réactiver une discipline.
@@ -79,6 +79,11 @@ Les clubs peuvent proposer une ou plusieurs disciplines. Les cours, événements
 
 
 ---
+
+### Modules d’innovation et disciplines dynamiques
+
+- Le radar de chimie sportive ne suppose plus que les membres pratiquent le Padel ou le Tennis : il propose des binômes uniquement lorsqu’ils partagent une discipline.
+- Les recommandations de récupération et les créneaux flash utilisent les disciplines disponibles dans les fiches des membres et des clubs, au lieu d’une liste sportive figée.
 
 # 2. Comprendre les profils et les droits
 
