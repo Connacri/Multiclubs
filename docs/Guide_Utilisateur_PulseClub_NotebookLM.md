@@ -1474,3 +1474,25 @@ Ce mécanisme évite de confondre une formule manquante avec un prix nul et ne d
 ## Contrôle métier central des formules
 
 La vérification ne se limite pas à l'interface. Lorsqu'un nouvel adhérent est enregistré ou qu'un abonnement est renouvelé, le traitement métier résout à nouveau la formule à partir du catalogue local validé. Si le catalogue est absent ou ne contient aucune formule exploitable, il utilise les formules standard de secours. Le paiement, le débit de carte et le calcul d'échéance utilisent uniquement cette formule résolue. Ainsi, une formule de secours proposée par le formulaire n'est pas rejetée simplement parce que l'ancien stockage local n'a pas encore été initialisé.
+
+---
+
+# Annexe — Chantier cartographique OpenStreetMap (migration planifiée)
+
+PulseClub prévoit de remplacer Google Maps et Google Places par une cartographie OpenStreetMap. Cette annexe décrit la cible ; elle ne signifie pas que le remplacement est déjà déployé.
+
+## Expérience attendue
+
+- Carte des clubs avec marqueurs et attribution « © OpenStreetMap contributors ».
+- Sélection d'une adresse ou d'un lieu via autocomplétion.
+- Positionnement manuel du marqueur et enregistrement latitude/longitude.
+- Géolocalisation uniquement après autorisation du navigateur.
+- Consultation des résultats mis en cache lorsque le réseau est indisponible.
+
+## Maîtrise des requêtes
+
+Les recherches doivent être temporisées, dédupliquées et servies d'abord depuis un cache local persistant. Le géocodage distant ne doit pas être appelé à chaque caractère saisi. Les services publics OSM/Nominatim imposent des politiques d'utilisation : respecter attribution, cache HTTP, fréquence et interdiction de préchargement massif. Gratuité ne signifie pas disponibilité ou capacité illimitée.
+
+## État du chantier
+
+Le chantier est suivi dans docs/chantiers/OSM_Migration.md. Il ne sera terminé qu'après remplacement de tous les parcours Google Maps/Places, suppression des clés Google devenues inutiles, tests de non-régression, build, lint et vérification de l'application publiée.
