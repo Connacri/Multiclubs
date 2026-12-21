@@ -12,7 +12,7 @@ import type {
  * International federation tournament standards by discipline.
  * Used to guide organizers with globally recognized formats, scoring, rest windows, and tie-breakers.
  */
-export const INTERNATIONAL_STANDARDS: Record<Discipline, InternationalStandard> = {
+export const INTERNATIONAL_STANDARDS: Partial<Record<Discipline, InternationalStandard>> = {
   Padel: {
     discipline: 'Padel',
     body: 'Fédération Internationale de Padel',
@@ -186,7 +186,7 @@ export function suggestTournamentConfig(
   participantCount: number,
   includeThirdPlace = true
 ): TournamentRecommendation {
-  const standard = INTERNATIONAL_STANDARDS[discipline];
+  const standard = INTERNATIONAL_STANDARDS[discipline] || {\n    discipline, body: 'Référentiel PulseClub', code: 'Général',\n    recommendedFormat: 'elimination_directe' as TournamentFormat,\n    formatLabel: 'Élimination directe', scoringRule: 'À définir par le club',\n    matchDurationLabel: 'À définir', minRestMinutes: 30, seedingRule: 'Tirage au sort',\n    tieBreakers: [], minBracketSize: 4, notes: 'Aucun standard sportif spécifique configuré pour cette discipline.'\n  };
   const safeCount = Math.max(2, Math.min(16, participantCount));
   const suggestedBracketSize = nextPowerOfTwoBracket(safeCount);
   const byesCount = Math.max(0, suggestedBracketSize - safeCount);
