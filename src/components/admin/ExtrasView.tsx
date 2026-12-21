@@ -7,7 +7,6 @@ import type {
   PaymentMethod,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES } from '../../data/seedData';
 import {
   calculateExtraTotal,
   formatCurrency,
@@ -16,6 +15,7 @@ import {
 import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
 import { THEME_ASSETS } from '../../data/themeAssets';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface NewExtraPayload {
   guestName: string;
   phone: string;
@@ -29,7 +29,7 @@ export interface NewExtraPayload {
   notes?: string;
 }
 
-const DEFAULT_RATES: Record<Discipline, { seance: number; heure: number }> = {
+const DEFAULT_RATES: Partial<Record<Discipline, { seance: number; heure: number }>> = {
   Musculation: { seance: 1200, heure: 1000 },
   CrossFit: { seance: 1800, heure: 1500 },
   Natation: { seance: 1400, heure: 1200 },
@@ -49,16 +49,17 @@ export function ExtrasView({
   onAddExtra: (payload: NewExtraPayload) => { ok: boolean; error?: string };
   onConsumeExtra: (extraId: string) => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const [filter, setFilter] = useState<'all' | 'actif' | 'consomme'>('all');
   const [showModal, setShowModal] = useState(false);
 
   const [guestName, setGuestName] = useState('');
   const [phone, setPhone] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [discipline, setDiscipline] = useState<Discipline>('Padel');
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [unit, setUnit] = useState<ExtraPassUnit>('heure');
   const [quantity, setQuantity] = useState(2);
-  const [unitPrice, setUnitPrice] = useState(DEFAULT_RATES.Padel.heure);
+  const [unitPrice, setUnitPrice] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [prepaidCardId, setPrepaidCardId] = useState(
     db.prepaidCards.find((c) => c.status === 'active')?.id || ''
@@ -81,12 +82,16 @@ export function ExtrasView({
   const handleDisciplineOrUnit = (nextDisc: Discipline, nextUnit: ExtraPassUnit) => {
     setDiscipline(nextDisc);
     setUnit(nextUnit);
-    setUnitPrice(DEFAULT_RATES[nextDisc][nextUnit]);
+    setUnitPrice(DEFAULT_RATES[nextDisc]?.[nextUnit] ?? 0);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!discipline) {
+      setError('Sélectionnez une discipline du catalogue.');
+      return;
+    }
     if (!guestName.trim() || !phone.trim()) {
       setError('Veuillez saisir le nom et le téléphone du visiteur.');
       return;
@@ -350,7 +355,7 @@ export function ExtrasView({
                 onChange={(e) => handleDisciplineOrUnit(e.target.value as Discipline, unit)}
                 className="field-select"
               >
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
