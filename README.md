@@ -178,7 +178,7 @@ Gestion des établissements du réseau :
 - Gestion des horaires spécifiques aux jours fériés.
 - Image et logo du club.
 - Coordonnées GPS (latitude/longitude).
-- Identifiant Google Places lorsqu’il est disponible.
+- Identifiant Google Places historique, conservé uniquement pour compatibilité des anciennes fiches.
 - Sélection ou ajustement de la position sur une carte.
 - Carte des clubs et découverte géographique du réseau.
 - Recherche de lieux pour faciliter l’ajout d’un établissement.
@@ -623,7 +623,7 @@ Les principes présents dans `firestore.rules` et `security_spec.md` comprennent
 - Déployer et tester les règles Firestore du projet Firebase réellement utilisé.
 - Vérifier les fournisseurs de connexion activés dans Firebase Authentication.
 - Vérifier les autorisations de chaque rôle sur un environnement de test.
-- Restreindre les clés Google Maps aux API et domaines nécessaires.
+- Respecter les politiques d’utilisation des services cartographiques OpenStreetMap (attribution, cache et limitation des requêtes).
 - Ne jamais placer de secret serveur ou de clé privée dans le code client.
 - Vérifier la conformité des traitements de données personnelles, selfies et documents médicaux avec la réglementation applicable.
 - Mettre en place les sauvegardes et procédures de restauration de la base distante.
