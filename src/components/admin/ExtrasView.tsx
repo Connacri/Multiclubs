@@ -29,17 +29,6 @@ export interface NewExtraPayload {
   notes?: string;
 }
 
-const DEFAULT_RATES: Partial<Record<Discipline, { seance: number; heure: number }>> = {
-  Musculation: { seance: 1200, heure: 1000 },
-  CrossFit: { seance: 1800, heure: 1500 },
-  Natation: { seance: 1400, heure: 1200 },
-  Padel: { seance: 2000, heure: 2800 },
-  Tennis: { seance: 1800, heure: 2400 },
-  'Boxe & MMA': { seance: 1600, heure: 1400 },
-  'Yoga & Pilates': { seance: 1500, heure: 1300 },
-  'Basket-ball': { seance: 1200, heure: 2000 },
-};
-
 export function ExtrasView({
   db,
   onAddExtra,
@@ -82,7 +71,7 @@ export function ExtrasView({
   const handleDisciplineOrUnit = (nextDisc: Discipline, nextUnit: ExtraPassUnit) => {
     setDiscipline(nextDisc);
     setUnit(nextUnit);
-    setUnitPrice(DEFAULT_RATES[nextDisc]?.[nextUnit] ?? 0);
+    setUnitPrice(0);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
