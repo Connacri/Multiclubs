@@ -126,7 +126,6 @@ import { ExtrasView, type NewExtraPayload } from './components/admin/ExtrasView'
 import { ScheduleView, type NewEventPayload } from './components/admin/ScheduleView';
 import { TrackingView } from './components/admin/TrackingView';
 import { PaymentsView } from './components/admin/PaymentsView';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import { ClubsView, type PrefillClubCoords } from './components/admin/ClubsView';
 import { AdminPlacesDiscoveryView } from './components/admin/AdminPlacesDiscoveryView';
 import {
@@ -518,15 +517,8 @@ export default function App() {
   const [selectedAdId, setSelectedAdId] = useState<string | null>(null);
   const [pendingEditAdId, setPendingEditAdId] = useState<string | null>(null);
   const [deepLinkChecked, setDeepLinkChecked] = useState(false);
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [pendingClubCoords, setPendingClubCoords] = useState<PrefillClubCoords | null>(null);
 
-  // Listen for Google Maps Platform quota / auth failures dispatched from main.tsx or components
-  useEffect(() => {
-    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
-  }, []);
 
   // Wire physical QR Guerrilla sticker deep links (?guerrilla=<spotId>)
   useEffect(() => {
@@ -4061,29 +4053,8 @@ export default function App() {
   // Zero role selector and zero role-specific features exposed.
   if (!user) {
     return (
-      <APIProvider
-        apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
-        language={locale === 'zh' ? 'zh-CN' : locale}
-        region="DZ"
-        libraries={['marker', 'places']}
-      >
+
         <MotionConfig reducedMotion="user">
-          {mapsQuotaExceeded && (
-            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-              <span>
-                Google Maps Platform quota reached. If you are the app owner, visit{' '}
-                <a
-                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline font-semibold text-amber-950 hover:text-amber-800"
-                >
-                  maps developer site
-                </a>{' '}
-                for instructions to update your account.
-              </span>
-            </div>
-          )}
           <PublicVisitorShell
             db={db}
             selectedAdId={selectedAdId}
@@ -4111,7 +4082,6 @@ export default function App() {
             onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
           />
         </MotionConfig>
-      </APIProvider>
     );
   }
 
@@ -4213,30 +4183,9 @@ export default function App() {
       : 'Astuce PulseClub : cliquez-moi pour me faire sauter ou glissez pour admirer ma figurine 3D !';
 
   return (
-    <APIProvider
-      apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
-      language={locale === 'zh' ? 'zh-CN' : locale}
-      region="DZ"
-      libraries={['marker', 'places']}
-    >
+
       <MotionConfig reducedMotion="user">
         <div className="min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-900 dark:bg-[#0B1C22] dark:text-slate-100 transition-colors overflow-x-clip">
-          {mapsQuotaExceeded && (
-            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-              <span>
-                Google Maps Platform quota reached. If you are the app owner, visit{' '}
-                <a
-                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline font-semibold text-amber-950 hover:text-amber-800"
-                >
-                  maps developer site
-                </a>{' '}
-                for instructions to update your account.
-              </span>
-            </div>
-          )}
           <div className="relative flex-1 flex min-w-0">
             <GhibliBackdrop enabled darkMode={db.settings.darkMode} />
 
@@ -5626,6 +5575,5 @@ export default function App() {
           </div>
         </div>
       </MotionConfig>
-    </APIProvider>
   );
 }
