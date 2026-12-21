@@ -24,17 +24,6 @@ export const CLUB_IMAGES = {
   coachAvatar: THEME_ASSETS.clubCoachAvatar,
 };
 
-export const ALL_DISCIPLINES: Discipline[] = [
-  'Musculation',
-  'CrossFit',
-  'Natation',
-  'Padel',
-  'Tennis',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-  'Basket-ball',
-];
-
 export const DEFAULT_PLANS: PlanDefinition[] = [
   {
     id: 'mensuel',
