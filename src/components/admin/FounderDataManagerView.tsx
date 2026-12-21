@@ -3,17 +3,20 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   startAfter,
   updateDoc,
   type QueryDocumentSnapshot,
   type DocumentData,
 } from 'firebase/firestore';
 import { auth, firestoreDb } from '../../lib/firebase';
+import { ALL_DISCIPLINES, DEFAULT_PLANS } from '../../data/seedData';
 
 type CatalogCategory = {
   id: string;
@@ -46,6 +49,55 @@ const CATEGORIES: CatalogCategory[] = [
 ];
 
 const PAGE_SIZE = 25;
+
+type InitialCatalogSeed = {
+  categoryId: string;
+  id: string;
+  label: string;
+  description: string;
+  sortOrder: number;
+  extra?: Record<string, unknown>;
+};
+
+/**
+ * Import initial des valeurs historiques vers le catalogue global.
+ * Chaque identifiant est déterministe et chaque document est créé uniquement
+ * s'il est absent : une configuration déjà gérée par Founder n'est jamais écrasée.
+ */
+const INITIAL_CATALOG_SEED: InitialCatalogSeed[] = [
+  ...ALL_DISCIPLINES.map((label, index) => ({
+    categoryId: 'disciplines',
+    id: label.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    label,
+    description: 'Discipline sportive initiale PulseClub.',
+    sortOrder: index + 1,
+  })),
+  ...DEFAULT_PLANS.map((plan, index) => ({
+    categoryId: 'membership_plans',
+    id: plan.id,
+    label: plan.label,
+    description: plan.audience,
+    sortOrder: index + 1,
+    extra: {
+      planType: plan.id,
+      durationDays: plan.durationDays,
+      indicativePrice: plan.price,
+      multiClub: plan.multiClub,
+      includesClasses: plan.includesClasses,
+      highlight: Boolean(plan.highlight),
+      currency: 'DZD',
+    },
+  })),
+  { categoryId: 'payment_methods', id: 'cash', label: 'Espèces', description: 'Paiement en espèces.', sortOrder: 1, extra: { methodCode: 'cash' } },
+  { categoryId: 'payment_methods', id: 'carte-prepayee', label: 'Carte prépayée', description: 'Paiement via le solde de la carte prépayée.', sortOrder: 2, extra: { methodCode: 'carte_prepayee' } },
+  { categoryId: 'event_types', id: 'cours', label: 'Cours', description: 'Séance encadrée par un coach.', sortOrder: 1, extra: { kindCode: 'cours' } },
+  { categoryId: 'event_types', id: 'libre', label: 'Accès libre', description: 'Séance en accès libre.', sortOrder: 2, extra: { kindCode: 'libre' } },
+  { categoryId: 'event_types', id: 'tournoi', label: 'Tournoi', description: 'Événement compétitif.', sortOrder: 3, extra: { kindCode: 'tournoi' } },
+  { categoryId: 'tournament_formats', id: 'elimination-directe', label: 'Élimination directe', description: 'Tableau à élimination directe.', sortOrder: 1, extra: { formatCode: 'elimination_directe' } },
+  { categoryId: 'tournament_formats', id: 'poules-elimination', label: 'Poules + élimination', description: 'Phase de poules suivie d’un tableau final.', sortOrder: 2, extra: { formatCode: 'poules_elimination' } },
+  { categoryId: 'tournament_formats', id: 'championnat', label: 'Championnat', description: 'Rencontres organisées en championnat.', sortOrder: 3, extra: { formatCode: 'championnat' } },
+];
 
 function toEntry(id: string, data: DocumentData): CatalogEntry {
   const updatedAt = data.updatedAt?.toDate?.();
@@ -198,6 +250,62 @@ export function FounderDataManagerView() {
     }
   };
 
+  const importInitialCatalog = async () => {
+    const actor = auth.currentUser;
+    if (!actor) {
+      setError('Connectez-vous avec le compte Founder pour importer les valeurs initiales.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setNotice('');
+    let createdCount = 0;
+    let existingCount = 0;
+    try {
+      for (const entry of INITIAL_CATALOG_SEED) {
+        const ref = doc(firestoreDb, 'platform_catalogs', entry.categoryId, 'items', entry.id);
+        const existing = await getDoc(ref);
+        if (existing.exists()) {
+          existingCount += 1;
+          continue;
+        }
+        await setDoc(ref, {
+          label: entry.label,
+          labelLower: entry.label.toLocaleLowerCase('fr'),
+          description: entry.description,
+          sortOrder: entry.sortOrder,
+          scope: 'global',
+          active: true,
+          ...entry.extra,
+          createdBy: actor.uid,
+          updatedBy: actor.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          seedVersion: 1,
+        });
+        await addDoc(collection(firestoreDb, 'platform_catalog_audit'), {
+          categoryId: entry.categoryId,
+          itemId: entry.id,
+          action: 'seed_import',
+          actorUid: actor.uid,
+          actorEmail: actor.email || '',
+          label: entry.label,
+          createdAt: serverTimestamp(),
+        });
+        createdCount += 1;
+      }
+      setNotice(`Import terminé : ${createdCount} élément(s) créé(s), ${existingCount} déjà présent(s) conservé(s). Aucune donnée existante n’a été écrasée.`);
+      setItems([]);
+      setCursor(null);
+      setHasMore(true);
+      await loadPage(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Échec de l’import initial.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const visibleItems = items.filter((item) =>
     (showInactive || item.active) &&
     (!search.trim() || item.label.toLocaleLowerCase('fr').includes(search.trim().toLocaleLowerCase('fr')))
@@ -209,6 +317,12 @@ export function FounderDataManagerView() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F6B85A]">Founder · gouvernance globale</p>
         <h1 className="mt-2 text-2xl font-black sm:text-3xl">Référentiels & données métier</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Gérez les listes communes de PulseClub. Les éléments sont enregistrés dans Firestore, avec pagination progressive et historique des actions.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" disabled={saving} onClick={() => void importInitialCatalog()} className="min-h-10 rounded-full bg-amber-400 px-4 text-xs font-extrabold text-slate-950 disabled:opacity-50">
+            {saving ? 'Traitement…' : 'Importer les valeurs initiales'}
+          </button>
+          <span className="text-[11px] text-white/65">Import sûr et relançable : les IDs déjà présents ne sont jamais remplacés.</span>
+        </div>
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
