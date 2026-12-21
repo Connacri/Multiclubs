@@ -1382,3 +1382,30 @@ Le formulaire de création et de modification d'un club lit maintenant les disci
 Ce premier raccordement concerne uniquement le formulaire des clubs. Les formulaires de planning, tournois, extras, suivi, profils et coachs utilisent encore en partie leurs listes historiques. Les valeurs du catalogue ne doivent pas être considérées comme entièrement propagées à l'application avant la fin de ces raccordements.
 
 La règle Firestore modifiée est dans le dépôt mais doit être testée puis déployée explicitement dans Firebase. Le hook utilise une lecture ponctuelle au montage ; il ne reçoit pas encore les modifications en temps réel. En cas de changement du catalogue, recharger la page ou remonter le formulaire pour récupérer la dernière liste.
+
+
+---
+
+# Annexe — Navigation mobile, barre inférieure et fenêtres de dialogue (21 décembre 2026)
+
+## Barre inférieure
+
+Sur les espaces administrateur, club, coach et extra, PulseClub affiche une barre de navigation fixe en bas de l'écran. Elle propose des raccourcis vers les sections principales, un bouton Menu et une action centrale contextuelle. Le bouton Menu ouvre le panneau latéral complet ; il ne faut donc pas chercher tous les modules dans les quatre raccourcis du dock.
+
+La barre est conçue pour s'adapter à la largeur disponible et aux zones de sécurité des téléphones (encoche, bords arrondis et barre gestuelle). Si un écran semble trop court, faire défiler le contenu de l'écran plutôt que de tenter de cliquer sous la barre inférieure.
+
+## Actions en bas d'un écran
+
+Le contenu principal réserve désormais un espace inférieur correspondant à la barre fixe et à la zone système. Pour un écran long, faire défiler jusqu'aux actions Enregistrer, Valider, Annuler ou Fermer. Si une action reste masquée, vérifier la hauteur d'affichage du navigateur et remonter/descendre le contenu.
+
+## Fenêtres de dialogue sur mobile
+
+Les fenêtres de dialogue s'ouvrent comme une feuille depuis le bas sur téléphone et restent centrées sur les écrans plus larges. Leur hauteur est calculée à partir de la hauteur dynamique de l'écran, en tenant compte des zones système. La zone centrale du dialogue est défilable indépendamment de l'en-tête.
+
+Procédure :
+1. Ouvrir le dialogue et lire son titre.
+2. Faire défiler son contenu jusqu'aux boutons d'action.
+3. Utiliser le bouton de fermeture de l'en-tête ou l'action prévue dans le formulaire.
+4. Ne pas confondre la barre de navigation de l'application avec les commandes du dialogue : une modale ouverte passe visuellement au premier plan.
+
+**Limite de validation :** la compilation ne garantit pas l'absence de chevauchement sur tous les modèles Android. Les tests sur plusieurs tailles d'écran, avec clavier ouvert et navigation gestuelle, restent nécessaires.
