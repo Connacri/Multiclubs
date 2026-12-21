@@ -299,7 +299,7 @@ Une fiche de club peut contenir :
 - responsable ;
 - image et logo ;
 - coordonnées GPS ;
-- identifiant Google Places ;
+- identifiant de source cartographique historique (facultatif) ;
 - informations relatives aux jours fériés ;
 - état de publication ou de modération.
 
@@ -1036,7 +1036,7 @@ Vérifier son statut de publication, sa visibilité publique, sa modération, le
 Les menus sont filtrés selon le rôle. Changer de rôle ne confère pas les droits métier. Demander à l’administrateur de vérifier le profil et les validations nécessaires.
 
 ## « Une carte ne s’affiche pas »
-Vérifier la connexion, la clé Google Maps/Places, les restrictions de domaine de cette clé et les quotas du fournisseur. Une erreur de quota peut affecter la carte sans empêcher toutes les autres fonctions.
+Vérifier la connexion au fond de carte OpenStreetMap et l’accès aux services publics Nominatim/Overpass. Les recherches récentes peuvent être servies depuis le cache local. En cas de limitation temporaire, réessayer plus tard ou saisir les coordonnées manuellement.
 
 ## « Une séance n’accepte plus de réservation »
 Vérifier la capacité, la date, le statut, les places restantes, le club, les éventuels conflits et l’éligibilité du membre.
@@ -1493,7 +1493,7 @@ La vérification ne se limite pas à l'interface. Lorsqu'un nouvel adhérent est
 
 # Annexe — Chantier cartographique OpenStreetMap (migration planifiée)
 
-PulseClub prévoit de remplacer Google Maps et Google Places par une cartographie OpenStreetMap. Cette annexe décrit la cible ; elle ne signifie pas que le remplacement est déjà déployé.
+PulseClub a commencé la migration effective vers OpenStreetMap : recherche d’adresse Nominatim, découverte sportive Overpass et cartes intégrées OpenStreetMap sont maintenant présentes dans les parcours Clubs & Salles et Découverte Carte. Les contrôles de build, tests et validation navigateur restent nécessaires avant clôture définitive.
 
 ## Expérience attendue
 
@@ -1509,4 +1509,4 @@ Les recherches doivent être temporisées, dédupliquées et servies d'abord dep
 
 ## État du chantier
 
-Le chantier est suivi dans docs/chantiers/OSM_Migration.md. Il ne sera terminé qu'après remplacement de tous les parcours Google Maps/Places, suppression des clés Google devenues inutiles, tests de non-régression, build, lint et vérification de l'application publiée.
+Le chantier est suivi dans docs/chantiers/OSM_Migration.md. L'intégration initiale est réalisée ; les validations de non-régression et de déploiement restent ouvertes.
