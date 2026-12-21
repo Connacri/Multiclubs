@@ -86,11 +86,17 @@ type InitialCatalogSeed = {
  */
 const INITIAL_CATALOG_SEED: InitialCatalogSeed[] = [
   ...[
-    'Musculation', 'CrossFit', 'Natation', 'Padel',
-    'Tennis', 'Boxe & MMA', 'Yoga & Pilates', 'Basket-ball',
-  ].map((label, index) => ({
+    ['musculation', 'Musculation'],
+    ['crossfit', 'CrossFit'],
+    ['natation', 'Natation'],
+    ['padel', 'Padel'],
+    ['tennis', 'Tennis'],
+    ['boxe-mma', 'Boxe & MMA'],
+    ['yoga-pilates', 'Yoga & Pilates'],
+    ['basket-ball', 'Basket-ball'],
+  ].map(([id, label], index) => ({
     categoryId: 'disciplines',
-    id: label.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+    id,
     label,
     description: 'Discipline historique importée lors de la migration du catalogue central.',
     sortOrder: index + 1,
