@@ -761,7 +761,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         </div>
       </form>
 
-      {/* Admin-only Firebase Admin Delegation Panel */}
+      {/* Admin-only Cloud Admin Delegation Panel */}
       {isAdmin && <AdminAccessManager onToast={onToast} />}
 
       {/* Section B: Multi-Role Profiles Directory CRUD */}
