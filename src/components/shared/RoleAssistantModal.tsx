@@ -23,7 +23,7 @@ import type {
   PulseClubDatabase,
   RoleChangeRequest,
 } from '../../types/pulseclub';
-import { getCreatedDisciplines } from '../../utils/disciplineColors';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
 import { formatDateShort } from '../../utils/logic';
 import { Modal } from './UiPrimitives';
@@ -180,6 +180,7 @@ export function RoleAssistantModal({
   onReviewRoleRequest,
   onOpenAds,
 }: RoleAssistantModalProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const [selectedRole, setSelectedRole] = useState<Exclude<AppRole, 'admin'> | null>(null);
   const [targetType, setTargetType] = useState<'admin' | 'club' | 'coach'>('club');
   const [targetId, setTargetId] = useState<string>('');
@@ -190,15 +191,7 @@ export function RoleAssistantModal({
   const [phone, setPhone] = useState('');
   const [extraConfirmed, setExtraConfirmed] = useState(false);
 
-  const createdDisciplines = useMemo(
-    () =>
-      getCreatedDisciplines(
-        db.clubs,
-        db.events,
-        (db.coaches || []).flatMap((c) => c.specialties || [])
-      ),
-    [db.clubs, db.events, db.coaches]
-  );
+  const createdDisciplines = disciplineOptions;
 
   const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
   const activeCoachId = db.settings.activeCoachId || db.coaches?.[0]?.id;
