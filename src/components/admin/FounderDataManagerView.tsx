@@ -62,10 +62,10 @@ async function requireVerifiedFounder() {
   return actor;
 }
 
-function readableFirestoreError(error: unknown, action: string): string {
+function readableCloudError(error: unknown, action: string): string {
   const message = error instanceof Error ? error.message : String(error);
   if (message.toLowerCase().includes('permission-denied') || message.toLowerCase().includes('missing or insufficient permissions')) {
-    return 'Accès Firestore refusé pendant ' + action + '. Vérifiez que les règles du projet et de la base Firestore PulseClub sont publiées, puis reconnectez le compte Founder si une écriture est refusée.';
+    return 'Accès Cloud refusé pendant ' + action + '. Vérifiez que les autorisations de votre espace Cloud sont correctement configurées, puis reconnectez le compte Founder si une écriture est refusée.';
   }
   return message || 'Une erreur Firestore est survenue.';
 }
@@ -163,7 +163,7 @@ export function FounderDataManagerView() {
       setCursor(snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : reset ? null : cursor);
       setHasMore(snapshot.docs.length === PAGE_SIZE);
     } catch (err) {
-      setError(readableFirestoreError(err, 'le chargement du référentiel'));
+      setError(readableCloudError(err, 'le chargement du référentiel'));
     } finally {
       setLoading(false);
     }
