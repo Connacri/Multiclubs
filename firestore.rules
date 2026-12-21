@@ -261,5 +261,15 @@ service cloud.firestore {
       allow create: if setsSelf('creatorUid');
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
+    // Référentiels globaux : seul le Founder principal peut les gérer.
+    match /platform_catalogs/{categoryId}/items/{itemId} {
+      allow read, create, update, delete: if isPrimaryAdmin();
+    }
+
+    // Journal append-only des actions Founder.
+    match /platform_catalog_audit/{auditId} {
+      allow read, create: if isPrimaryAdmin();
+      allow update, delete: if false;
+    }
   }
 }
