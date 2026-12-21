@@ -232,7 +232,7 @@ export function ScheduleOrganizerPanel({
     const defaultDisc =
       scopeRole === 'coach' && activeCoach?.specialties[0]
         ? activeCoach.specialties[0]
-        : 'CrossFit';
+        : disciplineOptions[0] || '';
     const startSlot = presetStartTime || '10:00';
     const startHour = Number(startSlot.split(':')[0] || 10);
     const endHour = Math.min(23, startHour + 1);
