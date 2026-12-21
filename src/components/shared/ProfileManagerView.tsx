@@ -40,17 +40,7 @@ import { Modal } from './UiPrimitives';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { AdminAccessManager } from './AdminAccessManager';
 import { SELECTABLE_ROLES } from '../../utils/roleAccess';
-
-const ALL_DISCIPLINES: Discipline[] = [
-  'Musculation',
-  'CrossFit',
-  'Natation',
-  'Padel',
-  'Tennis',
-  'Boxe & MMA',
-  'Yoga & Pilates',
-  'Basket-ball',
-];
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 
 const ROLE_META: Record<
   AppRole,
@@ -134,6 +124,7 @@ export function ProfileManagerView({
   onOpenRoleAssistant,
   onToast,
 }: ProfileManagerViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const {
     user,
     authReady,
@@ -724,7 +715,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         <div className="space-y-2">
           <span className="field-label">Disciplines</span>
           <div className="flex flex-wrap gap-2">
-            {ALL_DISCIPLINES.map((disc) => {
+            {disciplineOptions.map((disc) => {
               const active = profileForm.disciplines.includes(disc);
               return (
                 <button
@@ -1162,7 +1153,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
           <div className="space-y-1.5">
             <span className="field-label">Disciplines</span>
             <div className="flex flex-wrap gap-1.5">
-              {ALL_DISCIPLINES.map((d) => {
+              {disciplineOptions.map((d) => {
                 const active = entryForm.disciplines.includes(d);
                 return (
                   <button
