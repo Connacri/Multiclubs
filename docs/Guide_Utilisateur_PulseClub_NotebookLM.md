@@ -50,9 +50,9 @@ PulseClub ne se limite donc pas à un agenda sportif. Le modèle de données cou
 | Labo Innovation | Expérimenter des outils communautaires, de motivation et d’organisation. |
 | Aide & Tutoriels | Apprendre à utiliser les modules et suivre sa progression. |
 
-## 1.2 Disciplines prises en charge
+## 1.2 Disciplines sportives et catalogue central
 
-Le modèle de données prévoit les disciplines suivantes :
+Les valeurs ci-dessous sont les disciplines historiques importées lors de la migration initiale. Elles ne constituent plus une liste fixe du programme :
 - Musculation ;
 - CrossFit ;
 - Natation ;
@@ -63,6 +63,18 @@ Le modèle de données prévoit les disciplines suivantes :
 - Basket-ball.
 
 Les clubs peuvent proposer une ou plusieurs disciplines. Les cours, événements, performances, tournois et profils de coachs peuvent être associés à ces disciplines.
+
+### Gestion centralisée par le Founder
+
+- Le catalogue global des disciplines est administré depuis **Founder → Référentiels & données métier → Disciplines sportives**.
+- Le bouton **Importer les valeurs initiales** crée les huit entrées historiques si elles sont absentes. L’import est relançable : un identifiant déjà présent n’est jamais écrasé.
+- Le Founder peut ajouter une discipline, modifier son libellé, l’activer, la désactiver ou la restaurer. La désactivation la retire des nouvelles sélections sans effacer les anciennes fiches ni l’historique.
+- Les formulaires de clubs, adhérents, coachs, inscriptions, planning, présences, performances, tournois, groupes et modules communautaires lisent le même catalogue actif.
+- Le catalogue est chargé avec une écoute partagée et conservé dans un cache local du navigateur. À la navigation suivante, les choix déjà chargés sont réutilisés pendant l’actualisation du catalogue.
+- Une discipline historique déjà enregistrée reste affichable dans les fiches et événements même si elle est ensuite désactivée. Elle ne doit simplement plus être proposée pour une nouvelle création.
+- Si le catalogue n’a encore aucune discipline active, les formulaires ne doivent pas inventer de valeur par défaut : le Founder doit d’abord ajouter ou réactiver une discipline.
+
+
 
 ---
 
