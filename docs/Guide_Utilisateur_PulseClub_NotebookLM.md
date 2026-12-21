@@ -73,6 +73,7 @@ Les clubs peuvent proposer une ou plusieurs disciplines. Les cours, événements
 - Le portail adhérent et le planning hebdomadaire utilisent aussi le catalogue actif, tout en conservant les disciplines déjà présentes dans les historiques affichés.
 - Le catalogue est chargé avec une écoute partagée et conservé dans un cache local du navigateur. À la navigation suivante, les choix déjà chargés sont réutilisés pendant l’actualisation du catalogue.
 - Une discipline historique déjà enregistrée reste affichable dans les fiches et événements même si elle est ensuite désactivée. Elle ne doit simplement plus être proposée pour une nouvelle création.
+- Les suggestions de groupes et les nouvelles propositions de coach filtrent également les disciplines inactives ; les données historiques restent conservées.
 - Si le catalogue n’a encore aucune discipline active, les formulaires ne doivent pas inventer de valeur par défaut : le Founder doit d’abord ajouter ou réactiver une discipline.
 
 
