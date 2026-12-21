@@ -284,6 +284,10 @@ export function CoachHubView({
   const submitMasterclassForm = (e: React.FormEvent) => {
     e.preventDefault();
     setMcFeedback(null);
+    if (!mcDiscipline || !disciplineOptions.includes(mcDiscipline)) {
+      setMcFeedback({ tone: 'error', text: 'Sélectionnez une discipline active du catalogue.' });
+      return;
+    }
     const check = validateMasterclassProposal({
       title: mcTitle,
       coachName: appName || activeCoach?.name || 'Coach',
