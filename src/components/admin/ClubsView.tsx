@@ -75,7 +75,7 @@ export function ClubsView({
   const [openingHours, setOpeningHours] = useState('07h00 – 22h00');
   const [worksOnHolidays, setWorksOnHolidays] = useState(true);
   const [holidayHours, setHolidayHours] = useState('09h00 – 14h00');
-  const [disciplines, setDisciplines] = useState<Discipline[]>(['Musculation', 'CrossFit']);
+  const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [logoUrl, setLogoUrl] = useState<string>('');
   const [coords, setCoords] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
   const [googlePlaceId, setGooglePlaceId] = useState<string | undefined>(undefined);
@@ -97,7 +97,7 @@ export function ClubsView({
     setOpeningHours('07h00 – 22h00');
     setWorksOnHolidays(true);
     setHolidayHours('09h00 – 14h00');
-    setDisciplines(['Musculation', 'CrossFit']);
+    setDisciplines(disciplineOptions.slice(0, 2));
     setLogoUrl('');
     setCoords(DEFAULT_MAP_CENTER);
     setGooglePlaceId(undefined);
@@ -121,7 +121,7 @@ export function ClubsView({
     setHolidayHours(
       club.worksOnHolidays !== false ? club.holidayHours || '09h00 – 14h00' : '09h00 – 14h00'
     );
-    setDisciplines(club.disciplines.length ? club.disciplines : ['Musculation']);
+    setDisciplines(club.disciplines);
     setLogoUrl(club.logoUrl || '');
     setCoords(getClubCoords(club));
     setGooglePlaceId(club.googlePlaceId);
@@ -161,7 +161,7 @@ export function ClubsView({
       address: address.trim() || 'Adresse principale',
       phone: phone.trim() || '+213 21 00 00 00',
       capacity: Math.max(20, capacity),
-      disciplines: disciplines.length ? disciplines : (['Musculation'] as Discipline[]),
+      disciplines,
       openingHours: openingHours.trim() || '07h00 – 22h00',
       logoUrl: logoUrl || undefined,
       managerName: managerName.trim() || 'Responsable club',
