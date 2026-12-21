@@ -1456,3 +1456,5 @@ Tous les textes destinés à l'utilisateur (boutons, titres, descriptions, toast
 
 
 **Terminologie complémentaire :** le gestionnaire des référentiels et les écrans de présentation emploient maintenant « Cloud » dans les libellés, boutons et messages d'erreur. Les erreurs techniques brutes sont normalisées avant affichage.
+
+**Protection des messages UI :** les erreurs d'authentification et de profil sont maintenant normalisées avant affichage afin de remplacer toute mention accidentelle du nom des fournisseurs par « Cloud ». La présentation publique utilise également « Cloud synchronisation ».
