@@ -2,56 +2,42 @@
 
 **Dépôt :** Connacri/Pulseclub  
 **Branche :** main exclusivement  
-**Statut :** ouvert — spécification et inventaire initial, intégration à réaliser  
-**Priorité :** P1 — réduction de dépendance et de coûts
+**Statut :** intégration initiale réalisée — validation fonctionnelle et qualité encore ouverte  
+**Priorité :** P1
 
-## 1. Objectif et périmètre
+## 1. Objectif
 
-Remplacer Google Maps et Google Places dans tous les parcours : carte des clubs/salles, création et modification d'une fiche club, recherche d'adresse/ville/quartier/lieu sportif, découverte de lieux, positionnement de marqueur et géolocalisation (après permission explicite). Préserver les coordonnées WGS84 lat/lng. Le champ historique googlePlaceId ne doit plus être requis pour créer, modifier, afficher ou rechercher un club ; conserver les anciennes valeurs uniquement pendant une compatibilité transitoire non destructive.
+Remplacer les cartes, recherches d'adresses et découvertes de lieux basées sur Google Maps/Places par des services OpenStreetMap, sans clé API Google. Préserver les coordonnées WGS84 lat/lng et les données historiques. Le champ googlePlaceId reste uniquement pour compatibilité des anciennes fiches ; les nouveaux parcours n'en dépendent plus.
 
-## 2. Socle technique cible
+## 2. Implémentation actuelle
 
-- Carte : Leaflet + React-Leaflet.
-- Tuiles : OpenStreetMap avec attribution visible « © OpenStreetMap contributors ».
-- Géocodage : adaptateur isolé, fournisseur remplaçable sans modifier les écrans métier.
-- Cache : IndexedDB / couche locale existante, clé de recherche normalisée, TTL, limite de taille, déduplication des requêtes en vol.
-- Hors ligne : afficher les coordonnées et résultats déjà en cache ; signaler l'indisponibilité des tuiles ou du géocodeur.
+- **Fond de carte :** cartes intégrées OpenStreetMap via l'URL officielle export/embed, avec attribution visible. Aucun package cartographique ni clé API propriétaire n'est nécessaire.
+- **Recherche d'adresse :** Nominatim dans `src/utils/osmGeocoding.ts` et `PlaceSearchInput.tsx`.
+- **Découverte sportive :** Overpass API dans `src/utils/osmSportsDiscovery.ts` et `AdminPlacesDiscoveryView.tsx`.
+- **Localisation de club :** recherche Nominatim, GPS avec permission, villes rapides et saisie manuelle des coordonnées.
+- **Carte publique des clubs :** carte OSM centrée sur le club sélectionné et liste des clubs triée/filtrable à côté.
+- **Configuration :** APIProvider, dépendance `@vis.gl/react-google-maps`, types Google Maps et variable `VITE_GOOGLE_MAPS_API_KEY` retirés des fichiers de configuration et du démarrage applicatif.
 
-Attention : logiciel libre ne signifie pas capacité illimitée des serveurs publics. Respecter la politique du serveur de tuiles OSM (attribution, cache HTTP, pas de préchargement massif ni téléchargement hors ligne en masse) et la politique Nominatim (requêtes limitées, pas de requête à chaque frappe). Prévoir un fournisseur alternatif compatible OSM si le trafic croît ; aucune promesse de SLA ne doit être faite pour les serveurs communautaires.
+## 3. Cache et limites de requêtes
 
-## 3. Recherche et autocomplétion
+- Nominatim : cache local persistant de 30 jours, normalisation de la recherche, temporisation de saisie, déduplication et limitation globale des départs de requêtes.
+- Overpass : cache local persistant de 7 jours, déduplication et limitation des requêtes.
+- Les suggestions métier utilisent d'abord le snapshot local déjà synchronisé avec Firestore ; aucune lecture Firestore par frappe.
+- Les données déjà mises en cache restent utilisables si les services distants sont momentanément indisponibles.
 
-1. Temporiser la saisie et imposer un minimum de caractères.
-2. Lire d'abord le cache local/session ; ne contacter le géocodeur qu'en cache miss.
-3. Dédupliquer les requêtes identiques en cours et limiter la fréquence.
-4. Présenter nom, adresse et coordonnées ; l'utilisateur choisit explicitement le résultat.
-5. Ignorer les réponses asynchrones obsolètes afin de ne pas écraser un choix récent.
-6. Gérer chargement, aucun résultat, erreur, hors ligne et réessai contrôlé.
+Les services publics OSM/Nominatim/Overpass ne sont pas des API à capacité illimitée ni un SLA commercial. Respecter les politiques officielles, l'attribution, les limites de fréquence et le cache. Ne pas précharger massivement les tuiles ni lancer des recherches répétitives inutiles.
 
-Le cache des suggestions métier Firestore est transversal et distinct du cache géographique : consulter d'abord les données déjà synchronisées/locales, puis effectuer une requête Firestore bornée (filtres, curseur, limite) en cas de cache miss. Aucun listener global ni lecture complète répétée à chaque frappe/ouverture de formulaire.
+## 4. Limites de l'intégration actuelle
 
-## 4. Migration
+Les cartes OSM intégrées affichent un marqueur de position unique. Elles ne reproduisent pas encore toutes les interactions des cartes Google précédentes : déplacement d'un marqueur par clic dans l'iframe, affichage simultané de plusieurs marqueurs et superposition interactive d'un rayon. La sélection d'une position reste possible par recherche d'adresse, GPS, ville rapide et coordonnées manuelles. La carte publique utilise la liste de clubs pour sélectionner le lieu centré.
 
-- Inventorier tous les composants, imports, variables d'environnement et usages Google Maps/Places.
-- Créer un composant partagé et un adaptateur de géocodage ; conserver les contrats des formulaires existants.
-- Migrer chaque carte et chaque parcours de localisation sans perdre les lat/lng existants.
-- Gérer explicitement les clubs sans coordonnées.
-- Retirer @vis.gl/react-google-maps, VITE_GOOGLE_MAPS_API_KEY et les références Google Places uniquement après recherche globale confirmant l'absence d'usage.
-- Mettre à jour .env.example, README, guides, tutoriels et NotebookLM.
-- Vérifier le base path GitHub Pages /Pulseclub/ et l'installation PWA.
+Si l'usage réel exige plusieurs marqueurs et un placement direct par clic, prévoir une évolution Leaflet avec tuiles OSM, après choix d'un mode d'intégration et de gestion de dépendances cohérent avec le lockfile Bun.
 
-## 5. Tests et critères de clôture
+## 5. Validation restante
 
-- Tests cache : hit/miss, TTL, invalidation, limite, déduplication, hors ligne.
-- Tests géocodeur : temporisation, limitation de fréquence, erreurs et résultats vides.
-- Tests composants : rendu carte, sélection, déplacement marqueur, coordonnées absentes, refus de géolocalisation.
-- Non-régression : création/édition de club, carte publique, carte admin, découverte de lieux.
-- Attribution visible et conformité aux politiques des fournisseurs.
-- Recherche globale sans dépendance runtime Google Maps/Places ni clé Google requise.
-- Build, lint, tests et vérification réelle de l'application publiée.
-
-Ne pas clôturer sur la seule installation de Leaflet : tous les parcours, tests, documents et la recherche globale doivent être vérifiés.
-
-## 6. Documentation obligatoire
-
-Après chaque lot, mettre à jour README.md, docs/Guide_Utilisateur_PulseClub_NotebookLM.md, les tutoriels Clubs & Salles et Découverte Carte & Lieux, ainsi que TASKS.md avec preuves et état réel.
+- [ ] Vérifier les cartes et recherches sur mobile, desktop et GitHub Pages `/Pulseclub/`.
+- [ ] Vérifier l'attribution, les politiques des fournisseurs et les états d'erreur/rate-limit.
+- [ ] Tester cache hit/miss, TTL, déduplication, hors ligne et reprise réseau.
+- [ ] Tester création/édition de club, carte publique et découverte sportive.
+- [ ] Exécuter build, lint et tests ; corriger tous les échecs.
+- [ ] Vérifier le déploiement publié et clôturer uniquement avec preuves.
