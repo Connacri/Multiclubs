@@ -519,3 +519,15 @@ Règles de portée et de gouvernance :
 - [ ] Étendre le hook et le raccordement aux plannings, tournois, extras, suivi, profils et formulaires coachs.
 - [ ] Ajouter une proposition de nouvelle discipline par un club avec validation Founder avant publication globale.
 - [ ] Ajouter des tests de règles Firestore (lecture vérifiée, refus anonyme, refus d'écriture non-Founder) et tests UI hors ligne.
+
+
+## 2026-12-21 — Navigation mobile, barre inférieure et dialogues
+
+- [/] Corriger le dock inférieur sur les petits écrans : largeur fluide, prise en compte des encoches latérales, éléments flexibles sans largeur minimale excessive et bouton central réduit.
+- [/] Réserver un espace inférieur stable au contenu principal pour éviter que les actions de page soient masquées par la barre fixe et la zone système Android.
+- [/] Adapter les dialogues en feuille mobile à la hauteur dynamique du viewport et aux safe areas haut/bas ; conserver une zone de contenu défilable.
+- [ ] Vérifier visuellement sur appareils réels (320, 360, 390 et 430 px), Android avec navigation gestuelle et clavier ouvert.
+- [ ] Vérifier les vues client, admin, club, coach, extra et visiteur ainsi que les formulaires longs et dialogues avec boutons en bas.
+- [ ] Ajouter des tests UI de non-chevauchement / navigation accessible si l'infrastructure E2E est disponible.
+
+**Précaution :** le dock mobile n'est pas rendu dans les dialogues modaux prioritaires (z-index inférieur). Les boutons d'un dialogue doivent rester accessibles par défilement dans son propre conteneur ; ne pas augmenter le z-index du dock au-dessus des modales.
