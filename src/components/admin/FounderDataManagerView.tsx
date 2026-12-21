@@ -67,7 +67,7 @@ function readableCloudError(error: unknown, action: string): string {
   if (message.toLowerCase().includes('permission-denied') || message.toLowerCase().includes('missing or insufficient permissions')) {
     return 'Accès Cloud refusé pendant ' + action + '. Vérifiez que les autorisations de votre espace Cloud sont correctement configurées, puis reconnectez le compte Founder si une écriture est refusée.';
   }
-  return message || 'Une erreur Firestore est survenue.';
+  return (message || 'Une erreur Cloud est survenue.').replace(/Firebase/gi, 'Cloud').replace(/Firestore/gi, 'Cloud');
 }
 
 type InitialCatalogSeed = {
@@ -233,7 +233,7 @@ export function FounderDataManagerView() {
       setHasMore(true);
       await loadPage(true);
     } catch (err) {
-      setError(readableFirestoreError(err, 'l’enregistrement du référentiel'));
+      setError(readableCloudError(err, 'l’enregistrement du référentiel'));
     } finally {
       setSaving(false);
     }
@@ -265,7 +265,7 @@ export function FounderDataManagerView() {
       setItems((previous) => previous.map((item) => item.id === entry.id ? { ...item, active: !entry.active } : item));
       setNotice(entry.active ? 'Élément désactivé (historique conservé).' : 'Élément réactivé.');
     } catch (err) {
-      setError(readableFirestoreError(err, 'la modification du statut'));
+      setError(readableCloudError(err, 'la modification du statut'));
     }
   };
 
@@ -315,7 +315,7 @@ export function FounderDataManagerView() {
       setHasMore(true);
       await loadPage(true);
     } catch (err) {
-      setError(readableFirestoreError(err, 'l’import initial des référentiels'));
+      setError(readableCloudError(err, 'l’import initial des référentiels'));
     } finally {
       setSaving(false);
     }
@@ -331,7 +331,7 @@ export function FounderDataManagerView() {
       <header className="rounded-3xl bg-gradient-to-br from-[#102F3A] to-[#1D5360] p-6 text-white shadow-lg">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F6B85A]">Founder · gouvernance globale</p>
         <h1 className="mt-2 text-2xl font-black sm:text-3xl">Référentiels & données métier</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Gérez les listes communes de PulseClub. Les éléments sont enregistrés dans Firestore, avec pagination progressive et historique des actions.</p>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Gérez les listes communes de PulseClub. Les éléments sont enregistrés dans le Cloud, avec pagination progressive et historique des actions.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="button" disabled={saving} onClick={() => void importInitialCatalog()} className="min-h-10 rounded-full bg-amber-400 px-4 text-xs font-extrabold text-slate-950 disabled:opacity-50">
             {saving ? 'Traitement…' : 'Importer les valeurs initiales'}
@@ -393,7 +393,7 @@ export function FounderDataManagerView() {
             <label className="block space-y-1"><span className="text-xs font-bold text-slate-600 dark:text-slate-300">Libellé *</span><input required maxLength={120} value={label} onChange={(event) => setLabel(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>
             <label className="block space-y-1"><span className="text-xs font-bold text-slate-600 dark:text-slate-300">Description</span><textarea rows={4} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>
             <label className="block space-y-1"><span className="text-xs font-bold text-slate-600 dark:text-slate-300">Ordre d’affichage</span><input type="number" min="0" max="999999" value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-white/10 dark:bg-white/5 dark:text-white" /></label>
-            <button disabled={saving} type="submit" className="min-h-11 w-full rounded-xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-50">{saving ? 'Enregistrement…' : editingId ? 'Enregistrer les modifications' : 'Créer dans Firestore'}</button>
+            <button disabled={saving} type="submit" className="min-h-11 w-full rounded-xl bg-amber-400 px-4 text-sm font-extrabold text-slate-950 disabled:opacity-50">{saving ? 'Enregistrement…' : editingId ? 'Enregistrer les modifications' : 'Créer dans le Cloud'}</button>
             {editingId && <button type="button" onClick={resetForm} className="min-h-10 w-full rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">Annuler la modification</button>}
           </form>
           <p className="mt-4 text-[11px] leading-relaxed text-slate-500">Portée : globale PulseClub. Les données des clubs et les opérations financières ne sont pas modifiables depuis ce formulaire générique.</p>
