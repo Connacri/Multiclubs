@@ -292,7 +292,6 @@ export const DIRTY_DOZEN_CASES = [
     },
     expected: 'PERMISSION_DENIED',
   },
-  ,
   { id: 17, name: 'Authenticated user can read global reference catalog', path: '/platform_catalogs/disciplines/items/padel', operation: 'get', auth: { uid: 'member-1', email: 'member@example.com', email_verified: false }, expected: 'ALLOW' },
   { id: 18, name: 'Unauthenticated visitor cannot read global reference catalog', path: '/platform_catalogs/disciplines/items/padel', operation: 'get', auth: null, expected: 'PERMISSION_DENIED' },
   { id: 19, name: 'Non-Founder cannot write global reference catalog', path: '/platform_catalogs/disciplines/items/padel', operation: 'create', auth: { uid: 'member-1', email: 'member@example.com', email_verified: true }, payload: { label: 'Padel', active: true }, expected: 'PERMISSION_DENIED' },
