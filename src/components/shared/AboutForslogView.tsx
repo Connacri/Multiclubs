@@ -38,13 +38,13 @@ const FORSLOG_INFO = {
   sinceYear: '2021',
   publicRepos: 57,
   publicGists: 27,
-  bio: 'Ingénierie logicielle multiplateforme, DevOps Flutter et architectures cloud temps réel hors-ligne : Firebase Firestore, Supabase, ObjectBox et SQLite.',
+  bio: 'Ingénierie logicielle multiplateforme, DevOps Flutter et architectures cloud temps réel hors-ligne : Cloud temps réel, Supabase, ObjectBox et SQLite.',
   avatarSrc: `${import.meta.env.BASE_URL}assets/forslog-avatar.png`,
 };
 
 const STACK_ITEMS = [
   'Flutter & DevOps',
-  'Firebase Firestore',
+  'Cloud temps réel',
   'Realtime Database',
   'Supabase',
   'ObjectBox',
@@ -58,7 +58,7 @@ const FEATURED_REPOS = [
     name: 'Pulseclub',
     description:
       'Plateforme tout-en-un de gestion multi-clubs, abonnements, planning, tournois et paiements hors-ligne.',
-    tag: 'Web · PWA · Firebase',
+    tag: 'Web · PWA · Cloud',
     url: 'https://github.com/Connacri/Pulseclub',
   },
   {
@@ -71,8 +71,8 @@ const FEATURED_REPOS = [
   {
     name: 'POS',
     description:
-      'Solution point de vente et encaissement rapide adossée à Firebase Firestore.',
-    tag: 'Retail · Firestore',
+      'Solution point de vente et encaissement rapide synchronisée dans le Cloud.',
+    tag: 'Retail · Cloud',
     url: 'https://github.com/Connacri/pos',
   },
   {
