@@ -21,7 +21,7 @@ import type {
   ScheduleEvent,
   SessionKind,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, DEFAULT_COACHES } from '../../data/seedData';
+import { DEFAULT_COACHES } from '../../data/seedData';
 import {
   computeEventHours,
   detectScheduleConflicts,
@@ -38,6 +38,7 @@ import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
 import { ProfileHomeAds } from '../shared/AdSlotBanner';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface SaveEventPayload {
   id?: string;
   title: string;
@@ -89,6 +90,7 @@ export function ScheduleOrganizerPanel({
   onOpenAdDetail?: (adId: string) => void;
   onOpenAdsSpace?: () => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const coaches: CoachProfile[] = db.settings.isClearedEmpty
     ? db.coaches || []
     : Array.isArray(db.coaches)
@@ -109,7 +111,7 @@ export function ScheduleOrganizerPanel({
   // Form fields
   const [title, setTitle] = useState('');
   const [clubId, setClubId] = useState(activeClub?.id || db.clubs[0]?.id || '');
-  const [discipline, setDiscipline] = useState<Discipline>('CrossFit');
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [kind, setKind] = useState<SessionKind>('cours');
   const [coachName, setCoachName] = useState(activeCoach?.name || coaches[0]?.name || '');
   const [room, setRoom] = useState(
@@ -950,7 +952,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
                 className="field-select"
               >
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
