@@ -8,7 +8,7 @@ import type {
   ScheduleEvent,
   SessionKind,
 } from '../../types/pulseclub';
-import { ALL_DISCIPLINES, CLUB_IMAGES } from '../../data/seedData';
+import { CLUB_IMAGES } from '../../data/seedData';
 import {
   detectScheduleConflicts,
   formatCurrency,
@@ -29,6 +29,7 @@ import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
 import { AnimatedSessionTimeline } from '../shared/AnimatedSessionTimeline';
 import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
 
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface NewEventPayload {
   title: string;
   clubId: string;
@@ -55,6 +56,7 @@ export function ScheduleView({
   onCreateEvent: (payload: NewEventPayload) => { ok: boolean; error?: string };
   onToggleRegister: (eventId: string, memberId: string) => void;
 }) {
+  const disciplineOptions = useDisciplineCatalog();
   const today = new Date().toISOString().slice(0, 10);
 
   const [selectedDay, setSelectedDay] = useState<string>('all');
@@ -284,7 +286,7 @@ export function ScheduleView({
           className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
           <option value="all">Toutes disciplines</option>
-          {ALL_DISCIPLINES.map((d) => (
+          {disciplineOptions.map((d) => (
             <option key={d} value={d}>
               {d}
             </option>
@@ -599,7 +601,7 @@ export function ScheduleView({
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
                 className="field-select"
               >
-                {ALL_DISCIPLINES.map((d) => (
+                {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
