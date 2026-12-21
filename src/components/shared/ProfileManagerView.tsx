@@ -37,9 +37,13 @@ import {
   seedAllDatabasesOnce,
 } from '../../lib/firestoreSync';
 import { Modal } from './UiPrimitives';
-import { LanguageSwitcher } from './LanguageSwitcher';
 import { AdminAccessManager } from './AdminAccessManager';
-import { SELECTABLE_ROLES } from '../../utils/roleAccess';
+import {
+  SELECTABLE_ROLES,
+  getCreatableDirectoryRoles,
+  getVisibleDirectoryRoles,
+  isRoleProfileVisibleForScope,
+} from '../../utils/roleAccess';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 
 const ROLE_META: Record<
@@ -109,6 +113,7 @@ export interface ProfileManagerViewProps {
   currentRole: AppRole;
   clubs: Club[];
   db: PulseClubDatabase;
+  activeClubId?: string;
   onOpenAuthModal: () => void;
   onSwitchRole: (role: AppRole) => void;
   onOpenRoleAssistant?: () => void;
@@ -119,6 +124,7 @@ export function ProfileManagerView({
   currentRole,
   clubs,
   db,
+  activeClubId,
   onOpenAuthModal,
   onSwitchRole,
   onOpenRoleAssistant,
@@ -135,7 +141,17 @@ export function ProfileManagerView({
     signOutUser,
   } = useFirebase();
 
-  const defaultClubId = clubs[0]?.id || 'club-centre';
+  const isClubScope = currentRole === 'club';
+  const scopedClubId = activeClubId || db.settings.activeClubManagerId || clubs[0]?.id || 'club-centre';
+  const defaultClubId = isClubScope ? scopedClubId : clubs[0]?.id || 'club-centre';
+  const visibleDirectoryRoles = useMemo(
+    () => getVisibleDirectoryRoles(currentRole),
+    [currentRole]
+  );
+  const creatableDirectoryRoles = useMemo(
+    () => getCreatableDirectoryRoles(currentRole, isAdmin),
+    [currentRole, isAdmin]
+  );
 
   // Section A — Own Cloud Profile
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -169,7 +185,11 @@ export function ProfileManagerView({
   const [editingIsNew, setEditingIsNew] = useState(true);
   const [savingEntry, setSavingEntry] = useState(false);
   const [entryForm, setEntryForm] = useState<RoleProfileEntry>(() =>
-    EMPTY_ROLE_FORM(currentRole === 'admin' ? 'coach' : currentRole, '', defaultClubId)
+    EMPTY_ROLE_FORM(
+      currentRole === 'admin' || currentRole === 'club' ? 'coach' : currentRole,
+      '',
+      defaultClubId
+    )
   );
   const [deleteTarget, setDeleteTarget] = useState<RoleProfileEntry | null>(null);
   const [seedingAll, setSeedingAll] = useState(false);
@@ -222,6 +242,12 @@ export function ProfileManagerView({
       setLoadError(null);
     }
   }, [authReady, user, isAdmin, loadAll]);
+
+  useEffect(() => {
+    if (roleFilter !== 'all' && !visibleDirectoryRoles.includes(roleFilter)) {
+      setRoleFilter('all');
+    }
+  }, [roleFilter, visibleDirectoryRoles]);
 
   const toggleDiscipline = (target: Discipline[], item: Discipline): Discipline[] =>
     target.includes(item) ? target.filter((d) => d !== item) : [...target, item];
@@ -301,8 +327,10 @@ export function ProfileManagerView({
       return;
     }
     const targetRole: AppRole =
-      role && (isAdmin || role !== 'admin')
+      role && creatableDirectoryRoles.includes(role)
         ? role
+        : isClubScope
+        ? 'coach'
         : currentRole === 'admin' && isAdmin
         ? 'admin'
         : currentRole === 'admin'
@@ -417,6 +445,9 @@ export function ProfileManagerView({
   const filteredEntries = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return roleEntries.filter((entry) => {
+      if (!isRoleProfileVisibleForScope(entry, currentRole, isClubScope ? scopedClubId : undefined)) {
+        return false;
+      }
       if (roleFilter !== 'all' && entry.role !== roleFilter) return false;
       if (!q) return true;
       return (
@@ -427,7 +458,7 @@ export function ProfileManagerView({
         entry.disciplines.some((d) => d.toLowerCase().includes(q))
       );
     });
-  }, [roleEntries, roleFilter, searchTerm]);
+  }, [roleEntries, roleFilter, searchTerm, currentRole, isClubScope, scopedClubId]);
 
   const clubName = (id?: string) =>
     clubs.find((c) => c.id === id)?.name || 'Multi-clubs';
@@ -466,15 +497,6 @@ export function ProfileManagerView({
               </p>
             </div>
           ))}
-        </div>
-        <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español, 中文.</p>
-          </div>
-          <div className="w-full sm:w-64 shrink-0">
-            <LanguageSwitcher />
-          </div>
         </div>
       </div>
     );
@@ -526,16 +548,6 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               <span>{seedingAll ? 'Initialisation…' : 'Initialiser les DBs'}</span>
             </button>
           )}
-        </div>
-      </div>
-
-      <div className="card-porcelain rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold text-petrol-900 dark:text-white">Langue de l’interface</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Français (défaut), العربية (RTL), English, Español, 中文.</p>
-        </div>
-        <div className="w-full sm:w-64 shrink-0">
-          <LanguageSwitcher />
         </div>
       </div>
 
@@ -801,7 +813,9 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               Annuaire &amp; CRUD des Profils par Rôle
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Collection Cloud `role_profiles` (aucune donnée sensible exposée).
+              {isClubScope
+                ? `Profils liés à « ${clubName(scopedClubId)} » : Administrateurs & Coachs uniquement.`
+                : 'Collection Cloud `role_profiles` (aucune donnée sensible exposée).'}
             </p>
           </div>
           <button
@@ -821,7 +835,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         {/* Filters & Search */}
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex flex-wrap gap-1.5">
-            {(['all', ...SELECTABLE_ROLES] as ReadonlyArray<'all' | AppRole>).map((r) => (
+            {(['all', ...visibleDirectoryRoles] as ReadonlyArray<'all' | AppRole>).map((r) => (
               <button
                 key={r}
                 type="button"
@@ -985,7 +999,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
             <div className="sm:col-span-2 space-y-1.5">
               <span className="field-label">Rôle de la fiche</span>
               <div className="flex flex-wrap gap-1.5">
-                {SELECTABLE_ROLES.map((r) => {
+                {creatableDirectoryRoles.map((r) => {
                   const active = entryForm.role === r;
                   return (
                     <button
@@ -1004,7 +1018,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
                 })}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {ROLE_META[SELECTABLE_ROLES.includes(entryForm.role) ? entryForm.role : 'coach'].desc}
+                {ROLE_META[entryForm.role]?.desc || ROLE_META.coach.desc}
               </p>
             </div>
             <div>
@@ -1058,7 +1072,8 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
               <select
                 id="rp-club"
                 className="field-select"
-                value={entryForm.clubId || ''}
+                disabled={isClubScope && !isAdmin}
+                value={isClubScope && !isAdmin ? scopedClubId : entryForm.clubId || ''}
                 onChange={(e) => setEntryForm((p) => ({ ...p, clubId: e.target.value }))}
               >
                 {clubs.map((c) => (

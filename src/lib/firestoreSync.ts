@@ -1431,7 +1431,6 @@ export async function seedAllDatabasesOnce(
       role: 'admin',
       displayName: user.displayName || 'Administrateur Réseau',
       title: 'Direction Générale Multi-Clubs',
-      clubId: fallbackClubId,
       city: data.clubs[0]?.city || 'Alger',
       bio: 'Supervision globale des clubs, abonnements, plannings et tournois.',
       disciplines: [],

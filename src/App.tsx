@@ -6132,11 +6132,17 @@ export default function App() {
                       db={db}
                       defaultClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || 'all'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id || 'all'
                           : mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.primaryClubId || 'all'
                           : 'all'
                       }
+                      lockedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
+                      scopeRole={mode}
                     />
                   )}
                   {adminView === 'members' && (mode === 'admin' || mode === 'club') && (
@@ -6448,6 +6454,11 @@ export default function App() {
                       currentRole={mode}
                       clubs={db.clubs}
                       db={db}
+                      activeClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
                       onOpenAuthModal={() => setAccountModalOpen(true)}
                       onSwitchRole={handleRoleSwitch}
                       onOpenRoleAssistant={() => setRoleAssistantOpen(true)}

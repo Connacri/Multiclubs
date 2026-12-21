@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   CheckSquare,
@@ -7,16 +7,22 @@ import {
   FileSpreadsheet,
   Printer,
   ShieldCheck,
+  UserCog,
   Users,
   UsersRound,
 } from 'lucide-react';
 import type {
+  AppRole,
   Discipline,
   PulseClubDatabase,
+  RoleProfileEntry,
 } from '../../types/pulseclub';
 import { INSURANCE_PLANS } from '../../data/privacyClauses';
 import { formatCurrency, formatDateShort, getPlanById } from '../../utils/logic';
 import { getClubLogo } from '../../utils/seasons';
+import { isRoleProfileVisibleForScope } from '../../utils/roleAccess';
+import { useFirebase } from '../../contexts/FirebaseContext';
+import { fetchRoleProfiles } from '../../lib/firestoreSync';
 import { QrBadge } from '../shared/UiPrimitives';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
@@ -26,7 +32,8 @@ type ListKind =
   | 'enrollments'
   | 'groups'
   | 'payments'
-  | 'schedule';
+  | 'schedule'
+  | 'roles';
 
 const LIST_DEFS: {
   id: ListKind;
@@ -70,23 +77,65 @@ const LIST_DEFS: {
     description: 'Grille des créneaux, salles et coachs',
     icon: CalendarDays,
   },
+  {
+    id: 'roles',
+    label: 'Rôles liés',
+    description: 'Admins, responsable et coachs rattachés au club',
+    icon: UserCog,
+  },
 ];
 
 interface PrintableListsViewProps {
   db: PulseClubDatabase;
   defaultClubId?: string;
+  lockedClubId?: string;
+  scopeRole?: AppRole;
 }
 
-export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableListsViewProps) {
+const ROLE_LABEL_MAP: Record<AppRole, string> = {
+  admin: 'Admin',
+  club: 'Club',
+  coach: 'Coach',
+  client: 'Adhérent',
+  extra: 'Extra',
+  visiteur: 'Visiteur',
+};
+
+export function PrintableListsView({
+  db,
+  defaultClubId = 'all',
+  lockedClubId,
+  scopeRole = 'admin',
+}: PrintableListsViewProps) {
+  const { user, authReady, isAdmin } = useFirebase();
   const disciplineOptions = useDisciplineCatalog();
   const [kind, setKind] = useState<ListKind>('members');
-  const [clubId, setClubId] = useState<string>(defaultClubId);
+  const [clubId, setClubId] = useState<string>(lockedClubId || defaultClubId);
   const [discipline, setDiscipline] = useState<Discipline | 'all'>('all');
   const [genderFilter, setGenderFilter] = useState<'all' | 'homme' | 'femme'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [includePhone, setIncludePhone] = useState(true);
   const [includeSignature, setIncludeSignature] = useState(true);
   const [hiddenCols, setHiddenCols] = useState<string[]>([]);
+  const [cloudRoles, setCloudRoles] = useState<RoleProfileEntry[]>([]);
+
+  const isClubLocked = Boolean(lockedClubId);
+  const effectiveClubId = lockedClubId || clubId;
+
+  useEffect(() => {
+    if (kind !== 'roles' || !authReady || !user) return;
+    let active = true;
+    fetchRoleProfiles(user, isAdmin, 50)
+      .then((list) => {
+        if (active) setCloudRoles(list);
+      })
+      .catch(() => {
+        if (active) setCloudRoles([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [kind, authReady, user, isAdmin]);
 
   const toggleCol = (col: string) => {
     setHiddenCols((prev) =>
@@ -98,14 +147,14 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
     () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
     [db.clubs]
   );
-  const selectedClub = db.clubs.find((c) => c.id === clubId);
+  const selectedClub = db.clubs.find((c) => c.id === effectiveClubId);
   const activeDef = LIST_DEFS.find((d) => d.id === kind)!;
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const { headers, rows } = useMemo(() => {
     if (kind === 'members') {
       const list = db.members.filter((m) => {
-        if (clubId !== 'all' && m.clubId !== clubId) return false;
+        if (effectiveClubId !== 'all' && m.clubId !== effectiveClubId) return false;
         if (discipline !== 'all' && !m.disciplines.includes(discipline)) return false;
         if (genderFilter !== 'all' && m.gender !== genderFilter) return false;
         if (statusFilter !== 'all' && m.status !== statusFilter) return false;
@@ -133,7 +182,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
 
     if (kind === 'attendance') {
       const list = db.members.filter((m) => {
-        if (clubId !== 'all' && m.clubId !== clubId) return false;
+        if (effectiveClubId !== 'all' && m.clubId !== effectiveClubId) return false;
         if (discipline !== 'all' && !m.disciplines.includes(discipline)) return false;
         if (genderFilter !== 'all' && m.gender !== genderFilter) return false;
         return m.status === 'actif' || m.status === 'expire_bientot';
@@ -155,7 +204,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
 
     if (kind === 'enrollments') {
       const list = (db.enrollments || []).filter((e) => {
-        if (clubId !== 'all' && e.clubId !== clubId) return false;
+        if (effectiveClubId !== 'all' && e.clubId !== effectiveClubId) return false;
         if (statusFilter !== 'all' && e.status !== statusFilter) return false;
         return true;
       });
@@ -178,7 +227,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
 
     if (kind === 'groups') {
       const list = (db.groups || []).filter((g) =>
-        clubId === 'all' ? true : g.clubId === clubId
+        effectiveClubId === 'all' ? true : g.clubId === effectiveClubId
       );
       return {
         headers: ['Groupe', 'Club', 'Politique', 'Tranche d’âge', 'Disciplines', 'Inscrits', 'Horaire'],
@@ -195,7 +244,9 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
     }
 
     if (kind === 'payments') {
-      const list = db.payments.filter((p) => (clubId === 'all' ? true : p.clubId === clubId));
+      const list = db.payments.filter((p) =>
+        effectiveClubId === 'all' ? true : p.clubId === effectiveClubId
+      );
       return {
         headers: ['Reçu', 'Date', 'Payeur', 'Catégorie', 'Description', 'Méthode', 'Montant'],
         rows: list.map((p) => [
@@ -210,9 +261,109 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
       };
     }
 
+    if (kind === 'roles') {
+      const roleRows: string[][] = [];
+      const seen = new Set<string>();
+
+      const pushRoleRow = (
+        key: string,
+        roleLabel: string,
+        name: string,
+        detail: string,
+        clubLabel: string,
+        specs: string,
+        statusLabel: string,
+        phone: string
+      ) => {
+        if (seen.has(key)) return;
+        seen.add(key);
+        roleRows.push([
+          roleLabel,
+          name,
+          detail,
+          clubLabel,
+          specs || '—',
+          statusLabel,
+          ...(includePhone ? [phone || '—'] : []),
+        ]);
+      };
+
+      // Club managers linked to the scoped club (or all clubs for admin view)
+      db.clubs
+        .filter((c) => effectiveClubId === 'all' || c.id === effectiveClubId)
+        .forEach((c) => {
+          pushRoleRow(
+            `club:${c.id}:${c.managerName.toLowerCase()}`,
+            'Club',
+            c.managerName,
+            'Responsable Club',
+            c.name.replace('PulseClub ', ''),
+            c.disciplines.slice(0, 3).join(', '),
+            'Actif',
+            c.phone
+          );
+        });
+
+      // Coaches linked to the scoped club (or all clubs for admin view)
+      (db.coaches || [])
+        .filter((coach) => effectiveClubId === 'all' || coach.primaryClubId === effectiveClubId)
+        .filter((coach) => discipline === 'all' || coach.specialties.includes(discipline))
+        .forEach((coach) => {
+          pushRoleRow(
+            `coach:${coach.primaryClubId}:${coach.name.toLowerCase()}`,
+            'Coach',
+            coach.name,
+            coach.affiliationType === 'independant' ? 'Coach Indépendant' : 'Coach Club',
+            (clubMap[coach.primaryClubId] || '').replace('PulseClub ', ''),
+            coach.specialties.slice(0, 3).join(', '),
+            `${coach.weeklyHoursTarget}h/sem`,
+            coach.phone
+          );
+        });
+
+      // Cloud directory role profiles (admins & coaches linked to the club, or all when unlocked)
+      cloudRoles
+        .filter((rp) => {
+          if (isClubLocked || scopeRole === 'club') {
+            return isRoleProfileVisibleForScope(rp, 'club', effectiveClubId === 'all' ? undefined : effectiveClubId);
+          }
+          if (effectiveClubId !== 'all' && rp.clubId && rp.clubId !== 'all' && rp.clubId !== effectiveClubId) {
+            return false;
+          }
+          return true;
+        })
+        .filter((rp) => discipline === 'all' || rp.disciplines.includes(discipline))
+        .forEach((rp) => {
+          const cid = rp.clubId || '';
+          pushRoleRow(
+            `${rp.role}:${cid}:${rp.displayName.toLowerCase()}`,
+            ROLE_LABEL_MAP[rp.role] || rp.role,
+            rp.displayName,
+            rp.title || 'Profil Cloud',
+            cid ? (clubMap[cid] || cid).replace('PulseClub ', '') : 'Multi-clubs',
+            rp.disciplines.slice(0, 3).join(', '),
+            rp.status,
+            '—'
+          );
+        });
+
+      return {
+        headers: [
+          'Rôle',
+          'Nom complet',
+          'Fonction / Statut',
+          'Club',
+          'Disciplines / Spécialités',
+          'Disponibilité',
+          ...(includePhone ? ['Téléphone'] : []),
+        ],
+        rows: roleRows,
+      };
+    }
+
     const list = db.events
       .filter((e) => {
-        if (clubId !== 'all' && e.clubId !== clubId) return false;
+        if (effectiveClubId !== 'all' && e.clubId !== effectiveClubId) return false;
         if (discipline !== 'all' && e.discipline !== discipline) return false;
         return true;
       })
@@ -229,7 +380,20 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
         `${ev.registeredMemberIds.length}/${ev.capacity}`,
       ]),
     };
-  }, [kind, db, clubId, discipline, genderFilter, statusFilter, clubMap, includePhone, includeSignature]);
+  }, [
+    kind,
+    db,
+    effectiveClubId,
+    isClubLocked,
+    scopeRole,
+    cloudRoles,
+    discipline,
+    genderFilter,
+    statusFilter,
+    clubMap,
+    includePhone,
+    includeSignature,
+  ]);
 
   const visibleColIndices = useMemo(
     () =>
@@ -262,7 +426,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `pulseclub_${kind}_${todayIso}.csv`;
+    link.download = `pulseclub_${kind}_${selectedClub ? selectedClub.id : 'tous'}_${todayIso}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -279,7 +443,9 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
             Listes imprimables du <span className="text-apricot-600">club</span>
           </h1>
           <p className="text-sm text-petrol-700/85 dark:text-slate-300 max-w-xl">
-            Générez des listes prêtes à imprimer ou à exporter en CSV selon vos besoins : émargements papier, adhérents, assurances, groupes, paiements ou plannings.
+            {isClubLocked && selectedClub
+              ? `Listes réservées à « ${selectedClub.name} » : adhérents, émargements, inscriptions, groupes, paiements, plannings et rôles liés à ce club uniquement.`
+              : 'Générez des listes prêtes à imprimer ou à exporter en CSV selon vos besoins : émargements papier, adhérents, assurances, groupes, paiements, plannings ou rôles liés.'}
           </p>
         </div>
 
@@ -304,7 +470,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
       </div>
 
       {/* Template Picker */}
-      <div className="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 min-w-0">
+      <div className="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5 min-w-0">
         {LIST_DEFS.map((item) => {
           const Icon = item.icon;
           const active = kind === item.id;
@@ -335,20 +501,27 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
         <div>
           <label className="field-label">Club</label>
           <select
-            value={clubId}
+            value={effectiveClubId}
+            disabled={isClubLocked}
             onChange={(e) => setClubId(e.target.value)}
             className="field-select"
           >
-            <option value="all">Tous les clubs</option>
-            {db.clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {isClubLocked && selectedClub ? (
+              <option value={selectedClub.id}>{selectedClub.name}</option>
+            ) : (
+              <>
+                <option value="all">Tous les clubs</option>
+                {db.clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </>
+            )}
           </select>
         </div>
 
-        {(kind === 'members' || kind === 'attendance' || kind === 'schedule') && (
+        {(kind === 'members' || kind === 'attendance' || kind === 'schedule' || kind === 'roles') && (
           <div>
             <label className="field-label">Discipline</label>
             <select
@@ -409,7 +582,7 @@ export function PrintableListsView({ db, defaultClubId = 'all' }: PrintableLists
           </div>
         )}
 
-        {(kind === 'members' || kind === 'attendance') && (
+        {(kind === 'members' || kind === 'attendance' || kind === 'roles') && (
           <div className="flex flex-wrap items-center gap-4 pt-2 sm:col-span-2 lg:col-span-4 text-xs font-semibold text-petrol-800 dark:text-slate-200">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
@@ -484,7 +657,7 @@ referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.c
               <p>{visibleRows.length} ligne(s)</p>
             </div>
             <QrBadge
-              code={`PULSECLUB|LIST:${kind.toUpperCase()}|CLUB:${clubId}|DATE:${todayIso}|N:${visibleRows.length}`}
+              code={`PULSECLUB|LIST:${kind.toUpperCase()}|CLUB:${effectiveClubId}|DATE:${todayIso}|N:${visibleRows.length}`}
               size={52}
             />
           </div>

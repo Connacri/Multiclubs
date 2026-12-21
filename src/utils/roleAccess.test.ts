@@ -6,8 +6,11 @@ import {
   canManageScheduleAndTournaments,
   canSwitchToRole,
   filterNotificationsForRole,
+  getCreatableDirectoryRoles,
   getSafeWorkspaceView,
+  getVisibleDirectoryRoles,
   isPrimaryAdminEmail,
+  isRoleProfileVisibleForScope,
   isWorkspaceViewAllowed,
   resolveEffectiveRole,
 } from './roleAccess';
@@ -108,6 +111,36 @@ describe('roleAccess — hidden admin & role panel curation', () => {
     assert.deepEqual(
       filterNotificationsForRole(sample, 'coach', false).map((n) => n.title),
       ['Nouveau tournoi Padel']
+    );
+  });
+
+  it('scopes the club role directory strictly to linked admins and coaches', () => {
+    assert.deepEqual([...getVisibleDirectoryRoles('club')], ['admin', 'coach']);
+    assert.deepEqual([...getVisibleDirectoryRoles('admin')], [...SELECTABLE_ROLES]);
+    assert.deepEqual([...getCreatableDirectoryRoles('club', false)], ['coach']);
+    assert.deepEqual([...getCreatableDirectoryRoles('club', true)], ['admin', 'coach']);
+
+    const entries = [
+      { id: 'admin-global', role: 'admin' as const },
+      { id: 'admin-centre', role: 'admin' as const, clubId: 'club-centre' },
+      { id: 'admin-marina', role: 'admin' as const, clubId: 'club-marina' },
+      { id: 'coach-centre', role: 'coach' as const, clubId: 'club-centre' },
+      { id: 'coach-marina', role: 'coach' as const, clubId: 'club-marina' },
+      { id: 'club-centre', role: 'club' as const, clubId: 'club-centre' },
+      { id: 'client-centre', role: 'client' as const, clubId: 'club-centre' },
+      { id: 'extra-centre', role: 'extra' as const, clubId: 'club-centre' },
+      { id: 'visiteur', role: 'visiteur' as const, clubId: 'club-centre' },
+    ];
+
+    assert.deepEqual(
+      entries
+        .filter((e) => isRoleProfileVisibleForScope(e, 'club', 'club-centre'))
+        .map((e) => e.id),
+      ['admin-global', 'admin-centre', 'coach-centre']
+    );
+    assert.equal(
+      entries.filter((e) => isRoleProfileVisibleForScope(e, 'admin', 'club-centre')).length,
+      entries.length
     );
   });
 });

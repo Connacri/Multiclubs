@@ -281,3 +281,38 @@ export function getSelectableRoleOptions(): ReadonlyArray<{ value: AppRole; labe
     { value: 'extra', label: 'Rôle : Extra / Annonceur' },
   ];
 }
+
+/**
+ * Roles shown inside the profile directory when operating in the 'club' workspace.
+ * A club only sees the admins and coaches linked to it.
+ */
+export const CLUB_DIRECTORY_VISIBLE_ROLES: ReadonlyArray<AppRole> = ['admin', 'coach'];
+
+export function getVisibleDirectoryRoles(currentRole: AppRole): ReadonlyArray<AppRole> {
+  return currentRole === 'club' ? CLUB_DIRECTORY_VISIBLE_ROLES : SELECTABLE_ROLES;
+}
+
+export function getCreatableDirectoryRoles(
+  currentRole: AppRole,
+  isAdmin: boolean
+): ReadonlyArray<AppRole> {
+  if (currentRole === 'club') {
+    return isAdmin ? ['admin', 'coach'] : ['coach'];
+  }
+  return SELECTABLE_ROLES;
+}
+
+export function isRoleProfileVisibleForScope(
+  entry: { role: AppRole; clubId?: string },
+  currentRole: AppRole,
+  scopedClubId?: string
+): boolean {
+  if (currentRole !== 'club') return true;
+  if (!CLUB_DIRECTORY_VISIBLE_ROLES.includes(entry.role)) return false;
+  if (!scopedClubId) return true;
+  if (entry.role === 'admin') {
+    return !entry.clubId || entry.clubId === 'all' || entry.clubId === scopedClubId;
+  }
+  return entry.clubId === scopedClubId;
+}
+

@@ -50,6 +50,7 @@ export function TrainingLogView({
 }: TrainingLogViewProps) {
   const disciplineOptions = useDisciplineCatalog();
   const isStaff = role === 'admin' || role === 'club' || role === 'coach';
+  const showRecords = role !== 'club';
   const [selectedMemberId, setSelectedMemberId] = useState<string>(
     activeMember?.id || db.members[0]?.id || ''
   );
@@ -163,10 +164,12 @@ export function TrainingLogView({
               Suivi Coach ↔ Adhérent
             </p>
             <h2 className="mt-1 text-2xl font-bold">
-              Carnet d’entraînement &amp; records personnels
+              {showRecords ? 'Carnet d’entraînement & records personnels' : 'Carnet d’entraînement'}
             </h2>
             <p className="mt-1 text-sm text-white/85">
-              Plan de séances, suivi des charges, records (PR) et échanges directs avec le coach.
+              {showRecords
+                ? 'Plan de séances, suivi des charges, records (PR) et échanges directs avec le coach.'
+                : 'Plan de séances, suivi des charges et échanges directs avec le coach.'}
             </p>
           </div>
           <div className="rounded-2xl bg-white/12 px-4 py-3 text-center backdrop-blur-sm border border-white/15">
@@ -195,7 +198,7 @@ export function TrainingLogView({
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={showRecords ? 'grid gap-6 lg:grid-cols-2' : 'grid gap-6'}>
         {/* Workout Plan Checklist */}
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
@@ -342,6 +345,7 @@ export function TrainingLogView({
         </section>
 
         {/* Personal Records (PR) */}
+        {showRecords && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F5AA46]/20 text-[#14404E]">
@@ -449,6 +453,7 @@ export function TrainingLogView({
             </div>
           </form>
         </section>
+        )}
       </div>
 
       {/* Shared Coach <-> Member Notes Thread */}
