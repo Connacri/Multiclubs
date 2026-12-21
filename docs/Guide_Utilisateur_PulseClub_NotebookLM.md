@@ -1409,3 +1409,32 @@ Procédure :
 4. Ne pas confondre la barre de navigation de l'application avec les commandes du dialogue : une modale ouverte passe visuellement au premier plan.
 
 **Limite de validation :** la compilation ne garantit pas l'absence de chevauchement sur tous les modèles Android. Les tests sur plusieurs tailles d'écran, avec clavier ouvert et navigation gestuelle, restent nécessaires.
+
+
+---
+
+# Annexe — Dépannage « Famille de données : Missing or insufficient permissions » (21 décembre 2026)
+
+Le catalogue `platform_catalogs/{famille}/items/{élément}` ne contient que des métadonnées globales. Tout compte connecté peut désormais le lire, même si son adresse e-mail n'est pas vérifiée ; un visiteur anonyme reste bloqué. Les créations, modifications et archivages sont réservés au Founder principal (`forslog@gmail.com`) avec adresse vérifiée. Avant chaque écriture Founder, l'application recharge le profil Firebase et force le renouvellement du jeton.
+
+## Publication obligatoire des règles
+
+Un commit GitHub ou un déploiement GitHub Pages ne publie pas les règles Firestore. Les règles doivent être publiées sur le projet `resonant-botany-0drm3`, base nommée `ai-studio-multiclubs-6c5e6674-01b7-411f-8eac-23dd9ab7c3ec`.
+
+Depuis un terminal authentifié avec Firebase CLI, à la racine du dépôt :
+
+```bash
+firebase deploy --only firestore:rules --project resonant-botany-0drm3
+```
+
+Vérifier dans Firebase Console que la publication cible bien la base nommée PulseClub et non `(default)`.
+
+## Contrôles
+
+1. Un utilisateur connecté peut lire les familles et leurs métadonnées.
+2. Le Founder vérifié peut créer, modifier, désactiver et restaurer un élément.
+3. Un compte non-Founder peut lire, mais ne peut pas écrire.
+4. Un visiteur déconnecté ne peut pas lire le catalogue.
+5. Si l'erreur persiste, contrôler le projet et l'ID de base sélectionnés dans Firebase Console et republier les règles du dépôt.
+
+Ne jamais corriger cette erreur en ouvrant les collections privées `users`, `members`, `payments`, `enrollments` ou les données opérationnelles des clubs à tous les utilisateurs.
