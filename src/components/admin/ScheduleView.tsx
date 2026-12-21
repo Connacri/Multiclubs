@@ -72,7 +72,7 @@ export function ScheduleView({
   // Create form
   const [title, setTitle] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [discipline, setDiscipline] = useState<Discipline>('CrossFit');
+  const [discipline, setDiscipline] = useState<Discipline>('');
   const [kind, setKind] = useState<SessionKind>('cours');
   const [coach, setCoach] = useState(db.coaches?.[0]?.name || 'Amira Benali');
   const [room, setRoom] = useState('Studio Principal');
