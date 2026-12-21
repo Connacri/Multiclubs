@@ -28,7 +28,7 @@ import type {
   MembershipPlanType,
   PulseClubDatabase,
 } from '../../types/pulseclub';
-import { getCreatedDisciplines } from '../../utils/disciplineColors';
+import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import {
   DOC_SLOTS,
   INSURANCE_PLANS,
@@ -358,6 +358,7 @@ export function EnrollmentView({
   onSubmitEnrollment,
   onReviewEnrollment,
 }: EnrollmentViewProps) {
+  const disciplineOptions = useDisciplineCatalog();
   const isStaff = role === 'admin' || role === 'club';
   const enrollments = db.enrollments || [];
   const activeMember = db.members.find((m) => m.id === activeMemberId) || db.members[0];
@@ -397,19 +398,7 @@ export function EnrollmentView({
     role === 'client' && activeMember ? activeMember.disciplines : []
   );
 
-  const createdDisciplines = useMemo(() => {
-    const selectedClub = db.clubs.find((c) => c.id === clubId);
-    const clubEvents = selectedClub
-      ? db.events.filter((e) => e.clubId === selectedClub.id)
-      : [];
-    const scoped = getCreatedDisciplines(
-      selectedClub ? [selectedClub] : db.clubs,
-      clubEvents,
-      disciplines
-    );
-    if (scoped.length > 0) return scoped;
-    return getCreatedDisciplines(db.clubs, db.events, disciplines);
-  }, [db.clubs, db.events, clubId, disciplines]);
+  const createdDisciplines = disciplineOptions;
   const [planType, setPlanType] = useState<MembershipPlanType>(
     role === 'client' && activeMember ? activeMember.planType : 'trimestriel'
   );
