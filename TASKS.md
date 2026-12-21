@@ -136,6 +136,23 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 - [ ] Clubs : création, modification, suppression, modération, visibilité, responsables, horaires et géolocalisation.
 - [ ] Utilisateurs, profils et rôles : cycle de vie et permissions.
 - [ ] Paramètres du réseau et paramètres propres à chaque club.
+
+### Catalogue central des disciplines — décision fonctionnelle obligatoire
+
+**Décision validée :** aucune discipline sportive ne doit être définie en dur dans le code (union TypeScript, tableaux constants, options de formulaire, valeurs de secours ou listes dupliquées).
+
+- [ ] Créer dans le profil **Founder** (compte fondateur autorisé : `forslog@gmail.com`) un module d'administration « Disciplines ».
+- [ ] Gérer le catalogue central dans Firestore, avec identifiants stables et champs structurés : nom, description, catégorie, icône, statut actif/archivé, dates et auteur des modifications.
+- [ ] Permettre au Founder de créer, modifier, activer, désactiver et archiver une discipline ; préserver les références historiques.
+- [ ] Charger les disciplines depuis Firestore dans tous les écrans et services concernés ; supprimer les listes codées en dur et les duplications.
+- [ ] Les clubs peuvent uniquement sélectionner les disciplines actives du catalogue central et gérer leur propre sélection ; ils ne peuvent pas créer/modifier le catalogue global.
+- [ ] Les coachs, adhérents, inscriptions, plannings, présences, performances, groupes, extras, tournois, matchs et statistiques doivent référencer les mêmes identifiants de discipline.
+- [ ] Prévoir le chargement, l'état vide, les erreurs réseau, le cache hors ligne et la synchronisation ; ne pas réintroduire de liste statique comme fallback métier.
+- [ ] Migrer les données existantes (noms actuels vers IDs stables) sans perdre l'historique, les associations de clubs ni les inscriptions.
+- [ ] Protéger les écritures Firestore : seul le Founder vérifié peut administrer le catalogue ; tests positifs/négatifs par rôle obligatoires.
+- [ ] Vérifier les données de démonstration, les seeds et les règles Firestore pour qu'aucune initialisation ne réécrase le catalogue réel.
+- [ ] Mettre à jour les guides, tutoriels et le guide NotebookLM dans le même chantier.
+- [ ] Critères de clôture : recherche globale sans listes de disciplines codées en dur, tests de permissions réussis, migration validée et parcours complet testé sur plusieurs clubs.
 - [ ] Demandes de rôle et modération des contenus.
 - [ ] Notifications et journal des opérations administratives.
 
@@ -370,3 +387,12 @@ Pour chaque module : vérifier l'écran, les actions, les règles métier, les d
 - Guide NotebookLM contrôlé : aucune ancienne URL de dépôt/Pages à corriger ; son contenu reste cohérent avec le nom PulseClub.
 - Commits : audit TASKS `e406e0dd1800fddd9a5eeaa3bd2f8734c71b82f5` ; README `fc16def300e7a6d71773e60992a600b19b397e8f`.
 - À poursuivre : recherche globale des anciennes références dans les autres fichiers, suite de tests Firestore exécutable, cartographie des écritures, puis remédiation progressive et mise à jour du guide à chaque changement.
+
+
+### 2026-12-21 — Décision produit : catalogue dynamique des disciplines
+
+- Décision confirmée : les disciplines ne doivent jamais être codées en dur.
+- Leur création et leur administration doivent être disponibles dans le profil Founder associé au compte autorisé `forslog@gmail.com`.
+- Firestore devient la source centrale du catalogue ; les clubs sélectionnent les disciplines actives sans pouvoir administrer le catalogue global.
+- Ajout d'un chantier dédié dans l'audit fonctionnel : schéma, droits, intégration à tous les modules, migration des données existantes, tests et documentation.
+- Aucun changement applicatif ni déploiement n'est déclaré à ce stade ; l'implémentation reste à réaliser et à vérifier.
