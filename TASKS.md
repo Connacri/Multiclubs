@@ -508,3 +508,14 @@ Règles de portée et de gouvernance :
 - [ ] Raccorder les écrans de création/édition de clubs, adhérents, coachs, événements et tournois au catalogue Firestore.
 - [ ] Remplacer les chaînes de discipline par des IDs stables dans les modèles et données historiques ; prévoir une migration réversible et conserver l'affichage des anciens libellés.
 - [ ] Ne pas retirer les constantes historiques tant que tous les consommateurs et les parcours hors ligne ne sont pas migrés et testés.
+
+
+### Consommation du catalogue disciplines — première intégration (2026-12-21)
+- [x] Ajouter un hook de lecture du catalogue global des disciplines depuis Firestore.
+- [x] Conserver les disciplines historiques en fallback hors ligne et les fusionner aux valeurs distantes pour ne pas rendre les anciens clubs/dossiers impossibles à éditer.
+- [x] Raccorder le formulaire de création/modification des clubs à ce catalogue.
+- [x] Autoriser la lecture des référentiels aux utilisateurs authentifiés vérifiés ; conserver toutes les écritures réservées au Founder principal.
+- [ ] Déployer les règles Firestore après revue et test sur projet Firebase de test.
+- [ ] Étendre le hook et le raccordement aux plannings, tournois, extras, suivi, profils et formulaires coachs.
+- [ ] Ajouter une proposition de nouvelle discipline par un club avec validation Founder avant publication globale.
+- [ ] Ajouter des tests de règles Firestore (lecture vérifiée, refus anonyme, refus d'écriture non-Founder) et tests UI hors ligne.
