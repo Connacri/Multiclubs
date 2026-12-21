@@ -153,7 +153,7 @@ export function ClubsView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !city.trim()) return;
+    if (!name.trim() || !city.trim() || disciplines.length === 0) return;
 
     const payload = {
       name: name.trim(),
