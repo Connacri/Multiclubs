@@ -620,6 +620,7 @@ Règles de portée et de gouvernance :
 - [x] Remplacer la carte publique des clubs par OpenStreetMap ; la liste des clubs permet de sélectionner le lieu affiché.
 - [x] Remplacer la découverte Google Places par une recherche d'équipements sportifs via OpenStreetMap Overpass.
 - [x] Remplacer l'autocomplétion Google Places par Nominatim avec temporisation, cache persistant et limitation de fréquence.
+- [x] Corriger le prédicat de recherche textuelle Overpass qui bloquait la compilation du module de découverte sportive.
 - [x] Ajouter cache Overpass de 7 jours, déduplication des requêtes et limitation des appels.
 - [x] Supprimer APIProvider, les gestionnaires de quotas Google Maps, la dépendance @vis.gl/react-google-maps, les types Google Maps et VITE_GOOGLE_MAPS_API_KEY.
 - [x] Préserver les coordonnées latitude/longitude ; conserver googlePlaceId uniquement comme champ historique de compatibilité.
