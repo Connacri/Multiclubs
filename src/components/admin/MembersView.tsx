@@ -17,6 +17,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { AutocompleteField } from '../shared/AutocompleteField';
 import {
   addDays,
   buildMembersCsv,
@@ -458,40 +459,19 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
               <label htmlFor="m-fullname" className="field-label">
                 Nom complet *
               </label>
-              <input
-                id="m-fullname"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ex: Nadia Benali"
-                className="field-input"
-              />
+              <AutocompleteField id="m-fullname" type="text" value={fullName} onChange={setFullName} options={db.members.filter((member) => member.clubId === clubId).map((member) => member.fullName)} placeholder="Ex: Nadia Benali" />
             </div>
             <div>
               <label htmlFor="m-phone" className="field-label">
                 Téléphone (Algérie) *
               </label>
-              <input
-                id="m-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="Ex: 0550 45 12 88"
-                className="field-input font-mono"
-              />
+              <AutocompleteField id="m-phone" type="tel" value={phone} onChange={setPhone} options={db.members.filter((member) => member.clubId === clubId).map((member) => member.phone)} placeholder="Ex: 0550 45 12 88" className="field-input font-mono" />
             </div>
             <div>
               <label htmlFor="m-email" className="field-label">
                 Email
               </label>
-              <input
-                id="m-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="nadia@mail.dz"
-                className="field-input"
-              />
+              <AutocompleteField id="m-email" type="email" value={email} onChange={setEmail} options={db.members.filter((member) => member.clubId === clubId).map((member) => member.email)} placeholder="nadia@mail.dz" />
             </div>
             <div>
               <label htmlFor="m-emergency" className="field-label">
