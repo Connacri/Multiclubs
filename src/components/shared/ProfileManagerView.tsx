@@ -240,7 +240,7 @@ export function ProfileManagerView({
         isQuotaExceededError(err)
           ? 'Quota Cloud dépassé pour aujourd’hui.'
           : err instanceof Error
-          ? err.message
+          ? err.message.replace(/Firebase/gi, 'Cloud').replace(/Firestore/gi, 'Cloud')
           : 'Erreur lors de la sauvegarde du profil.',
         'error'
       );
