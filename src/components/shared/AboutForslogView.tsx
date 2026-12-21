@@ -45,7 +45,7 @@ const FORSLOG_INFO = {
 const STACK_ITEMS = [
   'Flutter & DevOps',
   'Cloud temps réel',
-  'Realtime Database',
+  'Cloud synchronisation',
   'Supabase',
   'ObjectBox',
   'SQLite Offline-First',
