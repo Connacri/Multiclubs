@@ -172,135 +172,142 @@ export function HorizontalPillCalendar({
   };
 
   return (
-    <div className="card-petrol w-full max-w-full min-w-0 overflow-hidden rounded-[28px] p-4 sm:p-6 space-y-4">
-      {/* Header: < Month Year > matching reference right screen */}
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={() => scrollBy(-280)}
-          aria-label="Jours précédents"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
+    <div className="bento-surface w-full max-w-full min-w-0 overflow-hidden rounded-[32px] p-5 sm:p-6 space-y-5">
+      {/* Header matching Ref Image 6 Upcoming Meetings card */}
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <CalendarDays className="h-5 w-5 shrink-0 text-petrol-800 dark:text-apricot-400" />
+            <h3 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-petrol-950 dark:text-white truncate">
+              {monthLabel}
+            </h3>
+          </div>
+          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+            {selectedDate === 'all'
+              ? `${Object.values(eventCountsByDate).reduce((a, b) => a + b, 0)} séance(s)`
+              : `${eventCountsByDate[selectedDate] || 0} séance(s) · ${selectedDate}`}
+          </p>
+        </div>
 
-        <div className="flex items-center justify-center gap-2 min-w-0 flex-1">
-          {onOpenMonthPicker ? (
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => scrollBy(-280)}
+            aria-label="Jours précédents"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-petrol-900/10 bg-white text-petrol-900 hover:bg-petrol-50 dark:border-white/12 dark:bg-white/6 dark:text-white transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
+          </button>
+          {onOpenMonthPicker && (
             <button
               type="button"
               onClick={onOpenMonthPicker}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-display text-base sm:text-lg font-bold text-white hover:bg-white/10 transition-colors truncate cursor-pointer"
+              className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-petrol-900/12 bg-white px-3.5 text-xs font-bold text-petrol-900 hover:bg-petrol-50 dark:border-white/12 dark:bg-white/6 dark:text-white transition-colors cursor-pointer"
             >
-              <CalendarDays className="h-4 w-4 text-apricot-400 shrink-0" />
-              <span className="truncate">{monthLabel}</span>
+              <span className="truncate max-w-[110px]">{monthLabel.split(' ')[0]}</span>
             </button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-bold text-white truncate">
-              <span className="truncate">{monthLabel}</span>
-            </span>
           )}
+          <button
+            type="button"
+            onClick={() => scrollBy(280)}
+            aria-label="Jours suivants"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-petrol-900/10 bg-white text-petrol-900 hover:bg-petrol-50 dark:border-white/12 dark:bg-white/6 dark:text-white transition-colors cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+          </button>
         </div>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => scrollBy(280)}
-          aria-label="Jours suivants"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+      {/* Infinite lazy-scrolling vertical date pills (Ref Image 6) */}
+      <div className="relative">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-2 -mx-1 px-1"
         >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
+          {days.map((iso) => {
+            const d = new Date(`${iso}T12:00:00`);
+            const weekday = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' })
+              .format(d)
+              .replace('.', '');
+            const dayNum = d.getDate();
+            const isSelected = selectedDate === iso;
+            const isToday = iso === todayIso;
+            const count = eventCountsByDate[iso] || 0;
+            const holiday = getHolidayForDate(holidays, iso, clubId === 'all' ? undefined : clubId);
 
-      {/* Infinite lazy-scrolling horizontal date strip */}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="flex items-stretch gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1"
-      >
-        {days.map((iso) => {
-          const d = new Date(`${iso}T12:00:00`);
-          const weekday = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' })
-            .format(d)
-            .replace('.', '');
-          const dayNum = d.getDate();
-          const isSelected = selectedDate === iso;
-          const isToday = iso === todayIso;
-          const count = eventCountsByDate[iso] || 0;
-          const holiday = getHolidayForDate(holidays, iso, clubId === 'all' ? undefined : clubId);
-
-          return (
-            <button
-              key={iso}
-              type="button"
-              data-date={iso}
-              onClick={() => {
-                onSelectDate(iso);
-                setVisibleMonthIso(iso);
-              }}
-              title={holiday ? `${holiday.title} (jour férié)` : undefined}
-              className="relative flex min-w-[54px] sm:min-w-[60px] shrink-0 flex-col items-center gap-1.5 py-1.5 text-center cursor-pointer group"
-            >
-              <span
-                className={`text-[11px] font-medium capitalize transition-colors ${
-                  isSelected
-                    ? 'text-apricot-400 font-semibold'
-                    : holiday
-                    ? 'text-apricot-200'
-                    : 'text-white/65 group-hover:text-white'
-                }`}
+            return (
+              <button
+                key={iso}
+                type="button"
+                data-date={iso}
+                onClick={() => {
+                  onSelectDate(iso);
+                  setVisibleMonthIso(iso);
+                }}
+                title={holiday ? `${holiday.title} (jour férié)` : undefined}
+                className="relative flex min-w-[56px] sm:min-w-[62px] shrink-0 flex-col items-center gap-2.5 cursor-pointer group"
               >
-                {isToday ? t('Auj.') : locale === 'zh' || locale === 'ar' ? weekday : weekday.slice(0, 3)}
-              </span>
-
-              <span
-                className={`relative flex h-11 w-11 items-center justify-center rounded-full font-display text-sm sm:text-base font-bold tabular-nums transition-all ${
-                  isSelected
-                    ? 'bg-apricot-500 text-petrol-950 shadow-lg shadow-apricot-500/35 scale-105'
-                    : holiday
-                    ? 'bg-apricot-500/20 text-apricot-200 ring-1 ring-apricot-400/70 group-hover:bg-apricot-500/35'
-                    : isToday
-                    ? 'bg-white/15 text-white ring-1 ring-white/40 group-hover:bg-white/25'
-                    : 'text-white/90 group-hover:bg-white/10'
-                }`}
-              >
-                {dayNum}
-                {holiday && (
-                  <span
-                    className={`absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full ${
-                      isSelected
-                        ? 'bg-petrol-900 text-apricot-400'
-                        : 'bg-apricot-500 text-petrol-950'
-                    }`}
-                  >
-                    <Flag className="h-2.5 w-2.5" />
+                <span
+                  className={`relative flex h-[74px] w-full flex-col items-center justify-center gap-1 rounded-full border transition-all ${
+                    isSelected
+                      ? 'border-apricot-500 bg-gradient-to-b from-apricot-300 to-apricot-500 text-petrol-950 shadow-[0_10px_22px_-8px_rgba(245,170,70,0.65)] scale-[1.03]'
+                      : holiday
+                      ? 'border-apricot-300 bg-apricot-50 text-petrol-950 dark:border-apricot-400/40 dark:bg-apricot-500/15 dark:text-apricot-100'
+                      : isToday
+                      ? 'border-petrol-700/40 bg-petrol-50 text-petrol-950 dark:border-apricot-400/50 dark:bg-white/10 dark:text-white'
+                      : 'border-petrol-900/6 bg-[#f6f9fa] text-petrol-900 hover:bg-petrol-50 dark:border-white/8 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span className="font-display text-base font-extrabold tabular-nums leading-none">
+                    {dayNum}
                   </span>
-                )}
-              </span>
+                  <span className="text-[11px] font-semibold capitalize opacity-75 leading-none">
+                    {isToday ? t('Auj.') : locale === 'zh' || locale === 'ar' ? weekday : weekday.slice(0, 3)}
+                  </span>
+                  {holiday && (
+                    <span
+                      className={`absolute -top-1 -end-1 flex h-4 w-4 items-center justify-center rounded-full ${
+                        isSelected
+                          ? 'bg-petrol-950 text-apricot-400'
+                          : 'bg-apricot-500 text-petrol-950'
+                      }`}
+                    >
+                      <Flag className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </span>
 
-              {/* Subtle dot indicator for sessions */}
-              <span className="h-1.5 flex items-center justify-center">
-                {count > 0 && !isSelected && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-apricot-400" />
-                )}
-                {isSelected && count > 0 && (
-                  <motion.span
-                    layoutId="infinite-cal-dot"
-                    className="h-1 w-4 rounded-full bg-apricot-400"
+                {/* Dotted timeline node underneath matching Ref Image 6 */}
+                <span className="relative flex h-3 w-full items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 border-t border-dotted border-petrol-300/70 dark:border-white/20"
                   />
-                )}
-              </span>
-            </button>
-          );
-        })}
+                  {isSelected ? (
+                    <motion.span
+                      layoutId="infinite-cal-dot"
+                      className="relative z-10 h-2.5 w-2.5 rounded-full bg-petrol-950 ring-2 ring-white dark:bg-apricot-400 dark:ring-[#10262f]"
+                    />
+                  ) : count > 0 ? (
+                    <span className="relative z-10 h-2 w-2 rounded-full bg-apricot-500" />
+                  ) : (
+                    <span className="relative z-10 h-1.5 w-1.5 rounded-full bg-petrol-200 dark:bg-white/25" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Bottom quick controls + signature warm amber full-width pill CTA */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Bottom quick controls */}
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {primaryCtaLabel && onPrimaryCta ? (
           <button
             type="button"
             onClick={onPrimaryCta}
-            className="btn-amber flex min-h-[46px] flex-1 min-w-[160px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 shadow-lg shadow-apricot-500/25 cursor-pointer"
+            className="btn-amber flex min-h-[44px] flex-1 min-w-[160px] items-center justify-center gap-2 rounded-full bg-petrol-950 px-5 text-sm font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 cursor-pointer"
           >
             {primaryCtaLabel}
           </button>
@@ -308,7 +315,7 @@ export function HorizontalPillCalendar({
           <button
             type="button"
             onClick={jumpToToday}
-            className="btn-amber flex min-h-[44px] flex-1 min-w-[120px] items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-xs sm:text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            className="flex min-h-[42px] flex-1 min-w-[120px] items-center justify-center gap-2 rounded-full bg-petrol-950 px-5 text-xs sm:text-sm font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 transition-colors cursor-pointer"
           >
             Aller à aujourd’hui
           </button>
@@ -318,10 +325,10 @@ export function HorizontalPillCalendar({
           <button
             type="button"
             onClick={() => onSelectDate('all')}
-            className={`min-h-[44px] rounded-full px-4 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`min-h-[42px] rounded-full px-4 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
               selectedDate === 'all'
-                ? 'bg-white text-petrol-900'
-                : 'bg-white/12 text-white hover:bg-white/20'
+                ? 'bg-apricot-500 text-petrol-950'
+                : 'bg-petrol-50 text-petrol-900 hover:bg-petrol-100 dark:bg-white/8 dark:text-slate-200'
             }`}
           >
             Tout voir

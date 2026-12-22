@@ -340,7 +340,6 @@ const ADMIN_NAV: {
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'coach_hub', label: 'Coachs & Stages', icon: UserPlus },
-  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'profile', label: 'Profil & Admins', icon: UserCog },
@@ -371,7 +370,6 @@ const CLUB_NAV: {
   { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
   { id: 'clubs', label: 'Mon club & Carte', icon: Building2 },
-  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -396,7 +394,6 @@ const COACH_NAV: {
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
-  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -417,7 +414,6 @@ const EXTRA_NAV: {
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
   { id: 'tournaments', label: 'Tournois', icon: Trophy },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
-  { id: 'public_preview', label: 'Comme le public me voit', icon: Eye },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -457,6 +453,7 @@ export default function App() {
   const [db, setDb] = useState<PulseClubDatabase | null>(null);
   const [mode, setMode] = useState<AppRole>('visiteur');
   const [adminView, setAdminView] = useState<WorkspaceView>('schedule');
+  const lastPrivateViewRef = useRef<WorkspaceView>('schedule');
   const [clientView, setClientView] = useState<ClientView>('home');
   const autoRoleAppliedUidRef = useRef<string | null>(null);
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
@@ -5738,6 +5735,22 @@ export default function App() {
       : mode === 'visiteur'
       ? VISITOR_NAV
       : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
+  const isPublicPreviewActive = adminView === 'public_preview';
+  const handleTogglePublicPreview = () => {
+    closeAdDetail();
+    if (adminView === 'public_preview') {
+      const fallback = activeNav[0]?.id || 'schedule';
+      setAdminView(
+        lastPrivateViewRef.current && lastPrivateViewRef.current !== 'public_preview'
+          ? lastPrivateViewRef.current
+          : fallback
+      );
+    } else {
+      lastPrivateViewRef.current = adminView;
+      setAdminView('public_preview');
+    }
+    setMobileMenuOpen(false);
+  };
   const roleLabel =
     mode === 'admin'
       ? 'Administration'
@@ -5881,7 +5894,41 @@ export default function App() {
               <PulseClubLogo className="h-[28px] w-auto" alt={db.settings.organizationName} />
             </div>
 
-            <div className="px-3 pt-3 pb-1 shrink-0">
+            <div className="px-3 pt-3 pb-1 space-y-2 shrink-0">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPublicPreviewActive}
+                onClick={handleTogglePublicPreview}
+                className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                  isPublicPreviewActive
+                    ? 'border-emerald-500/50 bg-emerald-50 text-emerald-900 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
+                    : 'border-petrol-200/80 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Eye className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Vue publique</span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                    isPublicPreviewActive
+                      ? 'bg-emerald-600 dark:bg-emerald-500'
+                      : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+                      isPublicPreviewActive
+                        ? isRtl
+                          ? '-translate-x-4'
+                          : 'translate-x-4'
+                        : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -5922,17 +5969,17 @@ export default function App() {
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }
                       }}
-                      className={`relative w-full flex min-h-[40px] items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                      className={`relative w-full flex min-h-[42px] items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                         active
                           ? 'text-white'
-                          : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+                          : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-950 dark:text-slate-300 dark:hover:bg-white/6 dark:hover:text-white'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="admin-sidebar-active"
                           transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                          className="absolute inset-0 rounded-2xl bg-petrol-800 shadow-sm dark:bg-apricot-500/20"
+                          className="absolute inset-0 rounded-full bg-petrol-950 shadow-sm dark:bg-apricot-500/22"
                         />
                       )}
                       <span className="relative z-10 flex items-center gap-2.5 truncate">
@@ -5991,7 +6038,7 @@ export default function App() {
                   {
                     key: 'suivi',
                     label: 'Suivi & Config',
-                    ids: new Set(['coach_hub', 'public_preview', 'tracking', 'prints', 'feedback', 'notifications', 'tutorial', 'profile', 'settings', 'about']),
+                    ids: new Set(['coach_hub', 'tracking', 'prints', 'feedback', 'notifications', 'tutorial', 'profile', 'settings', 'about']),
                   },
                 ];
 
@@ -6100,6 +6147,42 @@ export default function App() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
+                <div className="px-3 pt-3 pb-1 shrink-0">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isPublicPreviewActive}
+                    onClick={handleTogglePublicPreview}
+                    className={`w-full flex min-h-[42px] items-center justify-between rounded-xl border px-3.5 text-xs font-bold transition-colors cursor-pointer ${
+                      isPublicPreviewActive
+                        ? 'border-emerald-500/50 bg-emerald-50 text-emerald-900 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-200'
+                        : 'border-petrol-200/80 bg-white text-petrol-800 hover:bg-petrol-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Eye className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Vue publique</span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+                        isPublicPreviewActive
+                          ? 'bg-emerald-600 dark:bg-emerald-500'
+                          : 'bg-slate-300 dark:bg-slate-600'
+                      }`}
+                    >
+                      <span
+                        className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+                          isPublicPreviewActive
+                            ? isRtl
+                              ? '-translate-x-4'
+                              : 'translate-x-4'
+                            : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                </div>
                 <nav className="flex-1 overflow-y-auto p-3 space-y-1">
                   {activeNav.map((item) => {
                     const Icon = item.icon;
@@ -6116,10 +6199,10 @@ export default function App() {
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }
                         }}
-                        className={`w-full flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium ${
+                        className={`w-full flex items-center justify-between rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
                           active
-                            ? 'bg-petrol-800 text-white dark:bg-apricot-500/20 dark:text-apricot-200'
-                            : 'text-slate-600 dark:text-slate-300'
+                            ? 'bg-petrol-950 text-white shadow-sm dark:bg-apricot-500/22 dark:text-apricot-200'
+                            : 'text-petrol-700 hover:bg-petrol-50 dark:text-slate-300 dark:hover:bg-white/6'
                         }`}
                       >
                         <span className="flex items-center gap-3">

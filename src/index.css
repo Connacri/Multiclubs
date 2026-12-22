@@ -132,6 +132,109 @@
     border-color: rgba(255, 255, 255, 0.08);
   }
 
+  /* Bento Reference System — preserves original Petrol Teal & Warm Apricot palette */
+  .bento-surface {
+    background-color: #ffffff;
+    border: 1px solid rgba(16, 50, 61, 0.07);
+    box-shadow: 0 14px 36px -22px rgba(11, 36, 44, 0.18), 0 2px 6px -2px rgba(11, 36, 44, 0.04);
+  }
+
+  .dark .bento-surface {
+    background-color: #10262f;
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 16px 40px -22px rgba(0, 0, 0, 0.55);
+  }
+
+  .bento-tray {
+    background-color: #edf3f5;
+    border: 1px solid rgba(16, 50, 61, 0.06);
+  }
+
+  .dark .bento-tray {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .bento-aura-plate {
+    background:
+      radial-gradient(circle at 12% 18%, rgba(245, 170, 70, 0.28), transparent 46%),
+      radial-gradient(circle at 86% 20%, rgba(45, 126, 149, 0.26), transparent 52%),
+      radial-gradient(circle at 60% 95%, rgba(20, 64, 78, 0.12), transparent 50%),
+      #f2f7f9;
+  }
+
+  .dark .bento-aura-plate {
+    background:
+      radial-gradient(circle at 12% 18%, rgba(245, 170, 70, 0.2), transparent 46%),
+      radial-gradient(circle at 86% 20%, rgba(45, 126, 149, 0.28), transparent 52%),
+      #0c2129;
+  }
+
+  .bento-pill-row {
+    background-color: #f3f7f9;
+    transition: background-color 160ms ease, transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .bento-pill-row:hover {
+    background-color: #e6eff3;
+  }
+
+  .dark .bento-pill-row {
+    background-color: rgba(255, 255, 255, 0.055);
+  }
+
+  .dark .bento-pill-row:hover {
+    background-color: rgba(255, 255, 255, 0.095);
+  }
+
+  .bento-dark-card {
+    background:
+      radial-gradient(circle at 16% 0%, rgba(34, 102, 122, 0.45), transparent 52%),
+      radial-gradient(circle at 88% 92%, rgba(245, 170, 70, 0.14), transparent 45%),
+      linear-gradient(155deg, #0f2e38 0%, #091d24 100%);
+    color: #ffffff;
+    box-shadow: 0 22px 46px -22px rgba(9, 29, 36, 0.65);
+  }
+
+  .bento-accent-card {
+    background: linear-gradient(145deg, #f8c474 0%, #f5aa46 58%, #eba03b 100%);
+    color: #0b242c;
+    box-shadow: 0 20px 42px -22px rgba(221, 139, 40, 0.52);
+  }
+
+  .bento-hatched {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(16, 50, 61, 0.06),
+      rgba(16, 50, 61, 0.06) 4px,
+      transparent 4px,
+      transparent 10px
+    );
+  }
+
+  .dark .bento-hatched {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.07),
+      rgba(255, 255, 255, 0.07) 4px,
+      transparent 4px,
+      transparent 10px
+    );
+  }
+
+  .bento-dock-glass {
+    background-color: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(16, 50, 61, 0.08);
+    box-shadow: 0 18px 40px -16px rgba(11, 36, 44, 0.26), 0 2px 8px -2px rgba(11, 36, 44, 0.06);
+    backdrop-filter: blur(18px);
+  }
+
+  .dark .bento-dock-glass {
+    background-color: rgba(13, 35, 43, 0.94);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 46px -16px rgba(0, 0, 0, 0.65);
+  }
+
   /* Ergonomic readable form controls (WCAG touch target >= 44px, legible 15px text) */
   .field-label {
     display: block;
