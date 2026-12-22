@@ -149,7 +149,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   // Apply lossless DOM translation observer across the entire app
   useEffect(() => {
-    const root = document.getElementById('root');
+    const root = document.body;
     if (!root) return;
 
     let applying = false;

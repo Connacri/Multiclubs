@@ -16,6 +16,11 @@ import { COMPLETE_TUTORIAL_PART2_DICT } from './completeTutorialPart2Dict';
 import { COMPLETE_LAB_AND_PANELS_DICT } from './completeLabAndPanelsDict';
 import { COMPLETE_UTILS_PART1_DICT } from './completeUtilsPart1Dict';
 import { COMPLETE_UTILS_PART2_DICT } from './completeUtilsPart2Dict';
+import { COMPLETE_ALL_APP_DICT } from './completeAllAppDict';
+import { COMPLETE_ALL_ADMIN_DICT } from './completeAllAdminDict';
+import { COMPLETE_ALL_PANELS_DICT } from './completeAllPanelsAndClientDict';
+import { COMPLETE_ALL_SHARED_DICT } from './completeAllSharedDict';
+import { COMPLETE_ALL_TAIL_DICT } from './completeAllTailDict';
 
 /**
  * Exhaustive exact phrase dictionary mapping PulseClub French source copy
@@ -1058,6 +1063,37 @@ export function translatePattern(raw: string, locale: Locale): string | null {
     return `Al día (${m[1]} d)`;
   }
 
+  // "Retards mensuels (>N j)"
+  if ((m = raw.match(/^Retards mensuels\s*\(>\s*(\d+)\s*j\)$/i))) {
+    if (locale === 'ar') return `تأخرات شهرية (>${m[1]} ي)`;
+    if (locale === 'zh') return `月度逾期（>${m[1]} 天）`;
+    if (locale === 'en') return `Monthly overdue (>${m[1]} d)`;
+    return `Retrasos mensuales (>${m[1]} d)`;
+  }
+
+  // "Tarif/h (X)" or "Tarif (X)"
+  if ((m = raw.match(/^Tarif(\/h)?\s*\(([^)]+)\)$/i))) {
+    const perH = m[1] ? '/h' : '';
+    if (locale === 'ar') return `${perH ? 'السعر/س' : 'السعر'} (${m[2]})`;
+    if (locale === 'zh') return `${perH ? '时薪' : '价格'}（${m[2]}）`;
+    if (locale === 'en') return `Rate${perH} (${m[2]})`;
+    return `Tarifa${perH} (${m[2]})`;
+  }
+
+  // "≤ N km"
+  if ((m = raw.match(/^≤\s*(\d+)\s*km$/i))) {
+    if (locale === 'ar') return `≤ ${m[1]} كم`;
+    if (locale === 'zh') return `≤ ${m[1]} 公里`;
+    return `≤ ${m[1]} km`;
+  }
+
+  // Generic "<Label> (N)" fallback using dictionary lookup on <Label>
+  if ((m = raw.match(/^([^()]{2,60}?)\s*\((\d+)\)$/))) {
+    const base = m[1].trim();
+    const tr = lookupExact(base, locale);
+    if (tr) return `${tr} (${m[2]})`;
+  }
+
   // French Month + Year fallback (e.g. "Décembre 2026")
   if ((m = raw.match(/^(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre)\s+(\d{4})$/i))) {
     const cap = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
@@ -1084,6 +1120,11 @@ function ensureNormalizedCaches() {
   if (normalizedDictCache && normalizedZhCache) return;
   normalizedDictCache = new Map<string, TranslationTriplet>();
   for (const dict of [
+    COMPLETE_ALL_APP_DICT,
+    COMPLETE_ALL_ADMIN_DICT,
+    COMPLETE_ALL_PANELS_DICT,
+    COMPLETE_ALL_SHARED_DICT,
+    COMPLETE_ALL_TAIL_DICT,
     COMPLETE_COVERAGE_DICT,
     COMPLETE_CORE_DICT,
     COMPLETE_WORKSPACE_DICT,
@@ -1122,6 +1163,11 @@ function lookupExact(text: string, locale: Locale): string | null {
     if (zh) return zh;
   }
   const hit =
+    COMPLETE_ALL_APP_DICT[text] ||
+    COMPLETE_ALL_ADMIN_DICT[text] ||
+    COMPLETE_ALL_PANELS_DICT[text] ||
+    COMPLETE_ALL_SHARED_DICT[text] ||
+    COMPLETE_ALL_TAIL_DICT[text] ||
     COMPLETE_COVERAGE_DICT[text] ||
     COMPLETE_CORE_DICT[text] ||
     COMPLETE_WORKSPACE_DICT[text] ||
