@@ -1,5 +1,6 @@
 import type {
   AppRole,
+  Club,
   ClubRoleRequest,
   CoachProfile,
   Member,
