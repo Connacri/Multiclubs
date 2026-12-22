@@ -49,6 +49,8 @@ import { PulseClubLogo } from '../shared/PulseClubLogo';
 import { ShareTicketModal, type ShareTicketPayload } from '../shared/ShareTicketModal';
 import { TimedAdOverlay } from '../shared/TimedAdOverlay';
 import { CoCreationBanner } from '../shared/CoCreationBanner';
+import { EditorialTicketCard, StyledEntityProfileCard } from '../shared/EditorialWidgets';
+import { useAppearance } from '../../contexts/AppearanceContext';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -115,6 +117,7 @@ export function PublicVisitorShell({
   onOpenCoCreation,
 }: PublicVisitorShellProps) {
   const { isRtl } = useI18n();
+  const { getClubStyle } = useAppearance();
   const [tab, setTab] = useState<VisitorTab>(() => readInitialVisitorTab());
   const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
   const [scheduleDiscFilter, setScheduleDiscFilter] = useState<string>('all');
@@ -268,7 +271,7 @@ export function PublicVisitorShell({
           onClickAd(ad.id);
           onOpenAdDetail(ad.id);
         }}
-        className={`group text-left w-full rounded-3xl overflow-hidden bg-white dark:bg-[#112831] border border-petrol-900/10 dark:border-white/10 shadow-sm hover:shadow-xl hover:border-apricot-400/60 transition-all cursor-pointer flex ${
+        className={`group text-left w-full rounded-3xl overflow-hidden bg-white dark:bg-[#1e223d] border border-petrol-900/10 dark:border-white/10 shadow-sm hover:shadow-xl hover:border-apricot-400/60 transition-all cursor-pointer flex ${
           compact ? 'flex-col' : 'flex-col sm:flex-row'
         }`}
       >
@@ -346,11 +349,11 @@ export function PublicVisitorShell({
   };
 
   return (
-    <div className="relative min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100">
+    <div className="relative min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-950 dark:bg-[#14172B] dark:text-slate-100">
       <GhibliBackdrop enabled darkMode={Boolean(db.settings.darkMode)} />
 
       {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
-      <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-3 sm:px-6">
+      <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/10 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#1A1E36]/92 px-3 sm:px-6">
         <div className="max-w-[1440px] mx-auto h-full flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <button
             type="button"
@@ -580,98 +583,39 @@ export function PublicVisitorShell({
                   />
                 ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {publicClubs.slice(0, 6).map((club) => {
-                    const logoSrc = getClubLogo(club);
-                    return (
-                    <article
+                  {publicClubs.slice(0, 6).map((club) => (
+                    <StyledEntityProfileCard
                       key={club.id}
-                      className="card-porcelain rounded-3xl overflow-hidden flex flex-col"
-                    >
-                      <div className="relative h-44 bg-petrol-900 overflow-hidden">
-                        <AutoImageCarousel
-                          images={[club.imageUrl, ...(club.galleryUrls || [])]}
-                          alt={club.name}
-                          className="h-full w-full"
-                          imgClassName="h-full w-full object-cover"
-                        />
-                        <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-petrol-900 shadow-sm">
-                          <Star className="h-3 w-3 text-apricot-500 fill-apricot-500" />
-                          <span className="tabular-nums">{club.rating.toFixed(1)}</span>
-                        </span>
-                      </div>
-                      <ProfileBanner
-                        tone="club"
-                        label="Club sportif"
-                        affiliation={club.city}
-                        visibility="public"
-                        visibilityLabel="Public"
-                        size="compact"
-                      />
-                      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2.5">
-                            {logoSrc && (
-                              <img
-                                referrerPolicy="no-referrer"
-                                src={logoSrc}
-                                alt={`Logo ${club.name}`}
-                                className="h-9 w-9 rounded-xl object-cover border border-petrol-900/10 shrink-0"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <h3 className="font-display text-base font-bold text-petrol-950 dark:text-white truncate">
-                                {club.name}
-                              </h3>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 truncate">
-                                <MapPin className="h-3 w-3 shrink-0" />
-                                <span>{club.city}</span>
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {club.disciplines.slice(0, 4).map((d) => (
-                              <span
-                                key={d}
-                                className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-semibold text-petrol-800 dark:bg-white/10 dark:text-slate-200"
-                              >
-                                {d}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            <ClubVerificationBadge
-                              isVerified={club.isVerified}
-                              verificationStatus={club.verificationStatus}
-                            />
-                            <FreshnessBadge
-                              label="Données"
-                              dateIso={club.lastUpdatedAt}
-                              thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-                            />
-                            <FreshnessBadge
-                              label="Planning"
-                              dateIso={club.scheduleUpdatedAt || club.lastUpdatedAt}
-                              thresholdDays={db.settings.monthlyWarningDaysThreshold || 30}
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300">
-                          <p className="flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-apricot-600 shrink-0" />
-                            <span className="truncate">{club.openingHours}</span>
-                          </p>
-                          <p className="flex items-center gap-1.5">
-                            <Phone className="h-3.5 w-3.5 text-apricot-600 shrink-0" />
-                            <span className="font-mono">{club.phone}</span>
-                          </p>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                  })}
+                      styleOverride={getClubStyle(club.id)}
+                      name={club.name}
+                      subtitle={club.disciplines.slice(0, 4).join(' · ') || 'Club sportif'}
+                      metaLine={`${club.city} · ${club.openingHours}`}
+                      coverUrl={club.imageUrl}
+                      avatarUrl={getClubLogo(club)}
+                      avatarFallback={club.name.slice(0, 2)}
+                      verified={club.isVerified}
+                      stats={[
+                        { label: 'Note', value: club.rating.toFixed(1) },
+                        { label: 'Capacité', value: String(club.capacity) },
+                      ]}
+                      ctaLabel="Explorer"
+                      onCta={() => openTab('clubs')}
+                    />
+                  ))}
                 </div>
                 )}
               </section>
+
+              {upcomingEvents.length > 0 && (
+                <EditorialTicketCard
+                  eyebrow="Séance à la une"
+                  primaryTitle={upcomingEvents[0].title}
+                  secondaryMeta={`${upcomingEvents[0].date} · ${upcomingEvents[0].startTime}–${upcomingEvents[0].endTime}`}
+                  location={`${upcomingEvents[0].discipline} · ${clubMap.get(upcomingEvents[0].clubId)?.name || upcomingEvents[0].room}`}
+                  ctaLabel="Planning"
+                  onCta={() => openTab('schedule')}
+                />
+              )}
 
               {/* Preview: Upcoming Public Sessions & Open Tournaments */}
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -763,7 +707,7 @@ export function PublicVisitorShell({
                               {t.discipline} · {club?.name || ''} · {t.startDate}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                          <span className="shrink-0 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
                             {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
                           </span>
                         </div>
@@ -928,7 +872,7 @@ export function PublicVisitorShell({
                           <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
                             {ev.discipline}
                           </span>
-                          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
                             {ev.level}
                           </span>
                         </div>
@@ -1016,7 +960,7 @@ export function PublicVisitorShell({
                             <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
                               {t.discipline}
                             </span>
-                            <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                            <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
                               {t.standardRef}
                             </span>
                           </div>
@@ -1078,7 +1022,7 @@ export function PublicVisitorShell({
         aria-label="Navigation mobile visiteur"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
       >
-        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(20,64,78,0.4)] dark:border-white/12 dark:bg-[#0F262F]/92 p-1.5 grid grid-cols-5 gap-0.5">
+        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(30, 34, 61,0.4)] dark:border-white/12 dark:bg-[#1A1E36]/92 p-1.5 grid grid-cols-5 gap-0.5">
           {VISITOR_TABS.map((item) => {
             const Icon = item.icon;
             const active = !selectedAd && tab === item.id;
@@ -1109,17 +1053,17 @@ export function PublicVisitorShell({
       </nav>
 
       {/* Public Footer with Forslog Ltd & Contact */}
-      <footer className="relative z-10 mt-auto border-t border-petrol-900/8 bg-white/75 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/75 pb-24 lg:pb-0">
+      <footer className="relative z-10 mt-auto border-t border-petrol-900/8 bg-white/75 backdrop-blur-md dark:border-white/8 dark:bg-[#1A1E36]/75 pb-24 lg:pb-0">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex flex-wrap items-center gap-2">
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png?v=3`}
               alt="PulseClub"
               className="h-6 w-6 object-contain select-none shrink-0 dark:hidden"
               draggable={false}
             />
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png?v=3`}
               alt="PulseClub"
               className="hidden h-6 w-6 object-contain select-none shrink-0 dark:block"
               draggable={false}

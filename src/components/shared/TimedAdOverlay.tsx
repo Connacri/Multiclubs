@@ -227,7 +227,7 @@ export function TimedAdOverlay({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.24, ease: EASE_SMOOTH }}
-              className="relative w-full max-w-lg overflow-hidden rounded-[28px] bg-white shadow-2xl dark:bg-[#0F262F] border border-petrol-900/10 dark:border-white/15"
+              className="relative w-full max-w-lg overflow-hidden rounded-[28px] bg-white shadow-2xl dark:bg-[#1A1E36] border border-petrol-900/10 dark:border-white/15"
             >
               {/* Auto-close timer bar */}
               <div className="h-1.5 w-full bg-petrol-100 dark:bg-white/10">

@@ -997,17 +997,17 @@ export function TutorialHubView({
   return (
     <div className="space-y-6">
       {/* Hero header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#14404E] via-[#184D5D] to-[#22667A] p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E223D] via-[#184D5D] to-[#464F85] p-6 text-white shadow-lg">
         <img
           src={THEME_ASSETS.tutorialHub}
           alt="Académie et guide PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/40" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/80 to-[#1E223D]/40" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
               <GraduationCap className="h-4 w-4" />
               Académie PulseClub · Guide complet
             </p>
@@ -1026,7 +1026,7 @@ export function TutorialHubView({
                   setTourIndex(0);
                   setTourOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#F5AA46] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#14404E] hover:bg-[#F7B762] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#F54F1B] px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1E223D] hover:bg-[#F87447] cursor-pointer"
               >
                 <Play className="h-4 w-4" />
                 Lancer le tour guidé express
@@ -1045,11 +1045,11 @@ export function TutorialHubView({
           <div className="rounded-3xl bg-white/10 p-4 backdrop-blur-sm min-w-[230px] space-y-2">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-white/80">Progression globale</span>
-              <span className="text-[#F5AA46] tabular-nums">{totalPct}%</span>
+              <span className="text-[#F54F1B] tabular-nums">{totalPct}%</span>
             </div>
             <div className="h-2.5 rounded-full bg-white/15 overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#F5AA46] transition-all duration-300"
+                className="h-full rounded-full bg-[#F54F1B] transition-all duration-300"
                 style={{ width: `${totalPct}%` }}
               />
             </div>
@@ -1061,7 +1061,7 @@ export function TutorialHubView({
       </div>
 
       {/* Filters */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-3">
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3">
         <div className="grid gap-3 md:grid-cols-3">
           <div className="relative md:col-span-2">
             <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1098,8 +1098,8 @@ export function TutorialHubView({
                 onClick={() => setCategory(cat)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#14404E] text-white'
-                    : 'bg-slate-100 text-[#14404E] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                    ? 'bg-[#1E223D] text-white'
+                    : 'bg-slate-100 text-[#1E223D] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
                 }`}
               >
                 {CATEGORY_LABELS[cat]}
@@ -1120,11 +1120,11 @@ export function TutorialHubView({
           return (
             <div
               key={t.id}
-              className={`rounded-3xl border bg-white dark:bg-[#112831] shadow-sm transition ${
+              className={`rounded-3xl border bg-white dark:bg-[#1e223d] shadow-sm transition ${
                 isMastered
                   ? 'border-emerald-300 dark:border-emerald-500/40'
                   : expanded
-                  ? 'border-[#14404E]/50 dark:border-[#F5AA46]/40'
+                  ? 'border-[#1E223D]/50 dark:border-[#F54F1B]/40'
                   : 'border-slate-200 dark:border-white/10'
               }`}
             >
@@ -1137,7 +1137,7 @@ export function TutorialHubView({
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                     isMastered
                       ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-[#FFF0DF] text-[#14404E] dark:bg-[#F5AA46]/20 dark:text-[#F5AA46]'
+                      : 'bg-[#F4EAD7] text-[#1E223D] dark:bg-[#F54F1B]/20 dark:text-[#F54F1B]'
                   }`}
                 >
                   {isMastered ? <CheckCircle2 className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
@@ -1151,7 +1151,7 @@ export function TutorialHubView({
                       {t.durationMin} min · {doneList.length}/{t.steps.length} étapes
                     </span>
                   </div>
-                  <h3 className="font-display text-base font-extrabold text-[#14404E] dark:text-white">
+                  <h3 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white">
                     {t.title}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300">{t.shortDesc}</p>
@@ -1166,7 +1166,7 @@ export function TutorialHubView({
                   {/* Steps checklist */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#14404E] dark:text-[#F5AA46]">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1E223D] dark:text-[#F54F1B]">
                         <BookOpen className="h-3.5 w-3.5" />
                         Étapes pas-à-pas
                       </p>
@@ -1174,7 +1174,7 @@ export function TutorialHubView({
                         <button
                           type="button"
                           onClick={() => markAllDone(t)}
-                          className="text-[11px] font-bold text-teal-700 hover:underline dark:text-teal-300 cursor-pointer"
+                          className="text-[11px] font-bold text-apricot-700 hover:underline dark:text-apricot-400 cursor-pointer"
                         >
                           Tout cocher
                         </button>
@@ -1208,9 +1208,9 @@ export function TutorialHubView({
 
                   {/* Tip & Pitfall */}
                   <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-2xl bg-[#FFF8F0] border border-[#F5AA46]/30 p-3 text-xs text-[#14404E] dark:bg-[#F5AA46]/10 dark:text-[#FCE7CB]">
+                    <div className="rounded-2xl bg-[#FAF5EB] border border-[#F54F1B]/30 p-3 text-xs text-[#1E223D] dark:bg-[#F54F1B]/10 dark:text-[#FCE7CB]">
                       <p className="inline-flex items-center gap-1 font-extrabold mb-1">
-                        <Lightbulb className="h-3.5 w-3.5 text-[#F5AA46]" />
+                        <Lightbulb className="h-3.5 w-3.5 text-[#F54F1B]" />
                         Astuce pro
                       </p>
                       <p className="leading-relaxed">{t.proTip}</p>
@@ -1240,9 +1240,9 @@ export function TutorialHubView({
                       <button
                         type="button"
                         onClick={() => openFeature(t)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#14404E] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1A5263] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E223D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#343B67] cursor-pointer"
                       >
-                        <ExternalLink className="h-3.5 w-3.5 text-[#F5AA46]" />
+                        <ExternalLink className="h-3.5 w-3.5 text-[#F54F1B]" />
                         Ouvrir ce module
                       </button>
                     )}
@@ -1282,7 +1282,7 @@ export function TutorialHubView({
                 onClick={() => setTourIndex(idx)}
                 aria-label={`Aller à l’étape ${idx + 1}`}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
-                  idx === tourIndex ? 'w-8 bg-[#F5AA46]' : 'w-2 bg-slate-200 dark:bg-white/20'
+                  idx === tourIndex ? 'w-8 bg-[#F54F1B]' : 'w-2 bg-slate-200 dark:bg-white/20'
                 }`}
               />
             ))}
@@ -1307,7 +1307,7 @@ export function TutorialHubView({
                     onNavigateAdmin(GUIDED_TOUR_STEPS[tourIndex].target);
                     setTourOpen(false);
                   }}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#FFF0DF] px-3.5 text-xs font-bold text-[#14404E] hover:bg-[#FBE0BC] dark:bg-[#F5AA46]/20 dark:text-[#F5AA46] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#F4EAD7] px-3.5 text-xs font-bold text-[#1E223D] hover:bg-[#E6D5B7] dark:bg-[#F54F1B]/20 dark:text-[#F54F1B] cursor-pointer"
                 >
                   Voir l’écran
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -1318,10 +1318,10 @@ export function TutorialHubView({
                 <button
                   type="button"
                   onClick={() => setTourIndex((i) => i + 1)}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#14404E] px-4 text-xs font-bold text-white hover:bg-[#1A5263] cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[#1E223D] px-4 text-xs font-bold text-white hover:bg-[#343B67] cursor-pointer"
                 >
                   Suivant
-                  <ChevronRight className="h-4 w-4 text-[#F5AA46]" />
+                  <ChevronRight className="h-4 w-4 text-[#F54F1B]" />
                 </button>
               ) : (
                 <button

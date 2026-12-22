@@ -135,7 +135,7 @@ export const MOOD_META: Record<
     bpm: 84,
     kelvin: 3200,
     tip: 'Lumière chaude, coaching voix basse et mobilité longue amplitude.',
-    accentClass: 'bg-teal-500/15 text-teal-800 border-teal-400/50 dark:text-teal-300',
+    accentClass: 'bg-petrol-100/80 text-petrol-900 border-petrol-300/60 dark:bg-petrol-700/35 dark:text-apricot-300',
   },
   tired: {
     label: 'Batterie basse',

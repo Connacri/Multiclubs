@@ -185,7 +185,7 @@ export function DatePickerField({
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
             role="dialog"
             aria-label="Sélecteur de date"
-            className="absolute left-0 right-0 sm:right-auto sm:w-[344px] z-50 mt-2 rounded-3xl border border-petrol-900/12 bg-white p-4 shadow-2xl dark:border-white/15 dark:bg-[#0F262F]"
+            className="absolute left-0 right-0 sm:right-auto sm:w-[344px] z-50 mt-2 rounded-3xl border border-petrol-900/12 bg-white p-4 shadow-2xl dark:border-white/15 dark:bg-[#1A1E36]"
           >
             {/* Quick shortcuts */}
             {showQuickShortcuts && !showYearSelector && (
@@ -198,7 +198,7 @@ export function DatePickerField({
                     className={`rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       value === s.iso
                         ? 'bg-petrol-800 text-white'
-                        : 'bg-petrol-50 text-petrol-800 hover:bg-[#FFF0DF] dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15'
+                        : 'bg-petrol-50 text-petrol-800 hover:bg-[#F4EAD7] dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/15'
                     }`}
                   >
                     {s.label}
@@ -277,7 +277,7 @@ export function DatePickerField({
                       isSelected
                         ? 'bg-apricot-500 text-petrol-950 font-extrabold shadow-sm'
                         : isToday
-                        ? 'border border-petrol-700 text-petrol-800 dark:text-apricot-300 bg-[#FFF0DF] dark:bg-apricot-500/15'
+                        ? 'border border-petrol-700 text-petrol-800 dark:text-apricot-300 bg-[#F4EAD7] dark:bg-apricot-500/15'
                         : 'text-petrol-900 hover:bg-petrol-50 dark:text-slate-200 dark:hover:bg-white/10'
                     }`}
                   >
@@ -333,7 +333,7 @@ export function TimeSlotField({
               className={`rounded-full px-3 py-1 text-xs font-mono font-semibold transition-colors cursor-pointer ${
                 value === t
                   ? 'bg-petrol-800 text-white'
-                  : 'bg-petrol-50 text-petrol-800 hover:bg-[#FFF0DF] dark:bg-white/10 dark:text-slate-200'
+                  : 'bg-petrol-50 text-petrol-800 hover:bg-[#F4EAD7] dark:bg-white/10 dark:text-slate-200'
               }`}
             >
               {t}

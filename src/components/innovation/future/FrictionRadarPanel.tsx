@@ -54,14 +54,14 @@ export function FrictionRadarPanel({
     <div className="grid gap-5 lg:grid-cols-5">
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-4"
+        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4"
       >
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F5AA46]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
             <MapPin className="h-3.5 w-3.5" />
             Première mondiale · v5
           </p>
-          <h3 className="font-display text-lg font-extrabold text-[#14404E] dark:text-white">
+          <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white">
             Radar des Frictions Terrain
           </h3>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -77,8 +77,8 @@ export function FrictionRadarPanel({
               onClick={() => setZone(z)}
               className={`rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
                 zone === z
-                  ? 'bg-[#14404E] text-white'
-                  : 'bg-slate-100 text-[#14404E] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200'
+                  ? 'bg-[#1E223D] text-white'
+                  : 'bg-slate-100 text-[#1E223D] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200'
               }`}
             >
               {z}
@@ -117,16 +117,16 @@ export function FrictionRadarPanel({
 
         <button
           type="submit"
-          className="w-full rounded-2xl bg-[#F5AA46] px-4 py-2.5 text-sm font-extrabold text-[#14404E] hover:bg-[#F7B762] cursor-pointer"
+          className="w-full rounded-2xl bg-[#F54F1B] px-4 py-2.5 text-sm font-extrabold text-[#1E223D] hover:bg-[#F87447] cursor-pointer"
         >
           Poser une épingle
         </button>
       </form>
 
-      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-4">
+      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="font-display text-base font-extrabold text-[#14404E] dark:text-white inline-flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-[#F5AA46]" />
+          <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white inline-flex items-center gap-2">
+            <Wrench className="h-4 w-4 text-[#F54F1B]" />
             Suivi des zones signalées
           </h4>
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
@@ -144,7 +144,7 @@ export function FrictionRadarPanel({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-lg bg-[#14404E] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    <span className="rounded-lg bg-[#1E223D] px-2.5 py-0.5 text-[11px] font-bold text-white">
                       {pin.zone}
                     </span>
                     <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${st.cls}`}>
@@ -156,15 +156,15 @@ export function FrictionRadarPanel({
                   </span>
                 </div>
 
-                <p className="text-sm text-[#14404E] dark:text-slate-100">{pin.note}</p>
+                <p className="text-sm text-[#1E223D] dark:text-slate-100">{pin.note}</p>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onUpvotePin(pin.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#14404E] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 cursor-pointer tabular-nums"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#1E223D] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-100 cursor-pointer tabular-nums"
                   >
-                    <ThumbsUp className="h-3.5 w-3.5 text-[#F5AA46]" />
+                    <ThumbsUp className="h-3.5 w-3.5 text-[#F54F1B]" />
                     {pin.upvotes}
                   </button>
 

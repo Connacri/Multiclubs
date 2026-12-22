@@ -188,14 +188,14 @@ export function ScheduleView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.training}
           alt="Calendrier et séances PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/40" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -214,7 +214,7 @@ export function ScheduleView({
                 setFormError('');
                 setShowCreateModal(true);
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] transition-colors cursor-pointer shrink-0"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F54F1B] px-5 text-sm font-bold text-[#1E223D] hover:bg-[#F87447] transition-colors cursor-pointer shrink-0"
             >
               <Plus className="h-4 w-4" />
               <span>Créer un créneau / tournoi</span>

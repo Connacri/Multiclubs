@@ -253,7 +253,7 @@ export function MembershipRequestsQueue({
                                 [req.id]: e.target.checked,
                               }))
                             }
-                            className="h-4 w-4 accent-[#14404E]"
+                            className="h-4 w-4 accent-[#1E223D]"
                           />
                           <span>Double confirmation du coach requise</span>
                         </label>

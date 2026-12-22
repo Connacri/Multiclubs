@@ -40,6 +40,7 @@ import {
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { ProfileBanner, resolveProfileBannerTone } from './ProfileBanner';
 import { MediaImagePicker } from './MediaImagePicker';
+import { AppearanceSelectorPanel } from './AppearanceSelector';
 
 const ROLE_META: Record<
   Exclude<AppRole, 'extra'>,
@@ -52,7 +53,7 @@ const ROLE_META: Record<
   },
   club: {
     label: ROLE_LABELS.club,
-    badgeClass: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200',
+    badgeClass: 'bg-petrol-100 text-petrol-900 dark:bg-petrol-700/40 dark:text-apricot-300',
     desc: 'Organisation sportive validée, pouvant proposer plusieurs disciplines et gérer plusieurs coachs et adhérents.',
   },
   coach: {
@@ -688,6 +689,9 @@ export function ProfileManagerView({
         </div>
       </form>
 
+      {/* Personal Appearance Studio — Profiles, Clubs, Cards, Widgets, Ads & Animated Backgrounds */}
+      <AppearanceSelectorPanel scope="all" />
+
       {/* Admin-only Cloud Admin Delegation Panel */}
       {isAdmin && <AdminAccessManager onToast={onToast} />}
 
@@ -713,7 +717,7 @@ export function ProfileManagerView({
                   type="button"
                   onClick={() => onNavigateView?.(item.id)}
                   disabled={!onNavigateView}
-                  className="group flex flex-col justify-between gap-3 rounded-2xl border border-petrol-900/10 bg-white p-4 text-left transition-colors hover:border-apricot-500/60 dark:border-white/10 dark:bg-[#0F262F] cursor-pointer disabled:cursor-default disabled:opacity-75"
+                  className="group flex flex-col justify-between gap-3 rounded-2xl border border-petrol-900/10 bg-white p-4 text-left transition-colors hover:border-apricot-500/60 dark:border-white/10 dark:bg-[#1A1E36] cursor-pointer disabled:cursor-default disabled:opacity-75"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-petrol-50 text-petrol-800 dark:bg-white/10 dark:text-apricot-300">

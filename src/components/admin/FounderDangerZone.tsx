@@ -318,7 +318,7 @@ export function FounderDangerZone({
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-200/90 bg-white p-4 dark:border-rose-500/25 dark:bg-[#102630]">
+        <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-200/90 bg-white p-4 dark:border-rose-500/25 dark:bg-[#1e223d]">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
               <DatabaseZap className="h-4 w-4 shrink-0" />
@@ -343,7 +343,7 @@ export function FounderDangerZone({
           </button>
         </article>
 
-        <article className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-200/90 bg-white p-4 dark:border-amber-500/25 dark:bg-[#102630]">
+        <article className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-200/90 bg-white p-4 dark:border-amber-500/25 dark:bg-[#1e223d]">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
               <UserX className="h-4 w-4 shrink-0" />
@@ -535,7 +535,7 @@ export function FounderDangerZone({
             href={authUsersConsoleUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#102F3A] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#173E49] sm:text-sm"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1E223D] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#272C4E] sm:text-sm"
           >
             <ExternalLink className="h-4 w-4" />
             Ouvrir la console Firebase Authentication

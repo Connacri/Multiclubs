@@ -1,13 +1,13 @@
 import React from 'react';
 
 const PETALS = [
-  { left: '6%', duration: '18s', delay: '-2s', size: 11, color: '#FBCFE8' },
-  { left: '19%', duration: '23s', delay: '-9s', size: 9, color: '#FED7AA' },
-  { left: '34%', duration: '20s', delay: '-4s', size: 12, color: '#FDE68A' },
-  { left: '49%', duration: '25s', delay: '-14s', size: 10, color: '#FBCFE8' },
-  { left: '64%', duration: '19s', delay: '-7s', size: 11, color: '#CCFBF1' },
-  { left: '78%', duration: '22s', delay: '-11s', size: 10, color: '#FED7AA' },
-  { left: '91%', duration: '21s', delay: '-3s', size: 12, color: '#FBCFE8' },
+  { left: '6%', duration: '18s', delay: '-2s', size: 11, color: '#E6D5B7' },
+  { left: '19%', duration: '23s', delay: '-9s', size: 9, color: '#F8A07E' },
+  { left: '34%', duration: '20s', delay: '-4s', size: 12, color: '#EFE5D3' },
+  { left: '49%', duration: '25s', delay: '-14s', size: 10, color: '#E6D5B7' },
+  { left: '64%', duration: '19s', delay: '-7s', size: 11, color: '#D8CCBB' },
+  { left: '78%', duration: '22s', delay: '-11s', size: 10, color: '#F8A07E' },
+  { left: '91%', duration: '21s', delay: '-3s', size: 12, color: '#E6D5B7' },
 ];
 
 const FIREFLIES = [
@@ -33,12 +33,12 @@ export function GhibliBackdrop({ enabled, darkMode }: { enabled: boolean; darkMo
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >
-      {/* Atmospheric porcelain-to-peach base gradient matching reference theme */}
+      {/* Atmospheric Gargoyle Gas / Space Cadet gradient */}
       <div
         className={`absolute inset-0 transition-opacity duration-500 ${
           darkMode
-            ? 'bg-[radial-gradient(ellipse_at_top_left,rgba(34,102,122,0.22),transparent_48%),radial-gradient(ellipse_at_bottom_right,rgba(245,170,70,0.12),transparent_44%),linear-gradient(180deg,#0B1C22_0%,#0E252E_55%,#0B1C22_100%)]'
-            : 'bg-[radial-gradient(ellipse_at_top_left,rgba(227,239,243,0.7),transparent_48%),radial-gradient(ellipse_at_top_right,rgba(255,240,223,0.78),transparent_46%),radial-gradient(ellipse_at_bottom_left,rgba(227,239,243,0.45),transparent_48%),linear-gradient(180deg,#F4F7F8_0%,#F8FAFB_55%,#F2F6F7_100%)]'
+            ? 'bg-[radial-gradient(ellipse_at_top_left,rgba(70,79,133,0.24),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(245,79,27,0.14),transparent_46%),linear-gradient(180deg,#14172B_0%,#1E223D_58%,#14172B_100%)]'
+            : 'bg-[radial-gradient(ellipse_at_top_left,rgba(230,213,183,0.52),transparent_50%),radial-gradient(ellipse_at_top_right,rgba(245,79,27,0.08),transparent_44%),radial-gradient(ellipse_at_bottom_left,rgba(230,213,183,0.34),transparent_48%),linear-gradient(180deg,#F7F3EB_0%,#FAF7F1_55%,#F4EEE1_100%)]'
         }`}
       />
 
@@ -84,13 +84,16 @@ export function GhibliBackdrop({ enabled, darkMode }: { enabled: boolean; darkMo
         FIREFLIES.map((f, i) => (
           <span
             key={i}
-            className="animate-ghibli-firefly absolute rounded-full bg-amber-300"
+            className={`animate-ghibli-firefly absolute rounded-full ${i % 2 === 0 ? 'bg-[#F54F1B]' : 'bg-[#E6D5B7]'}`}
             style={{
               left: f.left,
               top: f.top,
               width: `${f.size}px`,
               height: `${f.size}px`,
-              boxShadow: '0 0 12px 3px rgba(252, 211, 77, 0.48)',
+              boxShadow:
+                i % 2 === 0
+                  ? '0 0 12px 3px rgba(245, 79, 27, 0.48)'
+                  : '0 0 12px 3px rgba(230, 213, 183, 0.42)',
               animationDuration: f.duration,
               animationDelay: f.delay,
             }}

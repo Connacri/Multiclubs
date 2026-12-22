@@ -396,13 +396,13 @@ export function FounderDataManagerView({
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-[#102630]">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-[#1e223d]">
         <button
           type="button"
           onClick={() => setActiveTab('referentiels')}
           className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-extrabold transition sm:flex-none ${
             activeTab === 'referentiels'
-              ? 'bg-[#102F3A] text-white shadow-sm'
+              ? 'bg-[#1E223D] text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'
           }`}
         >
@@ -414,7 +414,7 @@ export function FounderDataManagerView({
           onClick={() => setActiveTab('journal')}
           className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-xs font-extrabold transition sm:flex-none ${
             activeTab === 'journal'
-              ? 'bg-[#102F3A] text-white shadow-sm'
+              ? 'bg-[#1E223D] text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5'
           }`}
         >
@@ -436,7 +436,7 @@ export function FounderDataManagerView({
         />
       ) : (
         <>
-      <header className="rounded-3xl bg-gradient-to-br from-[#102F3A] to-[#1D5360] p-6 text-white shadow-lg">
+      <header className="rounded-3xl bg-gradient-to-br from-[#1E223D] to-[#1D5360] p-6 text-white shadow-lg">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F6B85A]">Founder · gouvernance globale</p>
         <h1 className="mt-2 text-2xl font-black sm:text-3xl">Référentiels & données métier</h1>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/75">Gérez les listes communes de PulseClub. Les éléments sont enregistrés dans le Cloud, avec pagination progressive et historique des actions.</p>
@@ -449,7 +449,7 @@ export function FounderDataManagerView({
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="min-w-0 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#102630] sm:p-5">
+        <section className="min-w-0 space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#1e223d] sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <label className="min-w-0 flex-1 space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Famille de données</span>
@@ -488,13 +488,13 @@ export function FounderDataManagerView({
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
             <p className="text-xs text-slate-500">{items.length} élément(s) chargé(s) · lots de {PAGE_SIZE}</p>
-            <button type="button" disabled={!hasMore || loading} onClick={() => void loadPage(false)} className="min-h-10 rounded-full bg-[#173E49] px-5 text-xs font-bold text-white disabled:opacity-40">{loading ? 'Chargement…' : hasMore ? 'Charger la suite' : 'Fin de la liste'}</button>
+            <button type="button" disabled={!hasMore || loading} onClick={() => void loadPage(false)} className="min-h-10 rounded-full bg-[#272C4E] px-5 text-xs font-bold text-white disabled:opacity-40">{loading ? 'Chargement…' : hasMore ? 'Charger la suite' : 'Fin de la liste'}</button>
           </div>
           {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</p>}
           {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{notice}</p>}
         </section>
 
-        <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#102630] sm:p-5">
+        <aside className="h-fit rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#1e223d] sm:p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-amber-600">Éditeur</p>
           <h2 className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">{editingId ? 'Modifier un élément' : 'Créer un élément'}</h2>
           <form onSubmit={(event) => void saveEntry(event)} className="mt-4 space-y-3">

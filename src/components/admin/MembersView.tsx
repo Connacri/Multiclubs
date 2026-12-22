@@ -267,14 +267,14 @@ export function MembersView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.groups}
           alt="Adhérents et communauté PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/40" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -805,7 +805,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                     Score perf. {selectedMember.performanceScore}/100 · Présence {calculateAttendanceRate(db.attendance, selectedMember.id)}%
                   </p>
                 </div>
-                <QrBadge code={selectedMember.memberCode} size={84} />
+                <QrBadge code={selectedMember.memberCode} size={168} />
               </div>
               {onEditMember && editingMemberPhoto && (
                 <div className="px-4 pb-4">

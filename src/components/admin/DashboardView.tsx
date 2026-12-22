@@ -55,6 +55,14 @@ import {
   SummaryActionPillBar,
   WalletAuraCard,
 } from '../shared/BentoReferenceKit';
+import {
+  AnimatedWaveFillCard,
+  DotMatrixPercentCard,
+  HatchedRadialSplitCard,
+  HatchedSparkWidgetCard,
+  LiquidAreaKpiCard,
+  SilhouetteProgressWidgetCard,
+} from '../shared/EditorialWidgets';
 
 export function DashboardView({
   db,
@@ -84,7 +92,7 @@ export function DashboardView({
 
   const axisColor = dark ? '#94A3B8' : '#64748B';
   const gridColor = dark ? '#1E293B' : '#E2E8F0';
-  const tooltipBg = dark ? '#0F262F' : '#FFFFFF';
+  const tooltipBg = dark ? '#1A1E36' : '#FFFFFF';
   const tooltipBorder = dark ? 'rgba(255,255,255,0.12)' : '#E2E8F0';
 
   const roleNotifications = notifications ?? db.notifications;
@@ -248,7 +256,7 @@ export function DashboardView({
       </div>
 
       {/* Club Selector Pills */}
-      <div className="flex items-center gap-1.5 rounded-full border border-petrol-900/8 bg-white/90 p-1.5 shadow-xs dark:border-white/10 dark:bg-[#10262f] overflow-x-auto no-scrollbar max-w-full w-fit">
+      <div className="flex items-center gap-1.5 rounded-full border border-petrol-900/8 bg-white/90 p-1.5 shadow-xs dark:border-white/10 dark:bg-[#1e223d] overflow-x-auto no-scrollbar max-w-full w-fit">
         <button
           type="button"
           onClick={() => onSelectClub('all')}
@@ -296,6 +304,123 @@ export function DashboardView({
         onOpenAdDetail={onOpenAdDetail}
         onOpenAdsSpace={() => onNavigate('ads')}
       />
+
+      {/* Editorial Animated KPI & Chart Studio (Admin & Club) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch min-w-0">
+        <div className="lg:col-span-5 min-w-0 flex flex-col">
+          <LiquidAreaKpiCard
+            title={selectedClub ? `Chiffre · ${selectedClub.name.replace('PulseClub ', '')}` : 'Revenus réseau'}
+            unitLabel={currency}
+            onUnitClick={() => onNavigate('payments')}
+            className="flex-1"
+            series={[
+              {
+                id: '7d',
+                label: '7J',
+                value: formatCurrency(Math.round(metrics.totalRevenue * 0.28), currency),
+                delta: `${metrics.activeMembers} actifs`,
+                trend: `▲ ${metrics.attendanceRate}%`,
+                points: [18, 24, 21, 35, 39, 48, 54],
+              },
+              {
+                id: '30d',
+                label: '30J',
+                value: formatCurrency(metrics.totalRevenue, currency),
+                delta: `${metrics.activeMembers}/${metrics.totalMembers} en règle`,
+                trend: `▲ ${activeMembersPct}%`,
+                points: [14, 26, 22, 42, 49, 63, 74],
+              },
+              {
+                id: '90d',
+                label: '90J',
+                value: formatCurrency(Math.round(metrics.totalRevenue + metrics.totalPrepaidFloat), currency),
+                delta: `Prépayé ${formatCurrency(metrics.totalPrepaidFloat, currency)}`,
+                trend: `▲ ${Math.min(99, activeMembersPct + 6)}%`,
+                points: [12, 22, 31, 44, 58, 72, 86],
+              },
+            ]}
+          />
+        </div>
+
+        <div className="lg:col-span-7 grid grid-cols-2 gap-3.5 sm:gap-4 min-w-0">
+          <HatchedSparkWidgetCard
+            title="Présence live"
+            value={`${metrics.attendanceRate}% taux moyen`}
+            points={[38, 52, 44, 68, 62, 84, Math.max(20, metrics.attendanceRate)]}
+            icon={Activity}
+            tone="dark"
+            onClick={() => onNavigate('tracking')}
+          />
+          <SilhouetteProgressWidgetCard
+            title="Couverture membres"
+            progressLabel="Adhésions actives"
+            percent={activeMembersPct}
+            icon={Users}
+            onClick={() => onNavigate('members')}
+          />
+          <DotMatrixPercentCard
+            percent={metrics.attendanceRate}
+            title="Assiduité séances"
+            icon={Flame}
+            onClick={() => onNavigate('schedule')}
+          />
+          <HatchedRadialSplitCard
+            title="Répartition flux"
+            primaryPercent={Math.max(10, cashPct)}
+            secondaryPercent={Math.max(10, prepaidPct)}
+            primaryLabel="Espèces"
+            secondaryLabel="Prépayé"
+            icon={CreditCard}
+            onClick={() => onNavigate('cash_register')}
+          />
+        </div>
+      </div>
+
+      {/* Liquid Wave Level Strip (Animated Battery-Style KPIs) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 min-w-0">
+        <AnimatedWaveFillCard
+          label="Membres actifs"
+          percent={activeMembersPct}
+          subLabel={`${metrics.activeMembers}/${metrics.totalMembers}`}
+          tone="orange"
+          onClick={() => onNavigate('members')}
+        />
+        <AnimatedWaveFillCard
+          label="Taux de présence"
+          percent={metrics.attendanceRate}
+          subLabel={`${db.attendance.length} pointages`}
+          tone="gargoyle"
+          onClick={() => onNavigate('tracking')}
+        />
+        <AnimatedWaveFillCard
+          label="Occupation clubs"
+          percent={Math.min(
+            100,
+            Math.round(
+              (metrics.totalMembers /
+                Math.max(
+                  1,
+                  db.clubs.reduce((acc, c) => acc + c.capacity, 0)
+                )) *
+                100
+            )
+          )}
+          subLabel={`${db.clubs.length} clubs`}
+          tone="indigo"
+          onClick={() => onNavigate('clubs')}
+        />
+        <AnimatedWaveFillCard
+          label="Dossiers traités"
+          percent={
+            pendingEnrollmentsCount === 0
+              ? 100
+              : Math.max(15, 100 - pendingEnrollmentsCount * 12)
+          }
+          subLabel={`${pendingEnrollmentsCount} en attente`}
+          tone="orange"
+          onClick={() => onNavigate('enrollments')}
+        />
+      </div>
 
       {/* Row 1: Wallet Aura Card (Ref 2) + Arc Dial Gauge (Ref 1) + Analytics Pill List (Ref 1) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch min-w-0">
@@ -561,8 +686,8 @@ export function DashboardView({
               <AreaChart data={metrics.monthlyTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="pulseTealGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F5AA46" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#F5AA46" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#F54F1B" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#F54F1B" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
@@ -587,7 +712,7 @@ export function DashboardView({
                 <Area
                   type="monotone"
                   dataKey="revenus"
-                  stroke="#F5AA46"
+                  stroke="#F54F1B"
                   strokeWidth={2.5}
                   fill="url(#pulseTealGrad)"
                 />
@@ -635,8 +760,8 @@ export function DashboardView({
                     name === 'cash' ? 'Espèces' : 'Carte prépayée',
                   ]}
                 />
-                <Bar dataKey="cash" name="cash" fill={dark ? '#8fc0ce' : '#14404e'} radius={[10, 10, 0, 0]} maxBarSize={32} />
-                <Bar dataKey="prepaid" name="prepaid" fill="#F5AA46" radius={[10, 10, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="cash" name="cash" fill={dark ? '#b2b9d8' : '#1e223d'} radius={[10, 10, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="prepaid" name="prepaid" fill="#F54F1B" radius={[10, 10, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>

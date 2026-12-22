@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Megaphone, Play, Tag } from 'lucide-react';
+import { ArrowUpRight, Megaphone, Play } from 'lucide-react';
 import type { AdAudience, AdCampaign, AdPlacementId } from '../../types/pulseclub';
 import {
   AD_AUDIENCE_META,
@@ -7,6 +7,8 @@ import {
   getAdPlacementSpec,
 } from '../../data/adsConfig';
 import { Modal } from './UiPrimitives';
+import { StyledAdCard } from './EditorialWidgets';
+import { useAppearance } from '../../contexts/AppearanceContext';
 
 interface AdSlotBannerProps {
   ads?: AdCampaign[];
@@ -32,6 +34,7 @@ export function AdSlotBanner({
   onOpenAdsSpace,
 }: AdSlotBannerProps) {
   const [storyOpen, setStoryOpen] = useState(false);
+  const { getAdCardStyle } = useAppearance();
 
   const ad = useMemo(
     () =>
@@ -175,124 +178,40 @@ referrerPolicy="no-referrer"                   src={ad.imageUrl}
     );
   }
 
-  if (placement === 'hero_banner') {
+  if (placement === 'hero_banner' || placement === 'square_partner' || placement === 'feed_card') {
+    const eyebrow =
+      placement === 'square_partner'
+        ? 'Partenaire officiel'
+        : 'Sponsorisé';
     return (
-      <div className="card-peach overflow-hidden rounded-[26px] grid grid-cols-1 md:grid-cols-12 items-stretch min-w-0">
-        <div className="md:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
-          <div className="space-y-1">
-            <p className="text-[11px] font-semibold text-apricot-600 flex items-center gap-1.5">
-              <Megaphone className="h-3.5 w-3.5 shrink-0" />
-              <span>Sponsorisé · {ad.advertiserName}</span>
-            </p>
-            <h3 className="font-display text-base sm:text-lg font-extrabold text-petrol-900 dark:text-white leading-snug">
-              {ad.title}
-            </h3>
-            <p className="text-xs text-petrol-700/85 dark:text-slate-300 line-clamp-2">
-              {ad.subtitle}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+      <div className="space-y-2 min-w-0">
+        <StyledAdCard
+          styleOverride={getAdCardStyle(ad.id)}
+          eyebrow={eyebrow}
+          title={ad.title}
+          subtitle={ad.subtitle}
+          advertiserName={ad.advertiserName}
+          promoCode={ad.promoCode}
+          ctaLabel={ad.ctaLabel}
+          imageUrl={ad.imageUrl}
+          onClick={() => openAd(ad.id)}
+        />
+        {placement === 'hero_banner' && onOpenAdsSpace && (
+          <div className="flex justify-end px-1">
             <button
               type="button"
-              onClick={() => openAd(ad.id)}
-              className="btn-amber inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 cursor-pointer"
+              onClick={onOpenAdsSpace}
+              className="text-[11px] font-semibold text-petrol-700 hover:text-apricot-600 hover:underline dark:text-[#E6D5B7]/80 cursor-pointer"
             >
-              <span>{ad.ctaLabel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              Annoncer ici
             </button>
-            {onOpenAdsSpace && (
-              <button
-                type="button"
-                onClick={onOpenAdsSpace}
-                className="text-xs font-semibold text-petrol-700 hover:underline dark:text-slate-300 cursor-pointer"
-              >
-                Annoncer ici
-              </button>
-            )}
           </div>
-        </div>
-        {ad.imageUrl && (
-          <button
-            type="button"
-            onClick={() => openAd(ad.id)}
-            className="md:col-span-5 relative min-h-[128px] md:min-h-0 cursor-pointer"
-            aria-label={`Ouvrir ${ad.title}`}
-          >
-            <img
-referrerPolicy="no-referrer"               src={ad.imageUrl}
-              alt={ad.title}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </button>
         )}
       </div>
     );
   }
 
-  if (placement === 'square_partner') {
-    return (
-      <article className="card-peach overflow-hidden rounded-[26px] p-4 flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
-        {ad.imageUrl && (
-          <img
-referrerPolicy="no-referrer"             src={ad.imageUrl}
-            alt={ad.title}
-            className="h-24 w-24 shrink-0 rounded-2xl object-cover shadow-xs"
-          />
-        )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-[11px] font-bold text-apricot-600">
-            Partenaire officiel · {ad.advertiserName}
-          </p>
-          <h4 className="font-display text-sm sm:text-base font-bold text-petrol-900 dark:text-white leading-snug">
-            {ad.title}
-          </h4>
-          <p className="text-xs text-petrol-700/85 dark:text-slate-300 line-clamp-2">
-            {ad.subtitle}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => openAd(ad.id)}
-          className="btn-amber inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 cursor-pointer"
-        >
-          <span>{ad.ctaLabel}</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </button>
-      </article>
-    );
-  }
-
-  // feed_card
-  return (
-    <article className="card-porcelain overflow-hidden rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 min-w-0">
-      {ad.imageUrl && (
-        <img
-referrerPolicy="no-referrer"           src={ad.imageUrl}
-          alt={ad.title}
-          className="h-20 w-full sm:w-28 shrink-0 rounded-2xl object-cover"
-        />
-      )}
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-[11px] font-semibold text-apricot-600">
-          Sponsorisé · {ad.advertiserName}
-        </p>
-        <h4 className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
-          {ad.title}
-        </h4>
-        <p className="text-xs text-petrol-700/80 dark:text-slate-300 line-clamp-2">
-          {ad.subtitle}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => openAd(ad.id)}
-        className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1 rounded-full bg-petrol-800 px-4 text-xs font-bold text-white cursor-pointer hover:bg-petrol-700"
-      >
-        <span>{ad.ctaLabel}</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-apricot-400" />
-      </button>
-    </article>
-  );
+  return null;
 }
 
 interface ProfileHomeAdsProps {
@@ -326,6 +245,7 @@ export function ProfileHomeAds({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: ProfileHomeAdsProps) {
+  const { getAdCardStyle } = useAppearance();
   const matchingAds = useMemo(() => {
     const list = getActiveAdsForProfile(ads, audience, clubId).filter(
       (a) => !a.displayMode || a.displayMode === 'banner_top'
@@ -389,64 +309,17 @@ export function ProfileHomeAds({
       </div>
 
       {/* Featured Matching Ad */}
-      <article className="card-peach overflow-hidden rounded-[26px] grid grid-cols-1 md:grid-cols-12 items-stretch min-w-0">
-        <div className="md:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-apricot-600">
-                Sponsorisé · {getAdPlacementSpec(featured.placement).shortLabel}
-              </span>
-              {featured.promoCode && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-petrol-900 px-2.5 py-0.5 font-mono text-[11px] font-bold text-apricot-400">
-                  <Tag className="h-3 w-3" />
-                  {featured.promoCode}
-                </span>
-              )}
-            </div>
-            <h3 className="font-display text-base sm:text-lg font-extrabold text-petrol-900 dark:text-white leading-snug">
-              {featured.title}
-            </h3>
-            <p className="text-xs text-petrol-700/85 dark:text-slate-300 line-clamp-2">
-              {featured.subtitle}
-            </p>
-            <p className="text-[11px] font-semibold text-petrol-600 dark:text-slate-400">
-              {featured.advertiserName}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => openAd(featured.id)}
-              className="btn-amber inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-apricot-500 px-4 text-xs font-bold text-petrol-950 cursor-pointer"
-            >
-              <span>{featured.ctaLabel}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => openAd(featured.id)}
-              className="text-xs font-semibold text-petrol-800 hover:underline dark:text-slate-200 cursor-pointer"
-            >
-              Page dédiée
-            </button>
-          </div>
-        </div>
-        {featured.imageUrl && (
-          <button
-            type="button"
-            onClick={() => openAd(featured.id)}
-            className="md:col-span-5 relative min-h-[140px] md:min-h-0 cursor-pointer bg-petrol-950"
-            aria-label={`Ouvrir ${featured.title}`}
-          >
-            <img
-referrerPolicy="no-referrer"               src={featured.imageUrl}
-              alt={featured.title}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </button>
-        )}
-      </article>
+      <StyledAdCard
+        styleOverride={getAdCardStyle(featured.id)}
+        eyebrow={`Sponsorisé · ${getAdPlacementSpec(featured.placement).shortLabel}`}
+        title={featured.title}
+        subtitle={featured.subtitle}
+        advertiserName={featured.advertiserName}
+        promoCode={featured.promoCode}
+        ctaLabel={featured.ctaLabel}
+        imageUrl={featured.imageUrl}
+        onClick={() => openAd(featured.id)}
+      />
 
       {/* All Additional Matching Active Ads */}
       {secondary.length > 0 && (
@@ -458,7 +331,7 @@ referrerPolicy="no-referrer"               src={featured.imageUrl}
               onClick={() => openAd(ad.id)}
               className="card-porcelain overflow-hidden rounded-[22px] p-3 flex items-center gap-3 text-left hover:ring-2 hover:ring-apricot-400 transition-all cursor-pointer min-w-0"
             >
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#FFF0DF]">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F4EAD7]">
                 {ad.imageUrl && (
                   <img
 referrerPolicy="no-referrer"                     src={ad.imageUrl}

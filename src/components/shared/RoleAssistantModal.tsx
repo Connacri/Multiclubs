@@ -136,7 +136,7 @@ const ROLE_CARDS: RoleCardInfo[] = [
     title: 'Club',
     subtitle: 'Gérer votre établissement, vos adhérents, coachs et caisse',
     badge: 'Validation Admin',
-    badgeCls: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200',
+    badgeCls: 'bg-petrol-100 text-petrol-900 dark:bg-petrol-700/40 dark:text-apricot-300',
     icon: Building2,
     approvalSummary:
       `Toute ouverture ou prise en main d’un espace Club est vérifiée puis validée par l’administrateur principal (${PRIMARY_ADMIN_EMAIL}).`,

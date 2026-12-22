@@ -32,7 +32,7 @@ export function GuerrillaQrPanel({
     const baseUrl =
       typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'https://pulseclub.app/';
     const payload = `${baseUrl}?guerrilla=${encodeURIComponent(selectedSpot.id)}`;
-    void QRCode.toDataURL(payload, { width: 220, margin: 1, color: { dark: '#14404E', light: '#FFFFFF' } })
+    void QRCode.toDataURL(payload, { width: 220, margin: 1, color: { dark: '#1E223D', light: '#FFFFFF' } })
       .then((url) => {
         if (active) setQrDataUrl(url);
       })
@@ -55,7 +55,7 @@ export function GuerrillaQrPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#0D2E38]">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#1E223D]">
         <div className="flex items-center gap-3 min-w-0">
           <img
             src={THEME_ASSETS.joyGuerrilla}
@@ -105,7 +105,7 @@ export function GuerrillaQrPanel({
                 onClick={() => setSelectedSpot(spot)}
                 className={`flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-start transition cursor-pointer ${
                   selected
-                    ? 'border-[#14404E] bg-[#14404E] text-white dark:border-[#F5AA46] dark:bg-[#F5AA46]/20'
+                    ? 'border-[#1E223D] bg-[#1E223D] text-white dark:border-[#F54F1B] dark:bg-[#F54F1B]/20'
                     : 'border-slate-200 bg-white text-petrol-950 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-white'
                 }`}
               >
@@ -116,7 +116,7 @@ export function GuerrillaQrPanel({
                   </span>
                   {unlocked && (
                     <CheckCircle2
-                      className={`h-4 w-4 shrink-0 ${selected ? 'text-[#F5AA46]' : 'text-emerald-600'}`}
+                      className={`h-4 w-4 shrink-0 ${selected ? 'text-[#F54F1B]' : 'text-emerald-600'}`}
                     />
                   )}
                 </div>
@@ -129,7 +129,7 @@ export function GuerrillaQrPanel({
           })}
         </div>
 
-        <div className="flex flex-col items-center justify-between rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm lg:col-span-5 dark:border-white/10 dark:bg-[#0D2E38]">
+        <div className="flex flex-col items-center justify-between rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm lg:col-span-5 dark:border-white/10 dark:bg-[#1E223D]">
           <div>
             <span className="inline-flex items-center gap-1 rounded-full bg-apricot-100 px-3 py-1 text-[11px] font-bold text-apricot-800 dark:bg-apricot-500/20 dark:text-apricot-300">
               <Sparkles className="h-3 w-3" />
@@ -161,7 +161,7 @@ referrerPolicy="no-referrer"                 src={qrDataUrl}
               type="button"
               onClick={() => handleComplete(selectedSpot.id)}
               disabled={unlockedSpotIds.includes(selectedSpot.id)}
-              className="w-full min-h-[44px] rounded-full bg-[#14404E] px-5 text-xs font-extrabold text-white hover:bg-[#1E5666] disabled:bg-emerald-600 disabled:text-white transition cursor-pointer"
+              className="w-full min-h-[44px] rounded-full bg-[#1E223D] px-5 text-xs font-extrabold text-white hover:bg-[#1E5666] disabled:bg-emerald-600 disabled:text-white transition cursor-pointer"
             >
               {unlockedSpotIds.includes(selectedSpot.id)
                 ? 'Capsule débloquée ✓'

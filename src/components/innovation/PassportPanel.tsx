@@ -21,9 +21,9 @@ export function PassportPanel({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
             <Stamp className="h-4 w-4" />
             Passeport Tournée Multi-Clubs
           </p>
@@ -37,11 +37,11 @@ export function PassportPanel({
         <div className="w-full sm:w-44 space-y-1.5">
           <div className="flex justify-between text-xs font-bold">
             <span>Progression</span>
-            <span className="text-[#F5AA46]">{passport.completionPercent}%</span>
+            <span className="text-[#F54F1B]">{passport.completionPercent}%</span>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-[#F5AA46] transition-all"
+              className="h-full rounded-full bg-[#F54F1B] transition-all"
               style={{ width: `${passport.completionPercent}%` }}
             />
           </div>
@@ -61,11 +61,11 @@ export function PassportPanel({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h4 className="font-display text-base font-bold text-[#14404E]">
+                <h4 className="font-display text-base font-bold text-[#1E223D]">
                   {stamp.clubName}
                 </h4>
                 <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                  <MapPin className="h-3 w-3 text-[#F5AA46]" />
+                  <MapPin className="h-3 w-3 text-[#F54F1B]" />
                   {stamp.city}
                 </p>
               </div>
@@ -99,10 +99,10 @@ export function PassportPanel({
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 Palier : {tier.required} club{tier.required > 1 ? 's' : ''}
               </span>
-              <h4 className="mt-1 font-display text-lg font-bold text-[#14404E]">
+              <h4 className="mt-1 font-display text-lg font-bold text-[#1E223D]">
                 {tier.title}
               </h4>
-              <p className="mt-1 text-sm font-extrabold text-[#F5AA46]">
+              <p className="mt-1 text-sm font-extrabold text-[#F54F1B]">
                 +{tier.rewardPts} pts fidélité
               </p>
             </div>
@@ -116,7 +116,7 @@ export function PassportPanel({
                 <button
                   type="button"
                   onClick={() => onClaimTier(tier.id, tier.title, tier.rewardPts)}
-                  className="btn-amber inline-flex items-center gap-1.5 rounded-full bg-[#F5AA46] px-4 py-2 text-xs font-bold text-[#14404E] hover:bg-[#e59a35] cursor-pointer"
+                  className="btn-amber inline-flex items-center gap-1.5 rounded-full bg-[#F54F1B] px-4 py-2 text-xs font-bold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
                 >
                   <Award className="h-4 w-4" />
                   Débloquer +{tier.rewardPts} pts

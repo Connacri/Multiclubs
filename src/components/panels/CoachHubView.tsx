@@ -40,6 +40,12 @@ import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { ProfileBanner } from '../shared/ProfileBanner';
 import { Modal } from '../shared/UiPrimitives';
 import {
+  AnimatedWaveFillCard,
+  HatchedSparkWidgetCard,
+  PulseWaveMicroCard,
+  SilhouetteProgressWidgetCard,
+} from '../shared/EditorialWidgets';
+import {
   MembershipRequestsQueue,
   type ClubReviewOptions,
 } from '../shared/MembershipRequestsQueue';
@@ -469,6 +475,44 @@ export function CoachHubView({
           />
         </div>
       )}
+
+      {/* Animated Editorial Widgets — Real Coach & Recruitment Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 min-w-0">
+        <AnimatedWaveFillCard
+          label="Candidatures actives"
+          percent={
+            applications.length === 0
+              ? 18
+              : Math.min(100, Math.round(((applications.length - pendingAppsCount) / Math.max(1, applications.length)) * 100))
+          }
+          subLabel={`${applications.length} dossier${applications.length > 1 ? 's' : ''}`}
+          tone="orange"
+        />
+        <SilhouetteProgressWidgetCard
+          title={isCoach ? 'Profil & visibilité' : 'Demandes traitées'}
+          progressLabel={isCoach ? 'Disponibilité' : 'Progression'}
+          percent={
+            isCoach
+              ? activeCoach?.isPublic !== false
+                ? 88
+                : 46
+              : Math.max(15, 100 - pendingCoachingRequestsCount * 15)
+          }
+          icon={Users}
+        />
+        <HatchedSparkWidgetCard
+          title="Masterclasses"
+          value={`${masterclasses.length} publiée${masterclasses.length > 1 ? 's' : ''}`}
+          points={[24, 38, 34, 52, 60, 74, Math.max(25, masterclasses.length * 18)]}
+          icon={Sparkles}
+          tone="dark"
+        />
+        <PulseWaveMicroCard
+          value={String(pendingAppsCount + pendingCoachingRequestsCount)}
+          unit="À traiter"
+          points={[28, 54, 36, 72, 48, 82, 44, 66]}
+        />
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>

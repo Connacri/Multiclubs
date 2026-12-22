@@ -217,11 +217,11 @@ export function PublicProfilePreview({
       <div
         className={`mx-auto transition-all duration-300 ${
           device === 'mobile'
-            ? 'max-w-[390px] rounded-[36px] border-[8px] border-petrol-950 bg-[#F8F6F2] p-3 shadow-2xl dark:bg-[#0D2129]'
+            ? 'max-w-[390px] rounded-[36px] border-[8px] border-petrol-950 bg-[#F8F6F2] p-3 shadow-2xl dark:bg-[#171A30]'
             : 'w-full'
         }`}
       >
-        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-[#112831]">
+        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-[#1e223d]">
           {/* Tiny browser/visitor badge */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">

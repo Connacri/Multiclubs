@@ -129,6 +129,12 @@ import {
   BentoScheduleWidget,
   PetrolProgressHeroCard,
 } from '../shared/PetrolBentoWidgets';
+import {
+  AnimatedWaveFillCard,
+  DotMatrixPercentCard,
+  EditorialTicketCard,
+  PulseWaveMicroCard,
+} from '../shared/EditorialWidgets';
 import { getClubHolidayStatus, getHolidayForDate } from '../../utils/holidays';
 import {
   getNotificationPermissionState,
@@ -830,7 +836,7 @@ export function ClientPortal({
                         </p>
                       </div>
                     </div>
-                    <QrBadge code={member.memberCode} size={80} />
+                    <QrBadge code={member.memberCode} size={160} />
                   </div>
 
                   <div className="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
@@ -856,6 +862,47 @@ export function ClientPortal({
                   </div>
                 </div>
               </div>
+
+              {/* Animated Editorial Widgets — Personal Member Snapshot */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 min-w-0">
+                <AnimatedWaveFillCard
+                  label="Assiduité"
+                  percent={attendanceRate}
+                  subLabel="Présences cumulées"
+                  tone="orange"
+                  onClick={() => onChangeView('training')}
+                />
+                <DotMatrixPercentCard
+                  percent={Math.min(100, Math.round(member.performanceScore))}
+                  title="Score perf."
+                  icon={Activity}
+                  onClick={() => onChangeView('challenges')}
+                />
+                <PulseWaveMicroCard
+                  value={String(member.performanceScore)}
+                  unit="Indice forme"
+                  points={[36, 62, 44, 78, 52, 86, 60, Math.min(98, Math.max(25, member.performanceScore))]}
+                  onClick={() => onChangeView('training')}
+                />
+                <AnimatedWaveFillCard
+                  label="Carte prépayée"
+                  percent={card ? Math.min(100, Math.max(12, Math.round((card.balance / 10000) * 100))) : 12}
+                  subLabel={card ? formatCurrency(card.balance, currency) : 'À activer'}
+                  tone="gargoyle"
+                  onClick={() => onChangeView('card')}
+                />
+              </div>
+
+              {myEvents.length > 0 && (
+                <EditorialTicketCard
+                  eyebrow="Prochaine séance"
+                  primaryTitle={myEvents[0].title}
+                  secondaryMeta={`${myEvents[0].date} · ${myEvents[0].startTime}–${myEvents[0].endTime}`}
+                  location={`${myEvents[0].discipline} · ${myEvents[0].room}`}
+                  ctaLabel="Planning"
+                  onCta={() => onChangeView('schedule')}
+                />
+              )}
 
               {/* Assigned Personal Coach Summary */}
               {personalCoach && (
@@ -1390,7 +1437,7 @@ export function ClientPortal({
                       <DynamicQrPass
                         code={card?.code || member.memberCode}
                         holderName={member.fullName}
-                        size={86}
+                        size={172}
                       />
                     </div>
                   </div>
@@ -1499,7 +1546,7 @@ export function ClientPortal({
                             fontSize: '12px',
                           }}
                         />
-                        <Line type="monotone" dataKey="score" stroke="#F5AA46" strokeWidth={2.5} dot={{ r: 4, fill: '#F5AA46' }} />
+                        <Line type="monotone" dataKey="score" stroke="#F54F1B" strokeWidth={2.5} dot={{ r: 4, fill: '#F54F1B' }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>

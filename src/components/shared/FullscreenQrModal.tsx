@@ -95,7 +95,7 @@ export function FullscreenQrModal({
       onClick={onClose}
     >
       <div
-        className="my-auto w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] sm:rounded-[32px] bg-white p-4 sm:p-7 text-[#14404E] shadow-2xl space-y-3.5 sm:space-y-5"
+        className="my-auto w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[24px] sm:rounded-[32px] bg-white p-4 sm:p-7 text-[#1E223D] shadow-2xl space-y-3.5 sm:space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2.5">
@@ -122,7 +122,7 @@ export function FullscreenQrModal({
           </button>
         </div>
 
-        <div className="flex flex-col items-center justify-center rounded-2xl sm:rounded-3xl bg-[#14404E] p-3 sm:p-4 shadow-inner">
+        <div className="flex flex-col items-center justify-center rounded-2xl sm:rounded-3xl bg-[#1E223D] p-3 sm:p-4 shadow-inner">
           <DynamicQrPass code={baseCode} holderName={displayName} size={qrSize} />
         </div>
 
@@ -133,21 +133,21 @@ export function FullscreenQrModal({
         )}
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 text-[11px] sm:text-xs">
-          <div className="min-w-0 rounded-2xl bg-[#14404E]/5 p-2.5 sm:p-3">
+          <div className="min-w-0 rounded-2xl bg-[#1E223D]/5 p-2.5 sm:p-3">
             <span className="flex items-center gap-1 text-slate-500">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-[#14404E]" />
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[#1E223D]" />
               <span className="truncate">Heure locale</span>
             </span>
-            <p className="mt-1 font-mono text-sm sm:text-base font-extrabold tabular-nums text-[#14404E] truncate">
+            <p className="mt-1 font-mono text-sm sm:text-base font-extrabold tabular-nums text-[#1E223D] truncate">
               {clock}
             </p>
           </div>
-          <div className="min-w-0 rounded-2xl bg-[#F5AA46]/15 p-2.5 sm:p-3">
+          <div className="min-w-0 rounded-2xl bg-[#F54F1B]/15 p-2.5 sm:p-3">
             <span className="flex items-center gap-1 text-slate-600">
-              <CreditCard className="h-3.5 w-3.5 shrink-0 text-[#14404E]" />
+              <CreditCard className="h-3.5 w-3.5 shrink-0 text-[#1E223D]" />
               <span className="truncate">Solde carte</span>
             </span>
-            <p className="mt-1 font-mono text-sm sm:text-base font-extrabold tabular-nums text-[#14404E] truncate">
+            <p className="mt-1 font-mono text-sm sm:text-base font-extrabold tabular-nums text-[#1E223D] truncate">
               {card ? formatCurrency(card.balance, currency) : 'Aucune carte'}
             </p>
           </div>
@@ -160,7 +160,7 @@ export function FullscreenQrModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[46px] sm:min-h-[48px] rounded-2xl bg-[#14404E] text-sm font-bold text-white hover:bg-[#1a5162] cursor-pointer"
+          className="w-full min-h-[46px] sm:min-h-[48px] rounded-2xl bg-[#1E223D] text-sm font-bold text-white hover:bg-[#343b67] cursor-pointer"
         >
           Fermer
         </button>

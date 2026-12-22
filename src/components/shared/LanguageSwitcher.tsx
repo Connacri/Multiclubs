@@ -173,7 +173,7 @@ export function LanguageSwitcher({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: openUpward ? -4 : 4, scale: 0.96 }}
             transition={{ duration: 0.14 }}
-            className={`absolute z-50 rounded-2xl border border-petrol-900/10 bg-white p-1.5 shadow-xl dark:border-white/12 dark:bg-[#0F262F] ${
+            className={`absolute z-50 rounded-2xl border border-petrol-900/10 bg-white p-1.5 shadow-xl dark:border-white/12 dark:bg-[#1A1E36] ${
               compact ? 'end-0 w-48' : 'start-0 w-full min-w-48'
             } ${openUpward ? 'bottom-full mb-2' : 'top-full mt-2'}`}
           >

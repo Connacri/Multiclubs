@@ -394,13 +394,13 @@ export function WeeklyClubTimetable({
       )}
 
       {/* Horizontal Weekly Timetable: Frozen vertical time axis + 2 day columns on mobile / 7 on desktop */}
-      <div className="rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#112831] overflow-hidden">
+      <div className="rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#1e223d] overflow-hidden">
         <div className="overflow-x-auto overflow-y-auto max-h-[74vh] snap-x snap-mandatory relative">
           <div className="min-w-full w-max lg:w-full">
             {/* Sticky Day Header Row */}
-            <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,calc((100vw-88px)/2))] sm:grid-cols-[64px_repeat(7,180px)] lg:grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/95 dark:bg-[#0D2129]/95 backdrop-blur-md">
+            <div className="sticky top-0 z-20 grid grid-cols-[56px_repeat(7,calc((100vw-88px)/2))] sm:grid-cols-[64px_repeat(7,180px)] lg:grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/95 dark:bg-[#171A30]/95 backdrop-blur-md">
               {/* Frozen corner cell */}
-              <div className="sticky left-0 z-30 flex items-center justify-center border-e border-slate-200 dark:border-slate-700/80 bg-slate-50/95 dark:bg-[#0D2129]/95 px-1 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="sticky left-0 z-30 flex items-center justify-center border-e border-slate-200 dark:border-slate-700/80 bg-slate-50/95 dark:bg-[#171A30]/95 px-1 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Heure
               </div>
               {weekDates.map((iso) => {
@@ -469,7 +469,7 @@ export function WeeklyClubTimetable({
                     className="grid grid-cols-[56px_repeat(7,calc((100vw-88px)/2))] sm:grid-cols-[64px_repeat(7,180px)] lg:grid-cols-[64px_repeat(7,minmax(0,1fr))] min-h-[84px]"
                   >
                     {/* Frozen Vertical Time Cell */}
-                    <div className="sticky left-0 z-10 flex flex-col items-center justify-start pt-2 border-e border-slate-200 dark:border-slate-700/80 bg-white/95 dark:bg-[#112831]/95 backdrop-blur-md">
+                    <div className="sticky left-0 z-10 flex flex-col items-center justify-start pt-2 border-e border-slate-200 dark:border-slate-700/80 bg-white/95 dark:bg-[#1e223d]/95 backdrop-blur-md">
                       <span className="font-mono text-[11px] font-bold tabular-nums text-petrol-700 dark:text-slate-300">
                         {hourLabel}
                       </span>

@@ -102,7 +102,7 @@ export function CatalogDetailPage({
       className="space-y-6 pb-24 lg:pb-8"
     >
       {/* Top sticky action bar */}
-      <div className="sticky top-[56px] sm:top-[64px] z-20 -mx-1 px-1 py-2 bg-[#F6F7F9]/90 dark:bg-[#0B1C22]/90 backdrop-blur-md flex items-center justify-between gap-2">
+      <div className="sticky top-[56px] sm:top-[64px] z-20 -mx-1 px-1 py-2 bg-[#F7F3EB]/90 dark:bg-[#14172B]/90 backdrop-blur-md flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
@@ -151,7 +151,7 @@ export function CatalogDetailPage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Visual hero */}
         <div className="lg:col-span-6 flex flex-col">
-          <div className="relative overflow-hidden rounded-[28px] border border-petrol-900/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#112831] aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[420px]">
+          <div className="relative overflow-hidden rounded-[28px] border border-petrol-900/10 bg-white shadow-sm dark:border-white/10 dark:bg-[#1e223d] aspect-[4/3] lg:aspect-auto lg:flex-1 lg:min-h-[420px]">
             <SafeImage
               src={item.imageUrl || THEME_ASSETS.catalogDefault}
               alt={item.title}
@@ -176,7 +176,7 @@ export function CatalogDetailPage({
         </div>
 
         {/* Right: Editorial specs & purchase panel */}
-        <div className="lg:col-span-6 rounded-[28px] border border-petrol-900/10 bg-white p-5 sm:p-7 shadow-sm dark:border-white/10 dark:bg-[#112831] flex flex-col justify-between gap-6">
+        <div className="lg:col-span-6 rounded-[28px] border border-petrol-900/10 bg-white p-5 sm:p-7 shadow-sm dark:border-white/10 dark:bg-[#1e223d] flex flex-col justify-between gap-6">
           <div className="space-y-4">
             {/* Unboxed editorial metadata line */}
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -332,7 +332,7 @@ export function CatalogDetailPage({
       </div>
 
       {/* Specifications Table */}
-      <div className="rounded-[28px] border border-petrol-900/10 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#112831]">
+      <div className="rounded-[28px] border border-petrol-900/10 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#1e223d]">
         <h2 className="font-display text-lg font-extrabold text-petrol-900 dark:text-white mb-4">
           Caractéristiques &amp; informations
         </h2>
@@ -387,7 +387,7 @@ export function CatalogDetailPage({
                 key={rel.id}
                 type="button"
                 onClick={() => onSelectRelated(rel)}
-                className="group text-left rounded-[22px] border border-petrol-900/10 bg-white overflow-hidden shadow-sm hover:shadow-md transition dark:border-white/10 dark:bg-[#112831] cursor-pointer flex flex-col"
+                className="group text-left rounded-[22px] border border-petrol-900/10 bg-white overflow-hidden shadow-sm hover:shadow-md transition dark:border-white/10 dark:bg-[#1e223d] cursor-pointer flex flex-col"
               >
                 <div className="h-36 w-full overflow-hidden bg-petrol-900/5">
                   <SafeImage
@@ -416,7 +416,7 @@ export function CatalogDetailPage({
       {/* Mobile Sticky Bottom CTA above Dock */}
       {inStock && (
         <div className="lg:hidden fixed bottom-[84px] left-3 right-3 z-30 pointer-events-none">
-          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-petrol-900/10 bg-white/95 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(11,36,44,0.3)] backdrop-blur-xl dark:border-white/12 dark:bg-[#0D232B]/95">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-petrol-900/10 bg-white/95 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(17, 19, 36,0.3)] backdrop-blur-xl dark:border-white/12 dark:bg-[#171A30]/95">
             <div className="min-w-0">
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-none">
                 {qty} × article

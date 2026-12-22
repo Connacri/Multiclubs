@@ -174,7 +174,7 @@ export function PendingRequestsHeaderBell({
             transition={{ duration: 0.16, ease: EASE_SMOOTH }}
             role="menu"
             aria-label="Centre de demandes et validations"
-            className={`fixed inset-x-3 top-[60px] z-50 sm:absolute sm:inset-x-auto sm:top-full sm:mt-2 sm:w-[390px] max-w-[calc(100vw-24px)] rounded-2xl border border-petrol-900/12 bg-white shadow-2xl dark:border-white/12 dark:bg-[#0F262F] overflow-hidden ${
+            className={`fixed inset-x-3 top-[60px] z-50 sm:absolute sm:inset-x-auto sm:top-full sm:mt-2 sm:w-[390px] max-w-[calc(100vw-24px)] rounded-2xl border border-petrol-900/12 bg-white shadow-2xl dark:border-white/12 dark:bg-[#1A1E36] overflow-hidden ${
               align === 'end' ? 'sm:end-0' : 'sm:start-0'
             }`}
           >
@@ -365,10 +365,10 @@ export function PendingRequestsHomeBanner({
       aria-label="Demandes en attente de validation"
       className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${
         hasUrgent
-          ? 'border-rose-300 bg-gradient-to-br from-rose-50 via-white to-apricot-50/70 dark:border-rose-500/40 dark:from-rose-950/35 dark:via-[#112831] dark:to-apricot-500/10'
+          ? 'border-rose-300 bg-gradient-to-br from-rose-50 via-white to-apricot-50/70 dark:border-rose-500/40 dark:from-rose-950/35 dark:via-[#1e223d] dark:to-apricot-500/10'
           : hasAction
-          ? 'border-apricot-300 bg-gradient-to-br from-apricot-50 via-white to-petrol-50/60 dark:border-apricot-500/35 dark:from-apricot-500/12 dark:via-[#112831] dark:to-petrol-900/40'
-          : 'border-sky-200 bg-gradient-to-br from-sky-50/80 via-white to-petrol-50/50 dark:border-sky-500/30 dark:from-sky-950/30 dark:via-[#112831] dark:to-petrol-900/30'
+          ? 'border-apricot-300 bg-gradient-to-br from-apricot-50 via-white to-petrol-50/60 dark:border-apricot-500/35 dark:from-apricot-500/12 dark:via-[#1e223d] dark:to-petrol-900/40'
+          : 'border-sky-200 bg-gradient-to-br from-sky-50/80 via-white to-petrol-50/50 dark:border-sky-500/30 dark:from-sky-950/30 dark:via-[#1e223d] dark:to-petrol-900/30'
       } ${className}`}
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -418,7 +418,7 @@ export function PendingRequestsHomeBanner({
           return (
             <div
               key={item.id}
-              className="rounded-2xl border border-petrol-900/10 bg-white/95 p-3.5 flex flex-col justify-between gap-3 dark:border-white/10 dark:bg-[#0F262F]/90"
+              className="rounded-2xl border border-petrol-900/10 bg-white/95 p-3.5 flex flex-col justify-between gap-3 dark:border-white/10 dark:bg-[#1A1E36]/90"
             >
               <div className="space-y-1.5">
                 <div className="flex items-start justify-between gap-2">

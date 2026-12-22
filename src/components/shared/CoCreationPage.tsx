@@ -18,7 +18,7 @@ import {
   ThumbsUp,
   Timer,
 } from 'lucide-react';
-import heroIllustration from '../../assets/images/cocreation_hero_1797849923676.jpg';
+import heroIllustration from '../../assets/images/palette_cocreation_hero_1797949090754.jpg';
 import mindsIllustration from '../../assets/images/cocreation_minds_1797849922702.jpg';
 import impactIllustration from '../../assets/images/cocreation_impact_1797849921681.jpg';
 import { useI18n } from '../../i18n/I18nContext';
@@ -383,10 +383,10 @@ export function CoCreationPage({
     <div
       dir={dir}
       data-no-translate="true"
-      className="min-h-dvh bg-[#F6F7F5] text-petrol-950 dark:bg-[#0B1C22] dark:text-slate-100"
+      className="min-h-dvh bg-[#F6F7F5] text-petrol-950 dark:bg-[#14172B] dark:text-slate-100"
     >
       {/* Clean Sticky Navigation Header */}
-      <header className="sticky top-0 z-40 border-b border-petrol-900/10 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/95">
+      <header className="sticky top-0 z-40 border-b border-petrol-900/10 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#1A1E36]/95">
         <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
           <button
             type="button"
@@ -447,7 +447,7 @@ export function CoCreationPage({
         <div
           role="group"
           aria-label="Language"
-          className="md:hidden border-t border-petrol-900/8 dark:border-white/10 px-3 py-1.5 bg-white/80 dark:bg-[#0F262F]/80"
+          className="md:hidden border-t border-petrol-900/8 dark:border-white/10 px-3 py-1.5 bg-white/80 dark:bg-[#1A1E36]/80"
         >
           <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-lg bg-petrol-50 p-0.5 dark:bg-white/10">
             {LOCALES.map((loc) => {
@@ -660,7 +660,7 @@ export function CoCreationPage({
                 key={track.id}
                 type="button"
                 onClick={() => scrollToForm(track.id)}
-                className="group text-start rounded-2xl bg-white p-6 border border-petrol-900/8 hover:border-apricot-400 transition-colors dark:bg-[#112831] dark:border-white/10 dark:hover:border-apricot-400 cursor-pointer flex flex-col justify-between gap-4"
+                className="group text-start rounded-2xl bg-white p-6 border border-petrol-900/8 hover:border-apricot-400 transition-colors dark:bg-[#1e223d] dark:border-white/10 dark:hover:border-apricot-400 cursor-pointer flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
                   <p className="font-mono text-xs font-bold text-apricot-600 dark:text-apricot-300">
@@ -683,7 +683,7 @@ export function CoCreationPage({
         </section>
 
         {/* Interactive 3-Question Orientation Quiz */}
-        <section className="rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#112831]">
+        <section className="rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#1e223d]">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-5 space-y-2.5">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-apricot-600 dark:text-apricot-300">
@@ -888,7 +888,7 @@ export function CoCreationPage({
               return (
                 <div
                   key={seed.id}
-                  className="rounded-2xl border border-petrol-900/10 bg-white p-5 flex items-start justify-between gap-4 dark:border-white/10 dark:bg-[#112831]"
+                  className="rounded-2xl border border-petrol-900/10 bg-white p-5 flex items-start justify-between gap-4 dark:border-white/10 dark:bg-[#1e223d]"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <p className="text-xs font-semibold text-apricot-600 dark:text-apricot-300">
@@ -931,7 +931,7 @@ export function CoCreationPage({
                   return (
                     <div
                       key={idea.id}
-                      className="rounded-2xl border border-petrol-300/70 bg-white p-4 flex items-start justify-between gap-4 dark:border-apricot-500/30 dark:bg-[#112831]"
+                      className="rounded-2xl border border-petrol-300/70 bg-white p-4 flex items-start justify-between gap-4 dark:border-apricot-500/30 dark:bg-[#1e223d]"
                     >
                       <div className="space-y-1 min-w-0">
                         <p className="text-xs font-semibold text-petrol-700 dark:text-apricot-300">
@@ -1024,7 +1024,7 @@ export function CoCreationPage({
                   className={`rounded-2xl border p-5 space-y-2 transition-colors ${
                     unlocked
                       ? 'border-apricot-400 bg-apricot-50/70 dark:border-apricot-500/50 dark:bg-apricot-500/12'
-                      : 'border-petrol-900/10 bg-white dark:border-white/10 dark:bg-[#112831]'
+                      : 'border-petrol-900/10 bg-white dark:border-white/10 dark:bg-[#1e223d]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1091,7 +1091,7 @@ export function CoCreationPage({
         {/* Chapter 07 — Collaborator & Idea Submission Form */}
         <section
           ref={formRef}
-          className="scroll-mt-24 rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#112831]"
+          className="scroll-mt-24 rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#1e223d]"
         >
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <div className="lg:col-span-4 space-y-3">

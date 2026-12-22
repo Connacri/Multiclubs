@@ -120,35 +120,35 @@ function KiboCanvas({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xbde7f4, 0x6b8f5e, 1.05);
+    const hemiLight = new THREE.HemisphereLight(0xe6d5b7, 0x1e223d, 1.05);
     scene.add(hemiLight);
 
-    const rimLight = new THREE.DirectionalLight(0x5eead4, 1.1);
+    const rimLight = new THREE.DirectionalLight(0xf54f1b, 1.2);
     rimLight.position.set(-4.0, 2.6, -3.5);
     scene.add(rimLight);
 
     // PBR Materials with >= 0.25 roughness variation across adjacent parts
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0xb68a58, roughness: 0.72, metalness: 0.04 });
-    const mossMat = new THREE.MeshStandardMaterial({ color: 0x5f9c54, roughness: 0.92, metalness: 0.0 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x343b67, roughness: 0.72, metalness: 0.08 });
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x1e223d, roughness: 0.9, metalness: 0.04 });
     const ceramicMat = isSoftwareGl
-      ? new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.42, metalness: 0.04 })
+      ? new THREE.MeshStandardMaterial({ color: 0xe6d5b7, roughness: 0.42, metalness: 0.04 })
       : new THREE.MeshPhysicalMaterial({
-          color: 0xf7f1e3,
+          color: 0xe6d5b7,
           roughness: 0.42,
           metalness: 0.02,
           clearcoat: 0.45,
           clearcoatRoughness: 0.35,
         });
-    const coralMat = new THREE.MeshStandardMaterial({ color: 0xd97954, roughness: 0.65, metalness: 0.02 });
-    const blushMat = new THREE.MeshStandardMaterial({ color: 0xe69588, roughness: 0.78, metalness: 0.0 });
-    const tealBandMat = new THREE.MeshStandardMaterial({ color: 0x1e8f8b, roughness: 0.8, metalness: 0.0 });
-    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1512, roughness: 0.08, metalness: 0.15 });
+    const coralMat = new THREE.MeshStandardMaterial({ color: 0xf54f1b, roughness: 0.62, metalness: 0.02 });
+    const blushMat = new THREE.MeshStandardMaterial({ color: 0xf87447, roughness: 0.78, metalness: 0.0 });
+    const tealBandMat = new THREE.MeshStandardMaterial({ color: 0xf54f1b, roughness: 0.78, metalness: 0.02 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x14172b, roughness: 0.08, metalness: 0.15 });
     const catchlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const goldMat = isSoftwareGl
-      ? new THREE.MeshStandardMaterial({ color: 0xe8b948, metalness: 0.78, roughness: 0.24 })
+      ? new THREE.MeshStandardMaterial({ color: 0xe6d5b7, metalness: 0.78, roughness: 0.24 })
       : new THREE.MeshPhysicalMaterial({
-          color: 0xe8b948,
-          metalness: 0.92,
+          color: 0xe6d5b7,
+          metalness: 0.9,
           roughness: 0.18,
           clearcoat: 0.5,
         });
@@ -589,8 +589,8 @@ export function Companion3D({
             <div
               className={`relative ${
                 darkMode
-                  ? 'bg-gradient-to-b from-[#14404E] to-[#0B1C22]'
-                  : 'bg-gradient-to-b from-[#FFF0DF] via-[#F7F9FA] to-[#E3EFF3]'
+                  ? 'bg-gradient-to-b from-[#1E223D] to-[#14172B]'
+                  : 'bg-gradient-to-b from-[#F4EAD7] via-[#F7F3EB] to-[#EFE5D3]'
               }`}
             >
               <KiboCanvas

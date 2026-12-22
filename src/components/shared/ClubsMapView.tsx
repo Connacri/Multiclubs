@@ -451,7 +451,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(club)}
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#9A5B0B] whitespace-nowrap">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#C8380B] whitespace-nowrap">
                       <Navigation className="h-3 w-3" />
                       {formatDistance(distanceKm)}
                     </span>

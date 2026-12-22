@@ -101,7 +101,7 @@ export const MOMENTUM_WHEEL_PRIZES: Omit<MomentumPrize, 'shareableCode'>[] = [
     shortLabel: 'Ticket Jumeau',
     detail: '1 séance découverte offerte à partager avec un proche cette semaine.',
     hormone: 'Ocytocine',
-    color: '#F5AA46',
+    color: '#F54F1B',
   },
   {
     id: 'prize-cafe',
@@ -110,7 +110,7 @@ export const MOMENTUM_WHEEL_PRIZES: Omit<MomentumPrize, 'shareableCode'>[] = [
     shortLabel: 'Café offert',
     detail: 'Un espresso ou thé menthe offert au bar du club sur présentation du ticket.',
     hormone: 'Dopamine',
-    color: '#14404E',
+    color: '#1E223D',
   },
   {
     id: 'prize-dj',
@@ -128,7 +128,7 @@ export const MOMENTUM_WHEEL_PRIZES: Omit<MomentumPrize, 'shareableCode'>[] = [
     shortLabel: '+10 min',
     detail: 'Dix minutes supplémentaires sur le prochain créneau calme ou fin de match.',
     hormone: 'Dopamine',
-    color: '#DD8B28',
+    color: '#E04413',
   },
   {
     id: 'prize-capsule',
@@ -246,7 +246,7 @@ export const SEASON_IDENTITY_OPTIONS: SeasonThemeOption[] = [
     id: 'st-oranger',
     name: 'Mois des Orangers',
     tagline: 'Abricot lumineux, défis duo en extérieur & pause thé.',
-    swatch: '#F5AA46',
+    swatch: '#F54F1B',
     baseVotes: 17,
   },
   {

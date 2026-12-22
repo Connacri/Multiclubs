@@ -72,10 +72,10 @@ export function BreathBankPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F3845] via-[#14404E] to-[#1D6072] p-5 sm:p-6 text-white shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F3845] via-[#1E223D] to-[#1D6072] p-5 sm:p-6 text-white shadow-lg">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F5AA46]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
               <Sparkles className="h-3.5 w-3.5" />
               Inédit mondial · Cohérence cardiaque solidaire
             </p>
@@ -90,10 +90,10 @@ export function BreathBankPanel({
           <div className="rounded-2xl bg-white/10 p-4 min-w-[210px] space-y-1.5 backdrop-blur-sm">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-white/80">Réservoir calme</span>
-              <span className="text-[#F5AA46] tabular-nums">{pct}%</span>
+              <span className="text-[#F54F1B] tabular-nums">{pct}%</span>
             </div>
             <div className="h-2.5 rounded-full bg-white/15 overflow-hidden">
-              <div className="h-full rounded-full bg-[#F5AA46] transition-all duration-300" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-[#F54F1B] transition-all duration-300" style={{ width: `${pct}%` }} />
             </div>
             <p className="text-[11px] text-white/80 tabular-nums">
               {Math.round(totalSeconds / 60)} min / {Math.round(goalSeconds / 60)} min
@@ -104,7 +104,7 @@ export function BreathBankPanel({
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Interactive breathing ring */}
-        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#112831] flex flex-col items-center gap-6">
+        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#1e223d] flex flex-col items-center gap-6">
           <div className="flex flex-wrap justify-center gap-2">
             {(Object.keys(PROTOCOLS) as ProtocolKey[]).map((key) => (
               <button
@@ -114,8 +114,8 @@ export function BreathBankPanel({
                 onClick={() => setProtocol(key)}
                 className={`rounded-full px-3.5 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-60 ${
                   protocol === key
-                    ? 'bg-[#14404E] text-white'
-                    : 'bg-slate-100 text-[#14404E] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200'
+                    ? 'bg-[#1E223D] text-white'
+                    : 'bg-slate-100 text-[#1E223D] hover:bg-slate-200 dark:bg-white/5 dark:text-slate-200'
                 }`}
               >
                 {key}
@@ -131,14 +131,14 @@ export function BreathBankPanel({
             <motion.div
               animate={{ scale: running ? circleScale : 1 }}
               transition={{ duration: phase === 'Inspire' ? spec.inhale : spec.exhale, ease: 'easeInOut' }}
-              className="absolute inset-6 rounded-full bg-gradient-to-br from-[#22667A]/25 to-[#F5AA46]/30 blur-md"
+              className="absolute inset-6 rounded-full bg-gradient-to-br from-[#464F85]/25 to-[#F54F1B]/30 blur-md"
             />
             <motion.div
               animate={{ scale: running ? circleScale : 1 }}
               transition={{ duration: phase === 'Inspire' ? spec.inhale : spec.exhale, ease: 'easeInOut' }}
-              className="relative flex h-40 w-40 flex-col items-center justify-center rounded-full border-4 border-[#14404E]/15 bg-gradient-to-br from-[#14404E] to-[#1D5F72] text-white shadow-xl"
+              className="relative flex h-40 w-40 flex-col items-center justify-center rounded-full border-4 border-[#1E223D]/15 bg-gradient-to-br from-[#1E223D] to-[#1D5F72] text-white shadow-xl"
             >
-              <Wind className="h-6 w-6 text-[#F5AA46] mb-1" />
+              <Wind className="h-6 w-6 text-[#F54F1B] mb-1" />
               <span className="font-display text-lg font-extrabold">
                 {running ? phase : 'Prêt'}
               </span>
@@ -156,16 +156,16 @@ export function BreathBankPanel({
                   setElapsed(0);
                   setRunning(true);
                 }}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#14404E] px-6 text-sm font-bold text-white hover:bg-[#1A5263] cursor-pointer"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#1E223D] px-6 text-sm font-bold text-white hover:bg-[#343B67] cursor-pointer"
               >
-                <Play className="h-4 w-4 text-[#F5AA46]" />
+                <Play className="h-4 w-4 text-[#F54F1B]" />
                 Démarrer la respiration
               </button>
             ) : (
               <button
                 type="button"
                 onClick={stopAndBank}
-                className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#F5AA46] px-6 text-sm font-extrabold text-[#14404E] cursor-pointer"
+                className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#F54F1B] px-6 text-sm font-extrabold text-[#1E223D] cursor-pointer"
               >
                 <Square className="h-4 w-4" />
                 Verser {elapsed}s à la banque
@@ -182,9 +182,9 @@ export function BreathBankPanel({
         </div>
 
         {/* Recent contributions */}
-        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-3">
-          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#14404E] dark:text-white">
-            <HeartHandshake className="h-4 w-4 text-[#F5AA46]" />
+        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3">
+          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
+            <HeartHandshake className="h-4 w-4 text-[#F54F1B]" />
             Derniers souffles offerts
           </h4>
           <div className="space-y-2.5">
@@ -194,14 +194,14 @@ export function BreathBankPanel({
                 className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/5"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#14404E] dark:text-white truncate">
+                  <p className="text-xs font-bold text-[#1E223D] dark:text-white truncate">
                     {item.memberName}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {item.protocol}
                   </p>
                 </div>
-                <span className="font-mono text-xs font-extrabold text-teal-700 dark:text-[#F5AA46] tabular-nums shrink-0">
+                <span className="font-mono text-xs font-extrabold text-[#1E223D] dark:text-[#F54F1B] tabular-nums shrink-0">
                   +{item.seconds}s
                 </span>
               </div>

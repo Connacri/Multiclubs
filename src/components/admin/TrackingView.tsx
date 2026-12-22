@@ -131,14 +131,14 @@ export function TrackingView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.analytics}
           alt="Suivi des présences et performances PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/40" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -349,7 +349,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                           fontSize: '12px',
                         }}
                       />
-                      <Line type="monotone" dataKey="score" stroke="#F5AA46" strokeWidth={2.5} dot={{ r: 4, fill: '#F5AA46' }} />
+                      <Line type="monotone" dataKey="score" stroke="#F54F1B" strokeWidth={2.5} dot={{ r: 4, fill: '#F54F1B' }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

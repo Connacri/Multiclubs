@@ -469,7 +469,7 @@ export function CoachServicesEditor({
               type="checkbox"
               checked={acceptsNewClients}
               onChange={(e) => setAcceptsNewClients(e.target.checked)}
-              className="h-4 w-4 accent-[#14404E]"
+              className="h-4 w-4 accent-[#1E223D]"
             />
             <span>J’accepte de nouveaux clients / adhérents</span>
           </label>
@@ -478,7 +478,7 @@ export function CoachServicesEditor({
               type="checkbox"
               checked={worksOnHolidays}
               onChange={(e) => setWorksOnHolidays(e.target.checked)}
-              className="h-4 w-4 accent-[#14404E]"
+              className="h-4 w-4 accent-[#1E223D]"
             />
             <span>Disponible les jours fériés DZ</span>
           </label>

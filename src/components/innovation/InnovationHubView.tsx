@@ -1233,15 +1233,15 @@ export function InnovationHubView({
 
   return (
     <div className="space-y-5">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-lg">
         <img
           src={THEME_ASSETS.analytics}
           alt="Labo Innovation PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
-        <p className="relative inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/45" />
+        <p className="relative inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
           <Sparkles className="h-4 w-4" />
           Labo Innovation PulseClub
         </p>
@@ -1256,12 +1256,12 @@ export function InnovationHubView({
         <div className="relative mt-4 rounded-2xl border border-white/15 bg-white/10 p-3.5 sm:p-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <HeartHandshake className="h-4 w-4 text-[#F5AA46] shrink-0" />
+              <HeartHandshake className="h-4 w-4 text-[#F54F1B] shrink-0" />
               <span className="text-xs sm:text-sm font-extrabold text-white">
                 Score de Bienveillance Collective
               </span>
             </div>
-            <span className="text-xs font-bold tabular-nums text-[#F5AA46]">
+            <span className="text-xs font-bold tabular-nums text-[#F54F1B]">
               {collectiveGestures} / {collectiveGoal} gestes
             </span>
           </div>
@@ -1274,7 +1274,7 @@ export function InnovationHubView({
             aria-label="Progression de bienveillance collective du club"
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#F5AA46] to-[#FAD08A] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#F54F1B] to-[#E6D5B7] transition-all duration-500"
               style={{ width: `${collectiveProgressPct}%` }}
             />
           </div>
@@ -1304,15 +1304,15 @@ export function InnovationHubView({
               onClick={() => setTab(th.tabs[0].id)}
               className={`flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-start text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                 active
-                  ? 'border-[#14404E] bg-[#14404E] text-white shadow-sm dark:border-[#F5AA46] dark:bg-[#F5AA46]/20'
-                  : 'border-slate-200 bg-white text-[#14404E] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                  ? 'border-[#1E223D] bg-[#1E223D] text-white shadow-sm dark:border-[#F54F1B] dark:bg-[#F54F1B]/20'
+                  : 'border-slate-200 bg-white text-[#1E223D] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#F5AA46]' : 'text-[#DD8B28]'}`} />
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#F54F1B]' : 'text-[#E04413]'}`} />
                 <span className="truncate">{th.label}</span>
               </span>
-              <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${active ? 'text-[#F5AA46]' : 'text-slate-400'}`}>
+              <span className={`text-[11px] font-semibold tabular-nums shrink-0 ${active ? 'text-[#F54F1B]' : 'text-slate-400'}`}>
                 {th.tabs.length}
               </span>
             </button>
@@ -1333,13 +1333,13 @@ export function InnovationHubView({
               onClick={() => setTab(t.id)}
               className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-[#14404E] text-white shadow-sm dark:bg-[#F5AA46] dark:text-[#0B242C]'
+                  ? 'bg-[#1E223D] text-white shadow-sm dark:bg-[#F54F1B] dark:text-[#111324]'
                   : t.highlight
-                  ? 'border border-[#F5AA46]/60 bg-[#F5AA46]/15 text-[#14404E] hover:bg-[#F5AA46]/25 dark:text-[#F5AA46]'
-                  : 'border border-slate-200 bg-white text-[#14404E] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                  ? 'border border-[#F54F1B]/60 bg-[#F54F1B]/15 text-[#1E223D] hover:bg-[#F54F1B]/25 dark:text-[#F54F1B]'
+                  : 'border border-slate-200 bg-white text-[#1E223D] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
               }`}
             >
-              <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#F5AA46] dark:text-[#0B242C]' : ''}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? 'text-[#F54F1B] dark:text-[#111324]' : ''}`} />
               <span>{t.label}</span>
             </button>
           );

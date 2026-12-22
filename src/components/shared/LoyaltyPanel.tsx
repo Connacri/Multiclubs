@@ -151,7 +151,7 @@ export function LoyaltyPanel({
             referrerPolicy="no-referrer"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/35" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#111324]/92 via-[#1E223D]/80 to-[#1E223D]/35" />
           <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-300">
               <Sparkles className="h-4 w-4" />
@@ -302,7 +302,7 @@ export function LoyaltyPanel({
             {myRewards.map((r) => (
               <div
                 key={r.id}
-                className="card-porcelain rounded-[20px] p-3.5 flex items-center justify-between gap-3"
+                className="card-porcelain rounded-[20px] p-3.5 flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
                   <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
@@ -315,7 +315,7 @@ export function LoyaltyPanel({
                     -{r.pointsCost} pts
                   </p>
                 </div>
-                <QrBadge code={r.code} size={58} />
+                <QrBadge code={r.code} size={116} />
               </div>
             ))}
           </div>

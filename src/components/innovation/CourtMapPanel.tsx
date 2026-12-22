@@ -51,7 +51,7 @@ export function CourtMapPanel({
           <select
             value={clubId}
             onChange={(e) => setClubId(e.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#14404E] outline-none focus:border-[#14404E]"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#1E223D] outline-none focus:border-[#1E223D]"
           >
             {db.clubs.map((c) => (
               <option key={c.id} value={c.id}>
@@ -60,12 +60,12 @@ export function CourtMapPanel({
             ))}
           </select>
           <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm">
-            <Calendar className="h-4 w-4 text-[#F5AA46]" />
+            <Calendar className="h-4 w-4 text-[#F54F1B]" />
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="outline-none text-[#14404E]"
+              className="outline-none text-[#1E223D]"
             />
           </label>
         </div>
@@ -78,8 +78,8 @@ export function CourtMapPanel({
               onClick={() => setHourSlot(h)}
               className={`rounded-full px-3 py-1.5 font-mono text-xs font-bold cursor-pointer ${
                 hourSlot === h
-                  ? 'bg-[#14404E] text-white'
-                  : 'bg-slate-100 text-[#14404E] hover:bg-slate-200'
+                  ? 'bg-[#1E223D] text-white'
+                  : 'bg-slate-100 text-[#1E223D] hover:bg-slate-200'
               }`}
             >
               {h}
@@ -92,7 +92,7 @@ export function CourtMapPanel({
       <div className="rounded-3xl bg-[#0E2F3A] p-5 sm:p-6 text-white shadow-lg space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-lg font-bold flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-[#F5AA46]" />
+            <MapPin className="h-5 w-5 text-[#F54F1B]" />
             Plan interactif des espaces · {hourSlot}
           </h3>
           <div className="flex items-center gap-3 text-[11px] font-semibold text-white/80">
@@ -100,7 +100,7 @@ export function CourtMapPanel({
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Libre
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#F5AA46]" /> Ma réservation
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F54F1B]" /> Ma réservation
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Occupé
@@ -135,7 +135,7 @@ export function CourtMapPanel({
                 }
                 className={`rounded-2xl border-2 p-4 text-left transition cursor-pointer disabled:cursor-not-allowed ${
                   state === 'mine'
-                    ? 'border-[#F5AA46] bg-[#F5AA46]/20 text-white'
+                    ? 'border-[#F54F1B] bg-[#F54F1B]/20 text-white'
                     : state === 'busy'
                     ? 'border-rose-400/50 bg-rose-950/40 text-white/60'
                     : 'border-emerald-400/60 bg-emerald-950/35 text-white hover:bg-emerald-900/45'
@@ -145,7 +145,7 @@ export function CourtMapPanel({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                     {space.category}
                   </span>
-                  {state === 'mine' && <CheckCircle2 className="h-4 w-4 text-[#F5AA46]" />}
+                  {state === 'mine' && <CheckCircle2 className="h-4 w-4 text-[#F54F1B]" />}
                 </div>
                 <p className="mt-2 font-display text-sm font-bold">{space.name}</p>
                 <p className="mt-1 text-[11px] text-white/75">{space.capacityLabel}</p>

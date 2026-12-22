@@ -36,7 +36,7 @@ export function OxytocinJukeboxPanel({
   return (
     <div className="space-y-4">
       {/* Quête Coopérative d'Ocytocine */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#0E2E38] p-5 text-white shadow-sm">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 text-white shadow-sm">
         <img
           src={THEME_ASSETS.joyCommunity}
           alt=""
@@ -46,20 +46,20 @@ export function OxytocinJukeboxPanel({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0E2E38]/92 via-[#14404E]/80 to-[#0E2E38]/88"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1E223D]/92 via-[#1E223D]/80 to-[#1E223D]/88"
         />
         <div className="relative z-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <HeartHandshake className="h-5 w-5 text-[#F5AA46]" />
+            <HeartHandshake className="h-5 w-5 text-[#F54F1B]" />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5AA46]">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
                 Quête Coopérative d’Ocytocine · Zéro classement toxique
               </p>
               <h3 className="font-display text-lg font-extrabold">{oxytocin.clubName}</h3>
             </div>
           </div>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold tabular-nums text-[#F5AA46]">
+          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold tabular-nums text-[#F54F1B]">
             {oxytocin.current} / {oxytocin.goal}
           </span>
         </div>
@@ -73,7 +73,7 @@ export function OxytocinJukeboxPanel({
           aria-label="Progression de la quête collective du club"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#F5AA46] to-[#FAD08A] transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#F54F1B] to-[#E6D5B7] transition-all duration-500"
             style={{ width: `${Math.max(4, oxytocin.percent)}%` }}
           />
         </div>
@@ -94,7 +94,7 @@ export function OxytocinJukeboxPanel({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Jukebox d'Endorphines */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0D2E38]">
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1E223D]">
           <div className="flex items-center gap-2">
             <Music className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
             <div>
@@ -122,7 +122,7 @@ export function OxytocinJukeboxPanel({
                   }}
                   className={`relative w-full overflow-hidden rounded-2xl border p-3 text-start transition cursor-pointer ${
                     selected
-                      ? 'border-[#14404E] bg-[#14404E]/5 dark:border-[#F5AA46] dark:bg-[#F5AA46]/10'
+                      ? 'border-[#1E223D] bg-[#1E223D]/5 dark:border-[#F54F1B] dark:bg-[#F54F1B]/10'
                       : 'border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5'
                   }`}
                 >
@@ -139,7 +139,7 @@ export function OxytocinJukeboxPanel({
                         {track.mood} · {track.bpm}
                       </p>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-petrol-900 shadow-sm dark:bg-[#14404E] dark:text-[#F5AA46]">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-petrol-900 shadow-sm dark:bg-[#1E223D] dark:text-[#F54F1B]">
                       <Vote className="h-3 w-3" />
                       {votes}
                     </span>
@@ -151,7 +151,7 @@ export function OxytocinJukeboxPanel({
         </div>
 
         {/* Effet IKEA · Co-création de saison */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0D2E38]">
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1E223D]">
           <div className="flex items-center gap-2">
             <Palette className="h-5 w-5 text-petrol-700 dark:text-apricot-300" />
             <div>
@@ -179,7 +179,7 @@ export function OxytocinJukeboxPanel({
                   }}
                   className={`w-full rounded-2xl border p-3.5 text-start transition cursor-pointer ${
                     selected
-                      ? 'border-[#14404E] bg-[#14404E] text-white dark:border-[#F5AA46]'
+                      ? 'border-[#1E223D] bg-[#1E223D] text-white dark:border-[#F54F1B]'
                       : 'border-slate-200 bg-slate-50/60 text-petrol-950 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white'
                   }`}
                 >
@@ -192,7 +192,7 @@ export function OxytocinJukeboxPanel({
                       {opt.name}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums opacity-90">
-                      <Sparkles className="h-3 w-3 text-[#F5AA46]" />
+                      <Sparkles className="h-3 w-3 text-[#F54F1B]" />
                       {pct}% ({votes})
                     </span>
                   </div>

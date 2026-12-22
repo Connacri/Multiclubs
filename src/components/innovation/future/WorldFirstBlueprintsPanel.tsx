@@ -39,8 +39,8 @@ export function WorldFirstBlueprintsPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#14404E] to-[#1A5263] p-5 sm:p-6 text-white shadow-lg">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F5AA46]">
+      <div className="rounded-3xl bg-gradient-to-br from-[#1E223D] to-[#343B67] p-5 sm:p-6 text-white shadow-lg">
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
           <Rocket className="h-3.5 w-3.5" />
           Roadmap participative · Votez la prochaine invention mondiale
         </p>
@@ -59,7 +59,7 @@ export function WorldFirstBlueprintsPanel({
               onClick={() => setHorizonFilter(h)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                 horizonFilter === h
-                  ? 'bg-[#F5AA46] text-[#14404E]'
+                  ? 'bg-[#F54F1B] text-[#1E223D]'
                   : 'bg-white/10 text-white hover:bg-white/20'
               }`}
             >
@@ -73,10 +73,10 @@ export function WorldFirstBlueprintsPanel({
         {filtered.map((idea) => (
           <div
             key={idea.id}
-            className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] flex flex-col gap-3"
+            className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] flex flex-col gap-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-lg bg-[#FFF0DF] px-2.5 py-0.5 text-[11px] font-bold text-[#14404E] dark:bg-[#F5AA46]/20 dark:text-[#F5AA46]">
+              <span className="rounded-lg bg-[#F4EAD7] px-2.5 py-0.5 text-[11px] font-bold text-[#1E223D] dark:bg-[#F54F1B]/20 dark:text-[#F54F1B]">
                 {idea.category}
               </span>
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -84,7 +84,7 @@ export function WorldFirstBlueprintsPanel({
               </span>
             </div>
             <div>
-              <h4 className="font-display text-base font-extrabold text-[#14404E] dark:text-white">
+              <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white">
                 {idea.title}
               </h4>
               <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -92,12 +92,12 @@ export function WorldFirstBlueprintsPanel({
               </p>
             </div>
             <p className="rounded-2xl bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:bg-white/5 dark:text-slate-300">
-              <Sparkles className="inline h-3 w-3 text-[#F5AA46] mr-1" />
+              <Sparkles className="inline h-3 w-3 text-[#F54F1B] mr-1" />
               {idea.worldFirstReason}
             </p>
             <div className="mt-auto pt-1 flex items-center justify-between">
               <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-                <Flame className="h-3.5 w-3.5 text-[#F5AA46]" />
+                <Flame className="h-3.5 w-3.5 text-[#F54F1B]" />
                 {idea.votes} votes
               </span>
               <button
@@ -105,11 +105,11 @@ export function WorldFirstBlueprintsPanel({
                 onClick={() => onToggleVote(idea.id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                   idea.votedByMe
-                    ? 'bg-[#14404E] text-white'
-                    : 'border border-slate-200 bg-white text-[#14404E] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white'
+                    ? 'bg-[#1E223D] text-white'
+                    : 'border border-slate-200 bg-white text-[#1E223D] hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-white'
                 }`}
               >
-                <ThumbsUp className={`h-3.5 w-3.5 ${idea.votedByMe ? 'text-[#F5AA46]' : ''}`} />
+                <ThumbsUp className={`h-3.5 w-3.5 ${idea.votedByMe ? 'text-[#F54F1B]' : ''}`} />
                 {idea.votedByMe ? 'Voté' : 'Voter'}
               </button>
             </div>
@@ -120,10 +120,10 @@ export function WorldFirstBlueprintsPanel({
       {/* Submit new idea */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-3"
+        className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3"
       >
-        <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#14404E] dark:text-white">
-          <Plus className="h-4 w-4 text-[#F5AA46]" />
+        <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
+          <Plus className="h-4 w-4 text-[#F54F1B]" />
           Proposer une nouvelle idée inédite au monde
         </h4>
         <div className="grid gap-3 md:grid-cols-4">
@@ -167,9 +167,9 @@ export function WorldFirstBlueprintsPanel({
           />
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#14404E] px-5 py-3 text-sm font-bold text-white hover:bg-[#1A5263] cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1E223D] px-5 py-3 text-sm font-bold text-white hover:bg-[#343B67] cursor-pointer shrink-0"
           >
-            <Rocket className="h-4 w-4 text-[#F5AA46]" />
+            <Rocket className="h-4 w-4 text-[#F54F1B]" />
             Soumettre
           </button>
         </div>

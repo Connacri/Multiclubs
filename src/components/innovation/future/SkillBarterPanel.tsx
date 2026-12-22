@@ -59,10 +59,10 @@ export function SkillBarterPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#14404E] to-[#0E313C] p-5 sm:p-6 text-white shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-br from-[#1E223D] to-[#0E313C] p-5 sm:p-6 text-white shadow-lg">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F5AA46]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
               <Sparkles className="h-3.5 w-3.5" />
               Inédit mondial · Échange direct + Boucles triangulaires A → B → C
             </p>
@@ -76,7 +76,7 @@ export function SkillBarterPanel({
           </div>
           <div className="flex gap-2.5 shrink-0">
             <div className="rounded-2xl bg-white/10 px-4 py-2.5 text-center">
-              <p className="text-xl font-extrabold text-[#F5AA46] tabular-nums">
+              <p className="text-xl font-extrabold text-[#F54F1B] tabular-nums">
                 {triangularLoops.length}
               </p>
               <p className="text-[11px] uppercase tracking-wider text-white/75">Boucles A→B→C</p>
@@ -91,8 +91,8 @@ export function SkillBarterPanel({
 
       {/* Triangular loops highlight */}
       {triangularLoops.length > 0 && (
-        <div className="rounded-3xl border border-[#F5AA46]/50 bg-[#FFF8F0] p-5 dark:border-[#F5AA46]/30 dark:bg-[#F5AA46]/10 space-y-3">
-          <div className="flex items-center gap-2 text-[#14404E] dark:text-[#F5AA46]">
+        <div className="rounded-3xl border border-[#F54F1B]/50 bg-[#FAF5EB] p-5 dark:border-[#F54F1B]/30 dark:bg-[#F54F1B]/10 space-y-3">
+          <div className="flex items-center gap-2 text-[#1E223D] dark:text-[#F54F1B]">
             <GitBranch className="h-5 w-5" />
             <h4 className="font-display text-base font-extrabold">
               Boucles triangulaires détectées automatiquement
@@ -105,18 +105,18 @@ export function SkillBarterPanel({
               return (
                 <div
                   key={loop.id}
-                  className="rounded-2xl border border-[#F5AA46]/30 bg-white p-4 dark:bg-[#112831] space-y-3"
+                  className="rounded-2xl border border-[#F54F1B]/30 bg-white p-4 dark:bg-[#1e223d] space-y-3"
                 >
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#14404E] dark:text-white">
-                    <span className="rounded-lg bg-[#14404E] px-2 py-0.5 text-white">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#1E223D] dark:text-white">
+                    <span className="rounded-lg bg-[#1E223D] px-2 py-0.5 text-white">
                       {a.memberName.split(' ')[0]} · {a.offerDiscipline}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#F5AA46]" />
-                    <span className="rounded-lg bg-[#1A5263] px-2 py-0.5 text-white">
+                    <ArrowRight className="h-3.5 w-3.5 text-[#F54F1B]" />
+                    <span className="rounded-lg bg-[#343B67] px-2 py-0.5 text-white">
                       {b.memberName.split(' ')[0]} · {b.offerDiscipline}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#F5AA46]" />
-                    <span className="rounded-lg bg-[#22667A] px-2 py-0.5 text-white">
+                    <ArrowRight className="h-3.5 w-3.5 text-[#F54F1B]" />
+                    <span className="rounded-lg bg-[#464F85] px-2 py-0.5 text-white">
                       {c.memberName.split(' ')[0]} · {c.offerDiscipline}
                     </span>
                   </div>
@@ -124,7 +124,7 @@ export function SkillBarterPanel({
                     Chacun enseigne 30 min son point fort et reçoit 30 min la discipline qu’il recherche.
                   </p>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-[#14404E] dark:text-[#F5AA46]">
+                    <span className="font-mono text-xs font-bold text-[#1E223D] dark:text-[#F54F1B]">
                       Code: {loop.exchangeCode}
                     </span>
                     {validated ? (
@@ -136,9 +136,9 @@ export function SkillBarterPanel({
                       <button
                         type="button"
                         onClick={() => onValidateSwapCode(loop.exchangeCode)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#14404E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1A5263] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E223D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#343B67] cursor-pointer"
                       >
-                        <Repeat className="h-3.5 w-3.5 text-[#F5AA46]" />
+                        <Repeat className="h-3.5 w-3.5 text-[#F54F1B]" />
                         Verrouiller le troc
                       </button>
                     )}
@@ -153,10 +153,10 @@ export function SkillBarterPanel({
       <div className="grid gap-5 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-3.5"
+          className="lg:col-span-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3.5"
         >
-          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#14404E] dark:text-white">
-            <Plus className="h-4 w-4 text-[#F5AA46]" />
+          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
+            <Plus className="h-4 w-4 text-[#F54F1B]" />
             Proposer un talent
           </h4>
           <div>
@@ -215,9 +215,9 @@ export function SkillBarterPanel({
           </div>
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#14404E] px-4 py-3 text-sm font-bold text-white hover:bg-[#1A5263] cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1E223D] px-4 py-3 text-sm font-bold text-white hover:bg-[#343B67] cursor-pointer"
           >
-            <Users className="h-4 w-4 text-[#F5AA46]" />
+            <Users className="h-4 w-4 text-[#F54F1B]" />
             Publier mon troc
           </button>
         </form>
@@ -226,10 +226,10 @@ export function SkillBarterPanel({
           {listings.map((item) => (
             <div
               key={item.id}
-              className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#112831] space-y-2.5"
+              className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="font-bold text-sm text-[#14404E] dark:text-white">
+                <p className="font-bold text-sm text-[#1E223D] dark:text-white">
                   {item.memberName}
                 </p>
                 <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300 tabular-nums">
@@ -242,7 +242,7 @@ export function SkillBarterPanel({
                   Offre: {item.offerDiscipline}
                 </span>
                 <ArrowRight className="h-3 w-3 text-slate-400" />
-                <span className="rounded-lg bg-[#FFF0DF] px-2.5 py-1 text-[#14404E] dark:bg-[#F5AA46]/20 dark:text-[#F5AA46]">
+                <span className="rounded-lg bg-[#F4EAD7] px-2.5 py-1 text-[#1E223D] dark:bg-[#F54F1B]/20 dark:text-[#F54F1B]">
                   Veut: {item.wantDiscipline}
                 </span>
               </div>

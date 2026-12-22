@@ -14,7 +14,7 @@ interface PetrolProgressHeroCardProps {
 
 /**
  * Signature hero card from the user's attached reference mockup (left screen):
- * Deep petrol teal (#14404E) container, warm amber pill CTA (#F5AA46),
+ * Deep petrol teal (#1E223D) container, warm amber pill CTA (#F54F1B),
  * and smooth animated circular amber SVG progress ring.
  */
 export function PetrolProgressHeroCard({
@@ -56,7 +56,7 @@ export function PetrolProgressHeroCard({
           <button
             type="button"
             onClick={onCta}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-gradient-to-r from-apricot-300 via-apricot-400 to-apricot-500 px-5 text-xs sm:text-sm font-extrabold text-petrol-950 shadow-[0_0_24px_-6px_rgba(245,170,70,0.65)] hover:brightness-105 transition cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-gradient-to-r from-apricot-300 via-apricot-400 to-apricot-500 px-5 text-xs sm:text-sm font-extrabold text-petrol-950 shadow-[0_0_24px_-6px_rgba(245, 79, 27,0.65)] hover:brightness-105 transition cursor-pointer"
           >
             <span>{ctaLabel}</span>
             <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -72,9 +72,9 @@ export function PetrolProgressHeroCard({
           >
             <defs>
               <linearGradient id="petrolHeroRing" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#539bb0" />
-                <stop offset="55%" stopColor="#f5aa46" />
-                <stop offset="100%" stopColor="#fbd399" />
+                <stop offset="0%" stopColor="#8089bd" />
+                <stop offset="55%" stopColor="#f54f1b" />
+                <stop offset="100%" stopColor="#e6d5b7" />
               </linearGradient>
             </defs>
             <circle

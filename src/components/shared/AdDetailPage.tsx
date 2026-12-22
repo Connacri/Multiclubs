@@ -60,7 +60,7 @@ interface AdDetailPageProps {
 const SAVED_ADS_KEY = 'pulseclub_saved_ads_v1';
 
 const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
-  en_attente: { label: 'En attente de validation', cls: 'bg-apricot-100 text-[#9A5B0B]' },
+  en_attente: { label: 'En attente de validation', cls: 'bg-apricot-100 text-[#C8380B]' },
   active: { label: 'Publiée & Active', cls: 'bg-emerald-100 text-emerald-800' },
   pause: { label: 'En pause', cls: 'bg-slate-200 text-slate-700' },
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
@@ -636,7 +636,7 @@ referrerPolicy="no-referrer"                       src={getClubLogo(targetClub)}
                 onClick={() => onOpenOtherAd(other.id)}
                 className="card-porcelain rounded-[24px] overflow-hidden text-left flex flex-col hover:ring-2 hover:ring-apricot-400 transition-all cursor-pointer min-w-0"
               >
-                <div className="h-28 w-full bg-[#FFF0DF] overflow-hidden">
+                <div className="h-28 w-full bg-[#F4EAD7] overflow-hidden">
                   <img
                     src={other.imageUrl || THEME_ASSETS.catalogDefault}
                     alt={other.title}

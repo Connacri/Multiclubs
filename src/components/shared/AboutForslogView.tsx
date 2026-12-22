@@ -126,7 +126,7 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[#14404E] text-2xl font-display font-extrabold text-apricot-400">
+                <div className="flex h-full w-full items-center justify-center bg-[#1E223D] text-2xl font-display font-extrabold text-apricot-400">
                   FL
                 </div>
               )}

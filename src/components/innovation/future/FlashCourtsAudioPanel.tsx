@@ -69,11 +69,11 @@ export function FlashCourtsAudioPanel({
   return (
     <div className="space-y-6">
       {/* Alertes Flash Terrain Libre 10 min */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 dark:border-white/10 dark:bg-[#0F262F]">
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4 dark:border-white/10 dark:bg-[#1A1E36]">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#14404E] dark:text-white flex items-center gap-2">
-              <Zap className="h-5 w-5 text-[#F5AA46]" />
+            <h3 className="font-display text-lg font-bold text-[#1E223D] dark:text-white flex items-center gap-2">
+              <Zap className="h-5 w-5 text-[#F54F1B]" />
               Alertes « Flash Terrain Libre · 10 min »
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -83,9 +83,9 @@ export function FlashCourtsAudioPanel({
           <button
             type="button"
             onClick={onRefreshFlashSlots}
-            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[#14404E] px-4 text-xs font-bold text-white hover:bg-[#1a5162] cursor-pointer shrink-0"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[#1E223D] px-4 text-xs font-bold text-white hover:bg-[#343b67] cursor-pointer shrink-0"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-[#F5AA46]" />
+            <RefreshCw className="h-3.5 w-3.5 text-[#F54F1B]" />
             <span>Simuler un désistement</span>
           </button>
         </div>
@@ -110,15 +110,15 @@ export function FlashCourtsAudioPanel({
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-[#F5AA46] px-2.5 py-0.5 text-[11px] font-extrabold text-[#14404E]">
+                      <span className="rounded-full bg-[#F54F1B] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1E223D]">
                         -{slot.discountPercent}% FLASH
                       </span>
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
-                        <MapPin className="h-3 w-3 text-[#F5AA46]" />
+                        <MapPin className="h-3 w-3 text-[#F54F1B]" />
                         {slot.distanceMeters} m
                       </span>
                     </div>
-                    <p className="font-display text-sm font-bold text-[#14404E] dark:text-white">
+                    <p className="font-display text-sm font-bold text-[#1E223D] dark:text-white">
                       {slot.spaceName}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -133,7 +133,7 @@ export function FlashCourtsAudioPanel({
                     className={`min-h-[38px] w-full rounded-full text-xs font-bold cursor-pointer transition disabled:opacity-50 ${
                       claimedByMe
                         ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                        : 'bg-[#14404E] text-white hover:bg-[#1a5162]'
+                        : 'bg-[#1E223D] text-white hover:bg-[#343b67]'
                     }`}
                   >
                     {claimedByMe
@@ -150,10 +150,10 @@ export function FlashCourtsAudioPanel({
       </section>
 
       {/* Coach Sonore Adaptatif sans écran */}
-      <section className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg space-y-5">
+      <section className="rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
               <Headphones className="h-4 w-4" />
               Coach sonore adaptatif sans écran
             </p>
@@ -170,7 +170,7 @@ export function FlashCourtsAudioPanel({
             className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 text-xs font-extrabold cursor-pointer transition shrink-0 ${
               audioRunning
                 ? 'bg-rose-500 text-white hover:bg-rose-600'
-                : 'bg-[#F5AA46] text-[#14404E] hover:bg-[#e59a35]'
+                : 'bg-[#F54F1B] text-[#1E223D] hover:bg-[#e04413]'
             }`}
           >
             {audioRunning ? (
@@ -203,7 +203,7 @@ export function FlashCourtsAudioPanel({
                 onClick={() => setAudioMode(m.id)}
                 className={`rounded-full px-4 py-2 text-xs font-bold cursor-pointer transition ${
                   audioMode === m.id
-                    ? 'bg-white text-[#14404E]'
+                    ? 'bg-white text-[#1E223D]'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
@@ -215,10 +215,10 @@ export function FlashCourtsAudioPanel({
           <div className="rounded-2xl bg-white/10 p-4 space-y-2">
             <div className="flex items-center justify-between text-xs font-semibold">
               <span className="inline-flex items-center gap-1.5">
-                <Volume2 className="h-4 w-4 text-[#F5AA46]" />
+                <Volume2 className="h-4 w-4 text-[#F54F1B]" />
                 {audioMode === 'respiration' ? 'Cycle doux (fixes)' : 'Cadence (BPM)'}
               </span>
-              <span className="font-mono font-extrabold text-[#F5AA46]">
+              <span className="font-mono font-extrabold text-[#F54F1B]">
                 {audioMode === 'respiration' ? '50 BPM' : `${bpm} BPM`}
               </span>
             </div>
@@ -230,7 +230,7 @@ export function FlashCourtsAudioPanel({
               disabled={audioMode === 'respiration'}
               value={bpm}
               onChange={(e) => setBpm(Number(e.target.value))}
-              className="w-full accent-[#F5AA46] disabled:opacity-40"
+              className="w-full accent-[#F54F1B] disabled:opacity-40"
             />
           </div>
         </div>
@@ -240,7 +240,7 @@ export function FlashCourtsAudioPanel({
           <div
             className={`rounded-2xl p-6 text-center transition-all duration-150 ${
               audioRunning && (cue === 'gauche' || cue === 'inspire')
-                ? 'bg-[#F5AA46] text-[#14404E] scale-[1.02] shadow-lg'
+                ? 'bg-[#F54F1B] text-[#1E223D] scale-[1.02] shadow-lg'
                 : 'bg-white/10 text-white/60'
             }`}
           >
@@ -252,7 +252,7 @@ export function FlashCourtsAudioPanel({
           <div
             className={`rounded-2xl p-6 text-center transition-all duration-150 ${
               audioRunning && (cue === 'droite' || cue === 'expire')
-                ? 'bg-[#F5AA46] text-[#14404E] scale-[1.02] shadow-lg'
+                ? 'bg-[#F54F1B] text-[#1E223D] scale-[1.02] shadow-lg'
                 : 'bg-white/10 text-white/60'
             }`}
           >

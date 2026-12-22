@@ -136,7 +136,7 @@ export function AnimatedSessionTimeline({
                 </p>
               </div>
 
-              {/* Event Card: Soft peach (#FFF0DF) for primary card, crisp white for subsequent */}
+              {/* Event Card: Soft peach (#F4EAD7) for primary card, crisp white for subsequent */}
               <div
                 style={discTheme.borderLeftStyle}
                 className={`min-w-0 overflow-hidden rounded-[24px] border-l-4 p-4 sm:p-5 transition-all ${
@@ -217,7 +217,7 @@ export function AnimatedSessionTimeline({
                               <span
                                 key={`${ev.id}-av-${i}`}
                                 title={n}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-petrol-800 text-[11px] font-bold text-white ring-2 ring-[#fff0df] dark:bg-apricot-500 dark:text-petrol-950 dark:ring-petrol-900"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-petrol-800 text-[11px] font-bold text-white ring-2 ring-[#f4ead7] dark:bg-apricot-500 dark:text-petrol-950 dark:ring-petrol-900"
                               >
                                 {getInitials(n)}
                               </span>

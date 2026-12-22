@@ -30,6 +30,7 @@ import {
   Menu,
   MessageSquarePlus,
   MoreVertical,
+  Palette,
   Printer,
   QrCode,
   RefreshCw,
@@ -225,6 +226,7 @@ import { LanguageSwitcher } from './components/shared/LanguageSwitcher';
 import { useI18n } from './i18n/I18nContext';
 import { LOCALES } from './i18n/types';
 import { CommandPalette } from './components/shared/CommandPalette';
+import { AppearanceStudioModal } from './components/shared/AppearanceSelector';
 import { FullscreenQrModal } from './components/shared/FullscreenQrModal';
 import { IntuitiveAssistantBar } from './components/shared/IntuitiveAssistantBar';
 import { computeMemberLoyaltyBalance } from './components/shared/LoyaltyPanel';
@@ -445,6 +447,7 @@ export default function App() {
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [appearanceModalOpen, setAppearanceModalOpen] = useState(false);
   const [fullscreenQrOpen, setFullscreenQrOpen] = useState(false);
   const [roleAssistantOpen, setRoleAssistantOpen] = useState(false);
   const [membershipModalOpen, setMembershipModalOpen] = useState(false);
@@ -5602,7 +5605,7 @@ export default function App() {
 
   if (!db || !authReady) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#F4F7F8] dark:bg-[#0B1C22]">
+      <div className="min-h-dvh flex items-center justify-center bg-[#F7F3EB] dark:bg-[#14172B]">
         <div className="text-center space-y-3">
           <PulseClubLogo className="h-8 sm:h-10 lg:h-11 w-auto max-w-[78vw] mx-auto" />
           <div className="h-7 w-7 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
@@ -5882,13 +5885,13 @@ export default function App() {
   return (
 
       <MotionConfig reducedMotion="user">
-        <div className="min-h-dvh flex flex-col bg-[#F4F7F8] text-petrol-900 dark:bg-[#0B1C22] dark:text-slate-100 transition-colors overflow-x-clip">
+        <div className="min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-900 dark:bg-[#14172B] dark:text-slate-100 transition-colors overflow-x-clip">
           <div className="relative flex-1 flex min-w-0">
             <GhibliBackdrop enabled darkMode={db.settings.darkMode} />
 
         {/* Desktop Sidebar for Admin / Club / Coach */}
         {mode !== 'client' && (
-          <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-e border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#0F262F]/95 sticky top-0 h-dvh">
+          <aside className="relative z-20 hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-e border-petrol-900/8 bg-white/95 backdrop-blur-md dark:border-white/8 dark:bg-[#1A1E36]/95 sticky top-0 h-dvh">
             <div className="flex items-center px-5 h-16 border-b border-petrol-900/8 dark:border-white/8 shrink-0">
               <PulseClubLogo className="h-[28px] w-auto" alt={db.settings.organizationName} />
             </div>
@@ -6271,7 +6274,7 @@ export default function App() {
         {/* Main Column */}
         <div className="relative z-10 flex-1 flex flex-col min-w-0">
           {/* Clean Top Bar (Single Row, uncluttered on mobile) */}
-          <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/8 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#0F262F]/92 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0 max-w-full">
+          <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-petrol-900/8 bg-white/92 backdrop-blur-xl dark:border-white/10 dark:bg-[#1A1E36]/92 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 min-w-0 max-w-full">
             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
               {mode !== 'client' && (
                 <button
@@ -6308,6 +6311,19 @@ export default function App() {
                 <Search className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden xl:inline text-[11px] opacity-65 font-mono">Ctrl+K</span>
               </button>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => setAppearanceModalOpen(true)}
+                  aria-label="Apparence des cards & profils"
+                  title="Apparence des cards & profils"
+                  className="flex h-9 w-9 xl:w-auto xl:px-2.5 items-center justify-center gap-1.5 rounded-xl border border-petrol-200 bg-apricot-50/70 text-xs font-bold text-petrol-900 hover:border-apricot-500 dark:border-[#E6D5B7]/18 dark:bg-white/8 dark:text-[#E6D5B7] transition-colors cursor-pointer shrink-0"
+                >
+                  <Palette className="h-3.5 w-3.5 shrink-0 text-apricot-500" />
+                  <span className="hidden xl:inline text-[11px] font-bold">Apparence</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -6473,7 +6489,7 @@ export default function App() {
                       transition={{ duration: 0.14, ease: EASE_SMOOTH }}
                       role="menu"
                       aria-label="Actions rapides"
-                      className="fixed inset-x-3 top-[60px] sm:top-[68px] z-50 rounded-2xl border border-petrol-900/12 bg-white p-3 shadow-2xl dark:border-white/12 dark:bg-[#0F262F] space-y-2.5 max-w-[380px] ms-auto"
+                      className="fixed inset-x-3 top-[60px] sm:top-[68px] z-50 rounded-2xl border border-petrol-900/12 bg-white p-3 shadow-2xl dark:border-white/12 dark:bg-[#1A1E36] space-y-2.5 max-w-[380px] ms-auto"
                     >
                       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-white/10">
                         <div className="min-w-0">
@@ -7649,6 +7665,13 @@ export default function App() {
           onOpenFullscreenQr={() => setFullscreenQrOpen(true)}
         />
 
+        {user && (
+          <AppearanceStudioModal
+            open={appearanceModalOpen}
+            onClose={() => setAppearanceModalOpen(false)}
+          />
+        )}
+
         {(() => {
           const qrMember =
             db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
@@ -7778,7 +7801,7 @@ export default function App() {
                   <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white">
                     {clause.title}
                   </h3>
-                  <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#9A5B0B] shrink-0">
+                  <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] shrink-0">
                     Obligatoire
                   </span>
                 </div>

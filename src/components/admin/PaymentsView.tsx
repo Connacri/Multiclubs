@@ -83,14 +83,14 @@ export function PaymentsView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.analytics}
           alt="Paiements et cartes prépayées PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/45" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -104,7 +104,7 @@ export function PaymentsView({
           <button
             type="button"
             onClick={() => setShowNewCardModal(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-sm font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer shrink-0"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F54F1B] px-5 text-sm font-bold text-[#1E223D] hover:bg-[#F87447] cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" />
             <span>Émettre une carte prépayée</span>
@@ -477,7 +477,7 @@ export function PaymentsView({
       >
         {receipt && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <PulseClubLogo className="h-[20px] sm:h-[22px] w-auto mb-1.5" alt={db.settings.organizationName} />
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -487,7 +487,7 @@ export function PaymentsView({
                   {formatDateTime(receipt.date)}
                 </p>
               </div>
-              <QrBadge code={receipt.receiptNumber} size={64} />
+              <QrBadge code={receipt.receiptNumber} size={128} />
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">

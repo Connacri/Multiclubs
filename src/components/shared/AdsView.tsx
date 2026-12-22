@@ -48,6 +48,7 @@ import {
   isValidExternalUrl,
 } from '../../data/adsConfig';
 import { THEME_ASSETS } from '../../data/themeAssets';
+import { AppearanceSelectorPanel } from './AppearanceSelector';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { ROLE_LABELS } from '../../utils/roleAccess';
 import { TimedAdOverlay } from './TimedAdOverlay';
@@ -209,7 +210,7 @@ interface AdsViewProps {
 }
 
 const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
-  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#9A5B0B]' },
+  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#C8380B]' },
   active: { label: 'Active', cls: 'bg-emerald-100 text-emerald-800' },
   pause: { label: 'En pause', cls: 'bg-slate-200 text-slate-700' },
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
@@ -941,6 +942,9 @@ export function AdsView({
         </div>
       </div>
 
+      {/* Ad Card Design Selector (authenticated users only) */}
+      {canCreateAds && <AppearanceSelectorPanel scope="ads" compact />}
+
       {/* Navigation Tabs */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         {[
@@ -1071,7 +1075,7 @@ export function AdsView({
                     <button
                       type="button"
                       onClick={() => handleOpenDedicated(ad.id)}
-                      className="relative h-36 bg-[#FFF0DF] text-left cursor-pointer"
+                      className="relative h-36 bg-[#F4EAD7] text-left cursor-pointer"
                       aria-label={`Ouvrir la page dédiée de ${ad.title}`}
                     >
                       {ad.imageUrl && (
@@ -1500,7 +1504,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
             </div>
 
             {/* Duration & Payment */}
-            <div className="rounded-3xl bg-[#FFF0DF] p-4 sm:p-5 space-y-4 dark:bg-apricot-500/12">
+            <div className="rounded-3xl bg-[#F4EAD7] p-4 sm:p-5 space-y-4 dark:bg-apricot-500/12">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display text-base font-bold text-petrol-900 dark:text-white flex items-center gap-2">
                   <Wallet className="h-4 w-4 text-apricot-600" />
@@ -1560,7 +1564,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                   type="checkbox"
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#14404E]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E223D]"
                 />
                 <span>
                   J’accepte la charte publicitaire et les clauses de confidentialité (Loi 18-07) : aucun contenu trompeur, respect des mineurs et validation préalable par la direction du club.
@@ -1681,7 +1685,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     step={0.05}
                     value={cropZoom}
                     onChange={(e) => setCropZoom(Number(e.target.value))}
-                    className="w-full accent-[#14404E]"
+                    className="w-full accent-[#1E223D]"
                   />
                   <span className="font-mono text-[11px] tabular-nums w-8 text-right">
                     {cropZoom.toFixed(1)}×
@@ -2177,7 +2181,7 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                       step={0.05}
                       value={editCropZoom}
                       onChange={(e) => setEditCropZoom(Number(e.target.value))}
-                      className="w-full accent-[#14404E]"
+                      className="w-full accent-[#1E223D]"
                     />
                     <span className="font-mono text-[11px] w-8 text-right">{editCropZoom.toFixed(1)}×</span>
                   </label>

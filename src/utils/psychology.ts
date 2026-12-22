@@ -34,7 +34,7 @@ export const LIFE_STATES: LifeStateMeta[] = [
     shortLabel: 'Récup.',
     description: 'Priorité à la mobilité, au souffle et à l’écoute du corps.',
     toneClass:
-      'border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200',
+      'border-petrol-200 bg-petrol-50 text-petrol-900 dark:border-petrol-400/40 dark:bg-petrol-700/30 dark:text-apricot-300',
   },
   {
     id: 'dignity_pause',

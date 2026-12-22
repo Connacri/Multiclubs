@@ -51,10 +51,10 @@ export function TimeCapsuleMutantPanel({
   return (
     <div className="space-y-6">
       {/* Capsule temporelle sportive */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-5 dark:border-white/10 dark:bg-[#0F262F]">
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-5 dark:border-white/10 dark:bg-[#1A1E36]">
         <div>
-          <h3 className="font-display text-lg font-bold text-[#14404E] dark:text-white flex items-center gap-2">
-            <TimerReset className="h-5 w-5 text-[#F5AA46]" />
+          <h3 className="font-display text-lg font-bold text-[#1E223D] dark:text-white flex items-center gap-2">
+            <TimerReset className="h-5 w-5 text-[#F54F1B]" />
             Capsule temporelle sportive (« Moi dans 6 mois »)
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -78,7 +78,7 @@ export function TimeCapsuleMutantPanel({
               value={targetGoal}
               onChange={(e) => setTargetGoal(e.target.value)}
               placeholder="Objectif (ex : 100 kg squat, finale Padel…)"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14404E] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#1E223D] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
             />
             <div className="flex items-center gap-2">
               {([90, 180] as const).map((d) => (
@@ -88,8 +88,8 @@ export function TimeCapsuleMutantPanel({
                   onClick={() => setLockDays(d)}
                   className={`flex-1 rounded-xl py-2 text-xs font-bold cursor-pointer transition ${
                     lockDays === d
-                      ? 'bg-[#14404E] text-white'
-                      : 'border border-slate-200 bg-white text-[#14404E] dark:border-white/15 dark:bg-slate-900 dark:text-slate-200'
+                      ? 'bg-[#1E223D] text-white'
+                      : 'border border-slate-200 bg-white text-[#1E223D] dark:border-white/15 dark:bg-slate-900 dark:text-slate-200'
                   }`}
                 >
                   Sceller {d} jours
@@ -102,11 +102,11 @@ export function TimeCapsuleMutantPanel({
             onChange={(e) => setMessage(e.target.value)}
             rows={2}
             placeholder="Lettre à votre futur vous…"
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#14404E] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#1E223D] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
           />
           <button
             type="submit"
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#F5AA46] px-5 text-xs font-bold text-[#14404E] hover:bg-[#e59a35] cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#F54F1B] px-5 text-xs font-bold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />
             <span>Sceller ma capsule</span>
@@ -134,11 +134,11 @@ export function TimeCapsuleMutantPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs font-bold text-[#14404E] dark:text-white flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#1E223D] dark:text-white flex items-center gap-1.5">
                         {isOpen ? (
                           <LockOpen className="h-4 w-4 text-emerald-600" />
                         ) : (
-                          <Lock className="h-4 w-4 text-[#F5AA46]" />
+                          <Lock className="h-4 w-4 text-[#F54F1B]" />
                         )}
                         {cap.targetGoal}
                       </p>
@@ -150,7 +150,7 @@ export function TimeCapsuleMutantPanel({
                       <button
                         type="button"
                         onClick={() => onOpenCapsule(cap.id)}
-                        className="rounded-full bg-[#14404E] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#1a5162] cursor-pointer shrink-0"
+                        className="rounded-full bg-[#1E223D] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#343b67] cursor-pointer shrink-0"
                       >
                         Ouvrir
                       </button>
@@ -165,7 +165,7 @@ export function TimeCapsuleMutantPanel({
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
                           <p className="text-[11px] text-slate-500">Score Perf.</p>
-                          <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
+                          <p className="font-mono font-extrabold text-[#1E223D] dark:text-white">
                             {cap.snapshotScore} → {me?.performanceScore ?? cap.snapshotScore}
                           </p>
                           <p className="text-[11px] font-bold text-emerald-600">
@@ -174,7 +174,7 @@ export function TimeCapsuleMutantPanel({
                         </div>
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
                           <p className="text-[11px] text-slate-500">Séances</p>
-                          <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
+                          <p className="font-mono font-extrabold text-[#1E223D] dark:text-white">
                             {cap.snapshotSessions} → {currentSessions}
                           </p>
                           <p className="text-[11px] font-bold text-emerald-600">
@@ -183,7 +183,7 @@ export function TimeCapsuleMutantPanel({
                         </div>
                         <div className="rounded-xl bg-white p-2 dark:bg-white/10">
                           <p className="text-[11px] text-slate-500">Records</p>
-                          <p className="font-mono font-extrabold text-[#14404E] dark:text-white">
+                          <p className="font-mono font-extrabold text-[#1E223D] dark:text-white">
                             {cap.snapshotPrCount} → {currentPrCount}
                           </p>
                         </div>
@@ -202,10 +202,10 @@ export function TimeCapsuleMutantPanel({
       </section>
 
       {/* Tournoi Règles Mutantes */}
-      <section className="rounded-3xl bg-[#14404E] p-6 text-white shadow-lg space-y-5">
+      <section className="rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5AA46]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
               <Dices className="h-4 w-4" />
               Générateur « Règles Mutantes »
             </p>
@@ -219,7 +219,7 @@ export function TimeCapsuleMutantPanel({
           <button
             type="button"
             onClick={onRollMutantRule}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#F5AA46] px-5 text-xs font-extrabold text-[#14404E] hover:bg-[#e59a35] cursor-pointer shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#F54F1B] px-5 text-xs font-extrabold text-[#1E223D] hover:bg-[#e04413] cursor-pointer shrink-0"
           >
             <Dices className="h-4 w-4" />
             <span>Tirer une règle mutante</span>
@@ -227,8 +227,8 @@ export function TimeCapsuleMutantPanel({
         </div>
 
         {activeRule && (
-          <div className="rounded-2xl border border-[#F5AA46]/60 bg-[#F5AA46]/15 p-4 space-y-1">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F5AA46] flex items-center gap-1">
+          <div className="rounded-2xl border border-[#F54F1B]/60 bg-[#F54F1B]/15 p-4 space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#F54F1B] flex items-center gap-1">
               <Zap className="h-3.5 w-3.5" />
               Règle active cette semaine
             </p>
@@ -247,13 +247,13 @@ export function TimeCapsuleMutantPanel({
               <div
                 key={rule.id}
                 className={`rounded-2xl p-4 space-y-3 ${
-                  rule.active ? 'bg-white text-[#14404E]' : 'bg-white/10 text-white'
+                  rule.active ? 'bg-white text-[#1E223D]' : 'bg-white/10 text-white'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-display text-base font-extrabold">{rule.name}</p>
-                    <p className={`text-[11px] font-semibold ${rule.active ? 'text-[#F5AA46]' : 'text-[#F5AA46]'}`}>
+                    <p className={`text-[11px] font-semibold ${rule.active ? 'text-[#F54F1B]' : 'text-[#F54F1B]'}`}>
                       {rule.formatLabel}
                     </p>
                   </div>
@@ -262,8 +262,8 @@ export function TimeCapsuleMutantPanel({
                     onClick={() => onActivateMutantRule(rule.id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer shrink-0 ${
                       rule.active
-                        ? 'bg-[#14404E] text-white'
-                        : 'bg-[#F5AA46] text-[#14404E] hover:bg-[#e59a35]'
+                        ? 'bg-[#1E223D] text-white'
+                        : 'bg-[#F54F1B] text-[#1E223D] hover:bg-[#e04413]'
                     }`}
                   >
                     {rule.active ? 'Active' : 'Activer'}
@@ -272,7 +272,7 @@ export function TimeCapsuleMutantPanel({
                 <ul className="space-y-1 text-xs opacity-90">
                   {rule.modifiers.map((mod, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#F5AA46]" />
+                      <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#F54F1B]" />
                       <span>{mod}</span>
                     </li>
                   ))}

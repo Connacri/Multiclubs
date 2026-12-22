@@ -25,12 +25,12 @@ export const TIER_META: Record<
     label: 'Argent',
     bg: 'bg-[#E6ECEF] dark:bg-slate-700/60',
     text: 'text-[#314C59] dark:text-slate-200',
-    ring: 'ring-[#8BA1AB]/40',
+    ring: 'ring-[#96918A]/40',
   },
   or: {
     label: 'Or',
     bg: 'bg-apricot-100 dark:bg-apricot-500/20',
-    text: 'text-[#9A5B0B] dark:text-apricot-300',
+    text: 'text-[#C8380B] dark:text-apricot-300',
     ring: 'ring-apricot-500/45',
   },
   platine: {

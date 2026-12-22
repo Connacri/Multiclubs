@@ -29,6 +29,9 @@ import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
 import { MediaImagePicker } from '../shared/MediaImagePicker';
 import { MediaGalleryPicker } from '../shared/MediaGalleryPicker';
 import { AutoImageCarousel } from '../shared/AutoImageCarousel';
+import { useAppearance } from '../../contexts/AppearanceContext';
+import { AppearanceSelectorPanel } from '../shared/AppearanceSelector';
+import { StyledEntityProfileCard } from '../shared/EditorialWidgets';
 
 export interface PrefillClubCoords {
   lat: number;
@@ -69,6 +72,7 @@ export function ClubsView({
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const [showModal, setShowModal] = useState(false);
   const [editingClub, setEditingClub] = useState<Club | null>(null);
+  const { getClubStyle } = useAppearance();
   const [deletingClub, setDeletingClub] = useState<Club | null>(null);
 
   const [name, setName] = useState('');
@@ -189,14 +193,14 @@ export function ClubsView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={CLUB_IMAGES.centre}
           alt="Réseau des clubs PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/80 to-[#14404E]/35" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/80 to-[#1E223D]/35" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -266,11 +270,49 @@ export function ClubsView({
           }}
         />
       ) : (
-        <div
-          className={`grid grid-cols-1 gap-5 sm:gap-6 ${
-            visibleClubs.length === 1 ? 'lg:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'
-          }`}
-        >
+        <div className="space-y-5">
+          {visibleClubs.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {visibleClubs.map((club) => {
+                const memberCount = db.members.filter((m) => isMemberInClub(m, club.id)).length;
+                const eventCount = db.events.filter((e) => e.clubId === club.id).length;
+                return (
+                  <StyledEntityProfileCard
+                    key={`styled-${club.id}`}
+                    styleOverride={getClubStyle(club.id)}
+                    name={club.name}
+                    subtitle={club.disciplines.join(' · ') || 'Club multi-disciplines'}
+                    metaLine={`${club.city} · ${club.openingHours}`}
+                    coverUrl={club.imageUrl || CLUB_IMAGES.centre}
+                    avatarUrl={getClubLogo(club)}
+                    avatarFallback={club.name.slice(0, 2)}
+                    verified={club.isVerified}
+                    stats={[
+                      { label: 'Membres', value: String(memberCount) },
+                      { label: 'Capacité', value: String(club.capacity) },
+                      { label: 'Créneaux', value: String(eventCount) },
+                    ]}
+                    ctaLabel={onUpdateClub ? 'Style & fiche' : 'Voir'}
+                    onCta={() => {
+                      if (onUpdateClub) openEditModal(club);
+                      else {
+                        setRelocatingClub(club);
+                        setRelocatePoint(getClubCoords(club));
+                        setRelocateAddress(club.address);
+                        setRelocatePlaceId(club.googlePlaceId);
+                      }
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            className={`grid grid-cols-1 gap-5 sm:gap-6 ${
+              visibleClubs.length === 1 ? 'lg:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'
+            }`}
+          >
           {visibleClubs.map((club, idx) => {
             const memberCount = db.members.filter((m) => isMemberInClub(m, club.id)).length;
             const eventCount = db.events.filter((e) => e.clubId === club.id).length;
@@ -450,6 +492,7 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
               </motion.article>
             );
           })}
+        </div>
         </div>
       )}
 
@@ -636,6 +679,12 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
               ))}
             </div>
           </div>
+
+          {editingClub && (
+            <div className="pt-2 border-t border-[#1E223D]/10 dark:border-[#E6D5B7]/12">
+              <AppearanceSelectorPanel scope="club" clubId={editingClub.id} compact />
+            </div>
+          )}
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button

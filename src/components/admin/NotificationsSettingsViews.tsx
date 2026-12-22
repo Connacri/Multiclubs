@@ -78,14 +78,14 @@ export function NotificationsView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.feedback}
           alt="Centre de notifications PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/40" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/40" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -133,7 +133,7 @@ export function NotificationsView({
             <button
               type="button"
               onClick={() => setShowCompose(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F5AA46] px-4 py-2 text-xs font-bold text-[#14404E] hover:bg-[#F7B762] cursor-pointer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F54F1B] px-4 py-2 text-xs font-bold text-[#1E223D] hover:bg-[#F87447] cursor-pointer"
             >
               <Send className="h-4 w-4" />
               Envoyer une annonce
@@ -339,14 +339,14 @@ export function SettingsView({
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="relative overflow-hidden rounded-3xl bg-[#14404E] p-5 sm:p-6 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-5 sm:p-6 text-white shadow-md">
         <img
           src={THEME_ASSETS.tutorialHub}
           alt="Paramètres et mode hors-ligne PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B242C]/92 via-[#14404E]/82 to-[#14404E]/45" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/45" />
         <div className="relative">
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
             Paramètres &amp; mode hors-ligne
@@ -531,7 +531,7 @@ export function SettingsView({
           </button>
         </div>
 
-        <div className="rounded-2xl bg-[#FFF0DF] p-4 text-xs leading-relaxed text-petrol-900 dark:bg-apricot-500/12 dark:text-apricot-100">
+        <div className="rounded-2xl bg-[#F4EAD7] p-4 text-xs leading-relaxed text-petrol-900 dark:bg-apricot-500/12 dark:text-apricot-100">
           <p className="font-bold">Protection des données &amp; confidentialité (Loi 18-07)</p>
           <p className="mt-1">
             En mode local hors-ligne, aucune donnée personnelle (pièces d’identité, selfies, dossiers médicaux, paiements) n’est transmise vers un serveur externe. Utilisez <strong>Exporter (.json)</strong> pour exercer votre droit à la portabilité, <strong>Tout effacer (base vierge)</strong> pour supprimer définitivement toutes les offres et données affichées, ou <strong>Restaurer la démo</strong> pour recharger des exemples.
