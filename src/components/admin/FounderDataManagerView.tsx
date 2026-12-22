@@ -22,6 +22,7 @@ import { DEFAULT_PLANS } from '../../data/seedData';
 import type { AuditLogEntry, Club } from '../../types/pulseclub';
 import type { CreateAuditLogInput } from '../../utils/auditLog';
 import { FounderAuditLogView } from './FounderAuditLogView';
+import { FounderDangerZone } from './FounderDangerZone';
 
 type CatalogCategory = {
   id: string;
@@ -506,6 +507,17 @@ export function FounderDataManagerView({
           <p className="mt-4 text-[11px] leading-relaxed text-slate-500">Portée : globale PulseClub. Les données des clubs et les opérations financières ne sont pas modifiables depuis ce formulaire générique.</p>
         </aside>
       </div>
+      <FounderDangerZone
+        isPrimaryAdmin={isPrimaryAdmin}
+        catalogCategoryIds={CATEGORIES.map((item) => item.id)}
+        onLogAuditEvent={onLogAuditEvent}
+        onDataWiped={() => {
+          setItems([]);
+          setCursor(null);
+          setHasMore(true);
+          void loadPage(true);
+        }}
+      />
         </>
       )}
     </div>

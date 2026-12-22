@@ -406,4 +406,74 @@ export const COMPLETE_ALL_TAIL_DICT: Record<string, TranslationTriplet> = {
   'Ex: 09h00 – 14h00': { ar: 'مثال: 09:00 – 14:00', en: 'e.g. 09:00 – 14:00', es: 'Ej.: 09:00 – 14:00', zh: '如：09:00 – 14:00' },
   'Ex: Karim · 0661 12 34 56': { ar: 'مثال: كريم · 0661 12 34 56', en: 'e.g. Karim · 0661 12 34 56', es: 'Ej.: Karim · 0661 12 34 56', zh: '如：Karim · 0661 12 34 56' },
   '1 club': { ar: 'نادٍ واحد', en: '1 club', es: '1 club', zh: '1 家俱乐部' },
+
+  // --- FounderDangerZone.tsx ---
+  'Zone critique · Founder uniquement': {
+    ar: 'منطقة حرجة · للمؤسس فقط',
+    en: 'Critical zone · Founder only',
+    es: 'Zona crítica · Solo Founder',
+    zh: '危险区域 · 仅限创始人',
+  },
+  'Réinitialisation & suppression globale': {
+    ar: 'إعادة التعيين والحذف الشامل',
+    en: 'Reset & global deletion',
+    es: 'Restablecimiento y eliminación global',
+    zh: '重置与全局删除',
+  },
+  'Supprimer toutes les collections': {
+    ar: 'حذف جميع المجموعات',
+    en: 'Delete all collections',
+    es: 'Eliminar todas las colecciones',
+    zh: '删除所有集合',
+  },
+  'Supprimer tous les utilisateurs Auth': {
+    ar: 'حذف جميع مستخدمي Auth',
+    en: 'Delete all Auth users',
+    es: 'Eliminar todos los usuarios Auth',
+    zh: '删除所有 Auth 用户',
+  },
+  'Supprimer toutes les collections Cloud': {
+    ar: 'حذف جميع مجموعات السحابة',
+    en: 'Delete all Cloud collections',
+    es: 'Eliminar todas las colecciones Cloud',
+    zh: '删除所有云端集合',
+  },
+  'Action définitive et irréversible — vérification Founder requise.': {
+    ar: 'إجراء نهائي لا رجعة فيه — يتطلب تحقق المؤسس.',
+    en: 'Permanent, irreversible action — Founder verification required.',
+    es: 'Acción definitiva e irreversible — requiere verificación Founder.',
+    zh: '永久且不可逆的操作 — 需要创始人验证。',
+  },
+  'Confirmer la suppression totale': {
+    ar: 'تأكيد الحذف الكامل',
+    en: 'Confirm full deletion',
+    es: 'Confirmar eliminación total',
+    zh: '确认彻底删除',
+  },
+  'Suppression…': {
+    ar: 'جارٍ الحذف…',
+    en: 'Deleting…',
+    es: 'Eliminando…',
+    zh: '正在删除…',
+  },
+  'Supprimer les utilisateurs Firebase Auth': {
+    ar: 'حذف مستخدمي Firebase Auth',
+    en: 'Delete Firebase Auth users',
+    es: 'Eliminar usuarios de Firebase Auth',
+    zh: '删除 Firebase Auth 用户',
+  },
+  'Protection plateforme : opération impossible depuis le navigateur.': {
+    ar: 'حماية المنصة: لا يمكن تنفيذ العملية من المتصفح.',
+    en: 'Platform protection: cannot run from the browser.',
+    es: 'Protección de plataforma: no se puede ejecutar desde el navegador.',
+    zh: '平台保护：无法在浏览器中执行此操作。',
+  },
+  'Ouvrir la console Firebase Authentication': {
+    ar: 'فتح وحدة تحكم Firebase Authentication',
+    en: 'Open Firebase Authentication console',
+    es: 'Abrir la consola de Firebase Authentication',
+    zh: '打开 Firebase Authentication 控制台',
+  },
+  'Fermer': { ar: 'إغلاق', en: 'Close', es: 'Cerrar', zh: '关闭' },
+  'Annuler': { ar: 'إلغاء', en: 'Cancel', es: 'Cancelar', zh: '取消' },
 };
