@@ -536,9 +536,10 @@ export function applyRoleRequestModeration(
           : '') ||
         roleTarget?.message?.trim().slice(0, 60) ||
         `${applicantName} Club`;
+      const requestedClubId = clubTarget?.clubId || linkedClubRequest?.clubId;
       const targetClubNameNorm = normText(requestedClubName);
       const existingClub = prev.clubs.find((c) => {
-        const matchesId = Boolean(clubTarget?.clubId && c.id === clubTarget.clubId);
+        const matchesId = Boolean(requestedClubId && c.id === requestedClubId);
         const matchesName = Boolean(
           targetClubNameNorm && normText(c.name) === targetClubNameNorm
         );
@@ -563,7 +564,7 @@ export function applyRoleRequestModeration(
       } else {
         // A role approval must also materialize the Club entity. Granting the
         // role without creating this record leaves the new Club invisible.
-        targetClubId = clubTarget?.clubId || `club-${Date.now()}`;
+        targetClubId = requestedClubId || `club-${Date.now()}`;
         const createdClub: Club = {
           id: targetClubId,
           name: requestedClubName,
