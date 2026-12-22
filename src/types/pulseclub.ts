@@ -22,7 +22,7 @@ export type ModerationStatus =
 
 export type PaymentMethod = 'cash' | 'carte_prepayee';
 
-export type SessionKind = 'cours' | 'libre' | 'tournoi';
+export type SessionKind = 'cours' | 'libre' | 'tournoi' | (string & {});
 
 export type AttendanceStatus = 'present' | 'absent' | 'excuse';
 
@@ -38,6 +38,7 @@ export interface Club {
   disciplines: Discipline[];
   openingHours: string;
   imageUrl: string;
+  galleryUrls?: string[];
   logoUrl?: string;
   managerName: string;
   rating: number;
@@ -197,6 +198,7 @@ export interface ScheduleEvent {
   prizePool?: string;
   level: 'Tous niveaux' | 'Débutant' | 'Intermédiaire' | 'Avancé';
   imageUrl?: string;
+  imageUrls?: string[];
   status?: 'actif' | 'pause' | 'suspendu' | 'revoque';
   moderationReason?: string;
   updatedAt?: string;
@@ -262,6 +264,9 @@ export interface AppSettings {
   lastBackupAt?: string;
   lastGlobalWarningAt?: string;
   monthlyWarningDaysThreshold?: number;
+  customRoomsByClub?: Record<string, string[]>;
+  customSessionKinds?: string[];
+  customDisciplines?: string[];
 }
 
 export type CoachAffiliationType = 'club' | 'independant';
@@ -686,6 +691,8 @@ export interface ClubRoleRequest {
   reviewedAt?: string;
   reviewedBy?: string;
   moderationReason?: string;
+  logoUrl?: string;
+  imageUrl?: string;
   verificationDossier?: ClubVerificationDossier;
 }
 

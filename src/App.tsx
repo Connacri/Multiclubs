@@ -1131,6 +1131,7 @@ export default function App() {
           prepaidCardId: cardId,
           performanceScore: 70,
           sessionsGoalPerWeek: payload.sessionsGoalPerWeek,
+          avatarUrl: payload.avatarUrl || undefined,
           notes: payload.notes,
           createdAt: today,
         },
@@ -1469,7 +1470,8 @@ export default function App() {
             registeredMemberIds: [],
             status: 'actif',
             updatedAt: nowIso,
-            imageUrl: payload.kind === 'tournoi' ? CLUB_IMAGES.tournament : undefined,
+            imageUrl: payload.imageUrl || payload.imageUrls?.[0] || (payload.kind === 'tournoi' ? CLUB_IMAGES.tournament : undefined),
+            imageUrls: payload.imageUrls?.length ? payload.imageUrls : undefined,
           },
           ...prev.events,
         ],
@@ -4404,6 +4406,8 @@ export default function App() {
           discipline: payload.discipline,
           message: payload.message,
           verificationDossier: payload.verificationDossier,
+          logoUrl: payload.logoUrl,
+          imageUrl: payload.imageUrl,
           nowIso,
         }
       );
@@ -6860,6 +6864,84 @@ export default function App() {
                       onSaveEvent={handleSaveEvent}
                       onSwapEvents={handleSwapEvents}
                       onDeleteEvent={handleDeleteEvent}
+                      onCreateCoach={(coachName, targetClubId) => {
+                        const clean = coachName.trim();
+                        if (!clean) return;
+                        updateDb((prev) => {
+                          const list = prev.coaches || [];
+                          if (list.some((c) => c.name.toLowerCase() === clean.toLowerCase())) {
+                            return prev;
+                          }
+                          const nextCoach: CoachProfile = {
+                            id: `coach-${Date.now()}`,
+                            name: clean,
+                            email: '',
+                            phone: '',
+                            primaryClubId: targetClubId,
+                            clubIds: targetClubId ? [targetClubId] : [],
+                            affiliationType: targetClubId ? 'club' : 'independant',
+                            specialties: [],
+                            bio: '',
+                            weeklyHoursTarget: 16,
+                            worksOnHolidays: false,
+                            status: 'valide',
+                            isPublic: true,
+                          };
+                          return { ...prev, coaches: [...list, nextCoach] };
+                        });
+                        pushToast(`Coach « ${clean} » ajouté et disponible pour tous.`);
+                      }}
+                      onCreateRoom={(targetClubId, roomName) => {
+                        const clean = roomName.trim();
+                        if (!clean || !targetClubId) return;
+                        updateDb((prev) => {
+                          const cur = prev.settings.customRoomsByClub?.[targetClubId] || [];
+                          if (cur.some((r) => r.toLowerCase() === clean.toLowerCase())) return prev;
+                          return {
+                            ...prev,
+                            settings: {
+                              ...prev.settings,
+                              customRoomsByClub: {
+                                ...(prev.settings.customRoomsByClub || {}),
+                                [targetClubId]: [...cur, clean],
+                              },
+                            },
+                          };
+                        });
+                        pushToast(`Salle « ${clean} » créée et disponible.`);
+                      }}
+                      onCreateDiscipline={(discLabel) => {
+                        const clean = discLabel.trim();
+                        if (!clean) return;
+                        updateDb((prev) => {
+                          const cur = prev.settings.customDisciplines || [];
+                          if (cur.some((d) => d.toLowerCase() === clean.toLowerCase())) return prev;
+                          return {
+                            ...prev,
+                            settings: {
+                              ...prev.settings,
+                              customDisciplines: [...cur, clean],
+                            },
+                          };
+                        });
+                        pushToast(`Discipline « ${clean} » ajoutée au catalogue.`);
+                      }}
+                      onCreateSessionKind={(kindLabel) => {
+                        const clean = kindLabel.trim();
+                        if (!clean) return;
+                        updateDb((prev) => {
+                          const cur = prev.settings.customSessionKinds || [];
+                          if (cur.some((k) => k.toLowerCase() === clean.toLowerCase())) return prev;
+                          return {
+                            ...prev,
+                            settings: {
+                              ...prev.settings,
+                              customSessionKinds: [...cur, clean],
+                            },
+                          };
+                        });
+                        pushToast(`Type « ${clean} » créé et réutilisable.`);
+                      }}
                       onClickAd={handleClickAd}
                       onOpenAdDetail={openAdDetail}
                       onOpenAdsSpace={() => setAdminView('ads')}
@@ -7012,13 +7094,14 @@ export default function App() {
                       userEmail={user?.email}
                       canPubliclyActivateAds={isPrimaryAdmin}
                       defaultAdvertiserName={
-                        mode === 'coach'
+                        user?.displayName?.trim() ||
+                        (mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
                           : mode === 'extra'
                           ? 'Partenaire Extra'
-                          : db.settings.organizationName
+                          : user?.email?.split('@')[0] || db.settings.organizationName)
                       }
                       initialEditAdId={pendingEditAdId}
                       onConsumeInitialEdit={() => setPendingEditAdId(null)}

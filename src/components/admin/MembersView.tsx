@@ -40,6 +40,7 @@ import {
   SlideOver,
   StatusText,
 } from '../shared/UiPrimitives';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
 
 export interface NewMemberPayload {
   fullName: string;
@@ -53,6 +54,7 @@ export interface NewMemberPayload {
   prepaidCardId?: string;
   cashReceived?: number;
   sessionsGoalPerWeek: number;
+  avatarUrl?: string;
   notes?: string;
 }
 
@@ -112,6 +114,8 @@ export function MembersView({
   const [prepaidCardId, setPrepaidCardId] = useState(db.prepaidCards[0]?.id || '');
   const [cashReceived, setCashReceived] = useState('4500');
   const [sessionsGoal, setSessionsGoal] = useState(3);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
 
@@ -211,6 +215,7 @@ export function MembersView({
       prepaidCardId: paymentMethod === 'carte_prepayee' ? prepaidCardId : undefined,
       cashReceived: paymentMethod === 'cash' ? Number(cashReceived) : undefined,
       sessionsGoalPerWeek: sessionsGoal,
+      avatarUrl: avatarUrl || undefined,
       notes: notes.trim() || undefined,
     });
 
@@ -223,6 +228,7 @@ export function MembersView({
     setEmail('');
     setPhone('');
     setEmergencyContact('');
+    setAvatarUrl('');
     setNotes('');
     setDisciplines(disciplineOptions.slice(0, 1));
     setShowNewModal(false);
@@ -472,6 +478,19 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
             </div>
           )}
 
+          <MediaImagePicker
+            label="Photo de profil de l’adhérent (optionnel)"
+            helperText="Affichée sur la fiche membre, le badge d’accès et la liste du club."
+            value={avatarUrl}
+            onChange={setAvatarUrl}
+            folder="avatars"
+            ownerId={fullName || phone || 'member'}
+            shape="circle"
+            fallbackIcon={<Users className="h-5 w-5" />}
+            uploadLabel="Importer photo"
+            onUploadingChange={setAvatarUploading}
+          />
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="m-fullname" className="field-label">
@@ -693,7 +712,8 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 transition-colors cursor-pointer"
+              disabled={avatarUploading}
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 transition-colors cursor-pointer disabled:opacity-60"
             >
               Valider l’adhésion ({formatCurrency(selectedPlanDef.price, currency)})
             </button>

@@ -269,6 +269,11 @@ function mapClubDoc(id: string, data: Record<string, unknown>): Club {
     disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
     openingHours: String(data.openingHours || '05h00 – 24h00'),
     imageUrl: remoteImageUrl,
+    galleryUrls: Array.isArray(data.galleryUrls)
+      ? data.galleryUrls
+          .filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+          .slice(0, 8)
+      : undefined,
     logoUrl: remoteLogoUrl,
     managerName: String(data.managerName || 'Responsable'),
     worksOnHolidays: Boolean(data.worksOnHolidays),
@@ -377,6 +382,13 @@ export async function saveClubToCloud(
   }
   if (club.logoUrl && /^https?:\/\//i.test(club.logoUrl.trim())) {
     payload.logoUrl = clampString(club.logoUrl.trim(), 500);
+  }
+  if (Array.isArray(club.galleryUrls)) {
+    const safeGallery = club.galleryUrls
+      .filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+      .map((u) => clampString(u.trim(), 500))
+      .slice(0, 8);
+    if (safeGallery.length > 0) payload.galleryUrls = safeGallery;
   }
   if (club.moderationReason) {
     payload.moderationReason = clampString(club.moderationReason, 400);
@@ -558,6 +570,8 @@ export async function saveGroupToCloud(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+  const safeImageUrl = safeUrlOrUndefined(group.imageUrl);
+  if (safeImageUrl) payload.imageUrl = safeImageUrl;
   try {
     await setDoc(doc(firestoreDb, 'groups', id), payload);
   } catch (error) {
@@ -1782,6 +1796,15 @@ export async function saveScheduleEventToCloud(
     isPublic: true,
     updatedAt: serverTimestamp(),
   };
+  const safeImageUrl = safeUrlOrUndefined(ev.imageUrl);
+  if (safeImageUrl) payload.imageUrl = safeImageUrl;
+  if (Array.isArray(ev.imageUrls)) {
+    const safeGallery = ev.imageUrls
+      .map((u) => safeUrlOrUndefined(u))
+      .filter((u): u is string => Boolean(u))
+      .slice(0, 8);
+    if (safeGallery.length > 0) payload.imageUrls = safeGallery;
+  }
   try {
     const ref = doc(firestoreDb, 'schedule_events', safeId);
     if (isNew) {
@@ -1955,6 +1978,8 @@ export async function saveTournamentToCloud(
     isPublic: true,
     updatedAt: serverTimestamp(),
   };
+  const safeImageUrl = safeUrlOrUndefined(t.imageUrl);
+  if (safeImageUrl) payload.imageUrl = safeImageUrl;
   try {
     const ref = doc(firestoreDb, 'tournaments', safeId);
     if (isNew) {

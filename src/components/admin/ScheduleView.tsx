@@ -31,6 +31,8 @@ import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { AutocompleteField } from '../shared/AutocompleteField';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
+import { AutoImageCarousel } from '../shared/AutoImageCarousel';
 export interface NewEventPayload {
   title: string;
   clubId: string;
@@ -46,6 +48,7 @@ export interface NewEventPayload {
   level: ScheduleEvent['level'];
   tournamentFormat?: string;
   prizePool?: string;
+  imageUrl?: string;
 }
 
 export function ScheduleView({
@@ -87,6 +90,8 @@ export function ScheduleView({
   const [level, setLevel] = useState<ScheduleEvent['level']>('Tous niveaux');
   const [tournamentFormat, setTournamentFormat] = useState('Poules + Finale');
   const [prizePool, setPrizePool] = useState('30 000 DZD en crédits prépayés');
+  const [eventImageUrl, setEventImageUrl] = useState('');
+  const [eventImageUploading, setEventImageUploading] = useState(false);
   const [formError, setFormError] = useState('');
 
   const currency = db.settings.currency;
@@ -170,12 +175,14 @@ export function ScheduleView({
       level,
       tournamentFormat: kind === 'tournoi' ? tournamentFormat.trim() : undefined,
       prizePool: kind === 'tournoi' ? prizePool.trim() : undefined,
+      imageUrl: eventImageUrl || undefined,
     });
     if (!res.ok) {
       setFormError(res.error || 'Chevauchement détecté.');
       return;
     }
     setTitle('');
+    setEventImageUrl('');
     setShowCreateModal(false);
   };
 
@@ -384,20 +391,26 @@ export function ScheduleView({
                 style={theme.borderLeftStyle}
                 className="overflow-hidden rounded-2xl border border-l-4 border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
               >
-                {isTournament && (
-                  <div className="relative h-32 w-full">
-                    <SafeImage
-                      src={ev.imageUrl || CLUB_IMAGES.tournament}
+                {(isTournament || ev.imageUrl || (ev.imageUrls && ev.imageUrls.length > 0)) && (
+                  <div className="relative h-36 w-full">
+                    <AutoImageCarousel
+                      images={[
+                        ...(ev.imageUrls || []),
+                        ev.imageUrl || (isTournament ? CLUB_IMAGES.tournament : ''),
+                      ]}
                       alt={ev.title}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full"
+                      imgClassName="h-full w-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/35 to-transparent" />
-                    <div className="bottom-2.5 left-4 right-4 flex items-center justify-between text-white text-xs absolute">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        Tournoi officiel
-                      </span>
-                      <span>{ev.tournamentFormat}</span>
-                    </div>
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent" />
+                    {isTournament && (
+                      <div className="bottom-2.5 left-4 right-4 flex items-center justify-between text-white text-xs absolute">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          Tournoi officiel
+                        </span>
+                        <span>{ev.tournamentFormat}</span>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -767,6 +780,18 @@ export function ScheduleView({
             </div>
           )}
 
+          <MediaImagePicker
+            label="Visuel / flyer de la séance (optionnel)"
+            helperText="Affiché sur la fiche de l’événement et le portail public."
+            value={eventImageUrl}
+            onChange={setEventImageUrl}
+            folder="clubs"
+            ownerId={clubId || 'event'}
+            shape="landscape"
+            uploadLabel="Importer visuel"
+            onUploadingChange={setEventImageUploading}
+          />
+
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
@@ -777,7 +802,7 @@ export function ScheduleView({
             </button>
             <button
               type="submit"
-              disabled={!liveTimeCheck.ok || liveConflicts.length > 0}
+              disabled={!liveTimeCheck.ok || liveConflicts.length > 0 || eventImageUploading}
               className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               Publier au planning

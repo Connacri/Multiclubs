@@ -11,7 +11,6 @@ import {
   Phone,
   Plus,
   Trash2,
-  Upload,
   Users,
 } from 'lucide-react';
 import type { AppRole, Club, Discipline, PulseClubDatabase } from '../../types/pulseclub';
@@ -27,7 +26,9 @@ import { AutocompleteField } from '../shared/AutocompleteField';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { FreshnessBadge, ModerationStatusPill, ClubVerificationBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
-import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
+import { MediaGalleryPicker } from '../shared/MediaGalleryPicker';
+import { AutoImageCarousel } from '../shared/AutoImageCarousel';
 
 export interface PrefillClubCoords {
   lat: number;
@@ -82,6 +83,10 @@ export function ClubsView({
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [logoUrl, setLogoUrl] = useState<string>('');
   const [logoUploading, setLogoUploading] = useState(false);
+  const [coverUrl, setCoverUrl] = useState<string>('');
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
+  const [galleryUploading, setGalleryUploading] = useState(false);
   const [coords, setCoords] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
   const [googlePlaceId, setGooglePlaceId] = useState<string | undefined>(undefined);
 
@@ -104,6 +109,8 @@ export function ClubsView({
     setHolidayHours('09h00 – 14h00');
     setDisciplines(disciplineOptions.slice(0, 2));
     setLogoUrl('');
+    setCoverUrl('');
+    setGalleryUrls([]);
     setCoords(DEFAULT_MAP_CENTER);
     setGooglePlaceId(undefined);
   };
@@ -128,6 +135,8 @@ export function ClubsView({
     );
     setDisciplines(club.disciplines);
     setLogoUrl(club.logoUrl || '');
+    setCoverUrl(club.imageUrl || '');
+    setGalleryUrls(club.galleryUrls || []);
     setCoords(getClubCoords(club));
     setGooglePlaceId(club.googlePlaceId);
     setShowModal(true);
@@ -142,27 +151,13 @@ export function ClubsView({
     onConsumePrefillCoords?.();
   }, [prefillCoords, onConsumePrefillCoords]);
 
-  const handleLogoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    setLogoUploading(true);
-    void uploadMediaWithFallback(file, 'clubs', { ownerId: editingClub?.id || name || 'club' })
-      .then((res) => {
-        if (res.url) setLogoUrl(res.url);
-      })
-      .catch(() => {
-        // Keep previous logo on upload error
-      })
-      .finally(() => setLogoUploading(false));
-  };
-
   const toggleDisc = (d: Discipline) => {
     setDisciplines((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !city.trim() || disciplines.length === 0 || logoUploading) return;
+    if (!name.trim() || !city.trim() || disciplines.length === 0 || logoUploading || coverUploading || galleryUploading) return;
 
     const payload = {
       name: name.trim(),
@@ -173,6 +168,8 @@ export function ClubsView({
       disciplines,
       openingHours: openingHours.trim() || '05h00 – 24h00',
       logoUrl: logoUrl || undefined,
+      imageUrl: coverUrl || galleryUrls[0] || (editingClub ? editingClub.imageUrl : CLUB_IMAGES.centre),
+      galleryUrls: galleryUrls.length > 0 ? galleryUrls : undefined,
       managerName: managerName.trim() || 'Responsable club',
       worksOnHolidays,
       holidayHours: worksOnHolidays ? holidayHours.trim() || '09h00 – 14h00' : 'Fermé',
@@ -184,10 +181,7 @@ export function ClubsView({
     if (editingClub && onUpdateClub) {
       onUpdateClub(editingClub.id, payload);
     } else {
-      onAddClub({
-        ...payload,
-        imageUrl: CLUB_IMAGES.centre,
-      });
+      onAddClub(payload);
     }
     resetForm();
     setShowModal(false);
@@ -292,10 +286,11 @@ export function ClubsView({
                 className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 flex flex-col"
               >
                 <div className="relative h-48 w-full">
-                  <SafeImage
-                    src={club.imageUrl || CLUB_IMAGES.centre}
+                  <AutoImageCarousel
+                    images={[club.imageUrl || CLUB_IMAGES.centre, ...(club.galleryUrls || [])]}
                     alt={club.name}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full"
+                    imgClassName="h-full w-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent" />
                   <div className="absolute bottom-3 left-4 right-4 flex items-center gap-3 text-white">
@@ -474,38 +469,41 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
         maxWidth="max-w-3xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Custom Club Logo Upload */}
-          <div className="flex items-center gap-3.5 rounded-2xl bg-petrol-50/70 p-3 dark:bg-white/5">
-            {logoUrl ? (
-              <img
-referrerPolicy="no-referrer"                 src={logoUrl}
-                alt="Logo sélectionné"
-                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400 bg-white"
-              />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-petrol-800 text-apricot-400">
-                <Building2 className="h-6 w-6" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-petrol-900 dark:text-white">
-                Logo officiel du club (circulaire)
-              </p>
-              <p className="text-[11px] text-petrol-600 dark:text-slate-300">
-                Affiché sur la carte interactive, le portail, les attestations et les listes.
-              </p>
-            </div>
-            <label className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-white border border-petrol-200 px-3.5 text-xs font-bold text-petrol-900 hover:bg-petrol-50 cursor-pointer dark:bg-petrol-900 dark:text-white dark:border-white/15">
-              <Upload className="h-3.5 w-3.5 text-apricot-600" />
-              <span>{logoUrl ? 'Changer' : 'Importer'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleLogoPick}
-                className="sr-only"
-              />
-            </label>
+          {/* Unified Club Logo & Cover Photo Uploaders */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <MediaImagePicker
+              label="Logo officiel du club"
+              helperText="Affiché sur la carte, le portail et les attestations."
+              value={logoUrl}
+              onChange={setLogoUrl}
+              folder="clubs"
+              ownerId={editingClub?.id || name || 'club-logo'}
+              shape="circle"
+              fallbackIcon={<Building2 className="h-6 w-6" />}
+              uploadLabel="Importer logo"
+              onUploadingChange={setLogoUploading}
+            />
+            <MediaImagePicker
+              label="Photo de couverture du club"
+              helperText="Bannière affichée sur la fiche publique et l’annuaire."
+              value={coverUrl}
+              onChange={setCoverUrl}
+              folder="clubs"
+              ownerId={editingClub?.id || name || 'club-cover'}
+              shape="landscape"
+              uploadLabel="Importer photo"
+              onUploadingChange={setCoverUploading}
+            />
           </div>
+          <MediaGalleryPicker
+            label="Galerie d’images du club (carrousel auto)"
+            helperText="Toutes ces images défilent automatiquement dans les cartes du club chez les visiteurs et adhérents."
+            images={galleryUrls}
+            onChange={setGalleryUrls}
+            folder="clubs"
+            ownerId={editingClub?.id || name || 'club-gallery'}
+            onUploadingChange={setGalleryUploading}
+          />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -652,7 +650,8 @@ referrerPolicy="no-referrer"                 src={logoUrl}
             </button>
             <button
               type="submit"
-              className="btn-amber min-h-[46px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+              disabled={logoUploading || coverUploading || galleryUploading}
+              className="btn-amber min-h-[46px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer disabled:opacity-60"
             >
               {editingClub ? 'Enregistrer les modifications' : 'Enregistrer le club'}
             </button>

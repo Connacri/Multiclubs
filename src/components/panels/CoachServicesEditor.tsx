@@ -26,6 +26,7 @@ import {
 } from '../../utils/coachProfile';
 import { getDisciplineColor } from '../../utils/disciplineColors';
 import { formatCurrency } from '../../utils/logic';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
 
 interface CoachServicesEditorProps {
   db: PulseClubDatabase;
@@ -57,6 +58,8 @@ export function CoachServicesEditor({
     : 'independant';
 
   const [name, setName] = useState(coach?.name || '');
+  const [avatarUrl, setAvatarUrl] = useState(coach?.avatarUrl || '');
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [email, setEmail] = useState(coach?.email || userEmail || '');
   const [phone, setPhone] = useState(coach?.phone || '');
   const [affiliationType, setAffiliationType] = useState<CoachAffiliationType>(initialAffiliation);
@@ -147,6 +150,7 @@ export function CoachServicesEditor({
       }),
       id: resolvedId,
       name: name.trim(),
+      avatarUrl: avatarUrl || undefined,
       email: email.trim(),
       phone: phone.trim(),
       affiliationType,
@@ -213,6 +217,18 @@ export function CoachServicesEditor({
         )}
 
         {/* Affiliation Selector */}
+        <MediaImagePicker
+          label="Photo de profil coach (optionnel)"
+          helperText="Affichée sur votre fiche publique, les créneaux et les suggestions."
+          value={avatarUrl}
+          onChange={setAvatarUrl}
+          folder="coaches"
+          ownerId={coach?.id || name || 'coach'}
+          shape="circle"
+          uploadLabel="Importer photo"
+          onUploadingChange={setAvatarUploading}
+        />
+
         <div className="space-y-2">
           <span className="field-label block">Statut d’activité *</span>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -616,7 +632,8 @@ export function CoachServicesEditor({
         <div className="flex justify-end pt-1">
           <button
             type="submit"
-            className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+            disabled={avatarUploading}
+            className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
             <span>Enregistrer ma fiche publique</span>

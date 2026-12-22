@@ -508,9 +508,28 @@ export function EnrollmentView({
     const sx = (vw - side) / 2;
     const sy = (vh - side) / 2;
     ctx.drawImage(video, sx, sy, side, side, 0, 0, 480, 480);
-    setSelfieDataUrl(canvas.toDataURL('image/jpeg', 0.78));
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    setSelfieDataUrl(dataUrl);
     setSelfieMethod('camera');
     stopCamera();
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `selfie-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        void uploadMediaWithFallback(file, 'enrollments', {
+          ownerId: fullName || email || 'member',
+          maxFallbackBytes: 1024 * 1024,
+        })
+          .then((res) => {
+            if (res.url) setSelfieDataUrl(res.url);
+          })
+          .catch(() => {
+            // Keep instant local capture preview
+          });
+      },
+      'image/jpeg',
+      0.8
+    );
   };
 
   const handleSelfieUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

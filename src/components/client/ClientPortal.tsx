@@ -24,6 +24,7 @@ import {
   UserCog,
   UsersRound,
 } from 'lucide-react';
+import { AutoImageCarousel } from '../shared/AutoImageCarousel';
 import {
   Line,
   LineChart,
@@ -704,10 +705,11 @@ export function ClientPortal({
               {/* Hero Welcome Split */}
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
                 <div className="lg:col-span-7 relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 min-h-[280px] flex flex-col justify-between">
-                  <SafeImage
-                    src={club?.imageUrl || CLUB_IMAGES.centre}
+                  <AutoImageCarousel
+                    images={[club?.imageUrl || CLUB_IMAGES.centre, ...(club?.galleryUrls || [])]}
                     alt={club?.name || 'PulseClub'}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    className="!absolute inset-0 h-full w-full"
+                    imgClassName="h-full w-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/60 to-slate-950/30" />
                   <ProfileBanner

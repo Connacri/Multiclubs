@@ -38,7 +38,8 @@ import { HorizontalPillCalendar } from '../shared/HorizontalPillCalendar';
 import { ProfileHomeAds } from '../shared/AdSlotBanner';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
-import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useDisciplineCatalog, registerCustomDiscipline } from '../../hooks/useDisciplineCatalog';
+import { MediaGalleryPicker } from '../shared/MediaGalleryPicker';
 export interface SaveEventPayload {
   id?: string;
   title: string;
@@ -55,6 +56,8 @@ export interface SaveEventPayload {
   level: ScheduleEvent['level'];
   tournamentFormat?: string;
   prizePool?: string;
+  imageUrl?: string;
+  imageUrls?: string[];
 }
 
 const DEFAULT_ROOMS_BY_CLUB: Record<string, string[]> = {
@@ -73,6 +76,10 @@ export function ScheduleOrganizerPanel({
   onSaveEvent,
   onSwapEvents,
   onDeleteEvent,
+  onCreateCoach,
+  onCreateRoom,
+  onCreateDiscipline,
+  onCreateSessionKind,
   onClickAd,
   onOpenAdDetail,
   onOpenAdsSpace,
@@ -86,6 +93,10 @@ export function ScheduleOrganizerPanel({
   onSaveEvent: (payload: SaveEventPayload) => { ok: boolean; error?: string };
   onSwapEvents?: (evA: ScheduleEvent, evB: ScheduleEvent) => { ok: boolean; error?: string };
   onDeleteEvent: (eventId: string) => void;
+  onCreateCoach?: (coachName: string, clubId: string) => void;
+  onCreateRoom?: (clubId: string, roomName: string) => void;
+  onCreateDiscipline?: (discipline: string) => void;
+  onCreateSessionKind?: (kindLabel: string) => void;
   onClickAd?: (adId: string) => void;
   onOpenAdDetail?: (adId: string) => void;
   onOpenAdsSpace?: () => void;
@@ -123,6 +134,10 @@ export function ScheduleOrganizerPanel({
   const [capacity, setCapacity] = useState(14);
   const [extraPrice, setExtraPrice] = useState(1800);
   const [level, setLevel] = useState<ScheduleEvent['level']>('Tous niveaux');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [addingField, setAddingField] = useState<'coach' | 'room' | 'discipline' | 'kind' | null>(null);
+  const [newFieldValue, setNewFieldValue] = useState('');
   const [submitError, setSubmitError] = useState('');
 
   const clubMap = useMemo(
@@ -168,10 +183,73 @@ export function ScheduleOrganizerPanel({
   );
 
   const uniqueRooms = useMemo(() => {
-    const known = new Set<string>(DEFAULT_ROOMS_BY_CLUB[clubId] || []);
+    const known = new Set<string>([
+      ...(DEFAULT_ROOMS_BY_CLUB[clubId] || []),
+      ...(db.settings.customRoomsByClub?.[clubId] || []),
+    ]);
     db.events.filter((e) => e.clubId === clubId).forEach((e) => known.add(e.room));
+    if (room.trim()) known.add(room.trim());
     return Array.from(known);
-  }, [db.events, clubId]);
+  }, [db.events, db.settings.customRoomsByClub, clubId, room]);
+
+  const availableDisciplines = useMemo(() => {
+    return Array.from(
+      new Set([
+        ...disciplineOptions,
+        ...(db.settings.customDisciplines || []),
+        ...db.events.map((e) => e.discipline),
+        ...(discipline ? [discipline] : []),
+      ].filter(Boolean))
+    );
+  }, [disciplineOptions, db.settings.customDisciplines, db.events, discipline]);
+
+  const availableKinds = useMemo(() => {
+    const base: Array<{ value: string; label: string }> = [
+      { value: 'cours', label: 'Cours collectif' },
+      { value: 'libre', label: 'Séance libre' },
+      { value: 'tournoi', label: 'Tournoi' },
+    ];
+    const seen = new Set(base.map((b) => b.value.toLowerCase()));
+    const extras = [
+      ...(db.settings.customSessionKinds || []),
+      ...db.events.map((e) => String(e.kind || '').trim()),
+      String(kind || '').trim(),
+    ];
+    extras.forEach((raw) => {
+      if (!raw) return;
+      const key = raw.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        base.push({ value: raw, label: raw });
+      }
+    });
+    return base;
+  }, [db.settings.customSessionKinds, db.events, kind]);
+
+  const commitInlineNew = () => {
+    const val = newFieldValue.trim();
+    if (!val || !addingField) {
+      setAddingField(null);
+      setNewFieldValue('');
+      return;
+    }
+    if (addingField === 'coach') {
+      setCoachName(val);
+      onCreateCoach?.(val, clubId);
+    } else if (addingField === 'room') {
+      setRoom(val);
+      onCreateRoom?.(clubId, val);
+    } else if (addingField === 'discipline') {
+      const clean = registerCustomDiscipline(val) || val;
+      setDiscipline(clean as Discipline);
+      onCreateDiscipline?.(clean);
+    } else if (addingField === 'kind') {
+      setKind(val as SessionKind);
+      onCreateSessionKind?.(val);
+    }
+    setAddingField(null);
+    setNewFieldValue('');
+  };
 
   // Existing conflicts audit across all visible events
   const existingConflictIds = useMemo(() => {
@@ -250,6 +328,9 @@ export function ScheduleOrganizerPanel({
     setCapacity(14);
     setExtraPrice(1800);
     setLevel('Tous niveaux');
+    setImageUrls([]);
+    setAddingField(null);
+    setNewFieldValue('');
     setSubmitError('');
     setModalOpen(true);
   };
@@ -322,6 +403,11 @@ export function ScheduleOrganizerPanel({
     setCapacity(ev.capacity);
     setExtraPrice(ev.extraPrice);
     setLevel(ev.level);
+    setImageUrls(
+      Array.from(new Set([...(ev.imageUrls || []), ...(ev.imageUrl ? [ev.imageUrl] : [])]))
+    );
+    setAddingField(null);
+    setNewFieldValue('');
     setSubmitError('');
     setModalOpen(true);
   };
@@ -359,6 +445,8 @@ export function ScheduleOrganizerPanel({
       capacity: Math.max(2, capacity),
       extraPrice: Math.max(0, extraPrice),
       level,
+      imageUrl: imageUrls[0] || undefined,
+      imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
     });
     if (!res.ok) {
       setSubmitError(res.error || 'Enregistrement impossible.');
@@ -889,32 +977,52 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {scopeRole !== 'club' && (
+              <div>
+                <label htmlFor="org-club" className="field-label">
+                  Club
+                </label>
+                <select
+                  id="org-club"
+                  value={clubId}
+                  onChange={(e) => {
+                    const nextClub = e.target.value;
+                    setClubId(nextClub);
+                    setRoom(
+                      db.settings.customRoomsByClub?.[nextClub]?.[0] ||
+                        DEFAULT_ROOMS_BY_CLUB[nextClub]?.[0] ||
+                        'Studio Principal'
+                    );
+                  }}
+                  className="field-select"
+                >
+                  {db.clubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
-              <label htmlFor="org-club" className="field-label">
-                Club
-              </label>
-              <select
-                id="org-club"
-                value={clubId}
-                disabled={scopeRole === 'club'}
-                onChange={(e) => {
-                  const nextClub = e.target.value;
-                  setClubId(nextClub);
-                  setRoom(DEFAULT_ROOMS_BY_CLUB[nextClub]?.[0] || 'Studio Principal');
-                }}
-                className="field-select"
-              >
-                {db.clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="org-coach" className="field-label">
-                Coach assigné
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="org-coach" className="field-label mb-0">
+                  Coach assigné
+                </label>
+                {scopeRole !== 'coach' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddingField((cur) => (cur === 'coach' ? null : 'coach'));
+                      setNewFieldValue('');
+                    }}
+                    className="text-[11px] font-bold text-apricot-600 hover:underline cursor-pointer"
+                  >
+                    + Nouveau coach
+                  </button>
+                )}
+              </div>
               <select
                 id="org-coach"
                 value={coachName}
@@ -927,12 +1035,46 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
                     {c.name} ({c.worksOnHolidays ? 'Travaille fériés' : 'Repos fériés'})
                   </option>
                 ))}
+                {coachName && !coaches.some((c) => c.name === coachName) && (
+                  <option value={coachName}>{coachName}</option>
+                )}
               </select>
+              {addingField === 'coach' && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newFieldValue}
+                    onChange={(e) => setNewFieldValue(e.target.value)}
+                    placeholder="Nom du nouveau coach…"
+                    className="field-input py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={commitInlineNew}
+                    className="shrink-0 rounded-xl bg-petrol-800 px-3 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+              )}
             </div>
+
             <div>
-              <label htmlFor="org-room" className="field-label">
-                Salle / Terrain
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="org-room" className="field-label mb-0">
+                  Salle / Terrain
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingField((cur) => (cur === 'room' ? null : 'room'));
+                    setNewFieldValue('');
+                  }}
+                  className="text-[11px] font-bold text-apricot-600 hover:underline cursor-pointer"
+                >
+                  + Nouvelle salle
+                </button>
+              </div>
               <select
                 id="org-room"
                 value={uniqueRooms.includes(room) ? room : uniqueRooms[0] || room}
@@ -945,23 +1087,73 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
                   </option>
                 ))}
               </select>
+              {addingField === 'room' && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newFieldValue}
+                    onChange={(e) => setNewFieldValue(e.target.value)}
+                    placeholder="Ex: Salle Pilates, Court 3…"
+                    className="field-input py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={commitInlineNew}
+                    className="shrink-0 rounded-xl bg-petrol-800 px-3 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+              )}
             </div>
-            <div>
-              <label htmlFor="org-disc" className="field-label">
-                Discipline
-              </label>
+
+            <div className={scopeRole === 'club' ? 'sm:col-span-2' : ''}>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="org-disc" className="field-label mb-0">
+                  Discipline
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingField((cur) => (cur === 'discipline' ? null : 'discipline'));
+                    setNewFieldValue('');
+                  }}
+                  className="text-[11px] font-bold text-apricot-600 hover:underline cursor-pointer"
+                >
+                  + Nouvelle discipline
+                </button>
+              </div>
               <select
                 id="org-disc"
                 value={discipline}
                 onChange={(e) => setDiscipline(e.target.value as Discipline)}
                 className="field-select"
               >
-                {disciplineOptions.map((d) => (
+                {!discipline && <option value="">Choisir une discipline…</option>}
+                {availableDisciplines.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
                 ))}
               </select>
+              {addingField === 'discipline' && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newFieldValue}
+                    onChange={(e) => setNewFieldValue(e.target.value)}
+                    placeholder="Ex: Hyrox, Calisthénie…"
+                    className="field-input py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={commitInlineNew}
+                    className="shrink-0 rounded-xl bg-petrol-800 px-3 text-xs font-bold text-white cursor-pointer"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -990,19 +1182,51 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label htmlFor="org-kind" className="field-label">
-                Type
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="org-kind" className="field-label mb-0">
+                  Type
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingField((cur) => (cur === 'kind' ? null : 'kind'));
+                    setNewFieldValue('');
+                  }}
+                  className="text-[11px] font-bold text-apricot-600 hover:underline cursor-pointer"
+                >
+                  + Nouveau
+                </button>
+              </div>
               <select
                 id="org-kind"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as SessionKind)}
                 className="field-select"
               >
-                <option value="cours">Cours collectif</option>
-                <option value="libre">Séance libre</option>
-                <option value="tournoi">Tournoi</option>
+                {availableKinds.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
+              {addingField === 'kind' && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={newFieldValue}
+                    onChange={(e) => setNewFieldValue(e.target.value)}
+                    placeholder="Ex: Stage, Atelier…"
+                    className="field-input py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={commitInlineNew}
+                    className="shrink-0 rounded-xl bg-petrol-800 px-2.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    OK
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <label htmlFor="org-cap" className="field-label">
@@ -1033,6 +1257,16 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
             </div>
           </div>
 
+          <MediaGalleryPicker
+            label="Images dédiées (carrousel auto)"
+            helperText="Ces photos défilent automatiquement chez les autres utilisateurs sur la carte de ce créneau."
+            images={imageUrls}
+            onChange={setImageUrls}
+            folder="clubs"
+            ownerId={clubId || 'schedule'}
+            onUploadingChange={setGalleryUploading}
+          />
+
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
             <button
               type="button"
@@ -1043,7 +1277,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
             </button>
             <button
               type="submit"
-              disabled={!timeValidation.ok || liveConflicts.length > 0}
+              disabled={!timeValidation.ok || liveConflicts.length > 0 || galleryUploading}
               className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {editingId ? 'Enregistrer le changement' : 'Publier l’horaire'}

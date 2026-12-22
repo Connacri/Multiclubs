@@ -34,6 +34,7 @@ import { getClubLogo } from '../../utils/seasons';
 import { AdSlotBanner } from '../shared/AdSlotBanner';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { DatePickerField } from '../shared/FormWidgets';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface TournamentsViewProps {
@@ -96,6 +97,8 @@ export function TournamentsView({
       db.members.slice(0, 8).map((m) => m.fullName)
     )
   );
+  const [imageUrl, setImageUrl] = useState('');
+  const [imageUploading, setImageUploading] = useState(false);
   const [createError, setCreateError] = useState('');
 
   // Score modal state
@@ -218,7 +221,7 @@ export function TournamentsView({
       status: 'en_cours',
       participants,
       matches,
-      imageUrl: CLUB_IMAGES.tournament,
+      imageUrl: imageUrl || CLUB_IMAGES.tournament,
       createdAt: new Date().toISOString().slice(0, 10),
     };
 
@@ -226,6 +229,7 @@ export function TournamentsView({
     setSelectedId(newTournament.id);
     setCreateOpen(false);
     setTitle('');
+    setImageUrl('');
   };
 
   const handleOpenScore = (match: TournamentMatch) => {
@@ -578,6 +582,18 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
             </div>
           )}
 
+          <MediaImagePicker
+            label="Affiche / photo du tournoi (optionnel)"
+            helperText="Bannière affichée sur la fiche tournoi et le portail public."
+            value={imageUrl}
+            onChange={setImageUrl}
+            folder="clubs"
+            ownerId={clubId || 'tournament'}
+            shape="landscape"
+            uploadLabel="Importer affiche"
+            onUploadingChange={setImageUploading}
+          />
+
           {/* Live International Standards Suggestion Banner */}
           <div className="rounded-xl border border-petrol-100 bg-petrol-50/80 p-4 space-y-2 dark:border-petrol-700/60 dark:bg-petrol-900/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -767,7 +783,8 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
             </button>
             <button
               type="submit"
-              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer"
+              disabled={imageUploading}
+              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer disabled:opacity-60"
             >
               Générer le tableau
             </button>

@@ -4,14 +4,15 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, firestoreDb } from '../lib/firebase';
 
 const CACHE_KEY = 'pulseclub:catalog:disciplines:v1';
+const CUSTOM_CACHE_KEY = 'pulseclub:catalog:disciplines:custom:v1';
 let activeDisciplines: string[] = [];
 let listeners = new Set<() => void>();
 let stopAuth: (() => void) | undefined;
 let stopCatalog: (() => void) | undefined;
 
-function readCache(): string[] {
+function readArrayCache(key: string): string[] {
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -21,12 +22,35 @@ function readCache(): string[] {
   }
 }
 
+function readCache(): string[] {
+  return [...readArrayCache(CACHE_KEY), ...readArrayCache(CUSTOM_CACHE_KEY)];
+}
+
 function publish(values: string[], persist = false) {
-  activeDisciplines = Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+  const custom = readArrayCache(CUSTOM_CACHE_KEY);
+  activeDisciplines = Array.from(
+    new Set([...values, ...custom].map((value) => value.trim()).filter(Boolean))
+  );
   if (persist) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(activeDisciplines)); } catch { /* cache facultatif */ }
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(values.map((v) => v.trim()).filter(Boolean))); } catch { /* cache facultatif */ }
   }
   listeners.forEach((listener) => listener());
+}
+
+/** Register a club-created discipline so it is immediately available across all dropdowns. */
+export function registerCustomDiscipline(label: string): string {
+  const clean = label.trim();
+  if (!clean) return '';
+  const currentCustom = readArrayCache(CUSTOM_CACHE_KEY);
+  const exists = currentCustom.some((d) => d.toLowerCase() === clean.toLowerCase());
+  const nextCustom = exists ? currentCustom : [...currentCustom, clean];
+  try {
+    localStorage.setItem(CUSTOM_CACHE_KEY, JSON.stringify(nextCustom));
+  } catch {
+    /* cache facultatif */
+  }
+  publish(activeDisciplines);
+  return clean;
 }
 
 function startCatalogSubscription() {

@@ -51,6 +51,7 @@ import {
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import { EmptyState, Modal, QrBadge, SafeImage } from './UiPrimitives';
 import { CatalogDetailPage } from './CatalogDetailPage';
+import { MediaImagePicker } from './MediaImagePicker';
 
 const CATEGORY_META: Record<
   CatalogCategory,
@@ -257,6 +258,7 @@ export function CatalogView({
   const [currency, setCurrency] = useState<CurrencyCode>(db.settings.currency || 'DZD');
   const [stock, setStock] = useState<string>('20');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageUploading, setImageUploading] = useState(false);
   const [isAvailable, setIsAvailable] = useState(true);
   const [isPublic, setIsPublic] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
@@ -1481,22 +1483,17 @@ export function CatalogView({
             />
           </div>
 
-          <div>
-            <label htmlFor="cat-img" className="field-label">
-              URL d’image (optionnel, https:// ou /assets/…)
-            </label>
-            <input
-              id="cat-img"
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              maxLength={500}
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://… ou laisser vide pour une icône automatique"
-              className="field-input"
-            />
-          </div>
+          <MediaImagePicker
+            label="Photo du produit / offre (optionnel)"
+            helperText="Envoyée dans le bucket Supabase (laisser vide pour l’icône par défaut)."
+            value={imageUrl}
+            onChange={setImageUrl}
+            folder="ads"
+            ownerId={user?.uid || clubId || 'catalog'}
+            shape="landscape"
+            uploadLabel="Importer photo"
+            onUploadingChange={setImageUploading}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
@@ -1537,7 +1534,7 @@ export function CatalogView({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || imageUploading}
               className="btn-amber min-h-[44px] rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer"
             >
               {saving

@@ -47,6 +47,7 @@ import {
 } from '../../utils/roleAccess';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { ProfileBanner, resolveProfileBannerTone } from './ProfileBanner';
+import { MediaImagePicker } from './MediaImagePicker';
 
 const ROLE_META: Record<
   AppRole,
@@ -170,6 +171,8 @@ export function ProfileManagerView({
   // Section A — Own Cloud Profile
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [profilePhotoUploading, setProfilePhotoUploading] = useState(false);
+  const [entryPhotoUploading, setEntryPhotoUploading] = useState(false);
   const [profileForm, setProfileForm] = useState<UserCloudProfile>({
     uid: '',
     displayName: '',
@@ -801,16 +804,16 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             />
           </div>
           <div className="md:col-span-2">
-            <label className="field-label" htmlFor="my-photo">
-              URL de photo de profil (https://…)
-            </label>
-            <input
-              id="my-photo"
-              type="url"
-              className="field-input"
-              placeholder="https://..."
+            <MediaImagePicker
+              label="Photo de profil"
+              helperText="Envoyée dans le bucket Supabase et synchronisée sur votre compte."
               value={profileForm.photoURL || ''}
-              onChange={(e) => setProfileForm((p) => ({ ...p, photoURL: e.target.value }))}
+              onChange={(url) => setProfileForm((p) => ({ ...p, photoURL: url }))}
+              folder="avatars"
+              ownerId={user.uid || 'user'}
+              shape="circle"
+              uploadLabel="Importer photo"
+              onUploadingChange={setProfilePhotoUploading}
             />
           </div>
           <div className="md:col-span-2 lg:col-span-3">
@@ -860,7 +863,7 @@ referrerPolicy="no-referrer"               src={user.photoURL}
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={savingProfile || !user.emailVerified}
+            disabled={savingProfile || profilePhotoUploading || !user.emailVerified}
             className="btn-amber min-h-[46px] inline-flex items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
@@ -1070,6 +1073,18 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSaveRoleEntry} className="space-y-4">
+          <MediaImagePicker
+            label="Photo du profil (optionnel)"
+            helperText="Affichée sur l’annuaire des rôles et la fiche publique."
+            value={entryForm.photoURL || ''}
+            onChange={(url) => setEntryForm((p) => ({ ...p, photoURL: url }))}
+            folder="avatars"
+            ownerId={entryForm.id || entryForm.ownerUid || entryForm.role}
+            shape="circle"
+            compact
+            uploadLabel="Importer photo"
+            onUploadingChange={setEntryPhotoUploading}
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2 space-y-1.5">
               <span className="field-label">Rôle de la fiche</span>
@@ -1344,7 +1359,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
             </button>
             <button
               type="submit"
-              disabled={savingEntry}
+              disabled={savingEntry || entryPhotoUploading}
               className="btn-amber min-h-[42px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer disabled:opacity-60"
             >
               {savingEntry ? 'Enregistrement…' : editingIsNew ? 'Créer' : 'Mettre à jour'}

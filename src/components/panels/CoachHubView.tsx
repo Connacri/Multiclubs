@@ -8,7 +8,6 @@ import {
   Download,
   Eye,
   FileText,
-  Image as ImageIcon,
   Megaphone,
   Paperclip,
   Send,
@@ -56,6 +55,7 @@ import {
 import { CoachServicesEditor } from './CoachServicesEditor';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface SubmitCoachApplicationPayload {
@@ -230,7 +230,6 @@ export function CoachHubView({
   const [mcDescription, setMcDescription] = useState<string>('');
   const [mcImageUrl, setMcImageUrl] = useState<string | undefined>(undefined);
   const [mcFeedback, setMcFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const flyerInputRef = useRef<HTMLInputElement | null>(null);
 
   // Quick proposal modal when clicking a free slot on the horizontal timetable
   const [slotModalOpen, setSlotModalOpen] = useState(false);
@@ -300,21 +299,6 @@ export function CoachHubView({
     }
     setDossierFiles((prev) => [...prev, ...loaded]);
     if (dossierInputRef.current) dossierInputRef.current.value = '';
-  };
-
-  const handleFlyerPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const dataUrl = await readFileAsDataUrl(file);
-    if (dataUrl) {
-      setMcImageUrl(dataUrl);
-    } else {
-      setMcFeedback({
-        tone: 'error',
-        text: 'Image trop lourde (> 250 Ko). Choisissez un visuel plus léger.',
-      });
-    }
-    if (flyerInputRef.current) flyerInputRef.current.value = '';
   };
 
   const submitApplicationForm = (e?: React.FormEvent) => {
@@ -1167,31 +1151,17 @@ export function CoachHubView({
               />
             </div>
 
-            {/* Optional Flyer Image Picker */}
-            <div className="space-y-2">
-              <input
-                ref={flyerInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFlyerPick}
-                className="sr-only"
-                id="mc-flyer-picker"
-              />
-              <label
-                htmlFor="mc-flyer-picker"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <ImageIcon className="h-4 w-4 text-apricot-500" />
-                <span>{mcImageUrl ? 'Changer le visuel' : 'Ajouter un flyer / visuel (optionnel)'}</span>
-              </label>
-              {mcImageUrl && (
-                <img
-                  src={mcImageUrl}
-                  alt="Aperçu visuel"
-                  className="h-28 w-auto rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
-                />
-              )}
-            </div>
+            {/* Optional Flyer Image Picker (Unified Supabase Picker) */}
+            <MediaImagePicker
+              label="Flyer / visuel de la masterclass (optionnel)"
+              helperText="Diffusé dans le catalogue, les suggestions et la publicité associée."
+              value={mcImageUrl || ''}
+              onChange={(url) => setMcImageUrl(url || undefined)}
+              folder="coaches"
+              ownerId={activeCoach?.id || mcTitle || 'masterclass'}
+              shape="landscape"
+              uploadLabel="Ajouter un flyer"
+            />
 
             {/* Live Automatic Reach Preview */}
             <div className="rounded-2xl border border-apricot-200 bg-apricot-50/70 p-4 dark:border-apricot-500/30 dark:bg-apricot-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">

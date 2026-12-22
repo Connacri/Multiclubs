@@ -24,6 +24,7 @@ import {
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
 import { AdSlotBanner } from './AdSlotBanner';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
+import { MediaImagePicker } from './MediaImagePicker';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface GroupsViewProps {
@@ -100,6 +101,7 @@ export function GroupsView({
   }, [disciplines.length, disciplineOptions]);
   const [interestsRaw, setInterestsRaw] = useState('compétition, convivialité');
   const [imageUrl, setImageUrl] = useState<string>(THEME_ASSETS.groups);
+  const [imageUploading, setImageUploading] = useState(false);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
   const demographicBuckets = useMemo(
@@ -599,7 +601,7 @@ referrerPolicy="no-referrer"                             key={id}
           </div>
 
           {/* Cover artwork choice */}
-          <div>
+          <div className="space-y-2.5">
             <label className="field-label">Illustration du groupe</label>
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
               {COVER_CHOICES.map((c) => (
@@ -619,6 +621,18 @@ referrerPolicy="no-referrer"                     src={c.url}
                 </button>
               ))}
             </div>
+            <MediaImagePicker
+              label="Ou importer une photo personnalisée"
+              helperText="Remplace l’illustration par défaut du groupe."
+              value={imageUrl}
+              onChange={(url) => setImageUrl(url || THEME_ASSETS.groups)}
+              folder="clubs"
+              ownerId={clubId || 'group'}
+              shape="landscape"
+              compact
+              uploadLabel="Importer photo"
+              onUploadingChange={setImageUploading}
+            />
           </div>
 
           {/* Live Smart Member Suggestions */}
@@ -701,7 +715,8 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
             </button>
             <button
               type="submit"
-              className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 cursor-pointer"
+              disabled={imageUploading}
+              className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-petrol-950 cursor-pointer disabled:opacity-60"
             >
               <Plus className="h-4 w-4" />
               <span>Créer le groupe</span>

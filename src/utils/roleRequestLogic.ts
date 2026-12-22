@@ -34,6 +34,8 @@ export interface UpsertRoleRequestInput {
   discipline?: string;
   message?: string;
   verificationDossier?: ClubVerificationDossier;
+  logoUrl?: string;
+  imageUrl?: string;
   nowIso: string;
 }
 
@@ -252,6 +254,8 @@ export function upsertSingleRoleRequest(
           clubName: resolvedClubName,
           city: input.city ?? existingClubReq.city,
           message: input.message,
+          logoUrl: input.logoUrl ?? existingClubReq.logoUrl,
+          imageUrl: input.imageUrl ?? existingClubReq.imageUrl,
           verificationDossier: normalizedDossier,
           status: 'en_attente',
           requestedAt: input.nowIso,
@@ -268,6 +272,8 @@ export function upsertSingleRoleRequest(
           clubId: input.clubId,
           clubName: resolvedClubName,
           city: input.city,
+          logoUrl: input.logoUrl,
+          imageUrl: input.imageUrl,
           verificationDossier: normalizedDossier,
           status: 'en_attente',
           requestedAt: input.nowIso,
@@ -638,7 +644,8 @@ export function applyRoleRequestModeration(
           capacity: 120,
           disciplines: roleTarget?.discipline ? [roleTarget.discipline] : [],
           openingHours: '05h00 – 24h00',
-          imageUrl: DEFAULT_CLUB_IMAGE_URL,
+          imageUrl: linkedClubRequest?.imageUrl || DEFAULT_CLUB_IMAGE_URL,
+          logoUrl: linkedClubRequest?.logoUrl || undefined,
           managerName: effectiveDossier?.managerFullName?.trim() || applicantName,
           rating: 4.8,
           worksOnHolidays: true,

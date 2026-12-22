@@ -41,6 +41,7 @@ import {
   REQUIRED_CLUB_DOSSIER_DOCS,
 } from '../../utils/roleRequestLogic';
 import { Modal } from './UiPrimitives';
+import { MediaImagePicker } from './MediaImagePicker';
 
 export interface RoleRequestPayload {
   requestedRole: AppRole;
@@ -53,6 +54,8 @@ export interface RoleRequestPayload {
   discipline?: string;
   message?: string;
   verificationDossier?: ClubVerificationDossier;
+  logoUrl?: string;
+  imageUrl?: string;
   applicantName?: string;
   email?: string;
   phone?: string;
@@ -196,6 +199,9 @@ export function RoleAssistantModal({
   const [discipline, setDiscipline] = useState<string>('');
   const [clubName, setClubName] = useState('');
   const [clubCity, setClubCity] = useState('');
+  const [clubLogoUrl, setClubLogoUrl] = useState('');
+  const [clubCoverUrl, setClubCoverUrl] = useState('');
+  const [clubMediaUploading, setClubMediaUploading] = useState(false);
   const [dossierOpen, setDossierOpen] = useState(false);
   const [dossierRegNumber, setDossierRegNumber] = useState('');
   const [dossierTaxId, setDossierTaxId] = useState('');
@@ -326,6 +332,8 @@ export function RoleAssistantModal({
     setDiscipline('');
     setClubName('');
     setClubCity('');
+    setClubLogoUrl('');
+    setClubCoverUrl('');
     setDossierOpen(false);
     setDossierRegNumber('');
     setDossierTaxId('');
@@ -366,6 +374,8 @@ export function RoleAssistantModal({
       setTargetId(existingClubReq?.clubId || sameExisting?.targetId || '');
       setClubName(existingClubReq?.clubName || '');
       setClubCity(existingClubReq?.city || '');
+      setClubLogoUrl(existingClubReq?.logoUrl || '');
+      setClubCoverUrl(existingClubReq?.imageUrl || '');
       setDossierRegNumber(d?.registrationNumber || '');
       setDossierTaxId(d?.taxId || '');
       setDossierAddress(d?.address || '');
@@ -502,6 +512,8 @@ export function RoleAssistantModal({
       discipline: discipline || undefined,
       message: message.trim() || undefined,
       verificationDossier: selectedRole === 'club' ? draftDossier : undefined,
+      logoUrl: selectedRole === 'club' && !targetId ? clubLogoUrl || undefined : undefined,
+      imageUrl: selectedRole === 'club' && !targetId ? clubCoverUrl || undefined : undefined,
       applicantName: applicantName.trim() || userName || 'Utilisateur PulseClub',
       email: email.trim() || userEmail || '',
       phone: phone.trim() || undefined,
@@ -1066,26 +1078,54 @@ export function RoleAssistantModal({
                       </div>
                     )}
                     {!targetId && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="field-label">Nom du club</label>
-                          <input
-                            type="text"
-                            value={clubName}
-                            onChange={(e) => setClubName(e.target.value)}
-                            required={!isAdmin}
-                            placeholder="Ex : Atlas Gym Oran"
-                            className="field-input"
-                          />
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="field-label">Nom du club</label>
+                            <input
+                              type="text"
+                              value={clubName}
+                              onChange={(e) => setClubName(e.target.value)}
+                              required={!isAdmin}
+                              placeholder="Ex : Atlas Gym Oran"
+                              className="field-input"
+                            />
+                          </div>
+                          <div>
+                            <label className="field-label">Ville</label>
+                            <input
+                              type="text"
+                              value={clubCity}
+                              onChange={(e) => setClubCity(e.target.value)}
+                              placeholder="Ex : Oran, Alger…"
+                              className="field-input"
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <label className="field-label">Ville</label>
-                          <input
-                            type="text"
-                            value={clubCity}
-                            onChange={(e) => setClubCity(e.target.value)}
-                            placeholder="Ex : Oran, Alger…"
-                            className="field-input"
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <MediaImagePicker
+                            label="Logo du club (optionnel)"
+                            helperText="Affiché sur la carte et l’annuaire."
+                            value={clubLogoUrl}
+                            onChange={setClubLogoUrl}
+                            folder="clubs"
+                            ownerId={clubName || userId || 'club-req-logo'}
+                            shape="circle"
+                            compact
+                            uploadLabel="Logo"
+                            onUploadingChange={setClubMediaUploading}
+                          />
+                          <MediaImagePicker
+                            label="Photo de couverture (optionnel)"
+                            helperText="Visuel principal du club."
+                            value={clubCoverUrl}
+                            onChange={setClubCoverUrl}
+                            folder="clubs"
+                            ownerId={clubName || userId || 'club-req-cover'}
+                            shape="landscape"
+                            compact
+                            uploadLabel="Photo"
+                            onUploadingChange={setClubMediaUploading}
                           />
                         </div>
                       </div>
@@ -1319,11 +1359,14 @@ export function RoleAssistantModal({
                 </button>
                 <button
                   type="submit"
-                  className="btn-amber min-h-[42px] inline-flex items-center gap-2 rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                  disabled={clubMediaUploading || Boolean(dossierUploadingKind)}
+                  className="btn-amber min-h-[42px] inline-flex items-center gap-2 rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>
-                    {activeCard.role === 'visiteur'
+                    {clubMediaUploading || dossierUploadingKind
+                      ? 'Envoi du fichier en cours…'
+                      : activeCard.role === 'visiteur'
                       ? 'Passer en mode Visiteur'
                       : existingRequest
                       ? 'Mettre à jour ma demande (re-validation)'

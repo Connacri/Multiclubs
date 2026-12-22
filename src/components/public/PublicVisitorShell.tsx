@@ -37,6 +37,7 @@ import { ProfileBanner } from '../shared/ProfileBanner';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
 import { FreshnessBadge, ClubVerificationBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
+import { AutoImageCarousel } from '../shared/AutoImageCarousel';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
 import { useI18n } from '../../i18n/I18nContext';
 import { ClubsMapView } from '../shared/ClubsMapView';
@@ -587,10 +588,11 @@ export function PublicVisitorShell({
                       className="card-porcelain rounded-3xl overflow-hidden flex flex-col"
                     >
                       <div className="relative h-44 bg-petrol-900 overflow-hidden">
-                        <SafeImage
-                          src={club.imageUrl}
+                        <AutoImageCarousel
+                          images={[club.imageUrl, ...(club.galleryUrls || [])]}
                           alt={club.name}
-                          className="h-full w-full object-cover"
+                          className="h-full w-full"
+                          imgClassName="h-full w-full object-cover"
                         />
                         <span className="absolute top-3 end-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-petrol-900 shadow-sm">
                           <Star className="h-3 w-3 text-apricot-500 fill-apricot-500" />

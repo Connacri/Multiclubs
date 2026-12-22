@@ -53,6 +53,97 @@ import { ProfileHomeAds } from './AdSlotBanner';
 import { TimedAdOverlay } from './TimedAdOverlay';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
+function AdPlacementIllustration({
+  id,
+  active,
+}: {
+  id: AdPlacementId;
+  active: boolean;
+}) {
+  const frameCls = active
+    ? 'border-white/25 bg-white/10'
+    : 'border-petrol-200 bg-petrol-50/90 dark:border-white/15 dark:bg-white/5';
+  const blockCls = active
+    ? 'bg-white/20'
+    : 'bg-petrol-200/80 dark:bg-white/15';
+  const adCls = active ? 'bg-apricot-400' : 'bg-apricot-500';
+
+  if (id === 'hero_banner') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative flex h-12 w-16 shrink-0 flex-col gap-1 rounded-lg border p-1.5 ${frameCls}`}
+      >
+        <div className={`h-4 w-full rounded-[3px] ${adCls}`} />
+        <div className="grid flex-1 grid-cols-2 gap-1">
+          <div className={`rounded-[2px] ${blockCls}`} />
+          <div className={`rounded-[2px] ${blockCls}`} />
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'feed_card') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative grid h-12 w-16 shrink-0 grid-cols-2 gap-1 rounded-lg border p-1.5 ${frameCls}`}
+      >
+        <div className={`h-4 rounded-[2px] ${blockCls}`} />
+        <div className={`row-span-2 rounded-[3px] ${adCls}`} />
+        <div className={`h-full rounded-[2px] ${blockCls}`} />
+      </div>
+    );
+  }
+
+  if (id === 'square_partner') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative flex h-12 w-16 shrink-0 items-center justify-center gap-1 rounded-lg border p-1.5 ${frameCls}`}
+      >
+        <div className={`h-7 w-7 shrink-0 rounded-[3px] ${adCls}`} />
+        <div className="flex flex-1 flex-col gap-1">
+          <div className={`h-1.5 w-full rounded-full ${blockCls}`} />
+          <div className={`h-1.5 w-4/5 rounded-full ${blockCls}`} />
+          <div className={`h-1.5 w-3/5 rounded-full ${blockCls}`} />
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'mobile_story') {
+    return (
+      <div
+        aria-hidden="true"
+        className={`relative flex h-12 w-16 shrink-0 items-center justify-center rounded-lg border p-1 ${frameCls}`}
+      >
+        <div
+          className={`relative flex h-9 w-6 flex-col justify-between rounded-[5px] border p-0.5 ${
+            active ? 'border-white/50 bg-apricot-400' : 'border-petrol-700/40 bg-apricot-500 dark:border-white/30'
+          }`}
+        >
+          <div className="mx-auto h-0.5 w-2.5 rounded-full bg-white/80" />
+          <div className="mx-auto h-1 w-3.5 rounded-full bg-white/85" />
+        </div>
+      </div>
+    );
+  }
+
+  // schedule_strip (8:1)
+  return (
+    <div
+      aria-hidden="true"
+      className={`relative flex h-12 w-16 shrink-0 flex-col gap-1 rounded-lg border p-1.5 ${frameCls}`}
+    >
+      <div className={`h-1.5 w-full rounded-[2px] ${blockCls}`} />
+      <div className={`h-1.5 w-full rounded-[2px] ${blockCls}`} />
+      <div className={`h-2 w-full rounded-[2px] ${adCls}`} />
+      <div className={`h-1.5 w-4/5 rounded-[2px] ${blockCls}`} />
+    </div>
+  );
+}
+
 export interface CreateAdPayload {
   title: string;
   subtitle: string;
@@ -322,6 +413,8 @@ export function AdsView({
   const [ctaLabel, setCtaLabel] = useState('Découvrir l’offre');
   const [targetUrl, setTargetUrl] = useState('');
   const [advertiserName, setAdvertiserName] = useState(defaultAdvertiserName);
+  const [advertiserEdited, setAdvertiserEdited] = useState(false);
+  const prevRoleRef = React.useRef(role);
   const derivedAdvertiserMeta = ROLE_TO_ADVERTISER_META[role] || ROLE_TO_ADVERTISER_META.extra;
   const advertiserType = derivedAdvertiserMeta.type;
   const [advertiserContact, setAdvertiserContact] = useState('');
@@ -404,8 +497,16 @@ export function AdsView({
   };
 
   useEffect(() => {
-    setAdvertiserName(defaultAdvertiserName);
-  }, [defaultAdvertiserName, role]);
+    if (prevRoleRef.current !== role) {
+      prevRoleRef.current = role;
+      setAdvertiserEdited(false);
+      setAdvertiserName(defaultAdvertiserName);
+      return;
+    }
+    if (!advertiserEdited) {
+      setAdvertiserName(defaultAdvertiserName);
+    }
+  }, [defaultAdvertiserName, role, advertiserEdited]);
 
   useEffect(() => {
     if (!canCreateAds && tab === 'create') {
@@ -1138,21 +1239,24 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                       key={pl.id}
                       type="button"
                       onClick={() => setPlacement(pl.id)}
-                      className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+                      className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition-all cursor-pointer ${
                         active
                           ? 'border-petrol-800 bg-petrol-800 text-white'
                           : 'border-petrol-200 bg-white text-petrol-900 hover:border-apricot-500 dark:bg-petrol-950 dark:text-white dark:border-white/15'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-bold">{pl.label}</span>
-                        <span className={`font-mono text-[11px] font-bold shrink-0 ${active ? 'text-apricot-400' : 'text-apricot-600'}`}>
-                          {pl.width}×{pl.height}
-                        </span>
+                      <AdPlacementIllustration id={pl.id} active={active} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-sm font-bold leading-tight">{pl.label}</span>
+                          <span className={`font-mono text-[11px] font-bold shrink-0 ${active ? 'text-apricot-400' : 'text-apricot-600'}`}>
+                            {pl.width}×{pl.height}
+                          </span>
+                        </div>
+                        <p className={`text-[11px] mt-1 leading-snug ${active ? 'text-white/75' : 'text-petrol-600 dark:text-slate-300'}`}>
+                          Ratio {pl.aspectRatioLabel} · Max {Math.round(pl.maxSizeKb / 1024 * 10) / 10} Mo · Dès {formatCurrency(pl.price7Days, db.settings.currency)}
+                        </p>
                       </div>
-                      <p className={`text-[11px] mt-1 ${active ? 'text-white/75' : 'text-petrol-600 dark:text-slate-300'}`}>
-                        Ratio {pl.aspectRatioLabel} · Max {Math.round(pl.maxSizeKb / 1024 * 10) / 10} Mo · Dès {formatCurrency(pl.price7Days, db.settings.currency)}
-                      </p>
                     </button>
                   );
                 })}
@@ -1262,9 +1366,15 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     type="text"
                     required
                     value={advertiserName}
-                    onChange={(e) => setAdvertiserName(e.target.value)}
+                    onChange={(e) => {
+                      setAdvertiserEdited(true);
+                      setAdvertiserName(e.target.value);
+                    }}
                     className="field-input"
                   />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Prérempli depuis votre profil — modifiable librement.
+                  </p>
                 </div>
                 <div>
                   <span className="field-label">Type de compte (automatique)</span>
