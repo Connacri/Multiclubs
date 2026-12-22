@@ -531,7 +531,7 @@ export function applyRoleRequestModeration(
         clubTarget?.clubName?.trim() ||
         linkedClubRequest?.clubName?.trim() ||
         (roleTarget?.targetName &&
-        !/^administration\\b/i.test(roleTarget.targetName.trim())
+        !/^administration\b/i.test(roleTarget.targetName.trim())
           ? roleTarget.targetName.trim()
           : '') ||
         roleTarget?.message?.trim().slice(0, 60) ||
