@@ -7,6 +7,15 @@ import { CARDS_AND_DATA_DICT } from './cardsAndDataDictionary';
 import { PLATFORM_DICT } from './platformDictionary';
 import { FUTURE_V4_DICT } from './futureV4Dictionary';
 import { FUTURE_V5_DICT } from './futureV5Dictionary';
+import { COMPLETE_COVERAGE_DICT } from './completeCoverageDictionary';
+import { COMPLETE_CORE_DICT } from './completeCoreDictionary';
+import { COMPLETE_WORKSPACE_DICT } from './completeWorkspaceDictionary';
+import { COMPLETE_FEATURES_DICT } from './completeFeaturesDictionary';
+import { COMPLETE_TUTORIAL_PART1_DICT } from './completeTutorialPart1Dict';
+import { COMPLETE_TUTORIAL_PART2_DICT } from './completeTutorialPart2Dict';
+import { COMPLETE_LAB_AND_PANELS_DICT } from './completeLabAndPanelsDict';
+import { COMPLETE_UTILS_PART1_DICT } from './completeUtilsPart1Dict';
+import { COMPLETE_UTILS_PART2_DICT } from './completeUtilsPart2Dict';
 
 /**
  * Exhaustive exact phrase dictionary mapping PulseClub French source copy
@@ -1041,6 +1050,14 @@ export function translatePattern(raw: string, locale: Locale): string | null {
     return `Código taquilla: ${m[1]}`;
   }
 
+  // "À jour (N j)"
+  if ((m = raw.match(/^À jour\s*\((\d+)\s*j\)$/i))) {
+    if (locale === 'ar') return `محدّث (${m[1]} ي)`;
+    if (locale === 'zh') return `已更新（${m[1]} 天前）`;
+    if (locale === 'en') return `Up to date (${m[1]} d)`;
+    return `Al día (${m[1]} d)`;
+  }
+
   // French Month + Year fallback (e.g. "Décembre 2026")
   if ((m = raw.match(/^(Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre)\s+(\d{4})$/i))) {
     const cap = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
@@ -1067,6 +1084,15 @@ function ensureNormalizedCaches() {
   if (normalizedDictCache && normalizedZhCache) return;
   normalizedDictCache = new Map<string, TranslationTriplet>();
   for (const dict of [
+    COMPLETE_COVERAGE_DICT,
+    COMPLETE_CORE_DICT,
+    COMPLETE_WORKSPACE_DICT,
+    COMPLETE_FEATURES_DICT,
+    COMPLETE_TUTORIAL_PART1_DICT,
+    COMPLETE_TUTORIAL_PART2_DICT,
+    COMPLETE_LAB_AND_PANELS_DICT,
+    COMPLETE_UTILS_PART1_DICT,
+    COMPLETE_UTILS_PART2_DICT,
     FUTURE_V5_DICT,
     FUTURE_V4_DICT,
     PHRASE_DICT,
@@ -1096,6 +1122,15 @@ function lookupExact(text: string, locale: Locale): string | null {
     if (zh) return zh;
   }
   const hit =
+    COMPLETE_COVERAGE_DICT[text] ||
+    COMPLETE_CORE_DICT[text] ||
+    COMPLETE_WORKSPACE_DICT[text] ||
+    COMPLETE_FEATURES_DICT[text] ||
+    COMPLETE_TUTORIAL_PART1_DICT[text] ||
+    COMPLETE_TUTORIAL_PART2_DICT[text] ||
+    COMPLETE_LAB_AND_PANELS_DICT[text] ||
+    COMPLETE_UTILS_PART1_DICT[text] ||
+    COMPLETE_UTILS_PART2_DICT[text] ||
     FUTURE_V5_DICT[text] ||
     FUTURE_V4_DICT[text] ||
     PLATFORM_DICT[text] ||
