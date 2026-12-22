@@ -307,6 +307,22 @@ describe('applyRoleRequestModeration & authorization', () => {
     assert.equal(result.next.clubRoleRequests?.[0].clubId, created.id);
     assert.equal(result.next.clubRoleRequests?.[0].status, 'valide');
     assert.equal(result.next.roleRequests?.[0].status, 'valide');
+
+    const repeated = applyRoleRequestModeration(result.next, {
+      source: 'club_role',
+      requestId: 'cr-new',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T13:00:00.000Z',
+    });
+    assert.equal(repeated.ok, true);
+    assert.equal(repeated.next.clubs.length, result.next.clubs.length);
   });
 
   it('blocks delegated admin from approving a club role request', () => {
