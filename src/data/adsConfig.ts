@@ -28,7 +28,7 @@ export const AD_AUDIENCE_META: Record<AdAudience, { label: string; shortLabel: s
   coach: { label: 'Coachs', shortLabel: 'Coachs' },
   client: { label: 'Adhérents', shortLabel: 'Adhérents' },
   admin: { label: 'Administrateurs', shortLabel: 'Admin' },
-  extra: { label: 'Extras & Partenaires', shortLabel: 'Extras' },
+  extra: { label: 'Utilisateurs & Partenaires', shortLabel: 'Partenaires' },
 };
 
 export const AD_PLACEMENTS: AdPlacementSpec[] = [
@@ -248,8 +248,8 @@ export function buildDefaultAds(): AdCampaign[] {
       locationNote: 'Showroom Hydra · Livraison 48 wilayas',
       ctaLabel: 'Voir le catalogue',
       targetUrl: '#partenaire-padel',
-      advertiserName: 'Maghreb Padel Store (Extra)',
-      advertiserType: 'extra',
+      advertiserName: 'Maghreb Padel Store',
+      advertiserType: 'partenaire',
       advertiserContact: 'contact@padelstore.dz',
       placement: 'feed_card',
       targetAudience: ['client', 'coach'],
@@ -280,7 +280,7 @@ export function buildDefaultAds(): AdCampaign[] {
       ctaLabel: 'Réserver un bilan',
       targetUrl: '#partenaire-kine',
       advertiserName: 'Cabinet Santé Horizon',
-      advertiserType: 'extra',
+      advertiserType: 'partenaire',
       advertiserContact: '+213 661 40 12 90',
       placement: 'square_partner',
       targetAudience: ['client', 'club', 'coach'],
@@ -302,7 +302,7 @@ export function buildDefaultAds(): AdCampaign[] {
       id: 'ad-seed-4',
       referenceCode: 'ADS-2026-004',
       title: 'Nuit du Tournoi & Live DJ Set',
-      subtitle: 'Accès privilégié pour les clubs, coachs, adhérents et partenaires Extra.',
+      subtitle: 'Accès privilégié pour les clubs, coachs, adhérents et partenaires.',
       fullDescription:
         'Ne manquez pas la soirée inter-clubs de fin de mois : matchs exhibition, stands partenaires, rafraîchissements offerts aux détenteurs de la carte prépayée PulseClub et remise des trophées saisonniers.',
       locationNote: 'PulseClub Marina · À partir de 19h30',
@@ -312,7 +312,7 @@ export function buildDefaultAds(): AdCampaign[] {
       advertiserType: 'club',
       advertiserContact: '+213 550 18 42 77',
       placement: 'mobile_story',
-      targetAudience: ['client', 'club', 'coach', 'extra'],
+      targetAudience: ['client', 'club', 'coach', 'visiteur'],
       imageUrl: THEME_ASSETS.tournament,
       imageWidth: 1080,
       imageHeight: 1920,

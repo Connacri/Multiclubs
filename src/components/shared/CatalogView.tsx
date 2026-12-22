@@ -135,9 +135,9 @@ function getStarterCatalogItems(db: PulseClubDatabase): CatalogItem[] {
     },
     {
       id: 'cat-pack-hydratation',
-      ownerUid: 'seed-extra',
+      ownerUid: 'seed-partenaire',
       creatorName: 'DZ NutriFit',
-      creatorRole: 'extra',
+      creatorRole: 'visiteur',
       clubId: c0?.id || 'club-centre',
       title: 'Kit Récupération & Électrolytes',
       category: 'nutrition',

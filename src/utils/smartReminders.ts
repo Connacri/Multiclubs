@@ -160,7 +160,7 @@ export function generateSmartReminders(
         severity: 'normal',
         createdAt: nowIso,
         read: false,
-        targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+        targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
         targetClubId: t.clubId,
         actionView: 'tournaments',
       });

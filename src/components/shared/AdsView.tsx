@@ -415,7 +415,7 @@ export function AdsView({
   const [advertiserName, setAdvertiserName] = useState(defaultAdvertiserName);
   const [advertiserEdited, setAdvertiserEdited] = useState(false);
   const prevRoleRef = React.useRef(role);
-  const derivedAdvertiserMeta = ROLE_TO_ADVERTISER_META[role] || ROLE_TO_ADVERTISER_META.extra;
+  const derivedAdvertiserMeta = ROLE_TO_ADVERTISER_META[role] || ROLE_TO_ADVERTISER_META.visiteur;
   const advertiserType = derivedAdvertiserMeta.type;
   const [advertiserContact, setAdvertiserContact] = useState('');
   const [targetAudience, setTargetAudience] = useState<AdAudience[]>(['all']);

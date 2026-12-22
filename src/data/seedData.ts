@@ -719,7 +719,7 @@ export function createSeedDatabase(): PulseClubDatabase {
       severity: 'normal' as const,
       createdAt: ts(-1, '11:20'),
       read: true,
-      targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'] as const as AppRole[],
+      targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'] as const as AppRole[],
       actionView: 'schedule' as const,
     },
     {

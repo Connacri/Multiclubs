@@ -1693,7 +1693,7 @@ export async function seedAllDatabasesOnce(
       id: 'cat-pack-hydratation',
       ownerUid: uid,
       creatorName: 'DZ NutriFit',
-      creatorRole: 'extra',
+      creatorRole: 'visiteur',
       clubId: fallbackClubId,
       title: 'Kit Récupération & Électrolytes',
       category: 'nutrition',

@@ -708,6 +708,7 @@ export function ClientPortal({
                 heading="Partenaires & Annonces pour vous"
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               {/* Hero Welcome Split */}
@@ -1173,6 +1174,7 @@ export function ClientPortal({
                 clubId={member.clubId}
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               {selectedHoliday && (
@@ -1295,6 +1297,7 @@ export function ClientPortal({
                 readOnly
                 onClickAd={onClickAd}
                 onOpenAdDetail={onOpenAdDetail}
+                onOpenAdsSpace={() => onChangeView('ads')}
               />
 
               <div className="space-y-4">
@@ -1604,6 +1607,7 @@ export function ClientPortal({
               onToggleJoinGroup={onToggleJoinGroup}
               onClickAd={onClickAd}
               onOpenAdDetail={onOpenAdDetail}
+              onOpenAdsSpace={() => onChangeView('ads')}
             />
           )}
 

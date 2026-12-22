@@ -1479,7 +1479,7 @@ export default function App() {
                   severity: 'normal',
                   createdAt: nowIso,
                   read: false,
-                  targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+                  targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
                   targetClubId: payload.clubId,
                   actionView: 'schedule',
                 },
@@ -1875,7 +1875,7 @@ export default function App() {
           severity: 'normal',
           createdAt: nowIso,
           read: false,
-          targetRoles: ['admin', 'club', 'coach', 'client', 'extra'],
+          targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
           actionView: 'coach_hub',
         },
         ...prev.notifications,
@@ -2774,7 +2774,7 @@ export default function App() {
           targetRoles:
             mode === 'club'
               ? ['club', 'coach', 'client']
-              : ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+              : ['admin', 'club', 'coach', 'client', 'visiteur'],
           targetClubId:
             mode === 'club' ? prev.settings.activeClubManagerId || prev.clubs[0]?.id : undefined,
         },
@@ -2801,7 +2801,7 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
-          targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+          targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
           targetClubId: tournament.clubId,
           actionView: 'tournaments',
         },
@@ -2854,7 +2854,7 @@ export default function App() {
                 severity: 'normal',
                 createdAt: new Date().toISOString(),
                 read: false,
-                targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+                targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
                 targetClubId: updated.clubId,
                 actionView: 'tournaments',
               },
@@ -3535,7 +3535,7 @@ export default function App() {
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
-          targetRoles: ['admin', 'club', 'coach', 'client', 'extra', 'visiteur'],
+          targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
           targetClubId: holiday.clubId,
           actionView: 'holidays',
         },
@@ -4264,7 +4264,7 @@ export default function App() {
             severity: status === 'valide' ? 'normal' : 'warning',
             createdAt: nowIso,
             read: false,
-            targetRoles: status === 'valide' ? ['admin', 'club'] : ['admin', 'visiteur', 'client', 'coach', 'extra'],
+            targetRoles: status === 'valide' ? ['admin', 'club'] : ['admin', 'visiteur', 'client', 'coach'],
             targetClubId: result.targetClubId || targetReq?.clubId,
             targetUserId: status === 'valide' ? undefined : result.targetUserId,
             targetEmail: status === 'valide' ? undefined : result.targetEmail,
@@ -7116,6 +7116,7 @@ export default function App() {
                           heading="Annonces & Offres du moment"
                           onClickAd={handleClickAd}
                           onOpenAdDetail={openAdDetail}
+                          onOpenAdsSpace={() => setAdminView('ads')}
                         />
                       )}
                       <ScheduleView
@@ -7836,7 +7837,8 @@ export default function App() {
           onSubmitRoleRequest={handleSubmitRoleRequest}
           onReviewRoleRequest={handleReviewRoleRequest}
           onOpenAds={() => {
-            if (mode !== 'client') setAdminView('ads');
+            if (mode === 'client') setClientView('ads');
+            else setAdminView('ads');
           }}
           onOpenMembershipRequest={() => setMembershipModalOpen(true)}
         />
