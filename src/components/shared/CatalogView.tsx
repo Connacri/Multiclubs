@@ -49,6 +49,7 @@ import {
   updateCatalogOrderStatusCloud,
 } from '../../lib/firestoreSync';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import { EmptyState, Modal, QrBadge, SafeImage } from './UiPrimitives';
 import { CatalogDetailPage } from './CatalogDetailPage';
 import { MediaImagePicker } from './MediaImagePicker';
@@ -87,15 +88,6 @@ const CATEGORY_META: Record<
     icon: Store,
     badgeClass: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200',
   },
-};
-
-const ROLE_LABELS: Record<AppRole, string> = {
-  admin: 'Admin',
-  club: 'Club',
-  coach: 'Coach',
-  client: 'Membre',
-  extra: 'Partenaire',
-  visiteur: 'Visiteur',
 };
 
 const CURRENCIES: CurrencyCode[] = ['DZD', 'EUR', 'MAD', 'CHF', 'CAD'];
@@ -339,7 +331,7 @@ export function CatalogView({
     };
   }, [user, isAdmin, refreshNonce, db.settings.isClearedEmpty]);
 
-  const isSellerRole = role === 'admin' || role === 'club' || role === 'coach' || role === 'extra';
+  const isSellerRole = role === 'admin' || role === 'club' || role === 'coach' || Boolean(user);
 
   useEffect(() => {
     if (activeTab !== 'orders' || !user) return;
@@ -445,7 +437,7 @@ export function CatalogView({
   const openCreateModal = () => {
     setEditingItem(null);
     setTitle('');
-    setCategory(role === 'coach' ? 'coaching' : role === 'extra' ? 'nutrition' : 'pack');
+    setCategory(role === 'coach' ? 'coaching' : 'pack');
     setClubId(scopedClubId || db.clubs[0]?.id || 'club-centre');
     setDescription('');
     setPrice('2500');

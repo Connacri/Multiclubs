@@ -40,6 +40,7 @@ import {
   isClubDossierComplete,
   REQUIRED_CLUB_DOSSIER_DOCS,
 } from '../../utils/roleRequestLogic';
+import { ROLE_LABELS as ROLE_NAME } from '../../utils/roleAccess';
 import { Modal } from './UiPrimitives';
 import { MediaImagePicker } from './MediaImagePicker';
 
@@ -165,15 +166,6 @@ function StatusPill({ status }: { status: ModerationStatus }) {
     </span>
   );
 }
-
-const ROLE_NAME: Record<AppRole, string> = {
-  admin: 'Administrateur',
-  visiteur: 'Visiteur',
-  client: 'Adhérent',
-  coach: 'Coach',
-  club: 'Club',
-  extra: 'Utilisateur',
-};
 
 export function RoleAssistantModal({
   open,

@@ -24,19 +24,11 @@ import {
   saveMyUserProfile,
   seedAllDatabasesOnce,
 } from '../../lib/firestoreSync';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import { MediaImagePicker } from './MediaImagePicker';
 import { Modal } from './UiPrimitives';
 
 type AuthTab = 'signin' | 'signup' | 'forgot';
-
-const ROLE_BADGE_LABELS: Record<AppRole, string> = {
-  admin: 'Administrateur',
-  visiteur: 'Visiteur',
-  client: 'Adhérent',
-  coach: 'Coach',
-  club: 'Club',
-  extra: 'Utilisateur',
-};
 
 export interface AuthModalProps {
   open: boolean;
@@ -296,7 +288,7 @@ export function AuthModal({
                     }`}
                   >
                     <ShieldCheck className="h-3 w-3" />
-                    {isAdmin ? 'Administrateur' : ROLE_BADGE_LABELS[currentRole]}
+                    {isAdmin ? ROLE_LABELS.admin : ROLE_LABELS[currentRole]}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${

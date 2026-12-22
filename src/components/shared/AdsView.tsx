@@ -49,7 +49,7 @@ import {
 } from '../../data/adsConfig';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
-import { ProfileHomeAds } from './AdSlotBanner';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import { TimedAdOverlay } from './TimedAdOverlay';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
@@ -222,12 +222,12 @@ const ROLE_TO_ADVERTISER_META: Record<
   AppRole,
   { type: AdCampaign['advertiserType']; label: string }
 > = {
-  admin: { type: 'club', label: 'Administrateur réseau' },
-  club: { type: 'club', label: 'Club du réseau' },
-  coach: { type: 'coach', label: 'Coach officiel' },
-  extra: { type: 'partenaire', label: 'Utilisateur / Partenaire' },
-  client: { type: 'membre', label: 'Adhérent' },
-  visiteur: { type: 'partenaire', label: 'Visiteur' },
+  admin: { type: 'club', label: `${ROLE_LABELS.admin} réseau` },
+  club: { type: 'club', label: `${ROLE_LABELS.club} du réseau` },
+  coach: { type: 'coach', label: `${ROLE_LABELS.coach} officiel` },
+  extra: { type: 'partenaire', label: ROLE_LABELS.extra },
+  client: { type: 'membre', label: ROLE_LABELS.client },
+  visiteur: { type: 'partenaire', label: ROLE_LABELS.visiteur },
 };
 
 const DISPLAY_MODE_OPTIONS: {
@@ -940,17 +940,6 @@ export function AdsView({
           </div>
         </div>
       </div>
-
-      {/* Extra Profile Homepage Showcase */}
-      {role === 'extra' && tab === 'gallery' && (
-        <ProfileHomeAds
-          ads={ads}
-          audience="extra"
-          heading="Annonces actives affichées sur votre accueil Extra"
-          onClickAd={onClickAd}
-          onOpenAdDetail={onOpenAdDetail}
-        />
-      )}
 
       {/* Navigation Tabs */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">

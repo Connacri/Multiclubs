@@ -38,6 +38,7 @@ import {
   isValidExternalUrl,
 } from '../../data/adsConfig';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import { getClubLogo } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 import { ShareTicketModal, type ShareTicketPayload } from './ShareTicketModal';
@@ -67,7 +68,7 @@ const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
 };
 
 const ADVERTISER_TYPE_LABEL: Record<AdCampaign['advertiserType'], string> = {
-  extra: 'Partenaire / Annonceur',
+  extra: `${ROLE_LABELS.extra} / Annonceur`,
   partenaire: 'Partenaire officiel',
   club: 'Club du réseau',
   coach: 'Coach certifié',

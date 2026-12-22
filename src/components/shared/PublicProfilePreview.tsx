@@ -33,6 +33,7 @@ import { getDisciplineColor } from '../../utils/disciplineColors';
 import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { getActiveAdsForProfile } from '../../data/adsConfig';
 import { getHolidayForDate, getClubHolidayStatus } from '../../utils/holidays';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import {
   getCoachAffiliationLabel,
   getCoachStartingPrice,
@@ -56,15 +57,6 @@ interface PublicProfilePreviewProps {
   onRequestCoach?: (coachId: string) => void;
   onNotify?: (message: string, tone?: 'success' | 'info' | 'error') => void;
 }
-
-const ROLE_LABELS: Record<AppRole, string> = {
-  admin: 'Réseau PulseClub (Public)',
-  club: 'Club sportif',
-  coach: 'Coach sportif',
-  client: 'Adhérent',
-  extra: 'Partenaire / Annonceur',
-  visiteur: 'Visiteur',
-};
 
 export function PublicProfilePreview({
   db,
@@ -476,15 +468,15 @@ export function PublicProfilePreview({
             <div className="space-y-5">
               <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700">
                 <ProfileBanner
-                  tone="extra"
-                  label="Partenaire & Annonceur"
+                  tone="visiteur"
+                  label="Utilisateur & Annonceur"
                   affiliation={userDisplayName || 'PulseClub'}
                   visibility="public"
                   size="hero"
                 />
                 <div className="p-4 sm:p-5 space-y-1.5">
                   <h2 className="font-display text-2xl font-extrabold text-petrol-900 dark:text-white">
-                    {userDisplayName || 'Partenaire PulseClub'}
+                    {userDisplayName || 'Utilisateur PulseClub'}
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-300">
                     Voici vos offres, annonces sponsorisées et articles visibles par les visiteurs, clubs et adhérents.

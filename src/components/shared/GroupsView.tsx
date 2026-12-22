@@ -298,7 +298,7 @@ referrerPolicy="no-referrer"                           key={m.id}
       <AdSlotBanner
         ads={db.ads}
         placement="feed_card"
-        audience={role === 'client' ? 'client' : role === 'extra' ? 'extra' : role === 'coach' ? 'coach' : role === 'club' ? 'club' : 'admin'}
+        audience={role === 'client' ? 'client' : role === 'coach' ? 'coach' : role === 'club' ? 'club' : role === 'visiteur' || role === 'extra' ? 'visiteur' : 'admin'}
         onClickAd={onClickAd}
         onOpenAdDetail={onOpenAdDetail}
         onOpenAdsSpace={onOpenAdsSpace}

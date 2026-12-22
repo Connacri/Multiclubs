@@ -23,6 +23,7 @@ import type {
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { filterFeedbacks } from '../../utils/community';
 import { formatDateShort } from '../../utils/logic';
+import { ROLE_LABELS } from '../../utils/roleAccess';
 import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/seasons';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
@@ -62,15 +63,6 @@ const KIND_META: Record<
     icon: Lightbulb,
     badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200',
   },
-};
-
-const ROLE_LABELS: Record<AppRole, string> = {
-  admin: 'Admin',
-  club: 'Club',
-  coach: 'Coach',
-  client: 'Client',
-  extra: 'Extra / Partenaire',
-  visiteur: 'Visiteur',
 };
 
 const STATUS_META: Record<FeedbackStatus, { label: string; cls: string }> = {

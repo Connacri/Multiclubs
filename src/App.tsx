@@ -254,6 +254,7 @@ import {
   filterNotificationsForRole,
   getSafeWorkspaceView,
   isWorkspaceViewAllowed,
+  normalizeActiveRole,
   resolveEffectiveRole,
   type WorkspaceView,
 } from './utils/roleAccess';
@@ -336,7 +337,7 @@ const ADMIN_NAV: {
   { id: 'innovation', label: 'Labo Innovation', icon: Sparkles },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
   { id: 'clubs', label: 'Clubs & Salles', icon: Building2 },
-  { id: 'map_discovery', label: 'Découverte Carte', icon: Compass },
+  { id: 'map_discovery', label: 'Découverte OSM', icon: Compass },
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'coach_hub', label: 'Coachs & Stages', icon: UserPlus },
@@ -394,26 +395,6 @@ const COACH_NAV: {
   { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
   { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
   { id: 'tracking', label: 'Présences & Perf.', icon: Activity },
-  { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
-  { id: 'profile', label: 'Profil & Rôles', icon: UserCog },
-  { id: 'about', label: 'À propos & Contact', icon: Info },
-];
-
-const EXTRA_NAV: {
-  id: WorkspaceView;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
-  { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
-  { id: 'extras', label: 'Extras & Séances', icon: Ticket },
-  { id: 'schedule', label: 'Planning & Places', icon: CalendarDays },
-  { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
-  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
-  { id: 'tournaments', label: 'Tournois', icon: Trophy },
-  { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'feedback', label: 'Feedbacks & Avis', icon: MessageSquarePlus },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'tutorial', label: 'Tutoriel complet', icon: GraduationCap },
@@ -628,8 +609,14 @@ export default function App() {
     }
   }, [user, authReady, adminResolved, isAdmin, userPreferredRole, userPreferredRoleResolved, mode, db]);
 
-  // Enforce per-role workspace view allowlists so restricted panels can never stay open after a role change.
+  // Enforce per-role workspace view allowlists and retire legacy 'extra' workspace mode.
   useEffect(() => {
+    if (mode === 'extra') {
+      const normalized = normalizeActiveRole(mode);
+      setMode(normalized);
+      setAdminView(ROLE_DEFAULT_VIEW.visiteur);
+      return;
+    }
     if (mode !== 'client') {
       if (adminView === 'founder_data' && !isPrimaryAdmin) {
         setAdminView('dashboard');
@@ -768,8 +755,6 @@ export default function App() {
           ? 'Coach'
           : mode === 'client'
           ? 'Adhérent'
-          : mode === 'extra'
-          ? 'Membre Extra'
           : 'Visiteur');
       const clubName =
         input.clubName ||
@@ -5510,8 +5495,8 @@ export default function App() {
         ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
         : mode === 'club'
         ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
-        : mode === 'extra'
-        ? 'Partenaire Extra'
+        : mode === 'visiteur'
+        ? user?.displayName || 'Visiteur'
         : 'Administrateur';
     handleAddFeedback({
       authorName,
@@ -5748,9 +5733,7 @@ export default function App() {
       ? CLUB_NAV
       : mode === 'coach'
       ? COACH_NAV
-      : mode === 'extra'
-      ? EXTRA_NAV
-      : mode === 'visiteur'
+      : mode === 'visiteur' || mode === 'extra'
       ? VISITOR_NAV
       : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
   const isPublicPreviewActive = adminView === 'public_preview';
@@ -5776,9 +5759,7 @@ export default function App() {
       ? 'Panel Club'
       : mode === 'coach'
       ? 'Panel Coach'
-      : mode === 'extra'
-      ? 'Espace Utilisateur'
-      : mode === 'visiteur'
+      : mode === 'visiteur' || mode === 'extra'
       ? 'Mode Visiteur'
       : 'Espace Client';
 
@@ -6102,9 +6083,7 @@ export default function App() {
                       ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
-                      : mode === 'extra'
-                      ? user?.displayName || 'Utilisateur'
-                      : mode === 'visiteur'
+                      : mode === 'visiteur' || mode === 'extra'
                       ? user?.displayName || 'Visiteur'
                       : user?.displayName || user?.email || 'Administrateur'}
                   </p>
@@ -6113,9 +6092,7 @@ export default function App() {
                       ? 'Rôle : Coach'
                       : mode === 'club'
                       ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
-                      : mode === 'extra'
-                      ? 'Rôle : Visiteur'
-                      : mode === 'visiteur'
+                      : mode === 'visiteur' || mode === 'extra'
                       ? 'Rôle : Visiteur'
                       : 'Rôle : Administrateur'}
                   </p>
@@ -7039,7 +7016,7 @@ export default function App() {
                   {adminView === 'badges' && (
                     <BadgesView db={db} role={mode} />
                   )}
-                  {adminView === 'prints' && mode !== 'extra' && (
+                  {adminView === 'prints' && (
                     <PrintableListsView
                       db={db}
                       defaultClubId={
@@ -7078,14 +7055,13 @@ export default function App() {
                   {adminView === 'extras' && (
                     <ExtrasView
                       db={db}
-                      readOnly={mode === 'extra'}
                       scopedClubId={
                         mode === 'club'
                           ? db.settings.activeClubManagerId || db.clubs[0]?.id
                           : undefined
                       }
-                      onAddExtra={mode === 'extra' ? undefined : handleAddExtra}
-                      onConsumeExtra={mode === 'extra' ? undefined : handleConsumeExtra}
+                      onAddExtra={handleAddExtra}
+                      onConsumeExtra={handleConsumeExtra}
                     />
                   )}
                   {adminView === 'ads' && (
@@ -7100,8 +7076,6 @@ export default function App() {
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
-                          : mode === 'extra'
-                          ? 'Partenaire Extra'
                           : user?.email?.split('@')[0] || db.settings.organizationName)
                       }
                       initialEditAdId={pendingEditAdId}
@@ -7221,8 +7195,8 @@ export default function App() {
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
                           ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
-                          : mode === 'extra'
-                          ? 'Partenaire Extra'
+                          : mode === 'visiteur' || mode === 'extra'
+                          ? user?.displayName || 'Visiteur'
                           : 'Administrateur'
                       }
                       onCreateGroup={handleCreateGroup}
@@ -7235,7 +7209,7 @@ export default function App() {
                   )}
                   {adminView === 'feedback' && (
                     <div className="space-y-6">
-                      {mode === 'visiteur' && (
+                      {(mode === 'visiteur' || mode === 'extra') && (
                         <VisitorVotesPanel user={user} onToast={pushToast} />
                       )}
                       <FeedbackView
@@ -7246,9 +7220,7 @@ export default function App() {
                             ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                             : mode === 'club'
                             ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
-                            : mode === 'extra'
-                            ? 'Partenaire Extra'
-                            : mode === 'visiteur'
+                            : mode === 'visiteur' || mode === 'extra'
                             ? user?.displayName || 'Visiteur'
                             : 'Administrateur'
                         }
@@ -7320,7 +7292,7 @@ export default function App() {
                       onSaveDailyClosing={handleSaveDailyClosing}
                     />
                   )}
-                  {adminView === 'training' && mode !== 'extra' && (
+                  {adminView === 'training' && (
                     <TrainingLogView
                       db={db}
                       role={mode}
@@ -7380,6 +7352,7 @@ export default function App() {
                       onOpenAuthModal={() => setAccountModalOpen(true)}
                       onSwitchRole={handleRoleSwitch}
                       onOpenRoleAssistant={() => setRoleAssistantOpen(true)}
+                      onNavigateView={(view) => setAdminView(view)}
                       onToast={pushToast}
                     />
                   )}
@@ -7622,21 +7595,6 @@ export default function App() {
                       badgeCount:
                         pendingApprovals.toValidateCount > 0
                           ? pendingApprovals.toValidateCount
-                          : unreadCount,
-                    },
-                  ]
-                : mode === 'extra'
-                ? [
-                    { id: 'ads', label: 'Ads', icon: Megaphone },
-                    { id: 'extras', label: 'Extras', icon: Ticket },
-                    { id: 'schedule', label: 'Planning', icon: CalendarDays },
-                    {
-                      id: '__menu__',
-                      label: 'Menu',
-                      icon: Menu,
-                      badgeCount:
-                        pendingApprovals.totalCount > 0
-                          ? pendingApprovals.totalCount
                           : unreadCount,
                     },
                   ]

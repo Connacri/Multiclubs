@@ -42,6 +42,7 @@ import {
   mergeAuditLogs,
 } from '../../utils/auditLog';
 import { PRIMARY_ADMIN_EMAIL } from '../../utils/governance';
+import { ROLE_LABELS as CANONICAL_ROLE_LABELS } from '../../utils/roleAccess';
 import { ProfileBanner } from '../shared/ProfileBanner';
 
 interface FounderAuditLogViewProps {
@@ -51,12 +52,7 @@ interface FounderAuditLogViewProps {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: 'Admin / Founder',
-  club: 'Club',
-  coach: 'Coach',
-  client: 'Adhérent',
-  extra: 'Extra',
-  visiteur: 'Visiteur',
+  ...CANONICAL_ROLE_LABELS,
   system: 'Système',
 };
 

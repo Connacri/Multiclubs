@@ -26,7 +26,7 @@ import {
   isCoachInClub,
   isMemberInClub,
 } from '../../utils/affiliations';
-import { isRoleProfileVisibleForScope } from '../../utils/roleAccess';
+import { ROLE_LABELS as ROLE_LABEL_MAP, isRoleProfileVisibleForScope } from '../../utils/roleAccess';
 import { useFirebase } from '../../contexts/FirebaseContext';
 import { fetchRoleProfiles } from '../../lib/firestoreSync';
 import { QrBadge } from '../shared/UiPrimitives';
@@ -97,15 +97,6 @@ interface PrintableListsViewProps {
   lockedClubId?: string;
   scopeRole?: AppRole;
 }
-
-const ROLE_LABEL_MAP: Record<AppRole, string> = {
-  admin: 'Admin',
-  club: 'Club',
-  coach: 'Coach',
-  client: 'Adhérent',
-  extra: 'Extra',
-  visiteur: 'Visiteur',
-};
 
 export function PrintableListsView({
   db,

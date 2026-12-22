@@ -3,6 +3,7 @@ import type { AdminView, AppRole } from '../types/pulseclub';
 /**
  * Publicly selectable roles across switchers, signup, and profile preferences.
  * The 'admin' role is intentionally excluded (hidden and auto-detected via Firebase).
+ * The legacy 'extra' role is excluded because every connected user can advertise/partner.
  */
 export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = [
   'visiteur',
@@ -10,6 +11,33 @@ export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = [
   'coach',
   'club',
 ];
+
+/**
+ * Single canonical label source for all roles across the platform.
+ * Legacy 'extra' records map to 'Utilisateur' to match 'visiteur' capabilities.
+ */
+export const ROLE_LABELS: Record<AppRole, string> = {
+  admin: 'Administrateur',
+  club: 'Club',
+  coach: 'Coach',
+  client: 'Adhérent',
+  extra: 'Utilisateur',
+  visiteur: 'Visiteur',
+};
+
+export function getRoleLabel(role?: AppRole | string | null): string {
+  if (!role) return ROLE_LABELS.visiteur;
+  if (role in ROLE_LABELS) return ROLE_LABELS[role as AppRole];
+  return String(role);
+}
+
+/**
+ * Normalizes legacy 'extra' role values into 'visiteur' (standard authenticated user).
+ */
+export function normalizeActiveRole(role?: AppRole | null): Exclude<AppRole, 'extra'> {
+  if (!role || role === 'extra') return 'visiteur';
+  return role;
+}
 
 export type WorkspaceView = AdminView | 'organizer';
 

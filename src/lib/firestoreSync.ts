@@ -82,6 +82,26 @@ function clampString(val: string | undefined, max: number, fallback = ''): strin
   return s.slice(0, max);
 }
 
+function mergeUniqueDisciplines(
+  primary: unknown,
+  legacy?: unknown,
+  maxItems = 16
+): Discipline[] {
+  const seen = new Set<string>();
+  const result: Discipline[] = [];
+  const push = (val: unknown) => {
+    if (typeof val !== 'string') return;
+    const cleaned = clampString(val, 60);
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) return;
+    seen.add(key);
+    result.push(cleaned);
+  };
+  if (Array.isArray(primary)) primary.forEach(push);
+  if (Array.isArray(legacy)) legacy.forEach(push);
+  return result.slice(0, maxItems);
+}
+
 export interface CloudAdminEntry {
   uid: string;
   email?: string;
@@ -666,8 +686,8 @@ export async function fetchMyUserProfile(user: User): Promise<UserCloudProfile |
       city: typeof p.city === 'string' ? p.city : '',
       clubId: typeof p.clubId === 'string' ? p.clubId : '',
       companyName: typeof p.companyName === 'string' ? p.companyName : '',
-      disciplines: Array.isArray(p.disciplines) ? (p.disciplines as Discipline[]) : [],
-      specialties: Array.isArray(p.specialties) ? (p.specialties as Discipline[]) : [],
+      disciplines: mergeUniqueDisciplines(p.disciplines, p.specialties),
+      specialties: [],
       email: String(priv.email || user.email || ''),
       phone: typeof priv.phone === 'string' ? priv.phone : '',
       emergencyContact: typeof priv.emergencyContact === 'string' ? priv.emergencyContact : '',
@@ -700,8 +720,7 @@ export async function saveMyUserProfile(
   if (profile.city?.trim()) basePayload.city = clampString(profile.city, 100);
   if (profile.clubId?.trim()) basePayload.clubId = sanitizeId(profile.clubId);
   if (profile.companyName?.trim()) basePayload.companyName = clampString(profile.companyName, 120);
-  basePayload.disciplines = (profile.disciplines || []).slice(0, 12).map((d) => clampString(d, 60));
-  basePayload.specialties = (profile.specialties || []).slice(0, 8).map((d) => clampString(d, 60));
+  basePayload.disciplines = mergeUniqueDisciplines(profile.disciplines, profile.specialties);
 
   const privPayload: Record<string, unknown> = {
     email: clampString(profile.email || user.email || '', 200, 'membre@pulseclub.dz'),
@@ -732,6 +751,7 @@ export async function saveMyUserProfile(
       if (profile.photoURL !== undefined && !safePhoto && !profile.photoURL.startsWith('data:')) {
         safeUpdatePayload.photoURL = deleteField();
       }
+      safeUpdatePayload.specialties = deleteField();
       await updateDoc(userRef, safeUpdatePayload);
     }
 
@@ -819,8 +839,8 @@ export async function fetchRoleProfiles(
         city: typeof data.city === 'string' ? data.city : undefined,
         bio: typeof data.bio === 'string' ? data.bio : undefined,
         photoURL: safeUrlOrUndefined(typeof data.photoURL === 'string' ? data.photoURL : undefined),
-        disciplines: Array.isArray(data.disciplines) ? (data.disciplines as Discipline[]) : [],
-        specialties: Array.isArray(data.specialties) ? (data.specialties as Discipline[]) : [],
+        disciplines: mergeUniqueDisciplines(data.disciplines, data.specialties),
+        specialties: [],
         companyName: typeof data.companyName === 'string' ? data.companyName : undefined,
         membershipPlan: data.membershipPlan as MembershipPlanType | undefined,
         weeklyHoursTarget:
@@ -871,8 +891,7 @@ export async function saveRoleProfileToCloud(
   const payload: Record<string, unknown> = {
     role: safeRole,
     displayName: clampString(entry.displayName, 120, 'Profil'),
-    disciplines: (entry.disciplines || []).slice(0, 12).map((d) => clampString(d, 60)),
-    specialties: (entry.specialties || []).slice(0, 8).map((d) => clampString(d, 60)),
+    disciplines: mergeUniqueDisciplines(entry.disciplines, entry.specialties),
     isPublic: Boolean(entry.isPublic),
     updatedAt: serverTimestamp(),
   };
@@ -912,6 +931,7 @@ export async function saveRoleProfileToCloud(
         if (entry.photoURL !== undefined && !safePhoto && !entry.photoURL.startsWith('data:')) {
           payload.photoURL = deleteField();
         }
+        payload.specialties = deleteField();
         await updateDoc(ref, payload);
       } else {
         await setDoc(ref, {
@@ -1566,7 +1586,7 @@ export async function seedAllDatabasesOnce(
     }
   }
 
-  // 8. Starter role profiles (one per role, no PII)
+  // 8. Starter role profiles (one per active role, no PII, disciplines only)
   const seedProfiles: RoleProfileEntry[] = [
     {
       id: 'rp-admin-main',
@@ -1577,7 +1597,6 @@ export async function seedAllDatabasesOnce(
       city: data.clubs[0]?.city || 'Alger',
       bio: 'Supervision globale des clubs, abonnements, plannings et tournois.',
       disciplines: [],
-      specialties: [],
       status: 'actif',
       isPublic: true,
     },
@@ -1590,8 +1609,7 @@ export async function seedAllDatabasesOnce(
       clubId: fallbackClubId,
       city: data.clubs[0]?.city || 'Alger',
       bio: 'Gestion opérationnelle de la salle, des équipes et de l’accueil.',
-      disciplines: (data.clubs[0]?.disciplines || []).slice(0, 6),
-      specialties: [],
+      disciplines: (data.clubs[0]?.disciplines || []).slice(0, 16),
       status: 'actif',
       isPublic: true,
     },
@@ -1604,8 +1622,7 @@ export async function seedAllDatabasesOnce(
       clubId: sanitizeId(data.coaches[0]?.primaryClubId || fallbackClubId),
       city: data.clubs[0]?.city || 'Alger',
       bio: data.coaches[0]?.bio || 'Préparation physique, suivi personnalisé et cours collectifs.',
-      disciplines: (data.coaches[0]?.specialties || []).slice(0, 6),
-      specialties: (data.coaches[0]?.specialties || []).slice(0, 4),
+      disciplines: (data.coaches[0]?.specialties || []).slice(0, 16),
       weeklyHoursTarget: data.coaches[0]?.weeklyHoursTarget || 24,
       hourlyRate: 2500,
       status: 'actif',
@@ -1620,25 +1637,9 @@ export async function seedAllDatabasesOnce(
       clubId: sanitizeId(data.members[0]?.clubId || fallbackClubId),
       city: data.clubs[0]?.city || 'Alger',
       bio: 'Objectif forme et participation aux tournois mensuels du réseau.',
-      disciplines: (data.members[0]?.disciplines || []).slice(0, 6),
-      specialties: [],
+      disciplines: (data.members[0]?.disciplines || []).slice(0, 16),
       membershipPlan: data.members[0]?.planType || 'multi_clubs',
       performanceScore: data.members[0]?.performanceScore || 84,
-      status: 'actif',
-      isPublic: true,
-    },
-    {
-      id: 'rp-extra-partner',
-      ownerUid: uid,
-      role: 'extra',
-      displayName: 'Partenaire Sport & Nutrition',
-      title: 'Annonceur / Invité Extra',
-      clubId: fallbackClubId,
-      city: data.clubs[0]?.city || 'Alger',
-      companyName: 'DZ NutriFit',
-      bio: 'Offres partenaires, séances découvertes et campagnes événementielles.',
-      disciplines: [],
-      specialties: [],
       status: 'actif',
       isPublic: true,
     },

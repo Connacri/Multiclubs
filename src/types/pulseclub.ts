@@ -1110,7 +1110,7 @@ export interface RoleProfileEntry {
   bio?: string;
   photoURL?: string;
   disciplines: Discipline[];
-  specialties: Discipline[];
+  specialties?: Discipline[];
   companyName?: string;
   membershipPlan?: MembershipPlanType;
   weeklyHoursTarget?: number;
@@ -1132,7 +1132,7 @@ export interface UserCloudProfile {
   clubId?: string;
   companyName?: string;
   disciplines: Discipline[];
-  specialties: Discipline[];
+  specialties?: Discipline[];
   email: string;
   phone?: string;
   emergencyContact?: string;
