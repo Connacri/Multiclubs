@@ -43,7 +43,7 @@ export function shouldSkipButtonElement(
   rect: DOMRect,
   style: CSSStyleDeclaration
 ): boolean {
-  if (el.hasAttribute('data-keep-label')) return true;
+  if (el.hasAttribute('data-keep-label') || el.classList.contains('btn-amber')) return true;
   if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
     return true;
   }
@@ -51,7 +51,9 @@ export function shouldSkipButtonElement(
     return true;
   }
   // Skip mobile bottom dock tabs where icon sits above short label
-  if (el.closest('nav[aria-label*="Navigation mobile"]')) return true;
+  if (el.closest('nav[aria-label*="Navigation mobile"]') || el.closest('nav[aria-label*="mobile"]')) {
+    return true;
+  }
   // Skip vertical tile/tab layouts and card-style row buttons
   if (style.flexDirection === 'column' || style.flexDirection === 'column-reverse') return true;
   if (el.querySelector('p, h1, h2, h3, h4, ul, ol, article, img')) return true;

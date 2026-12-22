@@ -346,11 +346,17 @@ export function ClubsMapView({
                   loading="lazy"
                   referrerPolicy="strict-origin-when-cross-origin"
                 />
-                <a href={openUrl} target="_blank" rel="noopener noreferrer" className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-2 text-[11px] font-bold text-petrol-900 shadow-md">
-                  Ouvrir la carte OSM
+                <a
+                  href={openUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="absolute top-3 end-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-bold text-petrol-900 shadow-md ring-1 ring-petrol-900/10 hover:bg-apricot-100 transition-colors"
+                >
+                  <span>Ouvrir la carte OSM</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
-                <div className="absolute left-3 top-3 rounded-xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-petrol-900 shadow-md">
-                  {selectedEntry?.club.name || userLabel || (locating ? 'Localisation GPS…' : 'Position de référence')}
+                <div className="absolute start-3 top-3 max-w-[52%] rounded-xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-petrol-900 shadow-md ring-1 ring-petrol-900/10">
+                  <div className="truncate">{selectedEntry?.club.name || userLabel || (locating ? 'Localisation GPS…' : 'Position de référence')}</div>
                   <div className="font-mono text-[10px] font-normal">{mapPoint.lat.toFixed(5)}, {mapPoint.lng.toFixed(5)}</div>
                 </div>
               </div>

@@ -501,4 +501,131 @@ export const EXTRA_PHRASE_DICT: Record<string, TranslationTriplet> = {
   'Offre boutique': { ar: 'عرض المتجر', en: 'Shop offer', es: 'Oferta de tienda' },
   'Partager l’invitation': { ar: 'مشاركة الدعوة', en: 'Share invite', es: 'Compartir invitación' },
   'Partagez PulseClub': { ar: 'شارك PulseClub', en: 'Share PulseClub', es: 'Comparte PulseClub' },
+
+  // --- Footer, About & Hero Banner ---
+  'Édité par': { ar: 'تم التطوير بواسطة', en: 'Published by', es: 'Publicado por' },
+  '(Oran, Algérie)': { ar: '(وهران، الجزائر)', en: '(Oran, Algeria)', es: '(Orán, Argelia)' },
+  'À propos & Contact': { ar: 'حول الشركة والتواصل', en: 'About & Contact', es: 'Acerca de y Contacto' },
+  'À propos de Forslog Ltd & Contact': { ar: 'حول شركة Forslog Ltd والتواصل', en: 'About Forslog Ltd & Contact', es: 'Acerca de Forslog Ltd y Contacto' },
+  'Éditeur de la plateforme PulseClub — Oran, Algérie': {
+    ar: 'الناشر الرسمي لمنصة PulseClub — وهران، الجزائر',
+    en: 'Publisher of the PulseClub platform — Oran, Algeria',
+    es: 'Editor de la plataforma PulseClub — Orán, Argelia',
+  },
+  'Ingénierie logicielle & Applications Cross-Platform, DevOps · Mode hors-ligne prioritaire · Synchronisation cloud temps réel.': {
+    ar: 'هندسة البرمجيات وتطبيقات متعددة المنصات وDevOps · أولوية العمل دون اتصال · مزامنة سحابية فورية.',
+    en: 'Software engineering & Cross-Platform Apps, DevOps · Offline-first priority · Real-time cloud sync.',
+    es: 'Ingeniería de software y aplicaciones multiplataforma, DevOps · Prioridad sin conexión · Sincronización en la nube en tiempo real.',
+  },
+  'Mode hors-ligne prioritaire': { ar: 'أولوية العمل دون اتصال', en: 'Offline-first priority', es: 'Prioridad sin conexión' },
+  'Synchronisation cloud temps réel': { ar: 'مزامنة سحابية فورية', en: 'Real-time cloud sync', es: 'Sincronización en la nube en tiempo real' },
+  'Clubs, coachs & séances ouvertes': {
+    ar: 'أندية ومدربون وحصص مفتوحة',
+    en: 'Clubs, coaches & open sessions',
+    es: 'Clubes, entrenadores y sesiones abiertas',
+  },
+  'Espace public': { ar: 'فضاء عام', en: 'Public space', es: 'Espacio público' },
+  'Ouvrir la carte OSM': { ar: 'فتح خريطة OSM', en: 'Open OSM map', es: 'Abrir mapa OSM' },
+  'Mode aperçu local — aucune donnée connectée': {
+    ar: 'وضع المعاينة المحلية — لا توجد بيانات متصلة',
+    en: 'Local preview mode — no data connected',
+    es: 'Modo vista previa local — sin datos conectados',
+  },
+
+  // --- Public Empty States ---
+  'Aucun club disponible': { ar: 'لا توجد أندية متاحة', en: 'No clubs available', es: 'No hay clubes disponibles' },
+  'Aucun club public n’est encore affiché dans le réseau.': {
+    ar: 'لا يوجد أي نادٍ عام معروض في الشبكة حالياً.',
+    en: 'No public clubs are displayed in the network yet.',
+    es: 'Todavía no hay clubes públicos mostrados en la red.',
+  },
+  'Aucune séance programmée': { ar: 'لا توجد حصص مبرمجة', en: 'No sessions scheduled', es: 'No hay sesiones programadas' },
+  'Aucune séance publique n’est planifiée pour le moment.': {
+    ar: 'لا توجد حصة عامة مبرمجة في الوقت الحالي.',
+    en: 'No public sessions are scheduled at the moment.',
+    es: 'No hay sesiones públicas programadas por el momento.',
+  },
+  'Aucune séance trouvée': { ar: 'لم يتم العثور على حصص', en: 'No sessions found', es: 'No se encontraron sesiones' },
+  'Aucune séance ne correspond aux filtres sélectionnés pour le moment.': {
+    ar: 'لا توجد حصة تطابق عوامل التصفية المختارة حالياً.',
+    en: 'No sessions match the selected filters right now.',
+    es: 'Ninguna sesión coincide con los filtros seleccionados por ahora.',
+  },
+  'Réinitialiser les filtres': { ar: 'إعادة تعيين الفلاتر', en: 'Reset filters', es: 'Restablecer filtros' },
+  'Aucun tournoi ouvert': { ar: 'لا توجد بطولات مفتوحة', en: 'No open tournaments', es: 'No hay torneos abiertos' },
+  'Aucun tournoi public n’est ouvert aux inscriptions actuellement.': {
+    ar: 'لا توجد بطولة عامة مفتوحة للتسجيل حالياً.',
+    en: 'No public tournaments are open for registration right now.',
+    es: 'Actualmente no hay torneos públicos abiertos a inscripciones.',
+  },
+  'Aucun tournoi disponible': { ar: 'لا توجد بطولات متاحة', en: 'No tournaments available', es: 'No hay torneos disponibles' },
+  'Les prochains tournois et compétitions apparaîtront ici dès leur publication.': {
+    ar: 'ستظهر البطولات والمسابقات القادمة هنا فور نشرها.',
+    en: 'Upcoming tournaments and competitions will appear here once published.',
+    es: 'Los próximos torneos y competiciones aparecerán aquí en cuanto se publiquen.',
+  },
+  'Rejoindre la co-création': { ar: 'الانضمام إلى الإنشاء المشترك', en: 'Join co-creation', es: 'Unirse a la cocreación' },
+
+  // --- Auth Modal Validation & Tabs ---
+  'Inscription': { ar: 'التسجيل', en: 'Sign up', es: 'Registro' },
+  'Oublié ?': { ar: 'نسيت؟', en: 'Forgot?', es: '¿Olvidada?' },
+  'Mot de passe oublié ?': { ar: 'هل نسيت كلمة المرور؟', en: 'Forgot password?', es: '¿Olvidaste tu contraseña?' },
+  'Connexion…': { ar: 'جارٍ الدخول…', en: 'Signing in…', es: 'Iniciando…' },
+  'Envoi…': { ar: 'جارٍ الإرسال…', en: 'Sending…', es: 'Enviando…' },
+  'Créer mon compte': { ar: 'إنشاء حسابي', en: 'Create my account', es: 'Crear mi cuenta' },
+  'Envoyer le lien de réinitialisation': {
+    ar: 'إرسال رابط إعادة التعيين',
+    en: 'Send reset link',
+    es: 'Enviar enlace de restablecimiento',
+  },
+  'Veuillez saisir votre adresse e-mail.': {
+    ar: 'يرجى إدخال بريدك الإلكتروني.',
+    en: 'Please enter your email address.',
+    es: 'Por favor, introduce tu correo electrónico.',
+  },
+  'Veuillez saisir une adresse e-mail valide.': {
+    ar: 'يرجى إدخال بريد إلكتروني صالح.',
+    en: 'Please enter a valid email address.',
+    es: 'Por favor, introduce un correo electrónico válido.',
+  },
+  'Veuillez saisir votre mot de passe.': {
+    ar: 'يرجى إدخال كلمة المرور.',
+    en: 'Please enter your password.',
+    es: 'Por favor, introduce tu contraseña.',
+  },
+  'Veuillez corriger les champs indiqués ci-dessous.': {
+    ar: 'يرجى تصحيح الحقول الموضحة أدناه.',
+    en: 'Please correct the highlighted fields below.',
+    es: 'Por favor, corrige los campos indicados abajo.',
+  },
+  'Veuillez indiquer votre nom complet (minimum 2 caractères).': {
+    ar: 'يرجى إدخال اسمك الكامل (حرفان على الأقل).',
+    en: 'Please enter your full name (at least 2 characters).',
+    es: 'Por favor, indica tu nombre completo (mínimo 2 caracteres).',
+  },
+  'Veuillez indiquer une adresse e-mail valide.': {
+    ar: 'يرجى إدخال بريد إلكتروني صالح.',
+    en: 'Please provide a valid email address.',
+    es: 'Por favor, indica un correo electrónico válido.',
+  },
+  'Le mot de passe doit contenir au moins 6 caractères.': {
+    ar: 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.',
+    en: 'Password must be at least 6 characters long.',
+    es: 'La contraseña debe tener al menos 6 caracteres.',
+  },
+  'Veuillez confirmer votre mot de passe.': {
+    ar: 'يرجى تأكيد كلمة المرور.',
+    en: 'Please confirm your password.',
+    es: 'Por favor, confirma tu contraseña.',
+  },
+  'Les deux mots de passe ne correspondent pas.': {
+    ar: 'كلمتا المرور غير متطابقتين.',
+    en: 'The two passwords do not match.',
+    es: 'Las dos contraseñas no coinciden.',
+  },
+  'Veuillez indiquer votre adresse e-mail pour recevoir le lien.': {
+    ar: 'يرجى إدخال بريدك الإلكتروني لتلقي الرابط.',
+    en: 'Please enter your email address to receive the link.',
+    es: 'Por favor, indica tu correo electrónico para recibir el enlace.',
+  },
 };

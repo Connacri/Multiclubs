@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { THEME_ASSETS } from '../../data/themeAssets';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -36,8 +36,9 @@ import { getClubLogo } from '../../utils/seasons';
 import { ProfileBanner } from '../shared/ProfileBanner';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
 import { FreshnessBadge } from '../shared/FreshnessBadge';
-import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
+import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
+import { useI18n } from '../../i18n/I18nContext';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { CatalogView } from '../shared/CatalogView';
 import { AdDetailPage } from '../shared/AdDetailPage';
@@ -64,11 +65,38 @@ interface PublicVisitorShellProps {
   onOpenCoCreation?: () => void;
 }
 
+const TAB_TO_HASH: Record<VisitorTab, string> = {
+  home: '#accueil',
+  clubs: '#clubs',
+  catalog: '#catalogue',
+  schedule: '#planning',
+  tournaments: '#tournois',
+};
+
+const HASH_TO_TAB: Record<string, VisitorTab> = {
+  '': 'home',
+  '#': 'home',
+  '#accueil': 'home',
+  '#clubs': 'clubs',
+  '#catalogue': 'catalog',
+  '#planning': 'schedule',
+  '#tournois': 'tournaments',
+};
+
+function readInitialVisitorTab(): VisitorTab {
+  try {
+    const hash = window.location.hash.toLowerCase();
+    return HASH_TO_TAB[hash] || 'home';
+  } catch {
+    return 'home';
+  }
+}
+
 const VISITOR_TABS: Array<{ id: VisitorTab; label: string; shortLabel: string; icon: typeof Home }> = [
   { id: 'home', label: 'Accueil', shortLabel: 'Accueil', icon: Home },
   { id: 'clubs', label: 'Clubs & Carte', shortLabel: 'Clubs', icon: Compass },
-  { id: 'catalog', label: 'Catalogue', shortLabel: 'Boutique', icon: Store },
-  { id: 'schedule', label: 'Planning', shortLabel: 'Agenda', icon: CalendarDays },
+  { id: 'catalog', label: 'Catalogue', shortLabel: 'Catalogue', icon: Store },
+  { id: 'schedule', label: 'Planning', shortLabel: 'Planning', icon: CalendarDays },
   { id: 'tournaments', label: 'Tournois', shortLabel: 'Tournois', icon: Trophy },
 ];
 
@@ -85,10 +113,24 @@ export function PublicVisitorShell({
   onToast,
   onOpenCoCreation,
 }: PublicVisitorShellProps) {
-  const [tab, setTab] = useState<VisitorTab>('home');
+  const { isRtl } = useI18n();
+  const [tab, setTab] = useState<VisitorTab>(() => readInitialVisitorTab());
   const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
   const [scheduleDiscFilter, setScheduleDiscFilter] = useState<string>('all');
   const [shareTicket, setShareTicket] = useState<ShareTicketPayload | null>(null);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash === '#co-creation') return;
+      const mapped = HASH_TO_TAB[hash];
+      if (mapped) {
+        setTab(mapped);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const openAppShareTicket = () => {
     setShareTicket({
@@ -197,8 +239,21 @@ export function PublicVisitorShell({
   const openTab = (next: VisitorTab) => {
     onCloseAdDetail();
     setTab(next);
+    try {
+      const nextHash = TAB_TO_HASH[next];
+      if (window.location.hash !== nextHash) {
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+      }
+    } catch {
+      // ignore history errors
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const isLocalEmptyPreview =
+    publicClubs.length === 0 &&
+    upcomingEvents.length === 0 &&
+    publicTournaments.length === 0;
 
   const renderPublishedAdCard = (ad: AdCampaign, compact = false) => {
     const daysLeft = getAdDaysRemaining(ad.endsAt);
@@ -338,8 +393,9 @@ export function PublicVisitorShell({
             <LanguageSwitcher compact />
             <button
               type="button"
+              data-keep-label="true"
               onClick={onRequestAuth}
-              className="btn-amber inline-flex h-9 items-center gap-1.5 rounded-xl bg-apricot-500 px-2.5 sm:px-4 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
+              className="btn-amber inline-flex h-9 min-w-fit items-center gap-1.5 rounded-xl bg-apricot-500 px-3 sm:px-4 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
             >
               <LogIn className="h-3.5 w-3.5 shrink-0" />
               <span>Connexion</span>
@@ -425,26 +481,30 @@ export function PublicVisitorShell({
                   <div className="flex flex-wrap gap-3 pt-1">
                     <button
                       type="button"
+                      data-keep-label="true"
                       onClick={() => openTab('clubs')}
-                      className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-extrabold text-petrol-950 hover:bg-apricot-400 transition cursor-pointer"
+                      className="btn-amber inline-flex min-h-[46px] min-w-fit items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 sm:px-6 text-sm font-extrabold text-petrol-950 hover:bg-apricot-400 transition cursor-pointer whitespace-nowrap"
                     >
-                      <Compass className="h-4 w-4" />
+                      <Compass className="h-4 w-4 shrink-0" />
                       <span>Découvrir les clubs</span>
                     </button>
                     <button
                       type="button"
+                      data-keep-label="true"
                       onClick={onRequestAuth}
-                      className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-sm font-bold text-white hover:bg-white/20 transition cursor-pointer"
+                      className="inline-flex min-h-[46px] min-w-fit items-center justify-center gap-2 rounded-full border border-white/30 bg-white/12 px-5 sm:px-6 text-sm font-bold text-white hover:bg-white/22 transition cursor-pointer whitespace-nowrap"
                     >
-                      <LogIn className="h-4 w-4" />
-                      <span>Se connecter / Créer un compte</span>
+                      <LogIn className="h-4 w-4 shrink-0" />
+                      <span className="sm:hidden">Se connecter</span>
+                      <span className="hidden sm:inline">Se connecter / Créer un compte</span>
                     </button>
                     <button
                       type="button"
+                      data-keep-label="true"
                       onClick={openAppShareTicket}
-                      className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-apricot-400/40 bg-apricot-500/15 px-5 text-sm font-bold text-apricot-300 hover:bg-apricot-500/25 transition cursor-pointer"
+                      className="inline-flex min-h-[46px] min-w-fit items-center justify-center gap-2 rounded-full border border-apricot-300/50 bg-apricot-500/15 px-5 text-sm font-bold text-apricot-300 hover:bg-apricot-500/25 transition cursor-pointer whitespace-nowrap"
                     >
-                      <Share2 className="h-4 w-4" />
+                      <Share2 className="h-4 w-4 shrink-0" />
                       <span>Partager le ticket</span>
                     </button>
                   </div>
@@ -472,6 +532,26 @@ export function PublicVisitorShell({
                 </div>
               </section>
 
+              {isLocalEmptyPreview && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-apricot-400/40 bg-apricot-50 px-4 py-3 text-xs sm:text-sm text-petrol-900 dark:border-apricot-400/30 dark:bg-apricot-500/10 dark:text-apricot-200"
+                >
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <Info className="h-4 w-4 shrink-0 text-apricot-700 dark:text-apricot-300" />
+                    <span>Mode aperçu local — aucune donnée connectée</span>
+                  </span>
+                  <button
+                    type="button"
+                    data-keep-label="true"
+                    onClick={onRequestAuth}
+                    className="font-bold text-petrol-800 underline underline-offset-2 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-white cursor-pointer whitespace-nowrap"
+                  >
+                    Se connecter
+                  </button>
+                </div>
+              )}
+
               {/* Featured Clubs */}
               <section className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -480,16 +560,28 @@ export function PublicVisitorShell({
                   </h2>
                   <button
                     type="button"
+                    data-keep-label="true"
                     onClick={() => openTab('clubs')}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
                   >
                     <span>Voir la carte</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className={`h-3.5 w-3.5 ${isRtl ? 'rotate-180' : ''}`} />
                   </button>
                 </div>
 
+                {publicClubs.length === 0 ? (
+                  <EmptyState
+                    icon={Compass}
+                    title="Aucun club disponible"
+                    description="Aucun club public n’est encore affiché dans le réseau."
+                    actionLabel="Voir la carte"
+                    onAction={() => openTab('clubs')}
+                  />
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {publicClubs.slice(0, 6).map((club) => (
+                  {publicClubs.slice(0, 6).map((club) => {
+                    const logoSrc = getClubLogo(club);
+                    return (
                     <article
                       key={club.id}
                       className="card-porcelain rounded-3xl overflow-hidden flex flex-col"
@@ -516,11 +608,14 @@ export function PublicVisitorShell({
                       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                         <div className="space-y-2">
                           <div className="flex items-center gap-2.5">
-                            <img
-referrerPolicy="no-referrer"                               src={getClubLogo(club)}
-                              alt=""
-                              className="h-9 w-9 rounded-xl object-cover border border-petrol-900/10 shrink-0"
-                            />
+                            {logoSrc && (
+                              <img
+                                referrerPolicy="no-referrer"
+                                src={logoSrc}
+                                alt={`Logo ${club.name}`}
+                                className="h-9 w-9 rounded-xl object-cover border border-petrol-900/10 shrink-0"
+                              />
+                            )}
                             <div className="min-w-0">
                               <h3 className="font-display text-base font-bold text-petrol-950 dark:text-white truncate">
                                 {club.name}
@@ -566,8 +661,10 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                         </div>
                       </div>
                     </article>
-                  ))}
+                  );
+                  })}
                 </div>
+                )}
               </section>
 
               {/* Preview: Upcoming Public Sessions & Open Tournaments */}
@@ -575,17 +672,26 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                 <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
-                      <CalendarDays className="h-5 w-5 text-apricot-600" />
+                      <CalendarDays className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
                       <span>Prochaines séances</span>
                     </h2>
                     <button
                       type="button"
                       onClick={() => openTab('schedule')}
-                      className="text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                      className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
                     >
                       Tout voir
                     </button>
                   </div>
+                  {upcomingEvents.length === 0 ? (
+                    <EmptyState
+                      icon={CalendarDays}
+                      title="Aucune séance programmée"
+                      description="Aucune séance publique n’est planifiée pour le moment."
+                      actionLabel={onOpenCoCreation ? 'Rejoindre la co-création' : 'Voir la carte'}
+                      onAction={onOpenCoCreation ? onOpenCoCreation : () => openTab('clubs')}
+                    />
+                  ) : (
                   <div className="space-y-2.5">
                     {upcomingEvents.slice(0, 4).map((ev) => {
                       const club = clubMap.get(ev.clubId);
@@ -609,22 +715,32 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                       );
                     })}
                   </div>
+                  )}
                 </section>
 
                 <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
-                      <Trophy className="h-5 w-5 text-apricot-600" />
+                      <Trophy className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
                       <span>Tournois ouverts</span>
                     </h2>
                     <button
                       type="button"
                       onClick={() => openTab('tournaments')}
-                      className="text-xs font-bold text-petrol-700 hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                      className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
                     >
                       Tout voir
                     </button>
                   </div>
+                  {publicTournaments.length === 0 ? (
+                    <EmptyState
+                      icon={Trophy}
+                      title="Aucun tournoi ouvert"
+                      description="Aucun tournoi public n’est ouvert aux inscriptions actuellement."
+                      actionLabel={onOpenCoCreation ? 'Rejoindre la co-création' : 'Voir la carte'}
+                      onAction={onOpenCoCreation ? onOpenCoCreation : () => openTab('clubs')}
+                    />
+                  ) : (
                   <div className="space-y-2.5">
                     {publicTournaments.slice(0, 4).map((t) => {
                       const club = clubMap.get(t.clubId);
@@ -648,29 +764,31 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                       );
                     })}
                   </div>
+                  )}
                 </section>
               </div>
 
               {/* Clean Call-to-Action to Sign In */}
               <section className="card-peach rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 max-w-2xl">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-800 dark:text-apricot-300">
-                    <ShieldCheck className="h-4 w-4 text-apricot-600" />
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-900 dark:text-apricot-300">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-apricot-700 dark:text-apricot-300" />
                     <span>Accès réservé aux membres connectés</span>
                   </p>
                   <h2 className="font-display text-lg sm:text-xl font-extrabold text-petrol-950 dark:text-white">
                     Prêt à réserver vos séances ou gérer votre espace ?
                   </h2>
-                  <p className="text-xs sm:text-sm text-petrol-800/80 dark:text-slate-200/85">
+                  <p className="text-xs sm:text-sm text-petrol-800/90 dark:text-slate-100/90">
                     Les outils d’abonnement, de gestion, de coaching, de caisse et d’annonces apparaissent automatiquement une fois connecté à votre compte.
                   </p>
                 </div>
                 <button
                   type="button"
+                  data-keep-label="true"
                   onClick={onRequestAuth}
-                  className="shrink-0 inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-petrol-800 px-6 text-sm font-bold text-white hover:bg-petrol-700 transition cursor-pointer"
+                  className="shrink-0 inline-flex min-h-[46px] min-w-fit items-center justify-center gap-2 rounded-full bg-petrol-800 px-6 text-sm font-bold text-white hover:bg-petrol-700 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 transition cursor-pointer whitespace-nowrap"
                 >
-                  <LogIn className="h-4 w-4" />
+                  <LogIn className="h-4 w-4 shrink-0" />
                   <span>Se connecter</span>
                 </button>
               </section>
@@ -766,6 +884,34 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                 </select>
               </div>
 
+              {upcomingEvents.length === 0 ? (
+                <EmptyState
+                  icon={CalendarDays}
+                  title="Aucune séance trouvée"
+                  description={
+                    scheduleClubFilter !== 'all' || scheduleDiscFilter !== 'all'
+                      ? 'Aucune séance ne correspond aux filtres sélectionnés pour le moment.'
+                      : 'Aucune séance publique n’est planifiée pour le moment.'
+                  }
+                  actionLabel={
+                    scheduleClubFilter !== 'all' || scheduleDiscFilter !== 'all'
+                      ? 'Réinitialiser les filtres'
+                      : onOpenCoCreation
+                      ? 'Rejoindre la co-création'
+                      : 'Voir la carte'
+                  }
+                  onAction={() => {
+                    if (scheduleClubFilter !== 'all' || scheduleDiscFilter !== 'all') {
+                      setScheduleClubFilter('all');
+                      setScheduleDiscFilter('all');
+                    } else if (onOpenCoCreation) {
+                      onOpenCoCreation();
+                    } else {
+                      openTab('clubs');
+                    }
+                  }}
+                />
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {upcomingEvents.map((ev) => {
                   const club = clubMap.get(ev.clubId);
@@ -807,6 +953,7 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                   );
                 })}
               </div>
+              )}
             </motion.div>
           ) : (
             <motion.div
@@ -836,6 +983,15 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                 </div>
               </div>
 
+              {publicTournaments.length === 0 ? (
+                <EmptyState
+                  icon={Trophy}
+                  title="Aucun tournoi disponible"
+                  description="Les prochains tournois et compétitions apparaîtront ici dès leur publication."
+                  actionLabel={onOpenCoCreation ? 'Rejoindre la co-création' : 'Voir la carte'}
+                  onAction={onOpenCoCreation ? onOpenCoCreation : () => openTab('clubs')}
+                />
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {publicTournaments.map((t) => {
                   const club = clubMap.get(t.clubId);
@@ -892,8 +1048,9 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                             </button>
                             <button
                               type="button"
+                              data-keep-label="true"
                               onClick={onRequestAuth}
-                              className="btn-amber rounded-full bg-apricot-500 px-4 py-2 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                              className="btn-amber rounded-full bg-apricot-500 px-4 py-2 text-xs font-extrabold text-petrol-950 hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
                             >
                               Se connecter pour participer
                             </button>
@@ -904,27 +1061,30 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                   );
                 })}
               </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
       </main>
 
-      {/* Mobile Floating Dock (Visitor-only navigation + Sign-in CTA) */}
+      {/* Mobile Floating Dock (5 aligned public tabs — sign-in stays in sticky header) */}
       <nav
         aria-label="Navigation mobile visiteur"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
       >
-        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/88 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(20,64,78,0.4)] dark:border-white/12 dark:bg-[#0F262F]/90 p-1.5 grid grid-cols-5 gap-1">
-          {VISITOR_TABS.slice(0, 4).map((item) => {
+        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(20,64,78,0.4)] dark:border-white/12 dark:bg-[#0F262F]/92 p-1.5 grid grid-cols-5 gap-0.5">
+          {VISITOR_TABS.map((item) => {
             const Icon = item.icon;
             const active = !selectedAd && tab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
+                data-keep-label="true"
                 onClick={() => openTab(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-bold transition cursor-pointer ${
-                  active ? 'text-white' : 'text-petrol-800/75 dark:text-slate-300'
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 px-0.5 text-[10px] min-[390px]:text-[11px] font-bold transition cursor-pointer ${
+                  active ? 'text-white' : 'text-petrol-800/85 dark:text-slate-200'
                 }`}
               >
                 {active && (
@@ -934,19 +1094,11 @@ referrerPolicy="no-referrer"                               src={getClubLogo(club
                     className="absolute inset-0 rounded-2xl bg-petrol-800 dark:bg-apricot-500/25 shadow-sm"
                   />
                 )}
-                <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-apricot-400' : ''}`} />
-                <span className="relative z-10 truncate max-w-full px-0.5">{item.shortLabel}</span>
+                <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-apricot-300' : ''}`} />
+                <span className="relative z-10 truncate max-w-full leading-tight">{item.shortLabel}</span>
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={onRequestAuth}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-extrabold bg-apricot-500 text-petrol-950 shadow-sm cursor-pointer active:scale-95 transition"
-          >
-            <LogIn className="h-4 w-4" />
-            <span>Connexion</span>
-          </button>
         </div>
       </nav>
 

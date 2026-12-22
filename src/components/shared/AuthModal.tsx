@@ -72,12 +72,19 @@ export function AuthModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    fullName?: string;
+    email?: string;
+    password?: string;
+    confirmPassword?: string;
+  }>({});
   const [resetSent, setResetSent] = useState(false);
   const [seedingAll, setSeedingAll] = useState(false);
 
   useEffect(() => {
     if (open) {
       setLocalError(null);
+      setFieldErrors({});
       setResetSent(false);
       clearAuthError();
     }
@@ -86,17 +93,29 @@ export function AuthModal({
   const switchTab = (next: AuthTab) => {
     setTab(next);
     setLocalError(null);
+    setFieldErrors({});
     setResetSent(false);
     clearAuthError();
   };
 
   const displayError = localError || authError;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
-    if (!email.trim() || !password) {
-      setLocalError('Veuillez saisir votre e-mail et votre mot de passe.');
+    const nextErrors: typeof fieldErrors = {};
+    if (!email.trim()) {
+      nextErrors.email = 'Veuillez saisir votre adresse e-mail.';
+    } else if (!emailRegex.test(email.trim())) {
+      nextErrors.email = 'Veuillez saisir une adresse e-mail valide.';
+    }
+    if (!password) {
+      nextErrors.password = 'Veuillez saisir votre mot de passe.';
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalError('Veuillez corriger les champs indiqués ci-dessous.');
       return;
     }
     const signed = await signInWithEmail(email, password, 'visiteur');
@@ -109,20 +128,26 @@ export function AuthModal({
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    const nextErrors: typeof fieldErrors = {};
     if (fullName.trim().length < 2) {
-      setLocalError('Veuillez indiquer votre nom complet (minimum 2 caractères).');
-      return;
+      nextErrors.fullName = 'Veuillez indiquer votre nom complet (minimum 2 caractères).';
     }
-    if (!email.trim() || !email.includes('@')) {
-      setLocalError('Veuillez indiquer une adresse e-mail valide.');
-      return;
+    if (!email.trim()) {
+      nextErrors.email = 'Veuillez saisir votre adresse e-mail.';
+    } else if (!emailRegex.test(email.trim())) {
+      nextErrors.email = 'Veuillez indiquer une adresse e-mail valide.';
     }
     if (password.length < 6) {
-      setLocalError('Le mot de passe doit contenir au moins 6 caractères.');
-      return;
+      nextErrors.password = 'Le mot de passe doit contenir au moins 6 caractères.';
     }
-    if (password !== confirmPassword) {
-      setLocalError('Les deux mots de passe ne correspondent pas.');
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = 'Veuillez confirmer votre mot de passe.';
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword = 'Les deux mots de passe ne correspondent pas.';
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalError('Veuillez corriger les champs indiqués ci-dessous.');
       return;
     }
     const created = await signUpWithEmail(fullName, email, password, 'visiteur');
@@ -139,8 +164,15 @@ export function AuthModal({
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
-    if (!email.trim() || !email.includes('@')) {
-      setLocalError('Veuillez indiquer votre adresse e-mail pour recevoir le lien.');
+    const nextErrors: typeof fieldErrors = {};
+    if (!email.trim()) {
+      nextErrors.email = 'Veuillez indiquer votre adresse e-mail pour recevoir le lien.';
+    } else if (!emailRegex.test(email.trim())) {
+      nextErrors.email = 'Veuillez saisir une adresse e-mail valide.';
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalError(nextErrors.email || 'Veuillez indiquer une adresse e-mail valide.');
       return;
     }
     const ok = await sendPasswordReset(email);
@@ -373,13 +405,16 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
           </div>
 
           {displayError && (
-            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-200"
+            >
               {displayError}
             </p>
           )}
 
           {tab === 'signin' && (
-            <form onSubmit={handleSignIn} className="space-y-3">
+            <form onSubmit={handleSignIn} noValidate className="space-y-3">
               <div>
                 <label className="field-label" htmlFor="auth-signin-email">
                   Adresse e-mail
@@ -389,12 +424,21 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  className="field-input"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'auth-signin-email-error' : undefined}
+                  className={`field-input ${fieldErrors.email ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                   placeholder="vous@exemple.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
                 />
+                {fieldErrors.email && (
+                  <p id="auth-signin-email-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -404,7 +448,7 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   <button
                     type="button"
                     onClick={() => switchTab('forgot')}
-                    className="text-xs font-semibold text-petrol-700 hover:underline dark:text-apricot-300 cursor-pointer"
+                    className="text-xs font-semibold text-petrol-700 hover:text-petrol-900 hover:underline dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer"
                   >
                     Mot de passe oublié ?
                   </button>
@@ -414,35 +458,45 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                     id="auth-signin-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    className="field-input pr-11"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'auth-signin-password-error' : undefined}
+                    className={`field-input pe-11 ${fieldErrors.password ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                     placeholder="••••••••"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? 'Masquer' : 'Afficher'}
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-petrol-800 dark:hover:text-white cursor-pointer"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-petrol-800 dark:text-slate-300 dark:hover:text-white cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {fieldErrors.password && (
+                  <p id="auth-signin-password-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                    {fieldErrors.password}
+                  </p>
+                )}
               </div>
               <button
                 type="submit"
+                data-keep-label="true"
                 disabled={signingIn}
                 className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-bold text-white hover:bg-petrol-700 disabled:opacity-60 cursor-pointer"
               >
-                <LogIn className="h-4 w-4 text-apricot-400" />
+                <LogIn className="h-4 w-4 text-apricot-400 shrink-0" />
                 <span>{signingIn ? 'Connexion…' : 'Se connecter'}</span>
               </button>
             </form>
           )}
 
           {tab === 'signup' && (
-            <form onSubmit={handleSignUp} className="space-y-3">
+            <form onSubmit={handleSignUp} noValidate className="space-y-3">
               <div>
                 <label className="field-label" htmlFor="auth-signup-name">
                   Nom complet
@@ -451,12 +505,21 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   id="auth-signup-name"
                   type="text"
                   autoComplete="name"
-                  className="field-input"
+                  aria-invalid={Boolean(fieldErrors.fullName)}
+                  aria-describedby={fieldErrors.fullName ? 'auth-signup-name-error' : undefined}
+                  className={`field-input ${fieldErrors.fullName ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                   placeholder="Ex. Karim Benali"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    if (fieldErrors.fullName) setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+                  }}
                 />
+                {fieldErrors.fullName && (
+                  <p id="auth-signup-name-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                    {fieldErrors.fullName}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="field-label" htmlFor="auth-signup-email">
@@ -467,12 +530,21 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  className="field-input"
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'auth-signup-email-error' : undefined}
+                  className={`field-input ${fieldErrors.email ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                   placeholder="vous@exemple.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
                 />
+                {fieldErrors.email && (
+                  <p id="auth-signup-email-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
               <div className="rounded-2xl border border-petrol-200/80 bg-petrol-50/80 p-3 text-xs text-petrol-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 space-y-1">
                 <div className="flex items-center justify-between gap-2">
@@ -494,12 +566,21 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                     id="auth-signup-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
-                    className="field-input"
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'auth-signup-password-error' : undefined}
+                    className={`field-input ${fieldErrors.password ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                     placeholder="Min. 6 caractères"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
                   />
+                  {fieldErrors.password && (
+                    <p id="auth-signup-password-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                      {fieldErrors.password}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="field-label" htmlFor="auth-signup-confirm">
@@ -509,27 +590,37 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                     id="auth-signup-confirm"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
-                    className="field-input"
+                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                    aria-describedby={fieldErrors.confirmPassword ? 'auth-signup-confirm-error' : undefined}
+                    className={`field-input ${fieldErrors.confirmPassword ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                     placeholder="Répéter"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                    }}
                   />
+                  {fieldErrors.confirmPassword && (
+                    <p id="auth-signup-confirm-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                      {fieldErrors.confirmPassword}
+                    </p>
+                  )}
                 </div>
               </div>
               <button
                 type="submit"
+                data-keep-label="true"
                 disabled={signingIn}
                 className="btn-amber w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer"
               >
-                <UserPlus className="h-4 w-4" />
+                <UserPlus className="h-4 w-4 shrink-0" />
                 <span>{signingIn ? 'Création…' : 'Créer mon compte'}</span>
               </button>
             </form>
           )}
 
           {tab === 'forgot' && (
-            <form onSubmit={handleForgot} className="space-y-3">
+            <form onSubmit={handleForgot} noValidate className="space-y-3">
               {resetSent ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-100 space-y-2">
                   <p className="font-bold flex items-center gap-1.5">
@@ -561,19 +652,29 @@ referrerPolicy="no-referrer"                 src={user.photoURL}
                       type="email"
                       inputMode="email"
                       autoComplete="email"
-                      className="field-input"
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      aria-describedby={fieldErrors.email ? 'auth-forgot-email-error' : undefined}
+                      className={`field-input ${fieldErrors.email ? 'border-rose-500 focus:border-rose-500 dark:border-rose-400' : ''}`}
                       placeholder="vous@exemple.com"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                      }}
                     />
+                    {fieldErrors.email && (
+                      <p id="auth-forgot-email-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="submit"
+                    data-keep-label="true"
                     disabled={signingIn}
                     className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full bg-petrol-800 px-5 text-sm font-bold text-white hover:bg-petrol-700 disabled:opacity-60 cursor-pointer"
                   >
-                    <KeyRound className="h-4 w-4 text-apricot-400" />
+                    <KeyRound className="h-4 w-4 text-apricot-400 shrink-0" />
                     <span>{signingIn ? 'Envoi…' : 'Envoyer le lien de réinitialisation'}</span>
                   </button>
                 </>

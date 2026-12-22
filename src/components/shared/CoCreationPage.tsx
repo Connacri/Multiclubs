@@ -486,40 +486,44 @@ export function CoCreationPage({
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-petrol-950/95 via-petrol-950/60 to-petrol-950/15"
+            className="absolute inset-0 bg-gradient-to-t from-petrol-950/96 via-petrol-950/82 to-petrol-950/42"
           />
-          <div className="relative z-10 w-full max-w-3xl p-6 sm:p-10 lg:p-12 space-y-5 text-white">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-apricot-300">
-              {content.hero.kicker}
-            </p>
-            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] [text-wrap:balance]">
-              {content.hero.title}
-            </h1>
-            <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-white/90">
-              {content.hero.lead}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => scrollToForm()}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer"
-              >
-                <span>{content.hero.primaryCta}</span>
-                <ArrowRight className={`h-4 w-4 ${isRtl ? 'rotate-180' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  tracksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
-                className="inline-flex min-h-[46px] items-center rounded-full border border-white/35 bg-white/10 px-6 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/20 transition-colors cursor-pointer"
-              >
-                {content.hero.secondaryCta}
-              </button>
+          <div className="relative z-10 w-full max-w-3xl p-5 sm:p-10 lg:p-12 space-y-5 text-white">
+            <div className="space-y-4 rounded-2xl bg-petrol-950/45 p-4 sm:p-6 backdrop-blur-[3px] border border-white/10">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-apricot-300">
+                {content.hero.kicker}
+              </p>
+              <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] [text-wrap:balance]">
+                {content.hero.title}
+              </h1>
+              <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-white/95">
+                {content.hero.lead}
+              </p>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  data-keep-label="true"
+                  onClick={() => scrollToForm()}
+                  className="btn-amber inline-flex min-h-[46px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-extrabold text-petrol-950 hover:bg-apricot-400 transition-colors cursor-pointer"
+                >
+                  <span className="text-center leading-tight">{content.hero.primaryCta}</span>
+                  <ArrowRight className={`h-4 w-4 shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
+                </button>
+                <button
+                  type="button"
+                  data-keep-label="true"
+                  onClick={() =>
+                    tracksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="inline-flex min-h-[46px] w-full sm:w-auto items-center justify-center rounded-full border border-white/40 bg-white/15 px-6 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/25 transition-colors cursor-pointer"
+                >
+                  {content.hero.secondaryCta}
+                </button>
+              </div>
+              <p className="pt-1 text-xs text-white/85 tracking-wide">
+                {content.hero.principlesLine}
+              </p>
             </div>
-            <p className="pt-2 text-xs text-white/75 tracking-wide">
-              {content.hero.principlesLine}
-            </p>
           </div>
         </motion.section>
 
@@ -669,9 +673,9 @@ export function CoCreationPage({
                     {track.description}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-800 group-hover:text-apricot-600 dark:text-apricot-300">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-petrol-800 group-hover:text-apricot-700 dark:text-apricot-300 dark:group-hover:text-apricot-200 transition-colors">
                   <span>{content.nav.scrollToForm}</span>
-                  <ArrowRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${isRtl ? 'rotate-180' : ''}`} />
+                  <ArrowRight className={`h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 ${isRtl ? 'rotate-180 group-hover:-translate-x-0.5' : ''}`} />
                 </span>
               </button>
             ))}
@@ -1090,8 +1094,8 @@ export function CoCreationPage({
           className="scroll-mt-24 rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#112831]"
         >
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-5 space-y-3">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-apricot-600 dark:text-apricot-300">
+            <div className="lg:col-span-4 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-apricot-700 dark:text-apricot-300">
                 {content.form.chapter}
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-petrol-950 dark:text-white">
@@ -1102,7 +1106,7 @@ export function CoCreationPage({
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-4">
+            <form onSubmit={handleSubmit} className="lg:col-span-8 space-y-4">
               {submitted && (
                 <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950 flex items-start gap-3 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-100">
                   <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 mt-0.5" />
@@ -1148,16 +1152,16 @@ export function CoCreationPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="field-label" htmlFor="cc-track">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 items-stretch">
+                <div className="flex flex-col min-w-0">
+                  <label className="field-label flex-1 flex items-end" htmlFor="cc-track">
                     {content.form.trackLabel}
                   </label>
                   <select
                     id="cc-track"
                     value={selectedTrackId}
                     onChange={(e) => setSelectedTrackId(e.target.value)}
-                    className="field-select"
+                    className="field-select mt-auto pe-7 text-[13px] sm:text-sm"
                   >
                     {content.tracks.items.map((tr) => (
                       <option key={tr.id} value={tr.id}>
@@ -1166,15 +1170,15 @@ export function CoCreationPage({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="field-label" htmlFor="cc-mode">
+                <div className="flex flex-col min-w-0">
+                  <label className="field-label flex-1 flex items-end" htmlFor="cc-mode">
                     {content.form.modeLabel}
                   </label>
                   <select
                     id="cc-mode"
                     value={modeIndex}
                     onChange={(e) => setModeIndex(Number(e.target.value))}
-                    className="field-select"
+                    className="field-select mt-auto pe-7 text-[13px] sm:text-sm"
                   >
                     {content.form.modes.map((m, idx) => (
                       <option key={idx} value={idx}>
@@ -1183,15 +1187,15 @@ export function CoCreationPage({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="field-label" htmlFor="cc-age">
+                <div className="flex flex-col min-w-0 sm:col-span-2 xl:col-span-1">
+                  <label className="field-label flex-1 flex items-end" htmlFor="cc-age">
                     {content.form.ageLabel}
                   </label>
                   <select
                     id="cc-age"
                     value={ageIndex}
                     onChange={(e) => setAgeIndex(Number(e.target.value))}
-                    className="field-select"
+                    className="field-select mt-auto pe-7 text-[13px] sm:text-sm"
                   >
                     {content.form.ageOptions.map((a, idx) => (
                       <option key={idx} value={idx}>
@@ -1239,10 +1243,11 @@ export function CoCreationPage({
 
               <button
                 type="submit"
+                data-keep-label="true"
                 disabled={submitting}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-petrol-900 px-7 text-sm font-extrabold text-white hover:bg-petrol-800 disabled:opacity-60 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 transition-colors cursor-pointer"
+                className="btn-amber inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-petrol-900 px-7 text-sm font-extrabold text-white hover:bg-petrol-800 disabled:opacity-60 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 transition-colors cursor-pointer"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4 shrink-0" />
                 <span>{content.form.submitBtn}</span>
               </button>
             </form>

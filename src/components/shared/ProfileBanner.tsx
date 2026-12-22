@@ -248,7 +248,7 @@ export function ProfileBanner({
       </svg>
 
       {/* Main Banner Content Row */}
-      <div className={`relative z-10 flex items-center justify-between gap-2.5 sm:gap-3 ${paddingClass}`}>
+      <div className={`relative z-10 flex ${size === 'hero' ? 'flex-wrap sm:flex-nowrap' : ''} items-center justify-between gap-2.5 sm:gap-3 ${paddingClass}`}>
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             className={`flex shrink-0 items-center justify-center ring-1 backdrop-blur-xs shadow-xs ${crestSizeClass} ${theme.crestBg}`}
@@ -281,8 +281,12 @@ export function ProfileBanner({
                   ·
                 </span>
                 <span
-                  className={`font-medium truncate max-w-[24ch] sm:max-w-[44ch] ${
-                    size === 'compact' ? 'text-[11px]' : 'text-xs'
+                  className={`font-medium ${
+                    size === 'hero'
+                      ? 'text-xs break-words'
+                      : size === 'compact'
+                        ? 'text-[11px] truncate max-w-[24ch] sm:max-w-[44ch]'
+                        : 'text-xs truncate max-w-[24ch] sm:max-w-[44ch]'
                   } ${theme.eyebrowText}`}
                 >
                   {affiliation}

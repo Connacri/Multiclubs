@@ -36,7 +36,7 @@ const FORSLOG_INFO = {
   publicGists: 27,
   playStoreApps: 8,
   playStoreUrl: 'https://play.google.com/store/apps/dev?id=7216766428891438814',
-  bio: 'Ingénierie logicielle & Applications Cross-Platform, DevOps & architectures cloud temps réel hors-ligne first : Cloud realtime.',
+  bio: 'Ingénierie logicielle & Applications Cross-Platform, DevOps · Mode hors-ligne prioritaire · Synchronisation cloud temps réel.',
   avatarSrc: `${import.meta.env.BASE_URL}assets/logo-forslog.png`,
 };
 
@@ -137,9 +137,9 @@ export function AboutForslogView({ onNotify }: AboutForslogViewProps) {
                 <Sparkles className="h-3.5 w-3.5" />
                 Éditeur de PulseClub · GitHub @{FORSLOG_INFO.githubHandle}
               </p>
-              <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
                 {FORSLOG_INFO.company}
-              </h1>
+              </h2>
               <p className="max-w-2xl text-sm sm:text-base leading-relaxed text-white/85">
                 {FORSLOG_INFO.bio}
               </p>

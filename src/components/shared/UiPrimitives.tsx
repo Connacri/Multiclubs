@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -38,7 +38,7 @@ export function ToastHost({
 }) {
   return (
     <div
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] inset-x-3 z-[130] flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:bottom-5 sm:w-full sm:max-w-sm pointer-events-none"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] inset-x-3 z-[130] flex flex-col gap-2 sm:inset-x-auto sm:end-5 sm:bottom-20 sm:w-full sm:max-w-sm pointer-events-none"
       aria-live="polite"
       role="region"
       aria-label="Notifications"
@@ -95,6 +95,7 @@ export function Modal({
   maxWidth?: string;
   children: React.ReactNode;
 }) {
+  const titleId = useId();
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -132,7 +133,7 @@ export function Modal({
           className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center px-0 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={title}
+          aria-labelledby={titleId}
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -152,7 +153,7 @@ export function Modal({
             <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
             <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#0F262F]/95 shrink-0">
               <div className="min-w-0">
-                <h2 className="font-display text-base sm:text-xl font-extrabold text-petrol-900 dark:text-white leading-snug">
+                <h2 id={titleId} className="font-display text-base sm:text-xl font-extrabold text-petrol-900 dark:text-white leading-snug">
                   {title}
                 </h2>
                 {subtitle && (
@@ -191,6 +192,7 @@ export function SlideOver({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  const titleId = useId();
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -223,7 +225,7 @@ export function SlideOver({
           className="fixed inset-0 z-[60] flex justify-end"
           role="dialog"
           aria-modal="true"
-          aria-label={title}
+          aria-labelledby={titleId}
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -242,7 +244,7 @@ export function SlideOver({
           >
             <div className="flex items-start justify-between gap-3 border-b border-petrol-900/8 px-4 sm:px-6 py-4 pt-[max(1rem,env(safe-area-inset-top))] dark:border-white/10 shrink-0">
               <div className="min-w-0">
-                <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white truncate">
+                <h2 id={titleId} className="font-display text-lg font-bold text-petrol-900 dark:text-white truncate">
                   {title}
                 </h2>
                 {subtitle && (
@@ -517,27 +519,32 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  className = '',
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-6 py-12 text-center dark:border-slate-700">
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+    <div
+      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-petrol-200 bg-petrol-50/40 px-6 py-10 text-center dark:border-white/15 dark:bg-white/[0.03] ${className}`}
+    >
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-petrol-100 text-petrol-700 dark:bg-apricot-500/15 dark:text-apricot-300">
         <Icon className="h-6 w-6" />
       </div>
-      <h3 className="mt-4 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+      <h3 className="mt-4 font-display text-base font-bold text-petrol-950 dark:text-white">
         {title}
       </h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{description}</p>
+      <p className="mt-1.5 max-w-md text-sm text-slate-600 dark:text-slate-300">{description}</p>
       {actionLabel && onAction && (
         <button
           type="button"
+          data-keep-label="true"
           onClick={onAction}
-          className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 dark:bg-petrol-600 dark:hover:bg-petrol-500 transition-colors cursor-pointer"
+          className="mt-5 inline-flex min-h-[42px] items-center justify-center rounded-full bg-petrol-800 px-5 text-sm font-bold text-white hover:bg-petrol-700 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 transition-colors cursor-pointer"
         >
           {actionLabel}
         </button>

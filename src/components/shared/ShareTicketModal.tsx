@@ -381,7 +381,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
 
           {/* Ticket body */}
           <div className="p-5 space-y-3">
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
               {ticket.subtitle}
             </p>
             {ticket.metaLine && (
