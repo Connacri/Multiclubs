@@ -33,6 +33,9 @@ jobs:
       - name: Build application
         env:
           VITE_BASE_PATH: /Pulseclub/
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_STORAGE_BUCKET: ${{ secrets.VITE_SUPABASE_STORAGE_BUCKET || 'pulseclub-media' }}
         run: npm run build
 
       - name: Configure GitHub Pages

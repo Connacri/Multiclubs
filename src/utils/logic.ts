@@ -385,6 +385,7 @@ export function parseTimeToMinutes(hhmm: string): number {
   if (parts.length !== 2) return NaN;
   const h = Number(parts[0]);
   const m = Number(parts[1]);
+  if (h === 24 && m === 0) return 24 * 60;
   if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || h > 23 || m < 0 || m > 59) {
     return NaN;
   }
@@ -392,7 +393,8 @@ export function parseTimeToMinutes(hhmm: string): number {
 }
 
 export function formatMinutesToTime(totalMinutes: number): string {
-  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
+  const clamped = Math.max(0, Math.min(24 * 60, Math.round(totalMinutes)));
+  if (clamped === 24 * 60) return '24:00';
   const h = Math.floor(clamped / 60);
   const m = clamped % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -487,7 +489,7 @@ export function suggestFreeSlots(
 ): { startTime: string; endTime: string }[] {
   const duration = Math.max(30, base.durationMinutes);
   const suggestions: { startTime: string; endTime: string }[] = [];
-  for (let start = 7 * 60; start + duration <= 22 * 60; start += 30) {
+  for (let start = 5 * 60; start + duration <= 24 * 60; start += 30) {
     const startTime = formatMinutesToTime(start);
     const endTime = formatMinutesToTime(start + duration);
     const conflicts = detectScheduleConflicts(events, {

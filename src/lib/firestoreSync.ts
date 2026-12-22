@@ -249,6 +249,16 @@ function mapClubDoc(id: string, data: Record<string, unknown>): Club {
       : isPublic
       ? 'valide'
       : 'en_attente';
+  const remoteImageUrl =
+    typeof data.imageUrl === 'string' && /^https?:\/\//i.test(data.imageUrl.trim())
+      ? data.imageUrl.trim()
+      : '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg';
+  const remoteLogoUrl =
+    typeof data.logoUrl === 'string' && /^https?:\/\//i.test(data.logoUrl.trim())
+      ? data.logoUrl.trim()
+      : undefined;
+  const isVerified = data.isVerified === true || data.verificationStatus === 'verifie';
+  const verificationStatus: 'verifie' | 'non_verifie' = isVerified ? 'verifie' : 'non_verifie';
   return {
     id,
     name: String(data.name || ''),
@@ -257,8 +267,9 @@ function mapClubDoc(id: string, data: Record<string, unknown>): Club {
     phone: String(data.phone || ''),
     capacity: Number(data.capacity || 100),
     disciplines: Array.isArray(data.disciplines) ? data.disciplines : [],
-    openingHours: String(data.openingHours || '07h00 – 22h00'),
-    imageUrl: '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg',
+    openingHours: String(data.openingHours || '05h00 – 24h00'),
+    imageUrl: remoteImageUrl,
+    logoUrl: remoteLogoUrl,
     managerName: String(data.managerName || 'Responsable'),
     worksOnHolidays: Boolean(data.worksOnHolidays),
     holidayHours: String(data.holidayHours || '09h00 – 14h00'),
@@ -268,6 +279,8 @@ function mapClubDoc(id: string, data: Record<string, unknown>): Club {
     googlePlaceId: typeof data.googlePlaceId === 'string' ? data.googlePlaceId : undefined,
     isPublic,
     moderationStatus,
+    isVerified,
+    verificationStatus,
     moderationReason:
       typeof data.moderationReason === 'string' ? data.moderationReason : undefined,
   } as Club;
@@ -345,7 +358,7 @@ export async function saveClubToCloud(
     disciplines: (club.disciplines || [])
       .slice(0, 12)
       .map((d) => clampString(d, 60)),
-    openingHours: clampString(club.openingHours, 100, '07h00 – 22h00'),
+    openingHours: clampString(club.openingHours, 100, '05h00 – 24h00'),
     managerName: clampString(club.managerName, 120, 'Responsable'),
     worksOnHolidays: club.worksOnHolidays !== false,
     holidayHours: clampString(club.holidayHours, 100, '09h00 – 14h00'),
@@ -354,8 +367,17 @@ export async function saveClubToCloud(
     rating: Math.max(0, Math.min(5, club.rating || 4.8)),
     isPublic: derivedIsPublic,
     moderationStatus: derivedModerationStatus,
+    isVerified: Boolean(club.isVerified || club.verificationStatus === 'verifie'),
+    verificationStatus:
+      club.isVerified || club.verificationStatus === 'verifie' ? 'verifie' : 'non_verifie',
     updatedAt: serverTimestamp(),
   };
+  if (club.imageUrl && /^https?:\/\//i.test(club.imageUrl.trim())) {
+    payload.imageUrl = clampString(club.imageUrl.trim(), 500);
+  }
+  if (club.logoUrl && /^https?:\/\//i.test(club.logoUrl.trim())) {
+    payload.logoUrl = clampString(club.logoUrl.trim(), 500);
+  }
   if (club.moderationReason) {
     payload.moderationReason = clampString(club.moderationReason, 400);
   }

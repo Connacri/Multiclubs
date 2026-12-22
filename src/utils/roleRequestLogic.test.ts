@@ -591,4 +591,240 @@ describe('applyRoleRequestModeration & authorization', () => {
     });
     assert.equal(mod.ok, false);
   });
+
+  it('creates a brand-new publicly visible Club and links clubId when Founder approves a club_role request for a new club', () => {
+    const db = makeDb({
+      clubs: [],
+      clubRoleRequests: [
+        {
+          id: 'cr-new-42',
+          userId: 'u-new-club',
+          applicantName: 'Amine',
+          email: 'amine@atlasgym.dz',
+          phone: '0555112233',
+          clubName: 'Atlas Gym',
+          city: 'Oran',
+          status: 'en_attente',
+          requestedAt: '2026-12-21T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const first = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId: 'cr-new-42',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+    const second = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId: 'cr-new-42',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:01.000Z',
+    });
+
+    assert.equal(first.ok, true);
+    assert.equal(first.createdNewClub, true);
+    assert.ok(first.targetClubId);
+    assert.equal(first.targetClubId, second.targetClubId);
+    assert.equal(first.next.clubs.length, 1);
+    assert.equal(first.next.clubs[0].id, first.targetClubId);
+    assert.equal(first.next.clubs[0].name, 'Atlas Gym');
+    assert.equal(first.next.clubs[0].city, 'Oran');
+    assert.equal(first.next.clubs[0].managerName, 'Amine');
+    assert.equal(first.next.clubs[0].isPublic, true);
+    assert.equal(first.next.clubs[0].moderationStatus, 'valide');
+    assert.equal(first.next.clubRoleRequests?.[0].clubId, first.targetClubId);
+  });
+
+  it('creates a publicly visible Club when Founder approves from role_request source without naming it Administration', () => {
+    const db = makeDb({
+      clubs: [],
+      roleRequests: [
+        {
+          id: 'rr-club-99',
+          userId: 'u-r99',
+          applicantName: 'Salim',
+          email: 'salim@horizon.dz',
+          currentRole: 'visiteur',
+          requestedRole: 'club',
+          targetType: 'admin',
+          targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+          message: 'Horizon Fit Alger',
+          status: 'en_attente',
+          requestedAt: '2026-12-21T09:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = applyRoleRequestModeration(db, {
+      source: 'role_request',
+      requestId: 'rr-club-99',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.createdNewClub, true);
+    assert.equal(result.next.clubs.length, 1);
+    assert.equal(result.next.clubs[0].name, 'Horizon Fit Alger');
+    assert.equal(result.next.clubs[0].isPublic, true);
+    assert.equal(result.next.clubs[0].moderationStatus, 'valide');
+    assert.equal(result.next.clubRoleRequests?.[0].clubId, result.targetClubId);
+  });
+
+  it('publishes an existing club even if its previous moderationStatus was pause instead of en_attente', () => {
+    const db = makeDb({
+      clubs: [
+        {
+          id: 'club-1',
+          name: 'Marina Club',
+          city: 'Alger',
+          address: 'Port',
+          managerName: 'Karim',
+          phone: '0550',
+          openingHours: '08:00-22:00',
+          capacity: 120,
+          rating: 4.8,
+          imageUrl: '',
+          disciplines: ['Padel'],
+          moderationStatus: 'pause',
+          isPublic: false,
+        },
+      ],
+      clubRoleRequests: [
+        {
+          id: 'cr-paused',
+          userId: 'u-paused',
+          applicantName: 'Karim',
+          email: 'karim@marina.dz',
+          clubId: 'club-1',
+          clubName: 'Marina Club',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId: 'cr-paused',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.createdNewClub, false);
+    assert.equal(result.targetClubId, 'club-1');
+    assert.equal(result.next.clubs[0].isPublic, true);
+    assert.equal(result.next.clubs[0].moderationStatus, 'valide');
+  });
+
+  it('marks an approved club as Non vérifié when no complete dossier is attached, and Vérifié when the full dossier is submitted', () => {
+    const baseWithoutDossier = makeDb({
+      clubs: [],
+      clubRoleRequests: [
+        {
+          id: 'cr-unverified',
+          userId: 'u-uv',
+          applicantName: 'Nabil',
+          email: 'nabil@gym.dz',
+          clubName: 'Nabil Fit',
+          city: 'Oran',
+          status: 'en_attente',
+          requestedAt: '2026-12-22T08:00:00.000Z',
+        },
+      ],
+    });
+    const unverifiedRes = applyRoleRequestModeration(baseWithoutDossier, {
+      source: 'club_role',
+      requestId: 'cr-unverified',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-22T09:00:00.000Z',
+    });
+    assert.equal(unverifiedRes.ok, true);
+    assert.equal(unverifiedRes.next.clubs[0].isVerified, false);
+    assert.equal(unverifiedRes.next.clubs[0].verificationStatus, 'non_verifie');
+
+    const baseWithCompleteDossier = makeDb({
+      clubs: [],
+      clubRoleRequests: [
+        {
+          id: 'cr-verified',
+          userId: 'u-ver',
+          applicantName: 'Yamina',
+          email: 'yamina@zen.dz',
+          clubName: 'Zen Studio',
+          city: 'Alger',
+          status: 'en_attente',
+          requestedAt: '2026-12-22T08:00:00.000Z',
+          verificationDossier: {
+            registrationNumber: '16/00-9988776B24',
+            address: '12 Rue Didouche Mourad, Alger',
+            phone: '+213550112233',
+            isComplete: true,
+            documents: [
+              { kind: 'registre_commerce', label: 'RC', fileName: 'rc.pdf', fileSizeKb: 120, mimeType: 'application/pdf', uploadedAt: '2026-12-22T08:00:00.000Z' },
+              { kind: 'agrement_sportif', label: 'Agrément', fileName: 'agr.pdf', fileSizeKb: 95, mimeType: 'application/pdf', uploadedAt: '2026-12-22T08:00:00.000Z' },
+              { kind: 'piece_identite', label: 'ID', fileName: 'id.jpg', fileSizeKb: 210, mimeType: 'image/jpeg', uploadedAt: '2026-12-22T08:00:00.000Z' },
+              { kind: 'justificatif_adresse', label: 'Bail', fileName: 'bail.pdf', fileSizeKb: 180, mimeType: 'application/pdf', uploadedAt: '2026-12-22T08:00:00.000Z' },
+            ],
+          },
+        },
+      ],
+    });
+    const verifiedRes = applyRoleRequestModeration(baseWithCompleteDossier, {
+      source: 'club_role',
+      requestId: 'cr-verified',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-22T09:00:00.000Z',
+    });
+    assert.equal(verifiedRes.ok, true);
+    assert.equal(verifiedRes.next.clubs[0].isVerified, true);
+    assert.equal(verifiedRes.next.clubs[0].verificationStatus, 'verifie');
+  });
 });
+
+

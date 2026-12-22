@@ -35,7 +35,7 @@ import { buildAdShareUrl, getActiveAdsForProfile, getAdDaysRemaining, getAdPlace
 import { getClubLogo } from '../../utils/seasons';
 import { ProfileBanner } from '../shared/ProfileBanner';
 import { isClubPubliclyVisible, isEventPubliclyVisible } from '../../utils/governance';
-import { FreshnessBadge } from '../shared/FreshnessBadge';
+import { FreshnessBadge, ClubVerificationBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
 import { LanguageSwitcher } from '../shared/LanguageSwitcher';
 import { useI18n } from '../../i18n/I18nContext';
@@ -637,6 +637,10 @@ export function PublicVisitorShell({
                             ))}
                           </div>
                           <div className="flex flex-wrap gap-1.5 pt-1">
+                            <ClubVerificationBadge
+                              isVerified={club.isVerified}
+                              verificationStatus={club.verificationStatus}
+                            />
                             <FreshnessBadge
                               label="Données"
                               dateIso={club.lastUpdatedAt}

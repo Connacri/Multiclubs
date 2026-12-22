@@ -235,7 +235,7 @@ export function ScheduleOrganizerPanel({
         : disciplineOptions[0] || '';
     const startSlot = presetStartTime || '10:00';
     const startHour = Number(startSlot.split(':')[0] || 10);
-    const endHour = Math.min(23, startHour + 1);
+    const endHour = Math.min(24, startHour + 1);
     const endSlot = `${String(endHour).padStart(2, '0')}:${startSlot.split(':')[1] || '00'}`;
     setEditingId(undefined);
     setTitle('');

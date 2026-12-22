@@ -20,7 +20,7 @@ const SPACES: FloorSpace[] = [
   { id: 'rack-force', name: 'Cage Force / Squat Rack', category: 'Musculation', capacityLabel: '1–2 pers.' },
 ];
 
-const HOURS = ['09:00', '11:00', '14:00', '16:00', '18:00', '20:00'];
+const HOURS = ['05:00', '08:00', '11:00', '14:00', '17:00', '20:00', '23:00'];
 
 interface CourtMapPanelProps {
   db: PulseClubDatabase;

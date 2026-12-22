@@ -4290,7 +4290,11 @@ export default function App() {
     if (status === 'valide' && user && isPrimaryAdmin && user.emailVerified && result.targetClubId) {
       const approvedClub = result.next.clubs.find((c) => c.id === result.targetClubId);
       if (approvedClub) {
-        void saveClubToCloud(user, { ...approvedClub, isPublic: true, moderationStatus: 'valide' }, false).catch(() => {
+        void saveClubToCloud(
+          user,
+          { ...approvedClub, isPublic: true, moderationStatus: 'valide' },
+          Boolean(result.createdNewClub)
+        ).catch(() => {
           pushToast('Club validé localement, mais sa publication Cloud a échoué.', 'error');
         });
       }
@@ -4331,7 +4335,9 @@ export default function App() {
     });
     pushToast(
       status === 'valide'
-        ? `Rôle Club accepté pour ${result.targetName || 'le demandeur'}.`
+        ? result.createdNewClub
+          ? `Rôle Club accepté et club « ${result.targetName || 'Nouveau Club'} » créé et publié.`
+          : `Rôle Club accepté et club « ${result.targetName || 'Club'} » publié.`
         : `Rôle club : ${status}.`,
       status === 'valide' ? 'success' : 'info'
     );
@@ -4392,8 +4398,12 @@ export default function App() {
           targetType: payload.targetType,
           targetId: payload.targetId,
           targetName: payload.targetName,
+          clubId: payload.clubId,
+          clubName: payload.clubName,
+          city: payload.city,
           discipline: payload.discipline,
           message: payload.message,
+          verificationDossier: payload.verificationDossier,
           nowIso,
         }
       );
@@ -4539,7 +4549,11 @@ export default function App() {
     ) {
       const approvedClub = result.next.clubs.find((c) => c.id === result.targetClubId);
       if (approvedClub) {
-        void saveClubToCloud(user, { ...approvedClub, isPublic: true, moderationStatus: 'valide' }, false).catch(() => {
+        void saveClubToCloud(
+          user,
+          { ...approvedClub, isPublic: true, moderationStatus: 'valide' },
+          Boolean(result.createdNewClub)
+        ).catch(() => {
           pushToast('Club validé localement, mais sa publication Cloud a échoué.', 'error');
         });
       }

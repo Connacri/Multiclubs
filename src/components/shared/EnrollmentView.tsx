@@ -28,6 +28,7 @@ import type {
   MembershipPlanType,
   PulseClubDatabase,
 } from '../../types/pulseclub';
+import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import {
   DOC_SLOTS,
@@ -515,15 +516,20 @@ export function EnrollmentView({
   const handleSelfieUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setSelfieDataUrl(reader.result);
-        setSelfieMethod('upload');
-        stopCamera();
-      }
-    };
-    reader.readAsDataURL(file);
+    void uploadMediaWithFallback(file, 'enrollments', {
+      ownerId: fullName || email || 'member',
+      maxFallbackBytes: 1024 * 1024,
+    })
+      .then((res) => {
+        if (res.url) {
+          setSelfieDataUrl(res.url);
+          setSelfieMethod('upload');
+          stopCamera();
+        }
+      })
+      .catch(() => {
+        // Keep previous selfie if upload fails
+      });
   };
 
   const handleDocPick = (
@@ -533,25 +539,25 @@ export function EnrollmentView({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const saveDoc = (dataUrl?: string) => {
+    const saveDoc = (url?: string) => {
       const nextDoc: EnrollmentDocument = {
         kind,
         label,
         fileName: file.name,
         fileSizeKb: Math.max(1, Math.round(file.size / 1024)),
         mimeType: file.type || 'application/octet-stream',
-        dataUrl: file.size <= 350 * 1024 ? dataUrl : undefined,
+        dataUrl: url,
         uploadedAt: new Date().toISOString(),
       };
       setDocuments((prev) => [...prev.filter((d) => d.kind !== kind), nextDoc]);
     };
-    if (file.type.startsWith('image/') && file.size <= 350 * 1024) {
-      const reader = new FileReader();
-      reader.onload = () => saveDoc(typeof reader.result === 'string' ? reader.result : undefined);
-      reader.readAsDataURL(file);
-    } else {
-      saveDoc(undefined);
-    }
+    void uploadMediaWithFallback(file, 'enrollments', {
+      ownerId: fullName || email || 'member',
+      allowPdf: true,
+      maxFallbackBytes: 350 * 1024,
+    })
+      .then((res) => saveDoc(res.url || undefined))
+      .catch(() => saveDoc(undefined));
   };
 
   const computeAge = (iso: string) => {

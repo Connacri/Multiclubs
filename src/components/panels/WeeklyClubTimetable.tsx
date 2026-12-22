@@ -36,7 +36,9 @@ import { Modal } from '../shared/UiPrimitives';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 
-const HOURS = Array.from({ length: 15 }, (_, i) => i + 7); // 07:00 .. 21:00
+const START_HOUR = 5;
+const END_HOUR = 24;
+const HOURS = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => i + START_HOUR); // 05:00 .. 24:00
 const DAY_SHORT_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 const MONTH_SHORT_FR = [
   'janv.',
@@ -72,7 +74,7 @@ function formatWeekRangeLabel(weekDates: string[]) {
 
 function eventHourBucket(startTime: string): number {
   const hour = Math.floor(parseTimeToMinutes(startTime) / 60);
-  return Math.max(7, Math.min(21, hour));
+  return Math.max(START_HOUR, Math.min(END_HOUR, hour));
 }
 
 export interface WeeklyClubTimetableProps {
@@ -647,7 +649,7 @@ export function WeeklyClubTimetable({
                           {canEdit && cellEvents.length === 0 && (
                             <button
                               type="button"
-                              onClick={() => onCreateAtSlot(iso, hourLabel)}
+                              onClick={() => onCreateAtSlot(iso, hour === 24 ? '23:00' : hourLabel)}
                               aria-label={`Ajouter un cours le ${formatDateShort(iso)} à ${hourLabel}`}
                               className="group flex h-full min-h-[68px] w-full items-center justify-center rounded-xl border border-dashed border-transparent hover:border-petrol-300 hover:bg-petrol-50/50 dark:hover:border-white/20 dark:hover:bg-white/5 transition-colors cursor-pointer"
                             >
@@ -657,7 +659,7 @@ export function WeeklyClubTimetable({
                           {!canEdit && onEmptySlotClick && cellEvents.length === 0 && (
                             <button
                               type="button"
-                              onClick={() => onEmptySlotClick(iso, hourLabel)}
+                              onClick={() => onEmptySlotClick(iso, hour === 24 ? '23:00' : hourLabel)}
                               aria-label={`Proposer mes services le ${formatDateShort(iso)} à ${hourLabel}`}
                               className="group flex h-full min-h-[68px] w-full flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-emerald-200/80 bg-emerald-50/25 hover:border-emerald-500 hover:bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/15 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer px-1"
                             >

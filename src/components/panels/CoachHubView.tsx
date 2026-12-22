@@ -55,6 +55,7 @@ import {
 } from '../../utils/coachProfile';
 import { CoachServicesEditor } from './CoachServicesEditor';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
+import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 export interface SubmitCoachApplicationPayload {
@@ -128,13 +129,12 @@ interface CoachHubViewProps {
 const MAX_INLINE_FILE_BYTES = 250 * 1024; // Keep localStorage safe
 
 function readFileAsDataUrl(file: File): Promise<string | undefined> {
-  if (file.size > MAX_INLINE_FILE_BYTES) return Promise.resolve(undefined);
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined);
-    reader.onerror = () => resolve(undefined);
-    reader.readAsDataURL(file);
-  });
+  return uploadMediaWithFallback(file, 'coaches', {
+    allowPdf: true,
+    maxFallbackBytes: MAX_INLINE_FILE_BYTES,
+  })
+    .then((res) => res.url || undefined)
+    .catch(() => undefined);
 }
 
 export function CoachHubView({

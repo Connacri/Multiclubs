@@ -37,6 +37,7 @@ import type {
   PaymentMethod,
   PulseClubDatabase,
 } from '../../types/pulseclub';
+import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 import {
   AD_AUDIENCE_META,
   AD_PLACEMENTS,
@@ -476,39 +477,51 @@ export function AdsView({
       return;
     }
     const kb = Math.max(1, Math.round(file.size / 1024));
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== 'string') return;
-      const dataUrl = reader.result;
-      const img = new window.Image();
-      img.onload = () => {
-        if (target === 'create') {
-          setImageUrl(dataUrl);
-          setImageWidth(img.naturalWidth);
-          setImageHeight(img.naturalHeight);
-          setImageSizeKb(kb);
-          setUploadedFileName(file.name);
-          setCropX(50);
-          setCropY(50);
-          setCropZoom(1);
-        } else {
-          setEditImageUrl(dataUrl);
-          setEditImageWidth(img.naturalWidth);
-          setEditImageHeight(img.naturalHeight);
-          setEditImageSizeKb(kb);
-          setEditCropX(50);
-          setEditCropY(50);
-          setEditCropZoom(1);
+    void uploadMediaWithFallback(file, 'ads', {
+      ownerId: 'advertiser',
+      maxFallbackBytes: 2 * 1024 * 1024,
+    })
+      .then((uploaded) => {
+        const finalUrl = uploaded.url;
+        if (!finalUrl) {
+          const msg = 'Image trop volumineuse sans Supabase configuré.';
+          if (target === 'create') setFormError(msg);
+          else setEditError(msg);
+          return;
         }
-      };
-      img.onerror = () => {
-        const msg = 'Impossible de lire ce fichier image. Essayez de le réenregistrer en JPG, PNG ou WebP.';
+        const img = new window.Image();
+        img.onload = () => {
+          if (target === 'create') {
+            setImageUrl(finalUrl);
+            setImageWidth(img.naturalWidth);
+            setImageHeight(img.naturalHeight);
+            setImageSizeKb(kb);
+            setUploadedFileName(file.name);
+            setCropX(50);
+            setCropY(50);
+            setCropZoom(1);
+          } else {
+            setEditImageUrl(finalUrl);
+            setEditImageWidth(img.naturalWidth);
+            setEditImageHeight(img.naturalHeight);
+            setEditImageSizeKb(kb);
+            setEditCropX(50);
+            setEditCropY(50);
+            setEditCropZoom(1);
+          }
+        };
+        img.onerror = () => {
+          const msg = 'Impossible de lire ce fichier image. Essayez de le réenregistrer en JPG, PNG ou WebP.';
+          if (target === 'create') setFormError(msg);
+          else setEditError(msg);
+        };
+        img.src = finalUrl;
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : 'Échec de l’envoi de l’image.';
         if (target === 'create') setFormError(msg);
         else setEditError(msg);
-      };
-      img.src = dataUrl;
-    };
-    reader.readAsDataURL(file);
+      });
   };
 
   const handleCropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

@@ -40,7 +40,8 @@ import {
   MONTHLY_UPDATE_INTERVAL_DAYS,
 } from '../../utils/governance';
 import { formatDateShort } from '../../utils/logic';
-import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
+import { FreshnessBadge, ModerationStatusPill, ClubVerificationBadge } from '../shared/FreshnessBadge';
+import { isClubDossierComplete } from '../../utils/roleRequestLogic';
 import { Modal } from '../shared/UiPrimitives';
 
 export type GovernableEntityKind =
@@ -548,11 +549,50 @@ export function GovernanceView({
                               {req.clubName}
                             </p>
                             <ModerationStatusPill status={req.status} />
+                            <ClubVerificationBadge
+                              isVerified={isClubDossierComplete(req.verificationDossier)}
+                            />
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300">
                             Demandeur : <strong>{req.applicantName}</strong> ({req.email})
                             {req.city ? ` · ${req.city}` : ''} · Demandé le {formatDateShort(req.requestedAt)}
                           </p>
+                          {req.verificationDossier ? (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <span className="font-semibold">
+                                Dossier ({req.verificationDossier.documents.length}/4 pièces) :
+                              </span>
+                              {req.verificationDossier.registrationNumber && (
+                                <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-mono dark:bg-white/10">
+                                  RC {req.verificationDossier.registrationNumber}
+                                </span>
+                              )}
+                              {req.verificationDossier.documents.map((doc) =>
+                                doc.url && /^https?:\/\//i.test(doc.url) ? (
+                                  <a
+                                    key={doc.kind}
+                                    href={doc.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-full bg-petrol-100 px-2 py-0.5 font-semibold text-petrol-800 hover:underline dark:bg-white/10 dark:text-apricot-300"
+                                  >
+                                    {doc.label}
+                                  </a>
+                                ) : (
+                                  <span
+                                    key={doc.kind}
+                                    className="rounded-full bg-slate-200/70 px-2 py-0.5 font-medium dark:bg-white/10"
+                                  >
+                                    {doc.label}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                              Aucun dossier joint — sera publié avec le badge <strong>Non vérifié</strong>.
+                            </p>
+                          )}
                           {req.moderationReason && (
                             <p className="text-[11px] text-rose-700 dark:text-rose-300">
                               Motif : {req.moderationReason}
@@ -574,29 +614,57 @@ export function GovernanceView({
                       Historique traité ({processedClubReqs.length})
                     </summary>
                     <div className="mt-3 space-y-2">
-                      {processedClubReqs.map((req) => (
-                        <div
-                          key={req.id}
-                          className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
-                        >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="font-semibold text-xs text-petrol-950 dark:text-white">
-                                {req.clubName}
+                      {processedClubReqs.map((req) => {
+                        const reqClubNameNorm = (req.clubName || '').trim().toLowerCase();
+                        const linkedClub = db.clubs.find(
+                          (c) =>
+                            (req.clubId && c.id === req.clubId) ||
+                            (reqClubNameNorm && (c.name || '').trim().toLowerCase() === reqClubNameNorm)
+                        );
+                        const needsClubPublish =
+                          req.status === 'valide' &&
+                          (!linkedClub || linkedClub.isPublic === false || linkedClub.moderationStatus !== 'valide');
+                        return (
+                          <div
+                            key={req.id}
+                            className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                          >
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-semibold text-xs text-petrol-950 dark:text-white">
+                                  {req.clubName}
+                                </p>
+                                <ModerationStatusPill status={req.status} />
+                                {needsClubPublish && (
+                                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
+                                    {linkedClub ? 'Club non publié' : 'Club manquant'}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {req.applicantName} ({req.email})
+                                {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
                               </p>
-                              <ModerationStatusPill status={req.status} />
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {req.applicantName} ({req.email})
-                              {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {needsClubPublish && canPubliclyApproveClubOrAd && (
+                                <button
+                                  type="button"
+                                  onClick={() => actions.onModerateClubRole(req.id, 'valide')}
+                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                                >
+                                  <PlayCircle className="h-3.5 w-3.5" />
+                                  <span>{linkedClub ? 'Publier le club' : 'Créer & publier'}</span>
+                                </button>
+                              )}
+                              {renderModerationButtons('club_role', req.id, req.clubName, req.status, {
+                                requirePrimaryForApprove: true,
+                                onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
+                              })}
+                            </div>
                           </div>
-                          {renderModerationButtons('club_role', req.id, req.clubName, req.status, {
-                            requirePrimaryForApprove: true,
-                            onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
-                          })}
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </details>
                 )}
@@ -774,6 +842,10 @@ export function GovernanceView({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-bold text-sm text-petrol-950 dark:text-white">{club.name}</p>
+                      <ClubVerificationBadge
+                        isVerified={club.isVerified}
+                        verificationStatus={club.verificationStatus}
+                      />
                       <ModerationStatusPill status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')} />
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300">

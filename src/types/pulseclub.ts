@@ -55,6 +55,37 @@ export interface Club {
   scheduleUpdatedAt?: string;
   lastWarningAt?: string;
   warningCount?: number;
+  isVerified?: boolean;
+  verificationStatus?: 'verifie' | 'non_verifie';
+  verificationDossier?: ClubVerificationDossier;
+}
+
+export type ClubVerificationDocKind =
+  | 'registre_commerce'
+  | 'agrement_sportif'
+  | 'piece_identite'
+  | 'justificatif_adresse';
+
+export interface ClubVerificationDocument {
+  kind: ClubVerificationDocKind;
+  label: string;
+  fileName: string;
+  fileSizeKb: number;
+  mimeType: string;
+  url?: string;
+  storagePath?: string;
+  uploadedAt: string;
+}
+
+export interface ClubVerificationDossier {
+  registrationNumber?: string;
+  taxId?: string;
+  managerFullName?: string;
+  address?: string;
+  phone?: string;
+  documents: ClubVerificationDocument[];
+  isComplete: boolean;
+  submittedAt?: string;
 }
 
 export interface PlanDefinition {
@@ -655,6 +686,7 @@ export interface ClubRoleRequest {
   reviewedAt?: string;
   reviewedBy?: string;
   moderationReason?: string;
+  verificationDossier?: ClubVerificationDossier;
 }
 
 export interface RoleChangeRequest {

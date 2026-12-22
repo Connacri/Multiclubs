@@ -20,10 +20,14 @@ import {
 import type {
   AppRole,
   Club,
+  ClubVerificationDocKind,
+  ClubVerificationDocument,
+  ClubVerificationDossier,
   ModerationStatus,
   PulseClubDatabase,
   RoleChangeRequest,
 } from '../../types/pulseclub';
+import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 import { useFirebase } from '../../contexts/FirebaseContext';
 import { fetchAccessibleClubs } from '../../lib/firestoreSync';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
@@ -33,6 +37,8 @@ import {
   canActorReviewRoleRequest,
   findUserClubRoleRequest,
   findUserRoleRequest,
+  isClubDossierComplete,
+  REQUIRED_CLUB_DOSSIER_DOCS,
 } from '../../utils/roleRequestLogic';
 import { Modal } from './UiPrimitives';
 
@@ -41,8 +47,12 @@ export interface RoleRequestPayload {
   targetType?: 'admin' | 'club' | 'coach';
   targetId?: string;
   targetName?: string;
+  clubId?: string;
+  clubName?: string;
+  city?: string;
   discipline?: string;
   message?: string;
+  verificationDossier?: ClubVerificationDossier;
   applicantName?: string;
   email?: string;
   phone?: string;
@@ -184,6 +194,16 @@ export function RoleAssistantModal({
   const [targetType, setTargetType] = useState<'admin' | 'club' | 'coach'>('club');
   const [targetId, setTargetId] = useState<string>('');
   const [discipline, setDiscipline] = useState<string>('');
+  const [clubName, setClubName] = useState('');
+  const [clubCity, setClubCity] = useState('');
+  const [dossierOpen, setDossierOpen] = useState(false);
+  const [dossierRegNumber, setDossierRegNumber] = useState('');
+  const [dossierTaxId, setDossierTaxId] = useState('');
+  const [dossierAddress, setDossierAddress] = useState('');
+  const [dossierPhone, setDossierPhone] = useState('');
+  const [dossierDocs, setDossierDocs] = useState<ClubVerificationDocument[]>([]);
+  const [dossierUploadingKind, setDossierUploadingKind] = useState<ClubVerificationDocKind | null>(null);
+  const [dossierUploadError, setDossierUploadError] = useState('');
   const [message, setMessage] = useState('');
   const [applicantName, setApplicantName] = useState(userName || '');
   const [email, setEmail] = useState(userEmail || '');
@@ -304,12 +324,23 @@ export function RoleAssistantModal({
     setSelectedRole(null);
     setTargetId('');
     setDiscipline('');
+    setClubName('');
+    setClubCity('');
+    setDossierOpen(false);
+    setDossierRegNumber('');
+    setDossierTaxId('');
+    setDossierAddress('');
+    setDossierPhone('');
+    setDossierDocs([]);
+    setDossierUploadingKind(null);
+    setDossierUploadError('');
     setMessage('');
   };
 
   const handleOpenRole = (role: Exclude<AppRole, 'admin'>) => {
     setSelectedRole(role);
     const sameExisting = existingRequest && existingRequest.requestedRole === role ? existingRequest : null;
+    const existingClubReq = findUserClubRoleRequest(allClubRoleRequests, { userId, email: userEmail });
     setApplicantName(existingRequest?.applicantName || userName || '');
     setEmail(existingRequest?.email || userEmail || '');
     setPhone(existingRequest?.phone || '');
@@ -318,16 +349,90 @@ export function RoleAssistantModal({
     if (role === 'client') {
       setTargetType(sameExisting?.targetType === 'coach' ? 'coach' : 'club');
       setTargetId(sameExisting?.targetId || allClubs[0]?.id || '');
+      setClubName('');
+      setClubCity('');
+      setDossierOpen(false);
     } else if (role === 'coach') {
       const preferIndependent =
         sameExisting?.targetType === 'admin' || (!sameExisting && joinableClubs.length === 0);
       setTargetType(preferIndependent ? 'admin' : 'club');
       setTargetId(preferIndependent ? '' : sameExisting?.targetId || joinableClubs[0]?.id || '');
+      setClubName('');
+      setClubCity('');
+      setDossierOpen(false);
     } else if (role === 'club') {
+      const d = existingClubReq?.verificationDossier;
       setTargetType('admin');
-      setTargetId(sameExisting?.targetId || '');
+      setTargetId(existingClubReq?.clubId || sameExisting?.targetId || '');
+      setClubName(existingClubReq?.clubName || '');
+      setClubCity(existingClubReq?.city || '');
+      setDossierRegNumber(d?.registrationNumber || '');
+      setDossierTaxId(d?.taxId || '');
+      setDossierAddress(d?.address || '');
+      setDossierPhone(d?.phone || '');
+      setDossierDocs(d?.documents || []);
+      setDossierOpen(Boolean(d && (d.registrationNumber || d.documents.length > 0)));
+      setDossierUploadError('');
     }
   };
+
+  const handlePickDossierDoc = (
+    kind: ClubVerificationDocKind,
+    label: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setDossierUploadError('');
+    setDossierUploadingKind(kind);
+    void uploadMediaWithFallback(file, 'verification', {
+      ownerId: userId || email || 'applicant',
+      allowPdf: true,
+    })
+      .then((res) => {
+        const nextDoc: ClubVerificationDocument = {
+          kind,
+          label,
+          fileName: file.name,
+          fileSizeKb: Math.max(1, Math.round(file.size / 1024)),
+          mimeType: file.type || 'application/octet-stream',
+          url: res.url || undefined,
+          storagePath: res.path,
+          uploadedAt: new Date().toISOString(),
+        };
+        setDossierDocs((prev) => [...prev.filter((item) => item.kind !== kind), nextDoc]);
+      })
+      .catch((err) => {
+        setDossierUploadError(
+          err instanceof Error ? err.message : 'Échec de l’envoi du justificatif.'
+        );
+      })
+      .finally(() => {
+        setDossierUploadingKind(null);
+      });
+  };
+
+  const draftDossier: ClubVerificationDossier | undefined = useMemo(() => {
+    const hasAnyField = Boolean(
+      dossierRegNumber.trim() ||
+        dossierTaxId.trim() ||
+        dossierAddress.trim() ||
+        dossierPhone.trim() ||
+        dossierDocs.length > 0
+    );
+    if (!hasAnyField) return undefined;
+    const base: ClubVerificationDossier = {
+      registrationNumber: dossierRegNumber.trim() || undefined,
+      taxId: dossierTaxId.trim() || undefined,
+      managerFullName: applicantName.trim() || userName || undefined,
+      address: dossierAddress.trim() || undefined,
+      phone: dossierPhone.trim() || phone.trim() || undefined,
+      documents: dossierDocs,
+      isComplete: false,
+      submittedAt: new Date().toISOString(),
+    };
+    return { ...base, isComplete: isClubDossierComplete(base) };
+  }, [dossierRegNumber, dossierTaxId, dossierAddress, dossierPhone, dossierDocs, applicantName, userName, phone]);
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,13 +478,30 @@ export function RoleAssistantModal({
       resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
     }
 
+    const selectedExistingClub =
+      selectedRole === 'club' && targetId
+        ? allClubs.find((c) => c.id === targetId)
+        : undefined;
+    const resolvedClubName =
+      selectedRole === 'club'
+        ? selectedExistingClub?.name || clubName.trim() || message.trim().slice(0, 60) || 'Nouveau Club'
+        : undefined;
+    const resolvedClubCity =
+      selectedRole === 'club'
+        ? selectedExistingClub?.city || clubCity.trim() || undefined
+        : undefined;
+
     onSubmitRoleRequest({
       requestedRole: selectedRole,
       targetType: resolvedTargetType,
       targetId: resolvedTargetType === 'admin' ? undefined : targetId || undefined,
       targetName: resolvedTargetName,
+      clubId: selectedRole === 'club' ? selectedExistingClub?.id : undefined,
+      clubName: resolvedClubName,
+      city: resolvedClubCity,
       discipline: discipline || undefined,
       message: message.trim() || undefined,
+      verificationDossier: selectedRole === 'club' ? draftDossier : undefined,
       applicantName: applicantName.trim() || userName || 'Utilisateur PulseClub',
       email: email.trim() || userEmail || '',
       phone: phone.trim() || undefined,
@@ -902,42 +1024,192 @@ export function RoleAssistantModal({
                   </div>
                 )}
 
-                {activeCard.role === 'club' && allClubs.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="field-label">
-                      Club concerné (nouveau club ou rattachement existant)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setTargetId('')}
-                        className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
-                          !targetId
-                            ? 'bg-petrol-800 text-white'
-                            : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
-                        }`}
-                      >
-                        Nouveau club
-                      </button>
-                      {allClubs.map((c) => {
-                        const active = targetId === c.id;
-                        const label = c.name.replace(/^PulseClub\s+/i, '').trim() || c.name;
-                        return (
+                {activeCard.role === 'club' && (
+                  <div className="space-y-3">
+                    {allClubs.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="field-label">
+                          Club concerné (nouveau club ou rattachement existant)
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
                           <button
-                            key={c.id}
                             type="button"
-                            onClick={() => setTargetId(c.id)}
+                            onClick={() => setTargetId('')}
                             className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
-                              active
-                                ? 'bg-apricot-500 text-petrol-950'
+                              !targetId
+                                ? 'bg-petrol-800 text-white'
                                 : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
                             }`}
                           >
-                            {label}
-                            {c.moderationStatus === 'en_attente' ? ' · En attente' : ''}
+                            Nouveau club
                           </button>
-                        );
-                      })}
+                          {allClubs.map((c) => {
+                            const active = targetId === c.id;
+                            const label = c.name.replace(/^PulseClub\s+/i, '').trim() || c.name;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => setTargetId(c.id)}
+                                className={`rounded-full px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-apricot-500 text-petrol-950'
+                                    : 'bg-petrol-50 text-petrol-800 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200'
+                                }`}
+                              >
+                                {label}
+                                {c.moderationStatus === 'en_attente' ? ' · En attente' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {!targetId && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="field-label">Nom du club</label>
+                          <input
+                            type="text"
+                            value={clubName}
+                            onChange={(e) => setClubName(e.target.value)}
+                            required={!isAdmin}
+                            placeholder="Ex : Atlas Gym Oran"
+                            className="field-input"
+                          />
+                        </div>
+                        <div>
+                          <label className="field-label">Ville</label>
+                          <input
+                            type="text"
+                            value={clubCity}
+                            onChange={(e) => setClubCity(e.target.value)}
+                            placeholder="Ex : Oran, Alger…"
+                            className="field-input"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Optional verification dossier for Vérifié vs Non vérifié badge */}
+                    <div className="rounded-2xl border border-petrol-200 bg-petrol-50/60 p-3.5 space-y-3 dark:border-white/15 dark:bg-white/5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setDossierOpen((v) => !v)}
+                          className="text-left text-xs font-extrabold text-petrol-950 dark:text-white cursor-pointer flex items-center gap-2"
+                        >
+                          <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <span>Dossier de vérification (facultatif)</span>
+                        </button>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            draftDossier?.isComplete
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                              : 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
+                          }`}
+                        >
+                          {draftDossier?.isComplete
+                            ? 'Complet · Badge Vérifié après validation'
+                            : 'Facultatif · Sinon badge Non vérifié'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                        Si vous envoyez tout le dossier, votre club obtiendra le badge{' '}
+                        <strong>Vérifié</strong> après validation du Founder. Sans dossier complet,
+                        il sera publié avec le badge <strong>Non vérifié</strong>.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setDossierOpen((v) => !v)}
+                        className="text-[11px] font-bold text-petrol-800 underline hover:text-apricot-600 dark:text-apricot-300 cursor-pointer"
+                      >
+                        {dossierOpen ? 'Masquer le dossier' : 'Compléter et joindre le dossier'}
+                      </button>
+
+                      {dossierOpen && (
+                        <div className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="field-label">N° Registre de commerce (RC)</label>
+                              <input
+                                type="text"
+                                value={dossierRegNumber}
+                                onChange={(e) => setDossierRegNumber(e.target.value)}
+                                placeholder="Ex : 31/00-1234567B24"
+                                className="field-input"
+                              />
+                            </div>
+                            <div>
+                              <label className="field-label">NIF / Fiscal (optionnel)</label>
+                              <input
+                                type="text"
+                                value={dossierTaxId}
+                                onChange={(e) => setDossierTaxId(e.target.value)}
+                                placeholder="Identifiant fiscal"
+                                className="field-input"
+                              />
+                            </div>
+                            <div>
+                              <label className="field-label">Adresse complète du club</label>
+                              <input
+                                type="text"
+                                value={dossierAddress}
+                                onChange={(e) => setDossierAddress(e.target.value)}
+                                placeholder="Rue, quartier, commune…"
+                                className="field-input"
+                              />
+                            </div>
+                            <div>
+                              <label className="field-label">Téléphone officiel du club</label>
+                              <input
+                                type="tel"
+                                value={dossierPhone}
+                                onChange={(e) => setDossierPhone(e.target.value)}
+                                placeholder="+213 550 00 00 00"
+                                className="field-input"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {REQUIRED_CLUB_DOSSIER_DOCS.map((docReq) => {
+                              const attached = dossierDocs.find((d) => d.kind === docReq.kind);
+                              const uploading = dossierUploadingKind === docReq.kind;
+                              return (
+                                <label
+                                  key={docReq.kind}
+                                  className={`flex flex-col gap-1 rounded-xl border border-dashed p-2.5 text-[11px] cursor-pointer transition ${
+                                    attached
+                                      ? 'border-emerald-400 bg-emerald-50/70 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200'
+                                      : 'border-petrol-300 bg-white text-slate-700 hover:border-apricot-500 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
+                                  }`}
+                                >
+                                  <span className="font-bold">{docReq.label}</span>
+                                  <span className="truncate opacity-80">
+                                    {uploading
+                                      ? 'Envoi en cours…'
+                                      : attached
+                                      ? `Joint : ${attached.fileName}`
+                                      : 'JPG, PNG, WebP ou PDF'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*,application/pdf"
+                                    className="hidden"
+                                    onChange={(e) => handlePickDossierDoc(docReq.kind, docReq.label, e)}
+                                  />
+                                </label>
+                              );
+                            })}
+                          </div>
+                          {dossierUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                              {dossierUploadError}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

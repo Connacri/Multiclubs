@@ -2,6 +2,8 @@ import type {
   AppRole,
   Club,
   ClubRoleRequest,
+  ClubVerificationDocKind,
+  ClubVerificationDossier,
   CoachProfile,
   Member,
   ModerationStatus,
@@ -31,6 +33,7 @@ export interface UpsertRoleRequestInput {
   city?: string;
   discipline?: string;
   message?: string;
+  verificationDossier?: ClubVerificationDossier;
   nowIso: string;
 }
 
@@ -53,8 +56,40 @@ export interface RoleModerationResult {
   targetEmail?: string;
   targetName?: string;
   targetClubId?: string;
+  createdNewClub?: boolean;
   linkedCoachId?: string;
   linkedMemberId?: string;
+}
+
+const DEFAULT_CLUB_IMAGE_URL =
+  '/assets/aistudio/34962716c0fb2c9575010a46cccfc621_b77cab00.jpg';
+
+export const REQUIRED_CLUB_DOSSIER_DOCS: ReadonlyArray<{
+  kind: ClubVerificationDocKind;
+  label: string;
+}> = [
+  { kind: 'registre_commerce', label: 'Registre de commerce (RC)' },
+  { kind: 'agrement_sportif', label: 'Agrément / Autorisation sportive' },
+  { kind: 'piece_identite', label: 'Pièce d’identité du gérant' },
+  { kind: 'justificatif_adresse', label: 'Justificatif d’adresse / bail' },
+];
+
+export function isClubDossierComplete(dossier?: ClubVerificationDossier | null): boolean {
+  if (!dossier) return false;
+  const hasReg = Boolean(dossier.registrationNumber?.trim());
+  const hasAddress = Boolean(dossier.address?.trim());
+  const hasPhone = Boolean(dossier.phone?.trim());
+  const attachedKinds = new Set((dossier.documents || []).map((doc) => doc.kind));
+  const hasAllDocs = REQUIRED_CLUB_DOSSIER_DOCS.every((req) => attachedKinds.has(req.kind));
+  return hasReg && hasAddress && hasPhone && hasAllDocs;
+}
+
+function buildClubIdFromRequest(sourceId: string): string {
+  const safeSlug = sourceId
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return `club-${safeSlug || 'nouveau'}`;
 }
 
 function normEmail(email?: string | null): string {
@@ -199,6 +234,13 @@ export function upsertSingleRoleRequest(
       input.message?.trim().slice(0, 60) ||
       existingClubReq?.clubName ||
       'Nouveau Club';
+    const normalizedDossier: ClubVerificationDossier | undefined = input.verificationDossier
+      ? {
+          ...input.verificationDossier,
+          isComplete: isClubDossierComplete(input.verificationDossier),
+          submittedAt: input.verificationDossier.submittedAt || input.nowIso,
+        }
+      : existingClubReq?.verificationDossier;
     const clubReq: ClubRoleRequest = existingClubReq
       ? {
           ...existingClubReq,
@@ -210,6 +252,7 @@ export function upsertSingleRoleRequest(
           clubName: resolvedClubName,
           city: input.city ?? existingClubReq.city,
           message: input.message,
+          verificationDossier: normalizedDossier,
           status: 'en_attente',
           requestedAt: input.nowIso,
           reviewedAt: undefined,
@@ -225,6 +268,7 @@ export function upsertSingleRoleRequest(
           clubId: input.clubId,
           clubName: resolvedClubName,
           city: input.city,
+          verificationDossier: normalizedDossier,
           status: 'en_attente',
           requestedAt: input.nowIso,
           message: input.message,
@@ -519,6 +563,8 @@ export function applyRoleRequestModeration(
   let nextCoaches = prev.coaches || [];
   let nextMembers = prev.members;
   let targetClubId = clubTarget?.clubId;
+  let createdNewClub = false;
+  let targetClubDisplayName: string | undefined;
   let linkedCoachId: string | undefined;
   let linkedMemberId: string | undefined;
 
@@ -546,39 +592,62 @@ export function applyRoleRequestModeration(
         return matchesId || matchesName;
       });
 
+      targetClubDisplayName = requestedClubName;
+      const effectiveDossier = clubTarget?.verificationDossier || linkedClubRequest?.verificationDossier;
+      const dossierComplete = isClubDossierComplete(effectiveDossier);
+
       if (existingClub) {
         targetClubId = existingClub.id;
-        nextClubs = prev.clubs.map((c) =>
-          c.id === existingClub.id
-            ? {
-                ...c,
-                moderationStatus: 'valide',
-                isPublic: true,
-                validatedBy: PRIMARY_ADMIN_EMAIL,
-                validatedAt: nowIso,
-                moderationReason: undefined,
-                lastUpdatedAt: nowIso,
-              }
-            : c
-        );
+        nextClubs = prev.clubs.map((c) => {
+          if (c.id !== existingClub.id) return c;
+          const mergedDossier = effectiveDossier || c.verificationDossier;
+          const finalVerified =
+            effectiveDossier !== undefined
+              ? dossierComplete
+              : isClubDossierComplete(mergedDossier) || Boolean(c.isVerified);
+          return {
+            ...c,
+            moderationStatus: 'valide',
+            isPublic: true,
+            isVerified: finalVerified,
+            verificationStatus: finalVerified ? 'verifie' : 'non_verifie',
+            verificationDossier: mergedDossier,
+            validatedBy: PRIMARY_ADMIN_EMAIL,
+            validatedAt: nowIso,
+            moderationReason: undefined,
+            lastUpdatedAt: nowIso,
+          };
+        });
       } else {
         // A role approval must also materialize the Club entity. Granting the
         // role without creating this record leaves the new Club invisible.
-        targetClubId = requestedClubId || `club-${Date.now()}`;
+        const baseIdSource = clubTarget?.id || linkedClubRequest?.id || requestId;
+        let nextClubId = requestedClubId || buildClubIdFromRequest(baseIdSource);
+        if (prev.clubs.some((c) => c.id === nextClubId)) {
+          nextClubId = `${nextClubId}-${prev.clubs.length + 1}`;
+        }
+        targetClubId = nextClubId;
+        createdNewClub = true;
+        const resolvedCity = clubTarget?.city || linkedClubRequest?.city || 'Alger';
         const createdClub: Club = {
-          id: targetClubId,
+          id: nextClubId,
           name: requestedClubName,
-          city: clubTarget?.city || linkedClubRequest?.city || '',
-          address: '',
-          phone: applicantPhone,
-          capacity: 0,
-          disciplines: [],
-          openingHours: '',
-          imageUrl: '',
-          managerName: applicantName,
-          rating: 0,
+          city: resolvedCity,
+          address: effectiveDossier?.address?.trim() || resolvedCity,
+          phone: effectiveDossier?.phone?.trim() || applicantPhone || '+213 00 00 00 00',
+          capacity: 120,
+          disciplines: roleTarget?.discipline ? [roleTarget.discipline] : [],
+          openingHours: '05h00 – 24h00',
+          imageUrl: DEFAULT_CLUB_IMAGE_URL,
+          managerName: effectiveDossier?.managerFullName?.trim() || applicantName,
+          rating: 4.8,
+          worksOnHolidays: true,
+          holidayHours: '09h00 – 14h00',
           moderationStatus: 'valide',
           isPublic: true,
+          isVerified: dossierComplete,
+          verificationStatus: dossierComplete ? 'verifie' : 'non_verifie',
+          verificationDossier: effectiveDossier,
           validatedBy: PRIMARY_ADMIN_EMAIL,
           validatedAt: nowIso,
           lastUpdatedAt: nowIso,
@@ -752,8 +821,9 @@ export function applyRoleRequestModeration(
         : undefined,
     targetUserId: identity.userId,
     targetEmail: applicantEmail,
-    targetName: clubTarget?.clubName || applicantName,
+    targetName: targetClubDisplayName || clubTarget?.clubName || applicantName,
     targetClubId,
+    createdNewClub,
     linkedCoachId,
     linkedMemberId,
   };

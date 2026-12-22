@@ -214,7 +214,8 @@ function toMinutes(hhmm: string): number {
 }
 
 function fromMinutes(total: number): string {
-  const clamped = Math.max(0, Math.min(23 * 60 + 55, total));
+  const clamped = Math.max(0, Math.min(24 * 60, total));
+  if (clamped === 24 * 60) return '24:00';
   const h = Math.floor(clamped / 60);
   const m = clamped % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -229,8 +230,8 @@ export function computeMovedSlot(
   targetStartTime: string
 ): { startTime: string; endTime: string } {
   const duration = Math.max(30, toMinutes(endTime) - toMinutes(startTime));
-  const targetStart = Math.max(6 * 60, Math.min(22 * 60 + 30, toMinutes(targetStartTime)));
-  const targetEnd = Math.min(23 * 60 + 45, targetStart + duration);
+  const targetStart = Math.max(5 * 60, Math.min(23 * 60 + 30, toMinutes(targetStartTime)));
+  const targetEnd = Math.min(24 * 60, targetStart + duration);
   return {
     startTime: fromMinutes(targetStart),
     endTime: fromMinutes(targetEnd),

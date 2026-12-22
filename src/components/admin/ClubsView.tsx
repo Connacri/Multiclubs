@@ -25,8 +25,9 @@ import { formatDateShort } from '../../utils/logic';
 import { ClubLocationPicker } from '../shared/ClubLocationPicker';
 import { AutocompleteField } from '../shared/AutocompleteField';
 import { ClubsMapView } from '../shared/ClubsMapView';
-import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
+import { FreshnessBadge, ModerationStatusPill, ClubVerificationBadge } from '../shared/FreshnessBadge';
 import { EASE_SMOOTH, Modal, SafeImage } from '../shared/UiPrimitives';
+import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 
 export interface PrefillClubCoords {
   lat: number;
@@ -75,11 +76,12 @@ export function ClubsView({
   const [phone, setPhone] = useState('');
   const [capacity, setCapacity] = useState(120);
   const [managerName, setManagerName] = useState('');
-  const [openingHours, setOpeningHours] = useState('07h00 – 22h00');
+  const [openingHours, setOpeningHours] = useState('05h00 – 24h00');
   const [worksOnHolidays, setWorksOnHolidays] = useState(true);
   const [holidayHours, setHolidayHours] = useState('09h00 – 14h00');
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [logoUrl, setLogoUrl] = useState<string>('');
+  const [logoUploading, setLogoUploading] = useState(false);
   const [coords, setCoords] = useState<LatLngPoint>(DEFAULT_MAP_CENTER);
   const [googlePlaceId, setGooglePlaceId] = useState<string | undefined>(undefined);
 
@@ -97,7 +99,7 @@ export function ClubsView({
     setPhone('');
     setCapacity(120);
     setManagerName('');
-    setOpeningHours('07h00 – 22h00');
+    setOpeningHours('05h00 – 24h00');
     setWorksOnHolidays(true);
     setHolidayHours('09h00 – 14h00');
     setDisciplines(disciplineOptions.slice(0, 2));
@@ -143,11 +145,15 @@ export function ClubsView({
   const handleLogoPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setLogoUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    setLogoUploading(true);
+    void uploadMediaWithFallback(file, 'clubs', { ownerId: editingClub?.id || name || 'club' })
+      .then((res) => {
+        if (res.url) setLogoUrl(res.url);
+      })
+      .catch(() => {
+        // Keep previous logo on upload error
+      })
+      .finally(() => setLogoUploading(false));
   };
 
   const toggleDisc = (d: Discipline) => {
@@ -156,7 +162,7 @@ export function ClubsView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !city.trim() || disciplines.length === 0) return;
+    if (!name.trim() || !city.trim() || disciplines.length === 0 || logoUploading) return;
 
     const payload = {
       name: name.trim(),
@@ -165,7 +171,7 @@ export function ClubsView({
       phone: phone.trim() || '+213 21 00 00 00',
       capacity: Math.max(20, capacity),
       disciplines,
-      openingHours: openingHours.trim() || '07h00 – 22h00',
+      openingHours: openingHours.trim() || '05h00 – 24h00',
       logoUrl: logoUrl || undefined,
       managerName: managerName.trim() || 'Responsable club',
       worksOnHolidays,
@@ -367,6 +373,10 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                         {club.disciplines.join(' · ')}
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <ClubVerificationBadge
+                          isVerified={club.isVerified}
+                          verificationStatus={club.verificationStatus}
+                        />
                         <ModerationStatusPill
                           status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')}
                         />

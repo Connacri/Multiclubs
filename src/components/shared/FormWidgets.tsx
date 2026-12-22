@@ -6,7 +6,7 @@ import { EASE_SMOOTH } from './UiPrimitives';
 import { useI18n } from '../../i18n/I18nContext';
 import { LOCALE_MAP } from '../../i18n/types';
 
-const QUICK_TIMES = ['08:00', '10:00', '12:00', '14:00', '17:30', '18:30', '19:30'];
+const QUICK_TIMES = ['05:00', '07:00', '09:00', '12:00', '15:00', '18:00', '20:00', '22:00', '23:00', '24:00'];
 
 function buildWeekdays(dateLocale: string): string[] {
   const fmt = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' });
@@ -317,7 +317,7 @@ export function TimeSlotField({
         <Clock className="h-4 w-4 text-apricot-600 dark:text-apricot-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
         <input
           id={id}
-          type="time"
+          type={value === '24:00' ? 'text' : 'time'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="field-input pl-9 font-mono font-semibold tabular-nums"
