@@ -249,6 +249,66 @@ describe('applyRoleRequestModeration & authorization', () => {
     assert.equal(resolved, 'club');
   });
 
+  it('creates and publishes a new Club when Founder approves a request without an existing club record', () => {
+    const db = makeDb({
+      clubRoleRequests: [
+        {
+          id: 'cr-new',
+          userId: 'u-new-club',
+          applicantName: 'Samir',
+          email: 'samir@atlas.dz',
+          phone: '0555123456',
+          clubName: 'Atlas Oran',
+          city: 'Oran',
+          message: 'Salle multisports',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+      roleRequests: [
+        {
+          id: 'rr-new',
+          userId: 'u-new-club',
+          applicantName: 'Samir',
+          email: 'samir@atlas.dz',
+          currentRole: 'visiteur',
+          requestedRole: 'club',
+          targetType: 'admin',
+          status: 'en_attente',
+          requestedAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const result = applyRoleRequestModeration(db, {
+      source: 'club_role',
+      requestId: 'cr-new',
+      status: 'valide',
+      actor: {
+        userId: 'founder-uid',
+        email: PRIMARY_ADMIN_EMAIL,
+        mode: 'admin',
+        isAdmin: true,
+        isPrimaryAdmin: true,
+      },
+      nowIso: '2026-12-21T12:00:00.000Z',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.grantedRole, 'club');
+    assert.ok(result.targetClubId);
+    const created = result.next.clubs.find((club) => club.id === result.targetClubId);
+    assert.ok(created);
+    assert.equal(created.name, 'Atlas Oran');
+    assert.equal(created.city, 'Oran');
+    assert.equal(created.managerName, 'Samir');
+    assert.equal(created.moderationStatus, 'valide');
+    assert.equal(created.isPublic, true);
+    assert.equal(result.next.clubRoleRequests?.[0].clubId, created.id);
+    assert.equal(result.next.clubRoleRequests?.[0].status, 'valide');
+    assert.equal(result.next.roleRequests?.[0].status, 'valide');
+  });
+
   it('blocks delegated admin from approving a club role request', () => {
     const check = canActorReviewRoleRequest(
       { requestedRole: 'club', targetType: 'admin', userId: 'u-club', email: 'samir@club.dz' },
