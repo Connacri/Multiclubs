@@ -6,6 +6,7 @@ import {
   Bell,
   BellRing,
   CalendarDays,
+  Camera,
   CreditCard,
   Dumbbell,
   Eye,
@@ -51,6 +52,7 @@ import type {
   InterestGroup,
   LoyaltyRewardRecord,
   MatchProposal,
+  Member,
   PersonalRecord,
   PulseClubDatabase,
   SeasonEventTheme,
@@ -92,6 +94,7 @@ import { AdSlotBanner, ProfileHomeAds } from '../shared/AdSlotBanner';
 import { ClubsMapView } from '../shared/ClubsMapView';
 import { ProfileManagerView } from '../shared/ProfileManagerView';
 import { PublicProfilePreview } from '../shared/PublicProfilePreview';
+import { MediaImagePicker } from '../shared/MediaImagePicker';
 import { getDisciplineColor } from '../../utils/disciplineColors';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 import { CatalogView, type CatalogOrderPayload } from '../shared/CatalogView';
@@ -164,6 +167,7 @@ export function ClientPortal({
   onOpenRoleAssistant,
   onToggleMasterclassInterestMember,
   onUpdateMemberDisciplines,
+  onEditMember,
   onBookConflictFreePack,
   onSaveCatalogItem,
   onDeleteCatalogItem,
@@ -253,6 +257,7 @@ export function ClientPortal({
   onSaveCatalogItem?: (item: CatalogItem) => void;
   onDeleteCatalogItem?: (itemId: string) => void;
   onCompleteCatalogOrder?: (payload: CatalogOrderPayload) => { ok: boolean; error?: string };
+  onEditMember?: (memberId: string, patch: Partial<Member>) => void;
   onUpdateCatalogOrderStatus?: (orderId: string, status: CatalogOrderStatus) => void;
   onApplyReferral?: (memberId: string, code: string) => { ok: boolean; message: string };
   onRedeemReward?: (memberId: string, title: string, pointsCost: number) => LoyaltyRewardRecord | null;
@@ -305,6 +310,9 @@ export function ClientPortal({
   );
   const [joyState, setJoyState] = useState<JoyLabState>(() => loadJoyLabState());
   const [wheelOpen, setWheelOpen] = useState(false);
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
+  const [avatarDraft, setAvatarDraft] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [pendingJoyTarget, setPendingJoyTarget] = useState<{
     tab: 'joy_lab';
     section: 'guerrilla' | 'jukebox';
@@ -778,11 +786,38 @@ export function ClientPortal({
                   <div className="flex-1 p-6 flex flex-col justify-between gap-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <img
-referrerPolicy="no-referrer"                         src={getMemberAvatar(member)}
-                        alt={member.fullName}
-                        className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
-                      />
+                      {onEditMember ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAvatarDraft(member.avatarUrl || '');
+                            setAvatarModalOpen(true);
+                          }}
+                          title="Modifier la photo de profil"
+                          aria-label="Modifier la photo de profil"
+                          className="group relative shrink-0 rounded-full cursor-pointer"
+                        >
+                          <img
+                            referrerPolicy="no-referrer"
+                            src={getMemberAvatar(member)}
+                            alt={member.fullName}
+                            className="h-14 w-14 rounded-full object-cover ring-2 ring-apricot-400"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-apricot-500 text-petrol-950 ring-2 ring-white dark:ring-slate-900 transition-transform group-hover:scale-110"
+                          >
+                            <Camera className="h-3 w-3" />
+                          </span>
+                        </button>
+                      ) : (
+                        <img
+                          referrerPolicy="no-referrer"
+                          src={getMemberAvatar(member)}
+                          alt={member.fullName}
+                          className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
+                        />
+                      )}
                       <div className="min-w-0">
                         <p className="text-xs text-slate-500 dark:text-slate-400">Statut d’adhésion</p>
                         <div className="mt-1">
@@ -1797,6 +1832,50 @@ referrerPolicy="no-referrer"                         src={getMemberAvatar(member
           onNotify?.(`Bravo ! Cadeau du jour : ${prize.label}`, 'success');
         }}
       />
+      {onEditMember && member && (
+        <Modal
+          open={avatarModalOpen}
+          onClose={() => setAvatarModalOpen(false)}
+          title="Modifier ma photo de profil"
+          subtitle="Importez une image ou saisissez une URL https://…"
+          maxWidth="max-w-md"
+        >
+          <div className="space-y-4">
+            <MediaImagePicker
+              label="Photo de profil"
+              helperText="Affichée sur votre carte membre et votre espace adhérent."
+              value={avatarDraft}
+              onChange={setAvatarDraft}
+              folder="avatars"
+              ownerId={member.id}
+              shape="circle"
+              uploadLabel="Importer photo"
+              showUrlInput
+              onUploadingChange={setAvatarUploading}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAvatarModalOpen(false)}
+                className="min-h-[40px] rounded-full border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:text-slate-300"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={avatarUploading}
+                onClick={() => {
+                  onEditMember(member.id, { avatarUrl: avatarDraft || undefined });
+                  setAvatarModalOpen(false);
+                }}
+                className="btn-amber min-h-[40px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-petrol-950 hover:bg-apricot-400 disabled:opacity-60 cursor-pointer"
+              >
+                Enregistrer
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

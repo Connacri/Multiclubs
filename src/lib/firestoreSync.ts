@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -728,6 +729,9 @@ export async function saveMyUserProfile(
         // Security rules forbid non-admins from changing preferredRole directly.
         preferredRole: currentCloudRole || 'visiteur',
       };
+      if (profile.photoURL !== undefined && !safePhoto && !profile.photoURL.startsWith('data:')) {
+        safeUpdatePayload.photoURL = deleteField();
+      }
       await updateDoc(userRef, safeUpdatePayload);
     }
 
@@ -904,6 +908,9 @@ export async function saveRoleProfileToCloud(
       if (snap.exists()) {
         if (isAdmin) {
           payload.status = entry.status;
+        }
+        if (entry.photoURL !== undefined && !safePhoto && !entry.photoURL.startsWith('data:')) {
+          payload.photoURL = deleteField();
         }
         await updateDoc(ref, payload);
       } else {

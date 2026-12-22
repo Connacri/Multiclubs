@@ -7069,6 +7069,7 @@ export default function App() {
                       onRenewMember={handleRenewMember}
                       onToggleSuspend={handleToggleSuspend}
                       onModerateMember={handleModerateMember}
+                      onEditMember={handleEditMember}
                       onDeleteMember={mode === 'admin' ? handleDeleteMember : undefined}
                       showNewModal={showNewMemberModal}
                       setShowNewModal={setShowNewMemberModal}
@@ -7500,6 +7501,7 @@ export default function App() {
                     onOpenMembershipRequest={() => setMembershipModalOpen(true)}
                     onToggleMasterclassInterestMember={handleToggleMasterclassInterestMember}
                     onUpdateMemberDisciplines={handleUpdateMemberDisciplines}
+                    onEditMember={handleEditMember}
                     onBookConflictFreePack={handleBookConflictFreePack}
                     onSaveCatalogItem={handleSaveCatalogItem}
                     onDeleteCatalogItem={handleDeleteCatalogItem}

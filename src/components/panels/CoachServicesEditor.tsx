@@ -219,13 +219,14 @@ export function CoachServicesEditor({
         {/* Affiliation Selector */}
         <MediaImagePicker
           label="Photo de profil coach (optionnel)"
-          helperText="Affichée sur votre fiche publique, les créneaux et les suggestions."
+          helperText="Affichée sur votre fiche publique, les créneaux et les suggestions (fichier ou URL https://…)."
           value={avatarUrl}
           onChange={setAvatarUrl}
           folder="coaches"
           ownerId={coach?.id || name || 'coach'}
           shape="circle"
           uploadLabel="Importer photo"
+          showUrlInput
           onUploadingChange={setAvatarUploading}
         />
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
+  Camera,
   CheckCircle2,
   Database,
   Edit3,
@@ -212,6 +213,7 @@ export function ProfileManagerView({
   const [seedingAll, setSeedingAll] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const onToastRef = useRef(onToast);
+  const photoPickerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     onToastRef.current = onToast;
@@ -564,17 +566,32 @@ export function ProfileManagerView({
         />
         <div className="p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          {user.photoURL ? (
-            <img
-referrerPolicy="no-referrer"               src={user.photoURL}
-              alt=""
-              className="h-14 w-14 rounded-2xl object-cover ring-2 ring-apricot-400 shrink-0"
-            />
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-apricot-400 font-display text-xl font-extrabold">
-              {(profileForm.displayName || user.email || 'U')[0].toUpperCase()}
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => photoPickerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            title="Modifier la photo de profil"
+            aria-label="Modifier la photo de profil"
+            className="group relative shrink-0 rounded-2xl cursor-pointer focus-visible:outline-2 focus-visible:outline-apricot-400"
+          >
+            {profileForm.photoURL || user.photoURL ? (
+              <img
+                referrerPolicy="no-referrer"
+                src={profileForm.photoURL || user.photoURL || ''}
+                alt=""
+                className="h-14 w-14 rounded-2xl object-cover ring-2 ring-apricot-400 shrink-0"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-apricot-400 font-display text-xl font-extrabold ring-2 ring-white/20">
+                {(profileForm.displayName || user.email || 'U')[0].toUpperCase()}
+              </div>
+            )}
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-apricot-500 text-petrol-950 shadow-sm ring-2 ring-petrol-900 transition-transform group-hover:scale-110"
+            >
+              <Camera className="h-3.5 w-3.5" />
+            </span>
+          </button>
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-extrabold text-white truncate">
               Profils &amp; Rôles — CRUD Cloud
@@ -717,28 +734,6 @@ referrerPolicy="no-referrer"               src={user.photoURL}
             </div>
           </div>
           <div>
-            <label className="field-label" htmlFor="my-club">
-              Club rattaché
-            </label>
-            <select
-              id="my-club"
-              className="field-select"
-              value={profileForm.clubId || ''}
-              onChange={(e) => setProfileForm((p) => ({ ...p, clubId: e.target.value }))}
-            >
-              <option value="">Aucun club (Indépendant)</option>
-              {availableClubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.moderationStatus === 'en_attente' ? ' (En attente)' : ''}
-                </option>
-              ))}
-              {profileForm.clubId && !availableClubs.some((c) => c.id === profileForm.clubId) && (
-                <option value={profileForm.clubId}>{clubName(profileForm.clubId)}</option>
-              )}
-            </select>
-          </div>
-          <div>
             <label className="field-label" htmlFor="my-phone">
               Téléphone (privé)
             </label>
@@ -803,16 +798,17 @@ referrerPolicy="no-referrer"               src={user.photoURL}
               onChange={(e) => setProfileForm((p) => ({ ...p, companyName: e.target.value }))}
             />
           </div>
-          <div className="md:col-span-2">
+          <div ref={photoPickerRef} className="md:col-span-2">
             <MediaImagePicker
               label="Photo de profil"
-              helperText="Envoyée dans le bucket Supabase et synchronisée sur votre compte."
+              helperText="Importez une image ou saisissez une URL https://… synchronisée sur votre compte."
               value={profileForm.photoURL || ''}
               onChange={(url) => setProfileForm((p) => ({ ...p, photoURL: url }))}
               folder="avatars"
               ownerId={user.uid || 'user'}
               shape="circle"
               uploadLabel="Importer photo"
+              showUrlInput
               onUploadingChange={setProfilePhotoUploading}
             />
           </div>
@@ -1075,7 +1071,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
         <form onSubmit={handleSaveRoleEntry} className="space-y-4">
           <MediaImagePicker
             label="Photo du profil (optionnel)"
-            helperText="Affichée sur l’annuaire des rôles et la fiche publique."
+            helperText="Affichée sur l’annuaire des rôles et la fiche publique (fichier ou URL https://…)."
             value={entryForm.photoURL || ''}
             onChange={(url) => setEntryForm((p) => ({ ...p, photoURL: url }))}
             folder="avatars"
@@ -1083,6 +1079,7 @@ referrerPolicy="no-referrer"                           src={entry.photoURL}
             shape="circle"
             compact
             uploadLabel="Importer photo"
+            showUrlInput
             onUploadingChange={setEntryPhotoUploading}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

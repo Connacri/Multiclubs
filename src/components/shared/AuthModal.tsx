@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Camera,
   CheckCircle2,
   Cloud,
   Database,
@@ -10,6 +11,7 @@ import {
   LogOut,
   Mail,
   RefreshCw,
+  Save,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -17,7 +19,12 @@ import {
 import type { AppRole, PulseClubDatabase } from '../../types/pulseclub';
 import { useFirebase } from '../../contexts/FirebaseContext';
 import { isQuotaExceededError } from '../../lib/firebase';
-import { seedAllDatabasesOnce } from '../../lib/firestoreSync';
+import {
+  fetchMyUserProfile,
+  saveMyUserProfile,
+  seedAllDatabasesOnce,
+} from '../../lib/firestoreSync';
+import { MediaImagePicker } from './MediaImagePicker';
 import { Modal } from './UiPrimitives';
 
 type AuthTab = 'signin' | 'signup' | 'forgot';
@@ -62,6 +69,7 @@ export function AuthModal({
     sendPasswordReset,
     resendVerificationEmail,
     refreshAuthUser,
+    updateAuthProfile,
     signOutUser,
   } = useFirebase();
 
@@ -80,15 +88,21 @@ export function AuthModal({
   }>({});
   const [resetSent, setResetSent] = useState(false);
   const [seedingAll, setSeedingAll] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState(false);
+  const [photoDraft, setPhotoDraft] = useState('');
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   useEffect(() => {
     if (open) {
       setLocalError(null);
       setFieldErrors({});
       setResetSent(false);
+      setEditingPhoto(false);
+      setPhotoDraft(user?.photoURL || '');
       clearAuthError();
     }
-  }, [open, clearAuthError]);
+  }, [open, user?.photoURL, clearAuthError]);
 
   const switchTab = (next: AuthTab) => {
     setTab(next);
@@ -237,46 +251,133 @@ export function AuthModal({
     >
       {user ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-petrol-50/80 p-3.5 dark:bg-white/5">
-            {user.photoURL ? (
-              <img
-referrerPolicy="no-referrer"                 src={user.photoURL}
-                alt=""
-                className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400"
-              />
-            ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-petrol-800 text-apricot-400 font-bold text-lg">
-                {(user.displayName || user.email || 'U')[0].toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
-                {user.displayName || 'Utilisateur PulseClub'}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{user.email}</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
+          <div className="rounded-2xl bg-petrol-50/80 p-3.5 dark:bg-white/5 space-y-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoDraft(user.photoURL || '');
+                  setEditingPhoto((v) => !v);
+                }}
+                title="Modifier la photo de profil"
+                aria-label="Modifier la photo de profil"
+                className="group relative shrink-0 rounded-full cursor-pointer"
+              >
+                {user.photoURL ? (
+                  <img
+                    referrerPolicy="no-referrer"
+                    src={user.photoURL}
+                    alt=""
+                    className="h-12 w-12 rounded-full object-cover ring-2 ring-apricot-400"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-petrol-800 text-apricot-400 font-bold text-lg">
+                    {(user.displayName || user.email || 'U')[0].toUpperCase()}
+                  </div>
+                )}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    isAdmin
-                      ? 'bg-apricot-100 text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-200'
-                      : 'bg-petrol-100 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
-                  }`}
+                  aria-hidden="true"
+                  className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-apricot-500 text-petrol-950 ring-2 ring-white dark:ring-petrol-950 transition-transform group-hover:scale-110"
                 >
-                  <ShieldCheck className="h-3 w-3" />
-                  {isAdmin ? 'Administrateur' : ROLE_BADGE_LABELS[currentRole]}
+                  <Camera className="h-3 w-3" />
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    user.emailVerified
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
-                      : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3 w-3" />
-                  {user.emailVerified ? 'E-mail vérifié' : 'E-mail non vérifié'}
-                </span>
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
+                  {user.displayName || 'Utilisateur PulseClub'}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{user.email}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      isAdmin
+                        ? 'bg-apricot-100 text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-200'
+                        : 'bg-petrol-100 text-petrol-800 dark:bg-white/10 dark:text-slate-200'
+                    }`}
+                  >
+                    <ShieldCheck className="h-3 w-3" />
+                    {isAdmin ? 'Administrateur' : ROLE_BADGE_LABELS[currentRole]}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      user.emailVerified
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    {user.emailVerified ? 'E-mail vérifié' : 'E-mail non vérifié'}
+                  </span>
+                </div>
               </div>
             </div>
+
+            {editingPhoto && (
+              <div className="pt-2 border-t border-petrol-200/60 dark:border-white/10 space-y-2.5">
+                <MediaImagePicker
+                  label="Photo de profil"
+                  helperText="Importez une image ou saisissez une URL https://…"
+                  value={photoDraft}
+                  onChange={setPhotoDraft}
+                  folder="avatars"
+                  ownerId={user.uid}
+                  shape="circle"
+                  compact
+                  uploadLabel="Importer"
+                  showUrlInput
+                  onUploadingChange={setPhotoUploading}
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPhoto(false);
+                      setPhotoDraft(user.photoURL || '');
+                    }}
+                    className="rounded-full border border-petrol-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:bg-transparent dark:text-slate-200"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingPhoto || photoUploading}
+                    onClick={async () => {
+                      if (!user) return;
+                      setSavingPhoto(true);
+                      try {
+                        await updateAuthProfile(
+                          user.displayName || user.email?.split('@')[0] || 'Membre',
+                          photoDraft
+                        );
+                        if (user.emailVerified) {
+                          const existing = await fetchMyUserProfile(user);
+                          if (existing) {
+                            await saveMyUserProfile(user, { ...existing, photoURL: photoDraft });
+                          }
+                        }
+                        setEditingPhoto(false);
+                        onToast('Photo de profil mise à jour.', 'success');
+                      } catch (err) {
+                        onToast(
+                          isQuotaExceededError(err)
+                            ? 'Quota Cloud dépassé pour aujourd’hui.'
+                            : err instanceof Error
+                            ? err.message
+                            : 'Impossible de mettre à jour la photo.',
+                          'error'
+                        );
+                      } finally {
+                        setSavingPhoto(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-petrol-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-petrol-700 disabled:opacity-60 cursor-pointer dark:bg-apricot-500 dark:text-petrol-950"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{savingPhoto ? 'Enregistrement…' : 'Enregistrer'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {!user.emailVerified && (

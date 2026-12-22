@@ -3,6 +3,7 @@ import { THEME_ASSETS } from '../../data/themeAssets';
 import { DEFAULT_PLANS } from '../../data/seedData';
 import { motion } from 'framer-motion';
 import {
+  Camera,
   Download,
   RefreshCw,
   Search,
@@ -65,6 +66,7 @@ export function MembersView({
   onRenewMember,
   onToggleSuspend,
   onModerateMember,
+  onEditMember,
   onDeleteMember,
   showNewModal,
   setShowNewModal,
@@ -75,6 +77,7 @@ export function MembersView({
   onRenewMember: (memberId: string, planType: MembershipPlanType, method: PaymentMethod, cardId?: string, cashReceived?: number) => { ok: boolean; error?: string };
   onToggleSuspend: (memberId: string) => void;
   onModerateMember?: (memberId: string, status: 'valide' | 'pause' | 'suspendu' | 'revoque' | 'refusee', reason?: string) => void;
+  onEditMember?: (memberId: string, patch: Partial<Member>) => void;
   onDeleteMember?: (memberId: string) => void;
   showNewModal: boolean;
   setShowNewModal: (open: boolean) => void;
@@ -92,6 +95,7 @@ export function MembersView({
   const [clubFilter, setClubFilter] = useState(scopedClubId || 'all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [editingMemberPhoto, setEditingMemberPhoto] = useState(false);
   const [renewPlan, setRenewPlan] = useState<MembershipPlanType>('mensuel');
   const [renewMethod, setRenewMethod] = useState<PaymentMethod>('cash');
   const [renewCardId, setRenewCardId] = useState('');
@@ -480,7 +484,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
 
           <MediaImagePicker
             label="Photo de profil de l’adhérent (optionnel)"
-            helperText="Affichée sur la fiche membre, le badge d’accès et la liste du club."
+            helperText="Affichée sur la fiche membre, le badge d’accès et la liste du club (fichier ou URL https://…)."
             value={avatarUrl}
             onChange={setAvatarUrl}
             folder="avatars"
@@ -488,6 +492,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
             shape="circle"
             fallbackIcon={<Users className="h-5 w-5" />}
             uploadLabel="Importer photo"
+            showUrlInput
             onUploadingChange={setAvatarUploading}
           />
 
@@ -724,7 +729,10 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
       {/* Member Detail SlideOver */}
       <SlideOver
         open={Boolean(selectedMember)}
-        onClose={() => setSelectedMemberId(null)}
+        onClose={() => {
+          setSelectedMemberId(null);
+          setEditingMemberPhoto(false);
+        }}
         title={selectedMember?.fullName || ''}
         subtitle={
           selectedMember
@@ -756,26 +764,68 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
                 size="compact"
               />
               <div className="flex flex-col sm:flex-row items-center gap-4 p-4">
-              <img
-                referrerPolicy="no-referrer"
-                src={getMemberAvatar(selectedMember)}
-                alt={selectedMember.fullName}
-                className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
-              />
-              <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0">
-                <StatusText status={selectedMember.status} />
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {getPlanById(availablePlans, selectedMember.planType)?.label}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Valide du {formatDateShort(selectedMember.startDate)} au {formatDateShort(selectedMember.endDate)}
-                </p>
-                <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                  Score perf. {selectedMember.performanceScore}/100 · Présence {calculateAttendanceRate(db.attendance, selectedMember.id)}%
-                </p>
+                {onEditMember ? (
+                  <button
+                    type="button"
+                    onClick={() => setEditingMemberPhoto((v) => !v)}
+                    title="Modifier la photo de profil"
+                    aria-label="Modifier la photo de profil"
+                    className="group relative shrink-0 rounded-full cursor-pointer"
+                  >
+                    <img
+                      referrerPolicy="no-referrer"
+                      src={getMemberAvatar(selectedMember)}
+                      alt={selectedMember.fullName}
+                      className="h-16 w-16 rounded-full object-cover ring-2 ring-apricot-400"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-apricot-500 text-petrol-950 ring-2 ring-white dark:ring-slate-900 transition-transform group-hover:scale-110"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                ) : (
+                  <img
+                    referrerPolicy="no-referrer"
+                    src={getMemberAvatar(selectedMember)}
+                    alt={selectedMember.fullName}
+                    className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-apricot-400"
+                  />
+                )}
+                <div className="space-y-1.5 text-center sm:text-left flex-1 min-w-0">
+                  <StatusText status={selectedMember.status} />
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {getPlanById(availablePlans, selectedMember.planType)?.label}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Valide du {formatDateShort(selectedMember.startDate)} au {formatDateShort(selectedMember.endDate)}
+                  </p>
+                  <p className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    Score perf. {selectedMember.performanceScore}/100 · Présence {calculateAttendanceRate(db.attendance, selectedMember.id)}%
+                  </p>
+                </div>
+                <QrBadge code={selectedMember.memberCode} size={84} />
               </div>
-              <QrBadge code={selectedMember.memberCode} size={84} />
-              </div>
+              {onEditMember && editingMemberPhoto && (
+                <div className="px-4 pb-4">
+                  <MediaImagePicker
+                    label="Modifier la photo de l’adhérent"
+                    helperText="Importez une image ou saisissez une URL https://…"
+                    value={selectedMember.avatarUrl || ''}
+                    onChange={(url) =>
+                      onEditMember(selectedMember.id, { avatarUrl: url || undefined })
+                    }
+                    folder="avatars"
+                    ownerId={selectedMember.id}
+                    shape="circle"
+                    compact
+                    fallbackIcon={<Users className="h-5 w-5" />}
+                    uploadLabel="Importer photo"
+                    showUrlInput
+                  />
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-sm">

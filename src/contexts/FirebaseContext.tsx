@@ -296,15 +296,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
   const updateAuthProfile = useCallback(async (displayName: string, photoURL?: string) => {
     if (!auth.currentUser) return;
+    const trimmedPhoto = photoURL?.trim() ?? undefined;
     const safePhoto =
-      photoURL &&
-      photoURL.length <= 500 &&
-      (photoURL.startsWith('https://') || photoURL.startsWith('http://'))
-        ? photoURL.trim()
+      trimmedPhoto &&
+      trimmedPhoto.length <= 500 &&
+      (trimmedPhoto.startsWith('https://') || trimmedPhoto.startsWith('http://'))
+        ? trimmedPhoto
+        : trimmedPhoto === ''
+        ? ''
         : undefined;
     await updateProfile(auth.currentUser, {
       displayName: displayName.trim().slice(0, 100),
-      ...(safePhoto ? { photoURL: safePhoto } : {}),
+      ...(safePhoto !== undefined ? { photoURL: safePhoto } : {}),
     });
     const fresh = auth.currentUser;
     if (fresh) {
