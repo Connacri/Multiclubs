@@ -523,27 +523,75 @@ export function applyRoleRequestModeration(
 
   if (status === 'valide') {
     if (effectiveRole === 'club') {
-      const targetClubNameNorm = normText(clubTarget?.clubName);
-      nextClubs = prev.clubs.map((c) => {
+      const linkedClubRequest = nextClubReqs.find((r) =>
+        matchesRoleRequestUser(r, identity)
+      );
+      const requestedClubName =
+        clubTarget?.clubName?.trim() ||
+        linkedClubRequest?.clubName?.trim() ||
+        (roleTarget?.targetName &&
+        !/^administration\\b/i.test(roleTarget.targetName.trim())
+          ? roleTarget.targetName.trim()
+          : '') ||
+        roleTarget?.message?.trim().slice(0, 60) ||
+        `${applicantName} Club`;
+      const targetClubNameNorm = normText(requestedClubName);
+      const existingClub = prev.clubs.find((c) => {
         const matchesId = Boolean(clubTarget?.clubId && c.id === clubTarget.clubId);
         const matchesName = Boolean(
           targetClubNameNorm && normText(c.name) === targetClubNameNorm
         );
-        if (matchesId || matchesName) {
-          targetClubId = c.id;
-          if (c.moderationStatus === 'en_attente') {
-            return {
-              ...c,
-              moderationStatus: 'valide',
-              isPublic: true,
-              validatedBy: PRIMARY_ADMIN_EMAIL,
-              validatedAt: nowIso,
-              moderationReason: undefined,
-            };
-          }
-        }
-        return c;
+        return matchesId || matchesName;
       });
+
+      if (existingClub) {
+        targetClubId = existingClub.id;
+        nextClubs = prev.clubs.map((c) =>
+          c.id === existingClub.id
+            ? {
+                ...c,
+                moderationStatus: 'valide',
+                isPublic: true,
+                validatedBy: PRIMARY_ADMIN_EMAIL,
+                validatedAt: nowIso,
+                moderationReason: undefined,
+                lastUpdatedAt: nowIso,
+              }
+            : c
+        );
+      } else {
+        // A role approval must also materialize the Club entity. Granting the
+        // role without creating this record leaves the new Club invisible.
+        targetClubId = clubTarget?.clubId || `club-${Date.now()}`;
+        const createdClub: Club = {
+          id: targetClubId,
+          name: requestedClubName,
+          city: clubTarget?.city || linkedClubRequest?.city || '',
+          address: '',
+          phone: applicantPhone,
+          capacity: 0,
+          disciplines: [],
+          openingHours: '',
+          imageUrl: '',
+          managerName: applicantName,
+          rating: 0,
+          moderationStatus: 'valide',
+          isPublic: true,
+          validatedBy: PRIMARY_ADMIN_EMAIL,
+          validatedAt: nowIso,
+          lastUpdatedAt: nowIso,
+          scheduleUpdatedAt: nowIso,
+        };
+        nextClubs = [...prev.clubs, createdClub];
+      }
+
+      // Persist the generated club ID on the approved request so subsequent
+      // moderation/reconciliation remains idempotent and traceable.
+      nextClubReqs = nextClubReqs.map((r) =>
+        matchesRoleRequestUser(r, identity)
+          ? { ...r, clubId: targetClubId }
+          : r
+      );
     } else if (effectiveRole === 'coach') {
       const isClubCoach = roleTarget?.targetType === 'club' && Boolean(roleTarget.targetId);
       const resolvedClubId = isClubCoach ? roleTarget!.targetId! : '';
