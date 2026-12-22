@@ -43,8 +43,18 @@ import {
   REQUIRED_CLUB_DOSSIER_DOCS,
 } from '../../utils/roleRequestLogic';
 import { ROLE_LABELS as ROLE_NAME } from '../../utils/roleAccess';
+import {
+  DocumentPreviewModal,
+  DocumentThumbnailCard,
+  type DocumentPreviewItem,
+} from './DocumentPreviewModal';
 import { Modal } from './UiPrimitives';
 import { MediaImagePicker } from './MediaImagePicker';
+import {
+  ClubVerificationBadge,
+  ModerationStatusPill,
+  ValidationHeroBadge,
+} from './FreshnessBadge';
 
 export interface RoleRequestPayload {
   requestedRole: AppRole;
@@ -147,28 +157,6 @@ const ROLE_CARDS: RoleCardInfo[] = [
   },
 ];
 
-function StatusPill({ status }: { status: ModerationStatus }) {
-  if (status === 'valide') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
-        <CheckCircle2 className="h-3 w-3" /> Validée
-      </span>
-    );
-  }
-  if (status === 'refusee' || status === 'revoque') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
-        <XCircle className="h-3 w-3" /> {status === 'revoque' ? 'Révoquée' : 'Refusée'}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-      <Clock3 className="h-3 w-3" /> En attente
-    </span>
-  );
-}
-
 export function RoleAssistantModal({
   open,
   onClose,
@@ -209,6 +197,7 @@ export function RoleAssistantModal({
   const [email, setEmail] = useState(userEmail || '');
   const [phone, setPhone] = useState('');
   const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
+  const [docViewer, setDocViewer] = useState<{ items: DocumentPreviewItem[]; index: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -562,6 +551,7 @@ export function RoleAssistantModal({
   };
 
   return (
+    <>
     <Modal
       open={open}
       onClose={() => {
@@ -618,33 +608,71 @@ export function RoleAssistantModal({
               </p>
             </div>
 
-            {existingRequest && existingRequest.requestedRole !== 'admin' && (
-              <div className="rounded-2xl border border-petrol-300 bg-petrol-50/90 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-apricot-500/35 dark:bg-petrol-950/60">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-xs font-extrabold text-petrol-950 dark:text-white">
-                      Ma demande unique · {ROLE_NAME[existingRequest.requestedRole]}
-                    </span>
-                    <StatusPill status={existingRequest.status} />
+            {existingRequest && existingRequest.requestedRole !== 'admin' && (() => {
+              const linkedClubReq =
+                existingRequest.requestedRole === 'club'
+                  ? allClubRoleRequests.find((cr) =>
+                      (existingRequest.userId && cr.userId === existingRequest.userId) ||
+                      (cr.email &&
+                        existingRequest.email &&
+                        cr.email.trim().toLowerCase() === existingRequest.email.trim().toLowerCase())
+                    )
+                  : undefined;
+              const isVerifiedClub =
+                existingRequest.status === 'valide' &&
+                existingRequest.requestedRole === 'club' &&
+                Boolean(linkedClubReq && isClubDossierComplete(linkedClubReq.verificationDossier));
+              const isApproved = existingRequest.status === 'valide';
+              return (
+                <div className="space-y-2.5">
+                  {isApproved && (
+                    <ValidationHeroBadge
+                      variant={isVerifiedClub ? 'verified' : 'accepted'}
+                      title={
+                        isVerifiedClub
+                          ? 'Dossier validé & vérifié'
+                          : existingRequest.requestedRole === 'club'
+                          ? 'Dossier Club validé & accepté'
+                          : `Demande ${ROLE_NAME[existingRequest.requestedRole]} acceptée`
+                      }
+                      subtitle={
+                        isVerifiedClub
+                          ? `Votre club « ${linkedClubReq?.clubName || ''} » est officiellement publié avec le badge Vérifié.`
+                          : existingRequest.requestedRole === 'club'
+                          ? `Votre club « ${linkedClubReq?.clubName || ''} » a été accepté et publié par ${PRIMARY_ADMIN_EMAIL}.`
+                          : `Votre nouveau rôle ${ROLE_NAME[existingRequest.requestedRole]} est actif.`
+                      }
+                    />
+                  )}
+                  <div className="rounded-2xl border border-petrol-300 bg-petrol-50/90 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-apricot-500/35 dark:bg-petrol-950/60">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-xs font-extrabold text-petrol-950 dark:text-white">
+                          Ma demande unique · {ROLE_NAME[existingRequest.requestedRole]}
+                        </span>
+                        <ModerationStatusPill status={existingRequest.status} size={isApproved ? 'lg' : 'sm'} />
+                        {isVerifiedClub && <ClubVerificationBadge isVerified size="lg" />}
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-petrol-800 dark:text-slate-300">
+                        Une seule demande par utilisateur — vous pouvez la modifier à tout moment
+                        (toute modification repasse en attente de validation des concernés).
+                        {existingRequest.targetName ? ` Validateur : ${existingRequest.targetName}.` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenRole(existingRequest.requestedRole as Exclude<AppRole, 'admin'>)
+                      }
+                      className="shrink-0 self-start sm:self-center inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-petrol-900 px-4 text-xs font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 cursor-pointer"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>Modifier ma demande</span>
+                    </button>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-petrol-800 dark:text-slate-300">
-                    Une seule demande par utilisateur — vous pouvez la modifier à tout moment
-                    (toute modification repasse en attente de validation des concernés).
-                    {existingRequest.targetName ? ` Validateur : ${existingRequest.targetName}.` : ''}
-                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleOpenRole(existingRequest.requestedRole as Exclude<AppRole, 'admin'>)
-                  }
-                  className="shrink-0 self-start sm:self-center inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-petrol-900 px-4 text-xs font-bold text-white hover:bg-petrol-800 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 cursor-pointer"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  <span>Modifier ma demande</span>
-                </button>
-              </div>
-            )}
+              );
+            })()}
 
             {onOpenMembershipRequest && (
               <div className="rounded-2xl border border-apricot-300 bg-apricot-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 dark:border-apricot-500/35 dark:bg-apricot-500/12">
@@ -749,10 +777,26 @@ export function RoleAssistantModal({
                   <span>Ma demande unique de changement de profil</span>
                 </h3>
                 <div className="space-y-2">
-                  {myRequests.map((req) => (
+                  {myRequests.map((req) => {
+                    const linkedCr =
+                      req.requestedRole === 'club'
+                        ? allClubRoleRequests.find((cr) =>
+                            (req.userId && cr.userId === req.userId) ||
+                            (cr.email && req.email && cr.email.trim().toLowerCase() === req.email.trim().toLowerCase())
+                          )
+                        : undefined;
+                    const verified =
+                      req.status === 'valide' &&
+                      req.requestedRole === 'club' &&
+                      Boolean(linkedCr && isClubDossierComplete(linkedCr.verificationDossier));
+                    return (
                     <div
                       key={req.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-xs border border-slate-100 dark:bg-petrol-950/50 dark:border-white/10"
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs border ${
+                        req.status === 'valide'
+                          ? 'bg-emerald-50/70 border-emerald-300 dark:bg-emerald-950/30 dark:border-emerald-500/40'
+                          : 'bg-white border-slate-100 dark:bg-petrol-950/50 dark:border-white/10'
+                      }`}
                     >
                       <div className="min-w-0 space-y-0.5">
                         <p className="font-bold text-petrol-900 dark:text-white">
@@ -769,8 +813,9 @@ export function RoleAssistantModal({
                           </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <StatusPill status={req.status} />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <ModerationStatusPill status={req.status} size={req.status === 'valide' ? 'lg' : 'sm'} />
+                        {verified && <ClubVerificationBadge isVerified size="lg" />}
                         {req.requestedRole !== 'admin' && (
                           <button
                             type="button"
@@ -785,7 +830,8 @@ export function RoleAssistantModal({
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -823,27 +869,51 @@ export function RoleAssistantModal({
                               (req.userId && cr.userId === req.userId) ||
                               (cr.email && req.email && cr.email.trim().toLowerCase() === req.email.trim().toLowerCase())
                           );
-                          const agrement = linkedClubReq?.verificationDossier?.documents?.find(
-                            (d) => d.kind === 'agrement_sportif'
-                          );
-                          if (!agrement) return null;
-                          const canPreview = Boolean(
-                            agrement.url &&
-                              (/^https?:\/\//i.test(agrement.url) ||
-                                /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(agrement.url))
-                          );
+                          if (!linkedClubReq) return null;
+                          const previewItems: DocumentPreviewItem[] = [
+                            ...(linkedClubReq.verificationDossier?.documents || []).map((doc) => ({
+                              label: doc.label,
+                              fileName: doc.fileName,
+                              url: doc.url,
+                              mimeType: doc.mimeType,
+                              fileSizeKb: doc.fileSizeKb,
+                              uploadedAt: doc.uploadedAt,
+                              kind: doc.kind,
+                            })),
+                            ...(linkedClubReq.logoUrl
+                              ? [
+                                  {
+                                    label: 'Logo du club',
+                                    fileName: `${linkedClubReq.clubName}-logo.png`,
+                                    url: linkedClubReq.logoUrl,
+                                    mimeType: 'image/png',
+                                    uploadedAt: linkedClubReq.requestedAt,
+                                  },
+                                ]
+                              : []),
+                            ...(linkedClubReq.imageUrl
+                              ? [
+                                  {
+                                    label: 'Photo de couverture',
+                                    fileName: `${linkedClubReq.clubName}-cover.jpg`,
+                                    url: linkedClubReq.imageUrl,
+                                    mimeType: 'image/jpeg',
+                                    uploadedAt: linkedClubReq.requestedAt,
+                                  },
+                                ]
+                              : []),
+                          ];
+                          if (previewItems.length === 0) return null;
                           return (
-                            <div className="flex items-center gap-2 pt-1">
-                              {canPreview && agrement.mimeType?.startsWith('image/') && (
-                                <img
-                                  src={agrement.url}
-                                  alt="Agrément sportif"
-                                  className="h-9 w-12 rounded-md object-cover border border-emerald-300 dark:border-emerald-500/40"
+                            <div className="flex flex-wrap gap-1.5 pt-1.5">
+                              {previewItems.map((item, idx) => (
+                                <DocumentThumbnailCard
+                                  key={`${req.id}-${item.kind || item.label}-${idx}`}
+                                  doc={item}
+                                  compact
+                                  onInspect={() => setDocViewer({ items: previewItems, index: idx })}
                                 />
-                              )}
-                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                Agrément joint : {agrement.fileName}
-                              </span>
+                              ))}
                             </div>
                           );
                         })()}
@@ -1229,12 +1299,6 @@ export function RoleAssistantModal({
                     {(() => {
                       const agrementDoc = dossierDocs.find((d) => d.kind === 'agrement_sportif');
                       const isUploading = dossierUploadingKind === 'agrement_sportif';
-                      const hasImagePreview = Boolean(
-                        agrementDoc?.url &&
-                          agrementDoc.mimeType?.startsWith('image/') &&
-                          (/^https?:\/\//i.test(agrementDoc.url) ||
-                            /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(agrementDoc.url))
-                      );
                       return (
                         <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/50 p-3.5 space-y-2.5 dark:border-emerald-500/30 dark:bg-emerald-950/20">
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1253,14 +1317,36 @@ export function RoleAssistantModal({
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                            Joignez une photo nette de votre agrément officiel (JPG, PNG, WebP, JFIF ou PDF). Il sera transmis à <strong>{PRIMARY_ADMIN_EMAIL}</strong> pour vérifier votre club.
+                            Joignez votre agrément officiel (Image, PDF, Word, Excel, TXT ou CSV). Il sera transmis à <strong>{PRIMARY_ADMIN_EMAIL}</strong> avec aperçu et zoom pour vérifier votre club.
                           </p>
                           <div className="flex flex-wrap items-center gap-3">
-                            {hasImagePreview && (
-                              <img
-                                src={agrementDoc!.url}
-                                alt="Aperçu agrément sportif"
-                                className="h-20 w-28 rounded-xl object-cover border border-emerald-300 bg-white shadow-sm dark:border-emerald-500/40"
+                            {agrementDoc && (
+                              <DocumentThumbnailCard
+                                doc={{
+                                  label: agrementDoc.label,
+                                  fileName: agrementDoc.fileName,
+                                  url: agrementDoc.url,
+                                  mimeType: agrementDoc.mimeType,
+                                  fileSizeKb: agrementDoc.fileSizeKb,
+                                  uploadedAt: agrementDoc.uploadedAt,
+                                  kind: agrementDoc.kind,
+                                }}
+                                onInspect={() =>
+                                  setDocViewer({
+                                    items: [
+                                      {
+                                        label: agrementDoc.label,
+                                        fileName: agrementDoc.fileName,
+                                        url: agrementDoc.url,
+                                        mimeType: agrementDoc.mimeType,
+                                        fileSizeKb: agrementDoc.fileSizeKb,
+                                        uploadedAt: agrementDoc.uploadedAt,
+                                        kind: agrementDoc.kind,
+                                      },
+                                    ],
+                                    index: 0,
+                                  })
+                                }
                               />
                             )}
                             <div className="flex flex-wrap items-center gap-2">
@@ -1271,11 +1357,11 @@ export function RoleAssistantModal({
                                     ? 'Envoi en cours…'
                                     : agrementDoc
                                     ? 'Remplacer l’agrément'
-                                    : 'Joindre l’image de l’agrément'}
+                                    : 'Joindre l’image / document de l’agrément'}
                                 </span>
                                 <input
                                   type="file"
-                                  accept="image/*,.jfif,application/pdf"
+                                  accept="image/*,.jfif,application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.rtf,.txt,.csv"
                                   className="hidden"
                                   onChange={(e) =>
                                     handlePickDossierDoc(
@@ -1412,11 +1498,11 @@ export function RoleAssistantModal({
                                       ? 'Envoi en cours…'
                                       : attached
                                       ? `Joint : ${attached.fileName}`
-                                      : 'JPG, PNG, WebP ou PDF'}
+                                      : 'Image, PDF, Word, Excel, TXT/CSV'}
                                   </span>
                                   <input
                                     type="file"
-                                    accept="image/*,application/pdf"
+                                    accept="image/*,.jfif,application/pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.rtf,.txt,.csv"
                                     className="hidden"
                                     onChange={(e) => handlePickDossierDoc(docReq.kind, docReq.label, e)}
                                   />
@@ -1560,5 +1646,12 @@ export function RoleAssistantModal({
         )}
       </div>
     </Modal>
+    <DocumentPreviewModal
+      open={Boolean(docViewer)}
+      items={docViewer?.items || []}
+      initialIndex={docViewer?.index || 0}
+      onClose={() => setDocViewer(null)}
+    />
+    </>
   );
 }

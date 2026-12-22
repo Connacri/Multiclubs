@@ -16,34 +16,39 @@ import { THEME_ASSETS } from '../../data/themeAssets';
 interface CashRegisterViewProps {
   db: PulseClubDatabase;
   actorName: string;
+  scopedClubId?: string;
+  canSelectAllClubs?: boolean;
   onSaveDailyClosing: (closing: Omit<DailyClosing, 'id' | 'createdAt'>) => void;
 }
 
 export function CashRegisterView({
   db,
   actorName,
+  scopedClubId,
+  canSelectAllClubs = true,
   onSaveDailyClosing,
 }: CashRegisterViewProps) {
   const todayIso = new Date().toISOString().slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(todayIso);
-  const [selectedClubId, setSelectedClubId] = useState('all');
+  const [selectedClubId, setSelectedClubId] = useState(scopedClubId || 'all');
+  const effectiveClubId = scopedClubId || (canSelectAllClubs ? selectedClubId : '__none__');
   const [notes, setNotes] = useState('');
 
   const filteredPayments = useMemo(() => {
     return db.payments.filter((p) => {
       const sameDay = p.date.slice(0, 10) === selectedDate;
-      const sameClub = selectedClubId === 'all' || p.clubId === selectedClubId;
+      const sameClub = effectiveClubId === 'all' || p.clubId === effectiveClubId;
       return sameDay && sameClub;
     });
-  }, [db.payments, selectedDate, selectedClubId]);
+  }, [db.payments, selectedDate, effectiveClubId]);
 
   const filteredOrders = useMemo(() => {
     return (db.catalogOrders || []).filter((o) => {
       const sameDay = o.createdAt.slice(0, 10) === selectedDate;
-      const sameClub = selectedClubId === 'all' || o.clubId === selectedClubId;
+      const sameClub = effectiveClubId === 'all' || o.clubId === effectiveClubId;
       return sameDay && sameClub && o.status !== 'annulee';
     });
-  }, [db.catalogOrders, selectedDate, selectedClubId]);
+  }, [db.catalogOrders, selectedDate, effectiveClubId]);
 
   const stats = useMemo(() => {
     let cashTotal = 0;
@@ -183,20 +188,22 @@ export function CashRegisterView({
               className="w-full bg-transparent text-white outline-none"
             />
           </label>
-          <select
-            value={selectedClubId}
-            onChange={(e) => setSelectedClubId(e.target.value)}
-            className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F54F1B]"
-          >
-            <option value="all" className="text-[#1E223D]">
-              Tous les clubs
-            </option>
-            {db.clubs.map((c) => (
-              <option key={c.id} value={c.id} className="text-[#1E223D]">
-                {c.name}
+          {canSelectAllClubs && !scopedClubId && (
+            <select
+              value={selectedClubId}
+              onChange={(e) => setSelectedClubId(e.target.value)}
+              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F54F1B]"
+            >
+              <option value="all" className="text-[#1E223D]">
+                Tous les clubs
               </option>
-            ))}
-          </select>
+              {db.clubs.map((c) => (
+                <option key={c.id} value={c.id} className="text-[#1E223D]">
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 

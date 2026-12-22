@@ -39,6 +39,7 @@ import { ProfileHomeAds } from '../shared/AdSlotBanner';
 import { WeeklyClubTimetable } from './WeeklyClubTimetable';
 
 import { useDisciplineCatalog, registerCustomDiscipline } from '../../hooks/useDisciplineCatalog';
+import { useSyncClubId } from '../../hooks/useSyncClubId';
 import { MediaGalleryPicker } from '../shared/MediaGalleryPicker';
 export interface SaveEventPayload {
   id?: string;
@@ -122,6 +123,7 @@ export function ScheduleOrganizerPanel({
   // Form fields
   const [title, setTitle] = useState('');
   const [clubId, setClubId] = useState(activeClub?.id || db.clubs[0]?.id || '');
+  useSyncClubId(db.clubs, clubId, setClubId, activeClub?.id);
   const [discipline, setDiscipline] = useState<Discipline>('');
   const [kind, setKind] = useState<SessionKind>('cours');
   const [coachName, setCoachName] = useState(activeCoach?.name || coaches[0]?.name || '');
@@ -905,7 +907,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
         subtitle="Vérification en temps réel des disponibilités salle et coach (multi-clubs)"
         maxWidth="max-w-xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
           {submitError && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200">
               {submitError}
@@ -976,9 +978,9 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-w-0">
             {scopeRole !== 'club' && (
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="org-club" className="field-label">
                   Club
                 </label>
@@ -994,7 +996,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
                         'Studio Principal'
                     );
                   }}
-                  className="field-select"
+                  className="field-select w-full min-w-0"
                 >
                   {db.clubs.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1005,7 +1007,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
               </div>
             )}
 
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label htmlFor="org-coach" className="field-label mb-0">
                   Coach assigné
@@ -1059,7 +1061,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
               )}
             </div>
 
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label htmlFor="org-room" className="field-label mb-0">
                   Salle / Terrain
@@ -1107,7 +1109,7 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
               )}
             </div>
 
-            <div className={scopeRole === 'club' ? 'sm:col-span-2' : ''}>
+            <div className={`min-w-0 ${scopeRole === 'club' ? 'sm:col-span-2' : ''}`}>
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label htmlFor="org-disc" className="field-label mb-0">
                   Discipline
@@ -1180,8 +1182,8 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 min-w-0">
+            <div className="min-w-0">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label htmlFor="org-kind" className="field-label mb-0">
                   Type

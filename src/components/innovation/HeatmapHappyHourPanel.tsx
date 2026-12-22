@@ -3,6 +3,7 @@ import { Flame, Percent, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import type { HappyHourConfig, PulseClubDatabase } from '../../types/pulseclub';
 import { computeWeeklyHeatmap } from '../../utils/innovationInsights';
 import { formatCurrency } from '../../utils/logic';
+import { useSyncClubId } from '../../hooks/useSyncClubId';
 
 interface HeatmapHappyHourPanelProps {
   db: PulseClubDatabase;
@@ -15,7 +16,8 @@ export function HeatmapHappyHourPanel({
   canEditHappyHour,
   onUpdateHappyHour,
 }: HeatmapHappyHourPanelProps) {
-  const [selectedClubId, setSelectedClubId] = useState(db.clubs[0]?.id || 'club-centre');
+  const [selectedClubId, setSelectedClubId] = useState(db.clubs[0]?.id || '');
+  useSyncClubId(db.clubs, selectedClubId, setSelectedClubId);
   const currentCfg: HappyHourConfig = db.happyHourConfig || {
     enabled: true,
     discountPercent: 20,

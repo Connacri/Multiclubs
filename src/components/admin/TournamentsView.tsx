@@ -6,37 +6,33 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  ExternalLink,
+  MapPin,
   Medal,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
   Trophy,
-  Users,
 } from 'lucide-react';
 import type {
-  Discipline,
   PulseClubDatabase,
   Tournament,
-  TournamentFormat,
   TournamentMatch,
-  TournamentParticipant,
 } from '../../types/pulseclub';
 import { CLUB_IMAGES } from '../../data/seedData';
 import { formatDateShort } from '../../utils/logic';
 import {
-  buildKnockoutBracket,
   getFormatLabel,
   getTournamentProgress,
-  INTERNATIONAL_STANDARDS,
   suggestTournamentConfig,
 } from '../../utils/tournaments';
 import { getClubLogo } from '../../utils/seasons';
+import { useMergedClubs } from '../../hooks/useSyncClubId';
 import { AdSlotBanner } from '../shared/AdSlotBanner';
 import { EASE_SMOOTH, EmptyState, Modal, SafeImage } from '../shared/UiPrimitives';
-import { DatePickerField } from '../shared/FormWidgets';
-import { MediaImagePicker } from '../shared/MediaImagePicker';
+import { CreateTournamentModal } from './CreateTournamentModal';
 
-import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface TournamentsViewProps {
   db: PulseClubDatabase;
   readOnly?: boolean;
@@ -54,17 +50,6 @@ interface TournamentsViewProps {
   onOpenAdsSpace?: () => void;
 }
 
-const DEFAULT_PARTICIPANTS_BY_SIZE = (count: number, memberNames: string[]): string => {
-  const pool =
-    memberNames.length >= count
-      ? memberNames.slice(0, count)
-      : [
-          ...memberNames,
-          ...Array.from({ length: Math.max(0, count - memberNames.length) }, (_, i) => `Équipe Open ${i + 1}`),
-        ];
-  return pool.slice(0, count).join('\n');
-};
-
 export function TournamentsView({
   db,
   readOnly = false,
@@ -75,7 +60,7 @@ export function TournamentsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: TournamentsViewProps) {
-  const disciplineOptions = useDisciplineCatalog();
+  const { clubs: availableClubs, loading: loadingClubs } = useMergedClubs(db.clubs);
   const tournaments = db.tournaments || [];
   const [selectedId, setSelectedId] = useState<string>(tournaments[0]?.id || '');
   const activeTournament =
@@ -83,23 +68,6 @@ export function TournamentsView({
 
   // Create tournament modal state
   const [createOpen, setCreateOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  const [discipline, setDiscipline] = useState<Discipline>('');
-  const [format, setFormat] = useState<TournamentFormat>('poules_elimination');
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [entryFee, setEntryFee] = useState(2000);
-  const [prizePool, setPrizePool] = useState('40 000 DZD en crédits prépayés');
-  const [includeThirdPlace, setIncludeThirdPlace] = useState(true);
-  const [participantsText, setParticipantsText] = useState(() =>
-    DEFAULT_PARTICIPANTS_BY_SIZE(
-      8,
-      db.members.slice(0, 8).map((m) => m.fullName)
-    )
-  );
-  const [imageUrl, setImageUrl] = useState('');
-  const [imageUploading, setImageUploading] = useState(false);
-  const [createError, setCreateError] = useState('');
 
   // Score modal state
   const [scoringMatch, setScoringMatch] = useState<TournamentMatch | null>(null);
@@ -108,24 +76,9 @@ export function TournamentsView({
   const [detail, setDetail] = useState('');
   const [scoreError, setScoreError] = useState('');
 
-  const parsedNames = useMemo(
-    () =>
-      participantsText
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .slice(0, 16),
-    [participantsText]
-  );
-
-  const liveRecommendation = useMemo(
-    () => suggestTournamentConfig(discipline, Math.max(2, parsedNames.length), includeThirdPlace),
-    [discipline, parsedNames.length, includeThirdPlace]
-  );
-
   const clubMap = useMemo(
-    () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
-    [db.clubs]
+    () => Object.fromEntries(availableClubs.map((c) => [c.id, c.name])),
+    [availableClubs]
   );
 
   const activeStd = activeTournament
@@ -161,75 +114,12 @@ export function TournamentsView({
     activeTournament?.participants.find((p) => p.id === id) || null;
 
   const handleOpenCreate = () => {
-    const rec = INTERNATIONAL_STANDARDS[discipline];
-    setFormat(rec?.recommendedFormat || 'elimination_directe');
-    setCreateError('');
     setCreateOpen(true);
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCreateError('');
-    if (!discipline) {
-      setCreateError('Sélectionnez une discipline active du catalogue.');
-      return;
-    }
-    if (!title.trim()) {
-      setCreateError('Veuillez indiquer un nom pour le tournoi.');
-      return;
-    }
-    if (parsedNames.length < 3) {
-      setCreateError('Ajoutez au moins 3 participants ou équipes pour générer un tableau.');
-      return;
-    }
-    const idPrefix = `tr-${Date.now()}`;
-    const participants: TournamentParticipant[] = parsedNames.map((name, idx) => {
-      const matchedMember = db.members.find(
-        (m) => m.fullName.toLowerCase() === name.toLowerCase()
-      );
-      return {
-        id: `${idPrefix}-p${idx + 1}`,
-        name,
-        seed: idx + 1,
-        clubId: matchedMember?.clubId || clubId,
-        memberId: matchedMember?.id,
-      };
-    });
-
-    const matches = buildKnockoutBracket(
-      participants,
-      liveRecommendation.suggestedBracketSize,
-      includeThirdPlace,
-      idPrefix
-    );
-
-    const newTournament: Tournament = {
-      id: idPrefix,
-      title: title.trim(),
-      clubId,
-      discipline,
-      format,
-      bracketSize: liveRecommendation.suggestedBracketSize,
-      includeThirdPlace,
-      standardRef: liveRecommendation.standard.code,
-      scoringRule: liveRecommendation.standard.scoringRule,
-      matchDurationLabel: liveRecommendation.standard.matchDurationLabel,
-      restMinutes: liveRecommendation.standard.minRestMinutes,
-      prizePool: prizePool.trim() || 'Trophée du club',
-      entryFee: Math.max(0, entryFee),
-      startDate,
-      status: 'en_cours',
-      participants,
-      matches,
-      imageUrl: imageUrl || CLUB_IMAGES.tournament,
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-
+  const handleTournamentCreated = (newTournament: Tournament) => {
     onCreateTournament?.(newTournament);
     setSelectedId(newTournament.id);
-    setCreateOpen(false);
-    setTitle('');
-    setImageUrl('');
   };
 
   const handleOpenScore = (match: TournamentMatch) => {
@@ -339,7 +229,7 @@ export function TournamentsView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <img
-referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.find((c) => c.id === tr.clubId))}
+referrerPolicy="no-referrer"                         src={getClubLogo(availableClubs.find((c) => c.id === tr.clubId))}
                         alt=""
                         className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
                       />
@@ -377,20 +267,29 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
             <div className="space-y-6">
               {/* Active Tournament Summary Row */}
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between rounded-2xl border border-slate-200 bg-white/95 p-5 dark:border-slate-800 dark:bg-slate-900/95">
-                <div className="space-y-1 min-w-0">
+                <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5">
                       <img
-referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.find((c) => c.id === activeTournament.clubId))}
+referrerPolicy="no-referrer"                         src={getClubLogo(availableClubs.find((c) => c.id === activeTournament.clubId))}
                         alt=""
                         className="h-5 w-5 rounded-full object-cover bg-white ring-1 ring-petrol-900/10"
                       />
-                      {clubMap[activeTournament.clubId] || activeTournament.clubId}
+                      {clubMap[activeTournament.clubId] || activeTournament.venueName || 'Tournoi indépendant'}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{getFormatLabel(activeTournament.format)}</span>
+                    {activeTournament.category && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{activeTournament.category}</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
-                    <span>Début {formatDateShort(activeTournament.startDate)}</span>
+                    <span>
+                      Début {formatDateShort(activeTournament.startDate)}
+                      {activeTournament.startTime ? ` à ${activeTournament.startTime}` : ''}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-petrol-800 dark:text-apricot-400">
                       Norme {activeTournament.standardRef}
@@ -399,9 +298,41 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
                   <h2 className="font-display text-xl font-bold text-slate-900 dark:text-slate-100">
                     {activeTournament.title}
                   </h2>
+                  {activeTournament.description && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {activeTournament.description}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-600 dark:text-slate-400">
                     Règle : {activeTournament.scoringRule} · Dotation : {activeTournament.prizePool}
+                    {activeTournament.courtsCount ? ` · ${activeTournament.courtsCount} terrain(s)` : ''}
+                    {activeTournament.refereeName ? ` · Arbitre : ${activeTournament.refereeName}` : ''}
                   </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
+                    {activeTournament.medicalCertificateRequired && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        <ShieldCheck className="h-3 w-3" /> Certificat médical
+                      </span>
+                    )}
+                    {activeTournament.insuranceRequired && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-petrol-50 px-2.5 py-0.5 font-semibold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
+                        <Award className="h-3 w-3" /> Assurance requise
+                      </span>
+                    )}
+                    {typeof activeTournament.venueLat === 'number' &&
+                      typeof activeTournament.venueLng === 'number' && (
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${activeTournament.venueLat}&mlon=${activeTournament.venueLng}#map=16/${activeTournament.venueLat}/${activeTournament.venueLng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full bg-apricot-50 px-2.5 py-0.5 font-bold text-petrol-900 hover:underline"
+                        >
+                          <MapPin className="h-3 w-3 text-apricot-600" />
+                          <span>{activeTournament.venueName || 'Voir sur la carte'}</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4 shrink-0">
@@ -567,230 +498,15 @@ referrerPolicy="no-referrer"                         src={getClubLogo(db.clubs.f
         </>
       )}
 
-      {/* Create Tournament Modal with Live International Norm Advisor */}
-      <Modal
+      {/* Expert 4-Step Tournament Creator Modal */}
+      <CreateTournamentModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Créer un nouveau tournoi"
-        subtitle="Suggestions automatiques selon les normes internationales de la discipline"
-        maxWidth="max-w-2xl"
-      >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
-          {createError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-200">
-              {createError}
-            </div>
-          )}
-
-          <MediaImagePicker
-            label="Affiche / photo du tournoi (optionnel)"
-            helperText="Bannière affichée sur la fiche tournoi et le portail public."
-            value={imageUrl}
-            onChange={setImageUrl}
-            folder="clubs"
-            ownerId={clubId || 'tournament'}
-            shape="landscape"
-            uploadLabel="Importer affiche"
-            onUploadingChange={setImageUploading}
-          />
-
-          {/* Live International Standards Suggestion Banner */}
-          <div className="rounded-xl border border-petrol-100 bg-petrol-50/80 p-4 space-y-2 dark:border-petrol-700/60 dark:bg-petrol-900/40">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold text-petrol-950 dark:text-apricot-200 flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5" />
-                Conseil officiel · {liveRecommendation.standard.body} ({liveRecommendation.standard.code})
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormat(liveRecommendation.standard.recommendedFormat);
-                  setIncludeThirdPlace(true);
-                }}
-                className="text-xs font-semibold text-petrol-800 underline hover:text-petrol-950 dark:text-apricot-300 cursor-pointer"
-              >
-                Appliquer la norme
-              </button>
-            </div>
-            <ul className="space-y-1 text-xs text-petrol-950/90 dark:text-apricot-100/90">
-              {liveRecommendation.advice.map((line, i) => (
-                <li key={i}>• {line}</li>
-              ))}
-            </ul>
-            <p className="text-[11px] text-petrol-900/80 dark:text-apricot-200/80">
-              Étapes générées : {liveRecommendation.stageLabels.join(' → ')} · Durée totale estimée : ~{liveRecommendation.estimatedTotalDurationHours} h
-            </p>
-          </div>
-
-          <div>
-            <label htmlFor="tr-title" className="field-label">
-              Nom du tournoi *
-            </label>
-            <input
-              id="tr-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex: Coupe de Printemps Padel Alger"
-              className="field-input"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="tr-disc" className="field-label">
-                Discipline
-              </label>
-              <select
-                id="tr-disc"
-                value={discipline}
-                onChange={(e) => {
-                  const nextDisc = e.target.value as Discipline;
-                  setDiscipline(nextDisc);
-                  setFormat(INTERNATIONAL_STANDARDS[nextDisc]?.recommendedFormat || 'elimination_directe');
-                }}
-                className="field-select"
-              >
-                {disciplineOptions.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="tr-club" className="field-label">
-                Club hôte
-              </label>
-              <select
-                id="tr-club"
-                value={clubId}
-                onChange={(e) => setClubId(e.target.value)}
-                className="field-select"
-              >
-                {db.clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <DatePickerField
-            id="tr-date"
-            label="Date de début"
-            value={startDate}
-            onChange={setStartDate}
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="tr-format" className="field-label">
-                Format
-              </label>
-              <select
-                id="tr-format"
-                value={format}
-                onChange={(e) => setFormat(e.target.value as TournamentFormat)}
-                className="field-select"
-              >
-                <option value="elimination_directe">Élimination directe</option>
-                <option value="poules_elimination">Poules + Élimination</option>
-                <option value="championnat">Championnat / Points</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="tr-fee" className="field-label">
-                Inscription ({db.settings.currency})
-              </label>
-              <input
-                id="tr-fee"
-                type="number"
-                min={0}
-                step={100}
-                value={entryFee}
-                onChange={(e) => setEntryFee(Number(e.target.value) || 0)}
-                className="field-input font-mono tabular-nums"
-              />
-            </div>
-            <div>
-              <label htmlFor="tr-prize" className="field-label">
-                Récompense / Dotation
-              </label>
-              <input
-                id="tr-prize"
-                type="text"
-                value={prizePool}
-                onChange={(e) => setPrizePool(e.target.value)}
-                className="field-input"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label htmlFor="tr-participants" className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" />
-                Participants / Équipes (1 par ligne, têtes de série) — {parsedNames.length}
-              </label>
-              <div className="flex items-center gap-1.5">
-                {([4, 8, 16] as const).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() =>
-                      setParticipantsText(
-                        DEFAULT_PARTICIPANTS_BY_SIZE(
-                          sz,
-                          db.members.map((m) => m.fullName)
-                        )
-                      )
-                    }
-                    className="min-h-[34px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    Remplir {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <textarea
-              id="tr-participants"
-              rows={5}
-              value={participantsText}
-              onChange={(e) => setParticipantsText(e.target.value)}
-              className="field-input font-mono text-sm leading-relaxed py-3"
-            />
-          </div>
-
-          <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer py-1">
-            <input
-              type="checkbox"
-              checked={includeThirdPlace}
-              onChange={(e) => setIncludeThirdPlace(e.target.checked)}
-              className="h-4.5 w-4.5 rounded border-slate-300 text-apricot-600 focus:ring-apricot-500"
-            />
-            <span>Inclure une petite finale pour la 3e place (recommandé par FIP &amp; FIBA)</span>
-          </label>
-
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="min-h-[46px] rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={imageUploading}
-              className="btn-ghibli min-h-[46px] rounded-xl bg-petrol-800 px-6 text-sm font-semibold text-white hover:bg-petrol-700 cursor-pointer disabled:opacity-60"
-            >
-              Générer le tableau
-            </button>
-          </div>
-        </form>
-      </Modal>
+        db={db}
+        availableClubs={availableClubs}
+        loadingClubs={loadingClubs}
+        onCreated={handleTournamentCreated}
+      />
 
       {/* Match Result Recording Modal */}
       <Modal

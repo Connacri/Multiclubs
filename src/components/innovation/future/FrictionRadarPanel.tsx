@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, MapPin, ThumbsUp, Wrench } from 'lucide-react';
 import type { Club } from '../../../types/pulseclub';
 import type { FrictionPin } from '../../../utils/futureLabV5';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 interface FrictionRadarPanelProps {
   frictions: FrictionPin[];
@@ -39,6 +40,7 @@ export function FrictionRadarPanel({
 }: FrictionRadarPanelProps) {
   const [zone, setZone] = useState<FrictionPin['zone']>('Fontaine eau');
   const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
   const [note, setNote] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {

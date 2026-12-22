@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Calendar, CheckCircle2, MapPin } from 'lucide-react';
 import type { CourtReservation, Member, PulseClubDatabase } from '../../types/pulseclub';
+import { useSyncClubId } from '../../hooks/useSyncClubId';
 
 interface FloorSpace {
   id: string;
@@ -34,7 +35,8 @@ export function CourtMapPanel({
   onToggleReservation,
 }: CourtMapPanelProps) {
   const me = activeMember || db.members[0];
-  const [clubId, setClubId] = useState(me?.clubId || db.clubs[0]?.id || 'club-centre');
+  const [clubId, setClubId] = useState(me?.clubId || db.clubs[0]?.id || '');
+  useSyncClubId(db.clubs, clubId, setClubId, me?.clubId);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [hourSlot, setHourSlot] = useState('18:00');
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AudioWaveform, BookmarkPlus, Play, Sparkles, Square, Volume2 } from 'lucide-react';
 import type { Club } from '../../../types/pulseclub';
 import type { SavedSoundSignature } from '../../../utils/futureLabV3';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 type PresetKey = 'zen' | 'focus' | 'cardio';
 
@@ -23,7 +24,8 @@ export function SoundSymphonyPanel({
   onSaveSignature,
 }: SoundSymphonyPanelProps) {
   const [preset, setPreset] = useState<PresetKey>('focus');
-  const [clubId, setClubId] = useState(clubs[0]?.id || 'club-centre');
+  const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
   const [volume, setVolume] = useState(0.18);
   const [playing, setPlaying] = useState(false);
 

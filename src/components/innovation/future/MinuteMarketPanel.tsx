@@ -13,6 +13,7 @@ import type { Club, Discipline, Member } from '../../../types/pulseclub';
 import type { MinuteOffer } from '../../../utils/worldFirstLab';
 
 import { useDisciplineCatalog } from '../../../hooks/useDisciplineCatalog';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 interface MinuteMarketPanelProps {
   offers: MinuteOffer[];
   clubs: Club[];
@@ -36,7 +37,8 @@ export function MinuteMarketPanel({
 }: MinuteMarketPanelProps) {
   const disciplineOptions = useDisciplineCatalog();
   const [discipline, setDiscipline] = useState<Discipline>('');
-  const [clubId, setClubId] = useState(clubs[0]?.id || 'club-centre');
+  const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
   const [minutes, setMinutes] = useState(45);
   const [baseValueDzd, setBaseValueDzd] = useState(1000);
   const [reason, setReason] = useState<MinuteOffer['reason']>('Imprévu');

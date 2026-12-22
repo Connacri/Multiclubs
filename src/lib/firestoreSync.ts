@@ -578,7 +578,7 @@ export async function saveGroupToCloud(
     creatorUid: sanitizeId(user.uid),
     name: clampString(group.name, 120, 'Groupe'),
     description: clampString(group.description, 1000, ''),
-    clubId: sanitizeId(group.clubId),
+    clubId: group.clubId ? sanitizeId(group.clubId) : '',
     genderPolicy: group.genderPolicy,
     minAge: Math.max(5, Math.min(100, Math.round(group.minAge || 18))),
     maxAge: Math.max(
@@ -595,6 +595,14 @@ export async function saveGroupToCloud(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+  const safeMeetingPlace = group.meetingPlace ? clampString(group.meetingPlace, 240, '') : '';
+  if (safeMeetingPlace) payload.meetingPlace = safeMeetingPlace;
+  if (typeof group.meetingLat === 'number' && Number.isFinite(group.meetingLat)) {
+    payload.meetingLat = Math.max(-90, Math.min(90, group.meetingLat));
+  }
+  if (typeof group.meetingLng === 'number' && Number.isFinite(group.meetingLng)) {
+    payload.meetingLng = Math.max(-180, Math.min(180, group.meetingLng));
+  }
   const safeImageUrl = safeUrlOrUndefined(group.imageUrl);
   if (safeImageUrl) payload.imageUrl = safeImageUrl;
   try {
@@ -1979,7 +1987,7 @@ export async function saveTournamentToCloud(
   const bracketSize = t.bracketSize === 4 || t.bracketSize === 16 ? t.bracketSize : 8;
   const payload: Record<string, unknown> = {
     title: clampString(t.title, 140, 'Tournoi'),
-    clubId: sanitizeId(t.clubId || 'club-centre'),
+    clubId: t.clubId ? sanitizeId(t.clubId) : '',
     discipline: clampString(t.discipline, 60, ''),
     format,
     bracketSize,
@@ -1990,6 +1998,41 @@ export async function saveTournamentToCloud(
     isPublic: true,
     updatedAt: serverTimestamp(),
   };
+  if (t.description) payload.description = clampString(t.description, 1000);
+  if (t.endDate) payload.endDate = clampString(t.endDate, 32);
+  if (t.startTime) payload.startTime = clampString(t.startTime, 16);
+  if (t.registrationDeadline) payload.registrationDeadline = clampString(t.registrationDeadline, 32);
+  if (t.venueName) payload.venueName = clampString(t.venueName, 200);
+  if (typeof t.venueLat === 'number' && Number.isFinite(t.venueLat)) {
+    payload.venueLat = Math.max(-90, Math.min(90, t.venueLat));
+  }
+  if (typeof t.venueLng === 'number' && Number.isFinite(t.venueLng)) {
+    payload.venueLng = Math.max(-180, Math.min(180, t.venueLng));
+  }
+  if (typeof t.courtsCount === 'number' && Number.isFinite(t.courtsCount)) {
+    payload.courtsCount = Math.max(1, Math.min(32, Math.round(t.courtsCount)));
+  }
+  if (t.category) payload.category = clampString(t.category, 40);
+  if (t.playMode) payload.playMode = clampString(t.playMode, 30);
+  if (t.levelRequired) payload.levelRequired = clampString(t.levelRequired, 40);
+  if (typeof t.minAge === 'number' && Number.isFinite(t.minAge)) {
+    payload.minAge = Math.max(5, Math.min(100, Math.round(t.minAge)));
+  }
+  if (typeof t.maxAge === 'number' && Number.isFinite(t.maxAge)) {
+    payload.maxAge = Math.max(5, Math.min(110, Math.round(t.maxAge)));
+  }
+  if (t.refereeName) payload.refereeName = clampString(t.refereeName, 120);
+  if (t.organizerPhone) payload.organizerPhone = clampString(t.organizerPhone, 40);
+  if (typeof t.medicalCertificateRequired === 'boolean') {
+    payload.medicalCertificateRequired = t.medicalCertificateRequired;
+  }
+  if (typeof t.insuranceRequired === 'boolean') {
+    payload.insuranceRequired = t.insuranceRequired;
+  }
+  if (t.rulesSummary) payload.rulesSummary = clampString(t.rulesSummary, 1000);
+  if (typeof t.consolationBracket === 'boolean') {
+    payload.consolationBracket = t.consolationBracket;
+  }
   const safeImageUrl = safeUrlOrUndefined(t.imageUrl);
   if (safeImageUrl) payload.imageUrl = safeImageUrl;
   try {
@@ -3271,10 +3314,22 @@ function safeDossierDocUrlOrUndefined(url?: string): string | undefined {
   if (/^https?:\/\//i.test(trimmed) && trimmed.length <= 1000) {
     return trimmed;
   }
-  // Bounded inline image preview fallback when Supabase Storage isn't configured (stays safely under 1 MB doc cap)
+  // Bounded inline preview fallback (images, PDF, plain text/CSV) when Supabase Storage isn't configured
   if (
-    /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed) &&
-    trimmed.length <= 220_000
+    /^data:image\/(jpeg|jpg|jfif|png|webp|gif|bmp|avif);base64,/i.test(trimmed) &&
+    trimmed.length <= 260_000
+  ) {
+    return trimmed;
+  }
+  if (
+    /^data:application\/pdf;base64,/i.test(trimmed) &&
+    trimmed.length <= 380_000
+  ) {
+    return trimmed;
+  }
+  if (
+    /^data:text\/(plain|csv);base64,/i.test(trimmed) &&
+    trimmed.length <= 160_000
   ) {
     return trimmed;
   }

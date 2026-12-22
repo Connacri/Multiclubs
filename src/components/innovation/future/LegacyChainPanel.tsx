@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Award, GitBranch, Sprout, Users } from 'lucide-react';
 import type { Club, Member } from '../../../types/pulseclub';
 import type { LegacyNode } from '../../../utils/futureLabV4';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 interface LegacyChainPanelProps {
   nodes: LegacyNode[];
@@ -38,6 +39,7 @@ export function LegacyChainPanel({
 }: LegacyChainPanelProps) {
   const [rookieName, setRookieName] = useState('');
   const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
   const [milestone, setMilestone] = useState<LegacyNode['milestone']>('premiere_visite');
   const [note, setNote] = useState('');
 

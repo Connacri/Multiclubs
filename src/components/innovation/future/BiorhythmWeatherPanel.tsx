@@ -19,6 +19,7 @@ import {
   type MoodCheckIn,
   type MoodVibe,
 } from '../../../utils/worldFirstLab';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 const MOOD_ICONS: Record<MoodVibe, React.ComponentType<{ className?: string }>> = {
   fire: Flame,
@@ -41,7 +42,8 @@ export function BiorhythmWeatherPanel({
   activeMember,
   onLogMood,
 }: BiorhythmWeatherPanelProps) {
-  const [selectedClubId, setSelectedClubId] = useState(clubs[0]?.id || 'club-centre');
+  const [selectedClubId, setSelectedClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, selectedClubId, setSelectedClubId);
   const [selectedMood, setSelectedMood] = useState<MoodVibe>('team');
   const [energy, setEnergy] = useState(8);
 

@@ -338,6 +338,10 @@ export function computeClubRank(db: PulseClubDatabase, club: Club): ProfileRankI
     (e) => e.clubId === club.id && e.status === 'valide'
   );
 
+  const safeRating =
+    typeof club.rating === 'number' && Number.isFinite(club.rating) ? club.rating : 4.5;
+  const safeDisciplines = Array.isArray(club.disciplines) ? club.disciplines : [];
+
   const badges: EarnedBadge[] = [
     {
       id: 'cl-verified',
@@ -358,8 +362,8 @@ export function computeClubRank(db: PulseClubDatabase, club: Club): ProfileRankI
       tier: 'legende',
       xpBonus: 320,
       iconKey: 'star',
-      earned: club.rating >= 4.7,
-      progressLabel: `${club.rating.toFixed(1)}/5`,
+      earned: safeRating >= 4.7,
+      progressLabel: `${safeRating.toFixed(1)}/5`,
     },
     {
       id: 'cl-multi',
@@ -369,8 +373,8 @@ export function computeClubRank(db: PulseClubDatabase, club: Club): ProfileRankI
       tier: 'or',
       xpBonus: 210,
       iconKey: 'award',
-      earned: club.disciplines.length >= 4,
-      progressLabel: `${club.disciplines.length} disc.`,
+      earned: safeDisciplines.length >= 4,
+      progressLabel: `${safeDisciplines.length} disc.`,
     },
     {
       id: 'cl-holiday',
@@ -411,14 +415,14 @@ export function computeClubRank(db: PulseClubDatabase, club: Club): ProfileRankI
     clubMembers.length * 70 +
     clubGroups.length * 110 +
     clubTournaments.length * 150 +
-    Math.round(club.rating * 60);
+    Math.round(safeRating * 60);
   const totalXp = baseXp + badges.filter((b) => b.earned).reduce((a, b) => a + b.xpBonus, 0);
   const lvl = resolveLevel(totalXp);
 
   return {
     ...lvl,
     xp: totalXp,
-    stars: Math.min(5, Math.max(1, club.rating)),
+    stars: Math.min(5, Math.max(1, safeRating)),
     badges,
     roleLabel: 'Direction Club',
   };

@@ -28,6 +28,7 @@ import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/season
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 interface FeedbackViewProps {
   db: PulseClubDatabase;
   role: AppRole;
@@ -82,6 +83,7 @@ export function FeedbackView({
   onSuggestGroupFromFeedback,
 }: FeedbackViewProps) {
   const disciplineOptions = useDisciplineCatalog();
+  const { clubs: availableClubs } = useMergedClubs(db.clubs);
   const [kindFilter, setKindFilter] = useState<FeedbackKind | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<FeedbackStatus | 'all'>('all');
   const [roleFilter, setRoleFilter] = useState<AppRole | 'all'>('all');
@@ -91,7 +93,8 @@ export function FeedbackView({
   // Create form state
   const [kind, setKind] = useState<FeedbackKind>('suggestion');
   const [priority, setPriority] = useState<'basse' | 'normale' | 'haute'>('normale');
-  const [clubId, setClubId] = useState(activeClubId || db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState(activeClubId || availableClubs[0]?.id || '');
+  useSyncClubId(availableClubs, clubId, setClubId, activeClubId, { allowEmpty: true });
   const [discipline, setDiscipline] = useState<Discipline | ''>('');
   const [rating, setRating] = useState(5);
   const [title, setTitle] = useState('');
@@ -104,8 +107,8 @@ export function FeedbackView({
   const isAdminOrClub = role === 'admin' || role === 'club';
   const feedbacks = db.feedbacks || [];
   const clubMap = useMemo(
-    () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
-    [db.clubs]
+    () => Object.fromEntries(availableClubs.map((c) => [c.id, c.name])),
+    [availableClubs]
   );
 
   const filtered = useMemo(
@@ -476,7 +479,7 @@ referrerPolicy="no-referrer"                       src={
                 className="field-select"
               >
                 <option value="">Tous les clubs</option>
-                {db.clubs.map((c) => (
+                {availableClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name.replace('PulseClub ', '')}
                   </option>

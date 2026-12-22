@@ -2,14 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Check,
+  ExternalLink,
+  MapPin,
   Plus,
   Sparkles,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   AppRole,
+  Club,
   Discipline,
   GroupGenderPolicy,
   InterestGroup,
@@ -22,9 +26,13 @@ import {
   suggestMembersForGroup,
 } from '../../utils/community';
 import { getClubLogo, getMemberAvatar } from '../../utils/seasons';
+import { DEFAULT_MAP_CENTER, type LatLngPoint } from '../../utils/geo';
+import { useFirebase } from '../../contexts/FirebaseContext';
+import { fetchAccessibleClubs } from '../../lib/firestoreSync';
 import { AdSlotBanner } from './AdSlotBanner';
 import { EASE_SMOOTH, Modal } from './UiPrimitives';
 import { MediaImagePicker } from './MediaImagePicker';
+import { ClubLocationPicker } from './ClubLocationPicker';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface GroupsViewProps {
@@ -66,12 +74,47 @@ export function GroupsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: GroupsViewProps) {
+  const { user, isAdmin } = useFirebase();
   const disciplineOptions = useDisciplineCatalog();
   const canManage = role === 'admin' || role === 'club' || role === 'coach';
   const groups = db.groups || [];
+  const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
+  const [loadingClubs, setLoadingClubs] = useState(false);
+
+  const [genderFilter, setGenderFilter] = useState<GroupGenderPolicy | 'all'>('all');
+  const [showCreate, setShowCreate] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingClubs(true);
+    void fetchAccessibleClubs(user, isAdmin, 50)
+      .then((list) => {
+        if (active && list.length > 0) setCloudClubs(list);
+      })
+      .catch(() => {
+        // Keep local db.clubs if offline or quota exceeded.
+      })
+      .finally(() => {
+        if (active) setLoadingClubs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isAdmin, showCreate]);
+
+  const availableClubs = useMemo(() => {
+    const byId = new Map<string, Club>();
+    db.clubs.forEach((c) => byId.set(c.id, c));
+    cloudClubs.forEach((c) => {
+      const existing = byId.get(c.id);
+      byId.set(c.id, existing ? { ...existing, ...c, logoUrl: existing.logoUrl || c.logoUrl } : c);
+    });
+    return Array.from(byId.values());
+  }, [db.clubs, cloudClubs]);
+
   const clubMap = useMemo(
-    () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
-    [db.clubs]
+    () => Object.fromEntries(availableClubs.map((c) => [c.id, c.name])),
+    [availableClubs]
   );
   const memberMap = useMemo(
     () => Object.fromEntries(db.members.map((m) => [m.id, m])),
@@ -79,13 +122,13 @@ export function GroupsView({
   );
   const activeMember = activeMemberId ? memberMap[activeMemberId] : undefined;
 
-  const [genderFilter, setGenderFilter] = useState<GroupGenderPolicy | 'all'>('all');
-  const [showCreate, setShowCreate] = useState(false);
-
   // Create form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [clubId, setClubId] = useState(db.clubs[0]?.id || 'club-centre');
+  const [clubId, setClubId] = useState(availableClubs[0]?.id || '');
+  const [meetingPlace, setMeetingPlace] = useState('');
+  const [meetingPoint, setMeetingPoint] = useState<LatLngPoint | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [genderPolicy, setGenderPolicy] = useState<GroupGenderPolicy>('mixte');
   const [minAge, setMinAge] = useState(18);
   const [maxAge, setMaxAge] = useState(40);
@@ -94,6 +137,13 @@ export function GroupsView({
   const [scheduleNote, setScheduleNote] = useState('Sam · 10h00 – 11h30');
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const createdDisciplines = disciplineOptions;
+  useEffect(() => {
+    if (availableClubs.length > 0 && clubId && !availableClubs.some((c) => c.id === clubId)) {
+      setClubId(availableClubs[0].id);
+    } else if (availableClubs.length > 0 && !clubId && showCreate) {
+      setClubId(availableClubs[0].id);
+    }
+  }, [availableClubs, clubId, showCreate]);
   useEffect(() => {
     if (disciplines.length === 0 && disciplineOptions.length > 0) {
       setDisciplines([disciplineOptions[0]]);
@@ -172,11 +222,17 @@ export function GroupsView({
       memberIds: selectedMemberIds.slice(0, maxCapacity),
       level,
       scheduleNote: scheduleNote.trim() || 'À définir',
+      meetingPlace: meetingPlace.trim() || undefined,
+      meetingLat: meetingPoint?.lat,
+      meetingLng: meetingPoint?.lng,
       imageUrl,
       createdBy: authorName,
     });
     setName('');
     setDescription('');
+    setMeetingPlace('');
+    setMeetingPoint(null);
+    setShowLocationPicker(false);
     setSelectedMemberIds([]);
     setShowCreate(false);
   };
@@ -351,11 +407,15 @@ referrerPolicy="no-referrer"                   src={group.imageUrl || THEME_ASSE
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-petrol-800 dark:text-slate-200">
                   <div className="flex items-center gap-2 min-w-0">
                     <img
-referrerPolicy="no-referrer"                       src={getClubLogo(db.clubs.find((c) => c.id === group.clubId))}
+referrerPolicy="no-referrer"                       src={getClubLogo(availableClubs.find((c) => c.id === group.clubId))}
                       alt=""
                       className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-petrol-900/10 bg-white"
                     />
-                    <span className="truncate">{(clubMap[group.clubId] || '').replace('PulseClub ', '')}</span>
+                    <span className="truncate">
+                      {clubMap[group.clubId]
+                        ? clubMap[group.clubId].replace('PulseClub ', '')
+                        : 'Groupe libre'}
+                    </span>
                     <span>•</span>
                     <span className="truncate">{group.scheduleNote}</span>
                   </div>
@@ -377,6 +437,32 @@ referrerPolicy="no-referrer"                             key={id}
                     </div>
                   )}
                 </div>
+
+                {(group.meetingPlace ||
+                  (typeof group.meetingLat === 'number' &&
+                    typeof group.meetingLng === 'number')) && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-petrol-50/80 px-2.5 py-1.5 text-[11px] text-petrol-700 dark:bg-white/5 dark:text-slate-300">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-apricot-600" />
+                      <span className="truncate">
+                        {group.meetingPlace ||
+                          `${group.meetingLat?.toFixed(4)}, ${group.meetingLng?.toFixed(4)}`}
+                      </span>
+                    </span>
+                    {typeof group.meetingLat === 'number' &&
+                      typeof group.meetingLng === 'number' && (
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${group.meetingLat}&mlon=${group.meetingLng}#map=16/${group.meetingLat}/${group.meetingLng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 font-bold text-petrol-800 hover:underline dark:text-apricot-400"
+                        >
+                          <span>Carte</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                  </div>
+                )}
 
                 {/* Progress bar */}
                 <div>
@@ -468,23 +554,32 @@ referrerPolicy="no-referrer"                             key={id}
               />
             </div>
             <div>
-              <label className="field-label">Club</label>
+              <label className="field-label">Club (facultatif)</label>
               <select
                 value={clubId}
                 onChange={(e) => setClubId(e.target.value)}
                 className="field-select"
               >
-                {db.clubs.map((c) => (
+                <option value="">Aucun club (groupe libre)</option>
+                {availableClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
+                    {c.city ? ` — ${c.city}` : ''}
                   </option>
                 ))}
               </select>
+              {availableClubs.length === 0 && (
+                <p className="mt-1 text-[11px] text-petrol-600 dark:text-slate-400">
+                  {loadingClubs
+                    ? 'Chargement des clubs du réseau…'
+                    : 'Aucun club disponible pour le moment. Vous pouvez créer un groupe libre.'}
+                </p>
+              )}
             </div>
           </div>
 
           <div>
-            <label className="field-label">Description</label>
+            <label className="field-label">Description (facultatif)</label>
             <textarea
               rows={2}
               value={description}
@@ -492,6 +587,68 @@ referrerPolicy="no-referrer"                             key={id}
               placeholder="Objectif du groupe, ambiance et fréquence…"
               className="field-input min-h-[72px]"
             />
+          </div>
+
+          {/* Optional Meeting Place & Map Location */}
+          <div className="rounded-2xl border border-petrol-200/70 bg-petrol-50/50 p-3.5 space-y-2.5 dark:border-white/10 dark:bg-white/5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="field-label mb-0 flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-apricot-600" />
+                <span>Lieu de rencontre ou carte (facultatif)</span>
+              </label>
+              <div className="flex items-center gap-2">
+                {meetingPoint && (
+                  <button
+                    type="button"
+                    onClick={() => setMeetingPoint(null)}
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer dark:bg-petrol-900 dark:border-rose-500/30"
+                  >
+                    <X className="h-3 w-3" />
+                    <span>Retirer la position</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowLocationPicker((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-petrol-800 border border-petrol-200 hover:bg-petrol-50 cursor-pointer dark:bg-petrol-900 dark:text-slate-100 dark:border-white/15"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-apricot-600" />
+                  <span>{showLocationPicker ? 'Masquer la carte' : 'Choisir sur la carte'}</span>
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={meetingPlace}
+              onChange={(e) => setMeetingPlace(e.target.value)}
+              placeholder="Ex. Stade du 5 Juillet, café du parc, salle principale…"
+              className="field-input bg-white dark:bg-petrol-950/60"
+            />
+
+            {meetingPoint && (
+              <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Position enregistrée ({meetingPoint.lat.toFixed(5)}, {meetingPoint.lng.toFixed(5)})
+                </span>
+              </p>
+            )}
+
+            {showLocationPicker && (
+              <div className="pt-1 w-full min-w-0">
+                <ClubLocationPicker
+                  value={meetingPoint || DEFAULT_MAP_CENTER}
+                  onChange={(pt, meta) => {
+                    setMeetingPoint(pt);
+                    if (meta?.address && !meetingPlace.trim()) {
+                      setMeetingPlace(meta.address);
+                    }
+                  }}
+                  heightClass="h-[220px]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

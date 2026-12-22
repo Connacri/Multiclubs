@@ -24,6 +24,7 @@ import {
   requestBrowserNotificationPermission,
 } from '../../utils/smartReminders';
 import { Modal, PWAInstallButton } from '../shared/UiPrimitives';
+import { ClubVerificationBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 
 export function NotificationsView({
   notifications,
@@ -171,45 +172,66 @@ export function NotificationsView({
             Aucune notification dans ce filtre.
           </div>
         ) : (
-          items.map((n) => (
-            <div
-              key={n.id}
-              className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                n.read ? 'opacity-75' : 'bg-petrol-50/30 dark:bg-petrol-900/15'
-              }`}
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-1">
-                  <span className="capitalize">{n.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono">{formatDateTime(n.createdAt)}</span>
-                  {n.severity !== 'normal' && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span
-                        className={`font-medium ${
-                          n.severity === 'urgent' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
-                        }`}
-                      >
-                        {n.severity === 'urgent' ? 'Urgent' : 'Attention'}
-                      </span>
-                    </>
+          items.map((n) => {
+            const haystack = `${n.title} ${n.message}`.toLowerCase();
+            const isVerifiedNotif =
+              haystack.includes('vérifié') && !haystack.includes('non vérifié');
+            const isValidatedNotif =
+              isVerifiedNotif ||
+              haystack.includes('validé') ||
+              haystack.includes('validée') ||
+              haystack.includes('accepté') ||
+              haystack.includes('acceptée');
+            return (
+              <div
+                key={n.id}
+                className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                  isValidatedNotif
+                    ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-l-4 border-l-emerald-500'
+                    : n.read
+                    ? 'opacity-75'
+                    : 'bg-petrol-50/30 dark:bg-petrol-900/15'
+                }`}
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="capitalize">{n.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono">{formatDateTime(n.createdAt)}</span>
+                    {n.severity !== 'normal' && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={`font-medium ${
+                            n.severity === 'urgent' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {n.severity === 'urgent' ? 'Urgent' : 'Attention'}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {isValidatedNotif && (
+                    <div className="flex flex-wrap items-center gap-2 py-0.5">
+                      <ModerationStatusPill status="valide" size="lg" />
+                      {isVerifiedNotif && <ClubVerificationBadge isVerified size="lg" />}
+                    </div>
                   )}
+                  <p className="font-bold text-sm text-slate-900 dark:text-slate-100">{n.title}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{n.message}</p>
                 </div>
-                <p className="font-medium text-sm text-slate-900 dark:text-slate-100">{n.title}</p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{n.message}</p>
+                {!n.read && (
+                  <button
+                    type="button"
+                    onClick={() => onMarkRead(n.id)}
+                    className="shrink-0 self-start sm:self-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 cursor-pointer"
+                  >
+                    Marquer lu
+                  </button>
+                )}
               </div>
-              {!n.read && (
-                <button
-                  type="button"
-                  onClick={() => onMarkRead(n.id)}
-                  className="shrink-0 self-start sm:self-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 cursor-pointer"
-                >
-                  Marquer lu
-                </button>
-              )}
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 

@@ -30,6 +30,7 @@ import type {
 } from '../../types/pulseclub';
 import { uploadMediaWithFallback } from '../../lib/supabaseStorage';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import {
   DOC_SLOTS,
   INSURANCE_PLANS,
@@ -408,9 +409,16 @@ export function EnrollmentView({
   const [emergencyContact, setEmergencyContact] = useState(
     role === 'client' && activeMember ? activeMember.emergencyContact : ''
   );
+  const { clubs: availableClubs } = useMergedClubs(db.clubs);
   const [clubId, setClubId] = useState(
     initialClubId ||
-      (role === 'client' && activeMember ? activeMember.clubId : db.clubs[0]?.id || '')
+      (role === 'client' && activeMember ? activeMember.clubId : availableClubs[0]?.id || '')
+  );
+  useSyncClubId(
+    availableClubs,
+    clubId,
+    setClubId,
+    initialClubId || (role === 'client' && activeMember ? activeMember.clubId : undefined)
   );
 
   useEffect(() => {
@@ -888,7 +896,7 @@ export function EnrollmentView({
                     onChange={(e) => setClubId(e.target.value)}
                     className="field-select"
                   >
-                    {db.clubs.map((c) => (
+                    {availableClubs.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} ({c.city})
                       </option>

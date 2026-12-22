@@ -23,6 +23,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import { formatCurrency, formatDateShort } from '../../utils/logic';
 import {
   getCoachAffiliationLabel,
@@ -90,11 +91,13 @@ export function UnifiedMembershipRequestModal({
   onSubmit,
 }: UnifiedMembershipRequestModalProps) {
   const disciplineOptions = useDisciplineCatalog();
+  const { clubs: availableClubs } = useMergedClubs(db.clubs, { enabled: open, refreshKey: open });
   const coaches = db.coaches || [];
   const [selectedKind, setSelectedKind] = useState<MembershipCoachingRequestKind | null>(
     initialKind
   );
-  const [clubId, setClubId] = useState<string>(activeMember?.clubId || db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState<string>(activeMember?.clubId || availableClubs[0]?.id || '');
+  useSyncClubId(availableClubs, clubId, setClubId, activeMember?.clubId);
   const [discipline, setDiscipline] = useState<Discipline | ''>(
     activeMember?.disciplines?.[0] || ''
   );
@@ -408,10 +411,10 @@ export function UnifiedMembershipRequestModal({
                     }}
                     className="field-select"
                   >
-                    {db.clubs.length === 0 ? (
+                    {availableClubs.length === 0 ? (
                       <option value="">Aucun club disponible</option>
                     ) : (
-                      db.clubs.map((c) => (
+                      availableClubs.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name} ({c.city})
                         </option>

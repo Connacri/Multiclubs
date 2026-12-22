@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Award,
@@ -17,6 +17,7 @@ import {
 import type {
   AppRole,
   BadgeDefinition,
+  Club,
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import {
@@ -28,6 +29,8 @@ import {
   computeMemberRank,
 } from '../../utils/badges';
 import { getClubLogo, getCoachAvatar, getMemberAvatar } from '../../utils/seasons';
+import { useFirebase } from '../../contexts/FirebaseContext';
+import { fetchAccessibleClubs } from '../../lib/firestoreSync';
 import { EASE_SMOOTH } from './UiPrimitives';
 
 function BadgeIcon({ iconKey, className }: { iconKey: BadgeDefinition['iconKey']; className?: string }) {
@@ -84,7 +87,38 @@ interface BadgesViewProps {
 }
 
 export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
+  const { user, isAdmin } = useFirebase();
   const [tab, setTab] = useState<'members' | 'coaches' | 'clubs' | 'levels'>('members');
+  const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
+  const [clubsLoading, setClubsLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setClubsLoading(true);
+    void fetchAccessibleClubs(user, isAdmin, 50)
+      .then((list) => {
+        if (active && list.length > 0) setCloudClubs(list);
+      })
+      .catch(() => {
+        // Keep local db.clubs if offline or quota exceeded.
+      })
+      .finally(() => {
+        if (active) setClubsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isAdmin]);
+
+  const allClubs = useMemo(() => {
+    const byId = new Map<string, Club>();
+    db.clubs.forEach((c) => byId.set(c.id, c));
+    cloudClubs.forEach((c) => {
+      const existing = byId.get(c.id);
+      byId.set(c.id, existing ? { ...existing, ...c, logoUrl: existing.logoUrl || c.logoUrl } : c);
+    });
+    return Array.from(byId.values());
+  }, [db.clubs, cloudClubs]);
 
   const memberRanks = useMemo(
     () =>
@@ -104,10 +138,10 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
 
   const clubRanks = useMemo(
     () =>
-      db.clubs
+      allClubs
         .map((cl) => ({ club: cl, rank: computeClubRank(db, cl) }))
         .sort((a, b) => b.rank.xp - a.rank.xp),
-    [db]
+    [db, allClubs]
   );
 
   const roleMeta = ROLE_BADGE_MAP[role];
@@ -117,8 +151,8 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
       : memberRanks[0]) || null;
 
   const clubMap = useMemo(
-    () => Object.fromEntries(db.clubs.map((c) => [c.id, c.name])),
-    [db.clubs]
+    () => Object.fromEntries(allClubs.map((c) => [c.id, c.name])),
+    [allClubs]
   );
 
   return (
@@ -363,6 +397,19 @@ referrerPolicy="no-referrer"                         src={getCoachAvatar(coach)}
 
       {/* Clubs Badges */}
       {tab === 'clubs' && (
+        clubRanks.length === 0 ? (
+          <div className="card-porcelain rounded-[26px] p-8 text-center space-y-2">
+            <Building2 className="mx-auto h-9 w-9 text-petrol-300 dark:text-white/25" />
+            <p className="font-display text-base font-bold text-petrol-900 dark:text-white">
+              {clubsLoading ? 'Chargement des clubs du réseau…' : 'Aucun club affiché pour le moment'}
+            </p>
+            <p className="text-xs text-petrol-600 dark:text-slate-300 max-w-md mx-auto">
+              {clubsLoading
+                ? 'Récupération des clubs validés et de leurs badges.'
+                : 'Les clubs enregistrés et validés sur PulseClub apparaîtront ici avec leurs étoiles, niveaux et badges.'}
+            </p>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-0">
           {clubRanks.map(({ club, rank }) => {
             const tier = TIER_META[rank.tier];
@@ -416,6 +463,7 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
             );
           })}
         </div>
+        )
       )}
 
       {/* Levels Reference */}

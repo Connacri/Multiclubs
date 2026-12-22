@@ -22,10 +22,20 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/png',
   'image/webp',
   'image/gif',
+  'image/bmp',
+  'image/avif',
 ]);
 const ALLOWED_DOC_MIME_TYPES = new Set([
   ...ALLOWED_IMAGE_MIME_TYPES,
   'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'text/plain',
+  'text/csv',
 ]);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -101,19 +111,17 @@ function randomSuffix(): string {
 
 function validateFile(file: File, allowPdf: boolean): string | null {
   const mime = (file.type || '').toLowerCase();
-  const isJpgExt = /\.(jpe?g|jfif|png|webp|gif)$/i.test(file.name);
-  const isPdfExt = /\.pdf$/i.test(file.name);
+  const isJpgExt = /\.(jpe?g|jfif|png|webp|gif|bmp|avif)$/i.test(file.name);
+  const isDocExt = /\.(pdf|docx?|xlsx?|odt|ods|rtf|txt|csv)$/i.test(file.name);
   const allowed = allowPdf ? ALLOWED_DOC_MIME_TYPES : ALLOWED_IMAGE_MIME_TYPES;
 
-  if (!allowed.has(mime) && !(isJpgExt || (allowPdf && isPdfExt))) {
+  if (!allowed.has(mime) && !(isJpgExt || (allowPdf && isDocExt))) {
     return allowPdf
-      ? 'Format non pris en charge. Utilisez JPG, PNG, WebP ou PDF.'
+      ? 'Format non pris en charge. Utilisez image, PDF, Word, Excel, TXT ou CSV.'
       : 'Format non pris en charge. Utilisez JPG, PNG, WebP ou GIF.';
   }
 
-  const maxBytes = allowPdf && (mime === 'application/pdf' || isPdfExt)
-    ? MAX_DOC_BYTES
-    : MAX_IMAGE_BYTES;
+  const maxBytes = allowPdf && !isJpgExt ? MAX_DOC_BYTES : MAX_IMAGE_BYTES;
   if (file.size > maxBytes) {
     const mb = Math.round(maxBytes / (1024 * 1024));
     return `Fichier trop volumineux (max ${mb} Mo).`;

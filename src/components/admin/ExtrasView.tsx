@@ -16,6 +16,7 @@ import { EASE_SMOOTH, EmptyState, Modal } from '../shared/UiPrimitives';
 import { THEME_ASSETS } from '../../data/themeAssets';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import { AutocompleteField } from '../shared/AutocompleteField';
 export interface NewExtraPayload {
   guestName: string;
@@ -47,9 +48,10 @@ export function ExtrasView({
   const [filter, setFilter] = useState<'all' | 'actif' | 'consomme'>('all');
   const [showModal, setShowModal] = useState(false);
 
+  const { clubs: allClubs } = useMergedClubs(db.clubs, { enabled: !scopedClubId });
   const visibleClubs = useMemo(
-    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : db.clubs),
-    [db.clubs, scopedClubId]
+    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : allClubs),
+    [db.clubs, allClubs, scopedClubId]
   );
   const visibleExtras = useMemo(
     () => (scopedClubId ? db.extras.filter((ex) => ex.clubId === scopedClubId) : db.extras),
@@ -58,7 +60,8 @@ export function ExtrasView({
 
   const [guestName, setGuestName] = useState('');
   const [phone, setPhone] = useState('');
-  const [clubId, setClubId] = useState(scopedClubId || db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState(scopedClubId || visibleClubs[0]?.id || '');
+  useSyncClubId(visibleClubs, clubId, setClubId, scopedClubId);
   const [discipline, setDiscipline] = useState<Discipline>('');
   const [unit, setUnit] = useState<ExtraPassUnit>('heure');
   const [quantity, setQuantity] = useState(2);

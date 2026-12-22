@@ -59,12 +59,12 @@ export function AutoImageCarousel({
     >
       {slides.map((src, i) => (
         <img
-          key={`${src}-${i}`}
+          key={`${i}-${src.length}-${src.slice(-20)}`}
           src={src}
           alt={slides.length > 1 ? `${alt} (${i + 1}/${slides.length})` : alt}
           referrerPolicy="no-referrer"
           loading={i === 0 ? 'eager' : 'lazy'}
-          className={`${imgClassName} absolute inset-0 transition-opacity duration-700 ease-in-out ${
+          className={`${imgClassName} absolute inset-0 max-h-full max-w-full transition-opacity duration-700 ease-in-out ${
             i === safeIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
         />

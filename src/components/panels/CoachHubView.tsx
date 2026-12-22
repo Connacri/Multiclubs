@@ -39,6 +39,7 @@ import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { ProfileBanner } from '../shared/ProfileBanner';
 import { Modal } from '../shared/UiPrimitives';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import {
   AnimatedWaveFillCard,
   HatchedSparkWidgetCard,
@@ -194,7 +195,9 @@ export function CoachHubView({
   }, [initialCoachTab, onConsumeInitialTab]);
 
   // Target club selector for coach timetable viewing & application
-  const [targetClubId, setTargetClubId] = useState<string>(activeClub?.id || db.clubs[0]?.id || '');
+  const { clubs: availableClubs } = useMergedClubs(db.clubs);
+  const [targetClubId, setTargetClubId] = useState<string>(activeClub?.id || availableClubs[0]?.id || '');
+  useSyncClubId(availableClubs, targetClubId, setTargetClubId, activeClub?.id);
 
   // Application Form State
   const [appName, setAppName] = useState<string>(activeCoach?.name || '');
@@ -714,7 +717,7 @@ export function CoachHubView({
                   onChange={(e) => setTargetClubId(e.target.value)}
                   className="field-select"
                 >
-                  {db.clubs.map((c) => (
+                  {availableClubs.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.city})
                     </option>
@@ -1023,7 +1026,7 @@ export function CoachHubView({
               aria-label="Club à inspecter"
               className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-petrol-900 dark:border-emerald-700 dark:bg-slate-900 dark:text-slate-100"
             >
-              {db.clubs.map((c) => (
+              {availableClubs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.city})
                 </option>

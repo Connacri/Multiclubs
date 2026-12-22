@@ -78,17 +78,17 @@ export function MediaGalleryPicker({
   };
 
   return (
-    <div className="rounded-2xl border border-petrol-200/70 bg-petrol-50/60 p-3.5 space-y-3 dark:border-white/15 dark:bg-white/5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-petrol-200/70 bg-petrol-50/60 p-3.5 space-y-3 dark:border-white/15 dark:bg-white/5">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs font-bold text-petrol-900 dark:text-white">
             <Images className="h-4 w-4 text-apricot-600 shrink-0" />
-            <span>
+            <span className="truncate">
               {label} ({images.length}/{maxImages})
             </span>
           </p>
           {helperText && (
-            <p className="text-[11px] text-petrol-600 dark:text-slate-300 mt-0.5">
+            <p className="text-[11px] text-petrol-600 dark:text-slate-300 mt-0.5 leading-snug">
               {helperText}
             </p>
           )}
@@ -123,18 +123,18 @@ export function MediaGalleryPicker({
       </div>
 
       {images.length > 0 && (
-        <div className="space-y-2.5">
-          <div className="relative h-32 w-full overflow-hidden rounded-2xl bg-petrol-900/10">
+        <div className="w-full min-w-0 space-y-2.5 overflow-hidden">
+          <div className="relative h-36 w-full min-w-0 max-w-full overflow-hidden rounded-2xl bg-petrol-900/10">
             <AutoImageCarousel
               images={images}
               alt={label}
               showControlsOnHover={false}
             />
           </div>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <div className="flex flex-wrap gap-2 w-full min-w-0">
             {images.map((url, idx) => (
               <div
-                key={`${url}-${idx}`}
+                key={`${idx}-${url.length}-${url.slice(-20)}`}
                 className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-petrol-200 bg-white dark:border-white/15"
               >
                 <img

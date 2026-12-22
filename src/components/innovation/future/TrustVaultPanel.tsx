@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, KeyRound, PackageCheck, ShieldCheck } from 'lucide-react';
 import type { Club, Member } from '../../../types/pulseclub';
 import type { TrustLoanItem } from '../../../utils/futureLabV4';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 interface TrustVaultPanelProps {
   items: TrustLoanItem[];
@@ -25,6 +26,7 @@ export function TrustVaultPanel({
   const [itemName, setItemName] = useState('');
   const [category, setCategory] = useState<TrustLoanItem['category']>('Force / Grip');
   const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();

@@ -30,6 +30,7 @@ import { AnimatedSessionTimeline } from '../shared/AnimatedSessionTimeline';
 import { MonthlyScheduleCalendar } from '../shared/MonthlyScheduleCalendar';
 
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useSyncClubId } from '../../hooks/useSyncClubId';
 import { AutocompleteField } from '../shared/AutocompleteField';
 import { MediaImagePicker } from '../shared/MediaImagePicker';
 import { AutoImageCarousel } from '../shared/AutoImageCarousel';
@@ -54,11 +55,15 @@ export interface NewEventPayload {
 export function ScheduleView({
   db,
   readOnly = false,
+  scopedClubId,
+  canSelectAllClubs = true,
   onCreateEvent,
   onToggleRegister,
 }: {
   db: PulseClubDatabase;
   readOnly?: boolean;
+  scopedClubId?: string;
+  canSelectAllClubs?: boolean;
   onCreateEvent?: (payload: NewEventPayload) => { ok: boolean; error?: string };
   onToggleRegister?: (eventId: string, memberId: string) => void;
 }) {
@@ -66,7 +71,8 @@ export function ScheduleView({
   const today = new Date().toISOString().slice(0, 10);
 
   const [selectedDay, setSelectedDay] = useState<string>('all');
-  const [clubFilter, setClubFilter] = useState('all');
+  const [clubFilter, setClubFilter] = useState(scopedClubId || 'all');
+  const effectiveClubFilter = scopedClubId || (canSelectAllClubs ? clubFilter : '__none__');
   const [disciplineFilter, setDisciplineFilter] = useState('all');
   const [kindFilter, setKindFilter] = useState<'all' | SessionKind>('all');
   const [displayMode, setDisplayMode] = useState<'timeline' | 'cards'>('timeline');
@@ -78,6 +84,7 @@ export function ScheduleView({
   // Create form
   const [title, setTitle] = useState('');
   const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
+  useSyncClubId(db.clubs, clubId, setClubId);
   const [discipline, setDiscipline] = useState<Discipline>('');
   const [kind, setKind] = useState<SessionKind>('cours');
   const [coach, setCoach] = useState(db.coaches?.[0]?.name || 'Amira Benali');
@@ -104,18 +111,18 @@ export function ScheduleView({
     return db.events
       .filter((ev) => {
         if (selectedDay !== 'all' && ev.date !== selectedDay) return false;
-        if (clubFilter !== 'all' && ev.clubId !== clubFilter) return false;
+        if (effectiveClubFilter !== 'all' && ev.clubId !== effectiveClubFilter) return false;
         if (disciplineFilter !== 'all' && ev.discipline !== disciplineFilter) return false;
         if (kindFilter !== 'all' && ev.kind !== kindFilter) return false;
         return true;
       })
       .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
-  }, [db.events, selectedDay, clubFilter, disciplineFilter, kindFilter]);
+  }, [db.events, selectedDay, effectiveClubFilter, disciplineFilter, kindFilter]);
 
   const managedEvent = db.events.find((e) => e.id === manageEventId) || null;
   const selectedHoliday =
     selectedDay !== 'all'
-      ? getHolidayForDate(db.holidays, selectedDay, clubFilter === 'all' ? undefined : clubFilter)
+      ? getHolidayForDate(db.holidays, selectedDay, effectiveClubFilter === 'all' ? undefined : effectiveClubFilter)
       : undefined;
   const createDateHoliday = getHolidayForDate(db.holidays, date, clubId);
   const createClub = db.clubs.find((c) => c.id === clubId);
@@ -286,19 +293,21 @@ export function ScheduleView({
           ))}
         </div>
 
-        <select
-          value={clubFilter}
-          onChange={(e) => setClubFilter(e.target.value)}
-          aria-label="Filtrer planning par club"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          <option value="all">Tous les clubs</option>
-          {db.clubs.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        {canSelectAllClubs && !scopedClubId && (
+          <select
+            value={clubFilter}
+            onChange={(e) => setClubFilter(e.target.value)}
+            aria-label="Filtrer planning par club"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="all">Tous les clubs</option>
+            {db.clubs.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           value={disciplineFilter}

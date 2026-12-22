@@ -189,6 +189,7 @@ import {
   subscribeCatalogItems,
   subscribeClubRoleRequests,
   subscribePublicAds,
+  fetchAccessibleClubs,
   subscribePublicClubs,
   subscribePublicScheduleEvents,
   subscribePublicTournaments,
@@ -289,6 +290,7 @@ import {
 import {
   applyRoleRequestModeration,
   deleteLinkedRoleRequest,
+  isClubDossierComplete,
   markMatchingPendingRoleRequestValidated,
   matchesRoleRequestUser,
   resolveApprovedRoleForUser,
@@ -793,39 +795,73 @@ export default function App() {
   // Real-time Firestore listener for public clubs (read-only, bounded limit)
   useEffect(() => {
     if (!dbHydrated) return;
-    const unsub = subscribePublicClubs(
-      (remoteClubs) => {
-        if (!remoteClubs.length) return;
-        setDb((prev) => {
-          if (!prev || prev.settings.isClearedEmpty) return prev;
-          const localById = new Map(prev.clubs.map((c) => [c.id, c]));
-          const mergedMap = new Map<string, Club>(localById);
-          remoteClubs.forEach((rc) => {
-            const existing = localById.get(rc.id);
-            mergedMap.set(
-              rc.id,
-              existing
-                ? {
-                    ...existing,
-                    ...rc,
-                    logoUrl: existing.logoUrl || rc.logoUrl,
-                    imageUrl: existing.imageUrl || rc.imageUrl,
-                  }
-                : rc
-            );
-          });
-          const next = { ...prev, clubs: Array.from(mergedMap.values()) };
-          void saveLocalDatabase(next);
-          return next;
+    let active = true;
+
+    const applyRemoteClubs = (remoteClubs: Club[]) => {
+      if (!active || !remoteClubs.length) return;
+      setDb((prev) => {
+        if (!prev) return prev;
+        const localById = new Map(prev.clubs.map((c) => [c.id, c]));
+        const mergedMap = new Map<string, Club>(localById);
+        remoteClubs.forEach((rc) => {
+          const existing = localById.get(rc.id);
+          mergedMap.set(
+            rc.id,
+            existing
+              ? {
+                  ...existing,
+                  ...rc,
+                  logoUrl: existing.logoUrl || rc.logoUrl,
+                  imageUrl: existing.imageUrl || rc.imageUrl,
+                }
+              : rc
+          );
         });
-      },
+        const mergedClubs = Array.from(mergedMap.values());
+        const currentMgrId = prev.settings.activeClubManagerId;
+        const hasValidMgr = Boolean(
+          currentMgrId && mergedClubs.some((c) => c.id === currentMgrId)
+        );
+        const nextSettings =
+          !hasValidMgr && mergedClubs.length > 0
+            ? { ...prev.settings, activeClubManagerId: mergedClubs[0].id }
+            : prev.settings;
+        const next = { ...prev, clubs: mergedClubs, settings: nextSettings };
+        void saveLocalDatabase(next);
+        return next;
+      });
+    };
+
+    // Immediate one-shot fetch for fast cold-load hydration across all roles/dropdowns
+    void fetchAccessibleClubs(user, isAdmin, 50)
+      .then((list) => applyRemoteClubs(list))
+      .catch(() => {
+        if (isAdmin) {
+          void fetchAccessibleClubs(user, false, 50)
+            .then((list) => applyRemoteClubs(list))
+            .catch(() => {
+              // Offline / quota fallback keeps local clubs functional
+            });
+        }
+      });
+
+    const unsub = subscribePublicClubs(
+      (remoteClubs) => applyRemoteClubs(remoteClubs),
       () => {
-        // Offline / quota fallback keeps local clubs functional
+        // If admin listener fails (e.g. claims lag), fall back to public clubs query
+        void fetchAccessibleClubs(user, false, 50)
+          .then((list) => applyRemoteClubs(list))
+          .catch(() => {
+            // Offline / quota fallback keeps local clubs functional
+          });
       },
       50,
       { user, isAdmin }
     );
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [dbHydrated, user?.uid, isAdmin]);
 
   // Real-time Firestore listener for public schedule events (read-only, bounded limit)
@@ -1026,25 +1062,33 @@ export default function App() {
 
         if (sortedRemote.length === 0) return;
 
-        // Detect newly arrived or edited pending club requests to notify the Founder immediately
+        // Detect newly arrived/edited pending club requests for Founder AND status decisions for the issuer
         const newlyNotifiableForFounder: Array<{ req: ClubRoleRequest; isEdit: boolean }> = [];
-        if (isAdminReader) {
-          sortedRemote.forEach((rr) => {
-            const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
-            if (rr.status === 'en_attente' && latestPendingByApplicant.get(appKey)?.id !== rr.id) {
-              return; // Ignore older superseded revisions
+        const newlyDecidedForIssuer: ClubRoleRequest[] = [];
+        sortedRemote.forEach((rr) => {
+          const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
+          if (rr.status === 'en_attente' && latestPendingByApplicant.get(appKey)?.id !== rr.id) {
+            return; // Ignore older superseded revisions
+          }
+          const sig = `${rr.status}::${rr.requestedAt}::${rr.reviewedAt || ''}::${rr.clubName}::${rr.verificationDossier?.documents?.length || 0}`;
+          const prevSig = seenClubReqSigsRef.current.get(rr.id);
+          if (prevSig !== sig) {
+            const isEdit = Boolean(prevSig);
+            seenClubReqSigsRef.current.set(rr.id, sig);
+            if (isAdminReader && rr.status === 'en_attente') {
+              newlyNotifiableForFounder.push({ req: rr, isEdit });
             }
-            const sig = `${rr.status}::${rr.requestedAt}::${rr.clubName}::${rr.verificationDossier?.documents?.length || 0}`;
-            const prevSig = seenClubReqSigsRef.current.get(rr.id);
-            if (prevSig !== sig) {
-              const isEdit = Boolean(prevSig);
-              seenClubReqSigsRef.current.set(rr.id, sig);
-              if (rr.status === 'en_attente') {
-                newlyNotifiableForFounder.push({ req: rr, isEdit });
-              }
+            if (
+              rr.status !== 'en_attente' &&
+              matchesRoleRequestUser(
+                { userId: rr.userId, email: rr.email },
+                { userId: user.uid, email: user.email }
+              )
+            ) {
+              newlyDecidedForIssuer.push(rr);
             }
-          });
-        }
+          }
+        });
 
         setDb((prev) => {
           if (!prev) return prev;
@@ -1161,6 +1205,41 @@ export default function App() {
             }
           });
 
+          // Create persistent personal notifications for the issuer when their dossier is decided (validated / verified / refused)
+          newlyDecidedForIssuer.forEach((rr) => {
+            const isApproved = rr.status === 'valide';
+            const isVerified = isApproved && isClubDossierComplete(rr.verificationDossier);
+            const decisionStamp = rr.reviewedAt || rr.requestedAt || '';
+            const notifId = `nt-clubdecision-${rr.id}-${rr.status}-${decisionStamp}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: isVerified
+                  ? `Dossier validé & vérifié · ${rr.clubName}`
+                  : isApproved
+                  ? `Dossier Club validé & accepté · ${rr.clubName}`
+                  : `Décision dossier Club (${rr.status}) · ${rr.clubName}`,
+                message: isVerified
+                  ? `Félicitations ! Votre dossier pour « ${rr.clubName} » a été accepté et vérifié par ${PRIMARY_ADMIN_EMAIL}. Le badge Vérifié est désormais affiché.`
+                  : isApproved
+                  ? `Félicitations ! Votre demande pour « ${rr.clubName} » a été acceptée et publiée par ${PRIMARY_ADMIN_EMAIL}.`
+                  : rr.moderationReason ||
+                    `Votre demande pour « ${rr.clubName} » est passée au statut « ${rr.status} ».`,
+                category: 'info',
+                severity: isApproved ? 'normal' : 'warning',
+                createdAt: decisionStamp || new Date().toISOString(),
+                read: false,
+                targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra'],
+                targetUserId: rr.userId,
+                targetEmail: rr.email,
+                targetClubId: rr.clubId,
+                actionView: 'profile',
+              },
+              ...nextNotifications,
+            ];
+          });
+
           const next = {
             ...prev,
             clubRoleRequests: nextClubRoleRequests,
@@ -1178,6 +1257,19 @@ export default function App() {
               ? `Demande Club mise à jour : « ${latest.req.clubName} » (${latest.req.applicantName}).`
               : `Nouvelle demande Club à valider : « ${latest.req.clubName} » (${latest.req.applicantName}).`,
             'info'
+          );
+        }
+        if (newlyDecidedForIssuer.length > 0) {
+          const decided = newlyDecidedForIssuer[0];
+          const isApproved = decided.status === 'valide';
+          const isVerified = isApproved && isClubDossierComplete(decided.verificationDossier);
+          pushToast(
+            isVerified
+              ? `Dossier « ${decided.clubName} » validé & VÉRIFIÉ !`
+              : isApproved
+              ? `Dossier « ${decided.clubName} » validé & accepté !`
+              : `Décision reçue pour « ${decided.clubName} » : ${decided.status}.`,
+            isApproved ? 'success' : 'info'
           );
         }
       },
@@ -4389,6 +4481,44 @@ export default function App() {
             })
           : prev.roleRequests || [];
 
+      const targetVerified = Boolean(
+        status === 'valide' &&
+          (targetClub?.isVerified || targetClub?.verificationStatus === 'verifie')
+      );
+      const issuerNotifs =
+        status === 'valide' || status === 'refusee' || status === 'suspendu' || status === 'revoque'
+          ? (prev.clubRoleRequests || [])
+              .filter((cr) => {
+                const matchesId = cr.clubId === clubId;
+                const matchesName = Boolean(
+                  targetNameNorm && (cr.clubName || '').trim().toLowerCase() === targetNameNorm
+                );
+                return matchesId || matchesName;
+              })
+              .map((cr) => ({
+                id: `nt-clubissuer-${clubId}-${cr.id}-${Date.now()}`,
+                title: targetVerified
+                  ? `Dossier validé & vérifié · ${targetClub?.name || cr.clubName}`
+                  : status === 'valide'
+                  ? `Club validé & accepté · ${targetClub?.name || cr.clubName}`
+                  : `Décision Club (${status}) · ${targetClub?.name || cr.clubName}`,
+                message: targetVerified
+                  ? `Votre club « ${targetClub?.name || cr.clubName} » est officiellement validé et vérifié par ${PRIMARY_ADMIN_EMAIL}.`
+                  : status === 'valide'
+                  ? `Votre club « ${targetClub?.name || cr.clubName} » a été accepté et publié.`
+                  : reason || `Le statut de votre club a été modifié en « ${status} ».`,
+                category: 'info' as const,
+                severity: (status === 'valide' ? 'normal' : 'warning') as 'normal' | 'warning',
+                createdAt: nowIso,
+                read: false,
+                targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra'] as AppRole[],
+                targetUserId: cr.userId,
+                targetEmail: cr.email,
+                targetClubId: clubId,
+                actionView: 'profile' as const,
+              }))
+          : [];
+
       return {
         ...prev,
         clubs: prev.clubs.map((c) =>
@@ -4406,9 +4536,12 @@ export default function App() {
         clubRoleRequests: nextClubRoleRequests,
         roleRequests: nextRoleRequests,
         notifications: [
+          ...issuerNotifs,
           {
             id: `nt-${Date.now()}`,
-            title: `Statut club mis à jour (${status})`,
+            title: targetVerified
+              ? `Club validé & vérifié · ${targetClub?.name || clubId}`
+              : `Statut club mis à jour (${status})`,
             message: reason || `Le statut du club a été changé en « ${status} » par l’administration.`,
             category: 'info',
             severity: status === 'valide' ? 'normal' : 'warning',
@@ -4501,32 +4634,54 @@ export default function App() {
         nowIso,
       });
       const baseNext = applied.ok ? applied.next : prev;
+      const isVerifiedClub =
+        status === 'valide' && Boolean(targetReq && isClubDossierComplete(targetReq.verificationDossier));
+      const issuerNotification = {
+        id: `nt-issuer-${Date.now()}`,
+        title: isVerifiedClub
+          ? `Dossier validé & vérifié · ${targetReq?.clubName || 'Club'}`
+          : status === 'valide'
+          ? `Dossier Club validé & accepté · ${targetReq?.clubName || 'Club'}`
+          : `Décision dossier Club (${status}) · ${targetReq?.clubName || 'Club'}`,
+        message: isVerifiedClub
+          ? `Félicitations ! Votre dossier pour « ${targetReq?.clubName || 'votre club'} » a été accepté et vérifié par ${PRIMARY_ADMIN_EMAIL}. Le badge Vérifié est actif.`
+          : status === 'valide'
+          ? `Félicitations ! Votre demande pour « ${targetReq?.clubName || 'votre club'} » a été acceptée et publiée par ${PRIMARY_ADMIN_EMAIL}.`
+          : reason ||
+            `Votre demande pour « ${targetReq?.clubName || 'votre club'} » est passée à « ${status} ».`,
+        category: 'info' as const,
+        severity: (status === 'valide' ? 'normal' : 'warning') as 'normal' | 'warning',
+        createdAt: nowIso,
+        read: false,
+        targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra'] as AppRole[],
+        targetClubId: result.targetClubId || targetReq?.clubId,
+        targetUserId: result.targetUserId || targetReq?.userId,
+        targetEmail: result.targetEmail || targetReq?.email,
+        actionView: 'profile' as const,
+      };
+      const adminNotification = {
+        id: `nt-admin-${Date.now() + 1}`,
+        title: isVerifiedClub
+          ? `Rôle Club validé & vérifié · ${targetReq?.clubName || 'Club'}`
+          : status === 'valide'
+          ? `Rôle Club validé · ${targetReq?.clubName || 'Club'}`
+          : `Décision rôle club · ${status}`,
+        message:
+          status === 'valide'
+            ? `La demande de ${targetReq?.applicantName || 'le responsable'} pour ${targetReq?.clubName || 'le club'} a été acceptée par ${PRIMARY_ADMIN_EMAIL}.`
+            : reason ||
+              `La demande de ${targetReq?.applicantName || 'le responsable'} (${targetReq?.clubName || 'club'}) a été passée à « ${status} ».`,
+        category: 'info' as const,
+        severity: (status === 'valide' ? 'normal' : 'warning') as 'normal' | 'warning',
+        createdAt: nowIso,
+        read: false,
+        targetRoles: ['admin'] as AppRole[],
+        targetClubId: result.targetClubId || targetReq?.clubId,
+        actionView: 'governance' as const,
+      };
       return {
         ...baseNext,
-        notifications: [
-          {
-            id: `nt-${Date.now()}`,
-            title:
-              status === 'valide'
-                ? `Rôle Club validé · ${targetReq?.clubName || 'Club'}`
-                : `Demande de rôle club · ${status}`,
-            message:
-              status === 'valide'
-                ? `La demande de ${targetReq?.applicantName || 'le responsable'} pour ${targetReq?.clubName || 'le club'} a été acceptée par ${PRIMARY_ADMIN_EMAIL}. Le rôle actif attribué est Club.`
-                : reason ||
-                  `La demande de ${targetReq?.applicantName || 'le responsable'} (${targetReq?.clubName || 'club'}) a été passée à « ${status} ».`,
-            category: 'info',
-            severity: status === 'valide' ? 'normal' : 'warning',
-            createdAt: nowIso,
-            read: false,
-            targetRoles: status === 'valide' ? ['admin', 'club'] : ['admin', 'visiteur', 'client', 'coach'],
-            targetClubId: result.targetClubId || targetReq?.clubId,
-            targetUserId: status === 'valide' ? undefined : result.targetUserId,
-            targetEmail: status === 'valide' ? undefined : result.targetEmail,
-            actionView: 'governance',
-          },
-          ...baseNext.notifications,
-        ],
+        notifications: [issuerNotification, adminNotification, ...baseNext.notifications],
       };
     });
     if (user && isAdmin && user.emailVerified) {
@@ -4841,33 +4996,44 @@ export default function App() {
         nowIso,
       });
       const baseNext = applied.ok ? applied.next : prev;
+      const isApproved = status === 'valide' && Boolean(grantedRole);
+      const linkedCr =
+        grantedRole === 'club'
+          ? (prev.clubRoleRequests || []).find((cr) =>
+              matchesRoleRequestUser(
+                { userId: cr.userId, email: cr.email },
+                { userId: targetReq?.userId, email: targetReq?.email }
+              )
+            )
+          : undefined;
+      const isVerifiedClub =
+        isApproved &&
+        grantedRole === 'club' &&
+        Boolean(linkedCr && isClubDossierComplete(linkedCr.verificationDossier));
       return {
         ...baseNext,
         notifications: [
           {
             id: `nt-${Date.now()}`,
-            title:
-              status === 'valide' && grantedRole
-                ? `Statut ${grantedRole.toUpperCase()} accepté`
-                : `Demande ${targetReq?.requestedRole || ''} refusée`,
-            message:
-              status === 'valide' && grantedRole
-                ? `La demande de ${targetReq?.applicantName || result.targetName || 'le demandeur'} pour devenir ${grantedRole} a été validée.`
-                : reason ||
-                  `La demande de ${targetReq?.applicantName || 'le demandeur'} n’a pas été retenue.`,
+            title: isVerifiedClub
+              ? `Dossier validé & vérifié · ${grantedRole?.toUpperCase()}`
+              : isApproved
+              ? `Demande validée & acceptée · ${grantedRole?.toUpperCase()}`
+              : `Demande ${targetReq?.requestedRole || ''} refusée`,
+            message: isVerifiedClub
+              ? `Félicitations ! Votre dossier ${grantedRole} a été accepté et vérifié. Le badge Vérifié est actif.`
+              : isApproved
+              ? `Félicitations ! La demande de ${targetReq?.applicantName || result.targetName || 'le demandeur'} pour devenir ${grantedRole} a été validée et acceptée.`
+              : reason ||
+                `La demande de ${targetReq?.applicantName || 'le demandeur'} n’a pas été retenue.`,
             category: 'info',
-            severity: status === 'valide' ? 'normal' : 'warning',
+            severity: isApproved ? 'normal' : 'warning',
             createdAt: nowIso,
             read: false,
-            targetRoles:
-              grantedRole === 'club'
-                ? ['admin', 'club']
-                : grantedRole
-                ? ['admin', grantedRole]
-                : ['admin', targetReq?.currentRole || 'visiteur'],
-            targetUserId: result.targetUserId,
-            targetEmail: result.targetEmail,
-            actionView: grantedRole === 'club' ? 'governance' : 'profile',
+            targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra', 'admin'],
+            targetUserId: result.targetUserId || targetReq?.userId,
+            targetEmail: result.targetEmail || targetReq?.email,
+            actionView: 'profile',
           },
           ...baseNext.notifications,
         ],
@@ -7432,6 +7598,7 @@ export default function App() {
                           ? db.settings.activeClubManagerId || db.clubs[0]?.id
                           : undefined
                       }
+                      canSelectAllClubs={mode === 'admin' && isPrimaryAdmin}
                       onAddMember={handleAddMember}
                       onRenewMember={handleRenewMember}
                       onToggleSuspend={handleToggleSuspend}
@@ -7512,6 +7679,12 @@ export default function App() {
                       <ScheduleView
                         db={db}
                         readOnly={!canManageScheduleAndTournaments(mode)}
+                        scopedClubId={
+                          mode === 'club'
+                            ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                            : undefined
+                        }
+                        canSelectAllClubs={mode !== 'club'}
                         onCreateEvent={
                           canManageScheduleAndTournaments(mode) ? handleCreateEvent : undefined
                         }
@@ -7680,6 +7853,12 @@ export default function App() {
                     <CashRegisterView
                       db={db}
                       actorName={user?.displayName || user?.email?.split('@')[0] || 'Direction'}
+                      scopedClubId={
+                        mode === 'club'
+                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : undefined
+                      }
+                      canSelectAllClubs={mode === 'admin' && isPrimaryAdmin}
                       onSaveDailyClosing={handleSaveDailyClosing}
                     />
                   )}

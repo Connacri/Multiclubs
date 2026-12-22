@@ -38,6 +38,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { useFirebase } from '../../contexts/FirebaseContext';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import { isQuotaExceededError } from '../../lib/firebase';
 import {
   deleteCatalogItemFromCloud,
@@ -242,9 +243,11 @@ export function CatalogView({
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const { clubs: availableClubs } = useMergedClubs(db.clubs);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<CatalogCategory>('pack');
-  const [clubId, setClubId] = useState<string>(scopedClubId || db.clubs[0]?.id || 'club-centre');
+  const [clubId, setClubId] = useState<string>(scopedClubId || availableClubs[0]?.id || '');
+  useSyncClubId(availableClubs, clubId, setClubId, scopedClubId);
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState<string>('2500');
   const [currency, setCurrency] = useState<CurrencyCode>(db.settings.currency || 'DZD');
@@ -438,7 +441,7 @@ export function CatalogView({
     setEditingItem(null);
     setTitle('');
     setCategory(role === 'coach' ? 'coaching' : 'pack');
-    setClubId(scopedClubId || db.clubs[0]?.id || 'club-centre');
+    setClubId(scopedClubId || availableClubs[0]?.id || '');
     setDescription('');
     setPrice('2500');
     setCurrency(db.settings.currency || 'DZD');
@@ -1399,7 +1402,7 @@ export function CatalogView({
                 onChange={(e) => setClubId(e.target.value)}
                 className="field-select"
               >
-                {db.clubs.map((c) => (
+                {availableClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.city})
                   </option>

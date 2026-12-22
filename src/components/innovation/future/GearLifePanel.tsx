@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Gift, Plus, Recycle, Wrench } from 'lucide-react';
 import type { Club, Member } from '../../../types/pulseclub';
 import type { GearItem, GearType } from '../../../utils/futureLabV5';
+import { useSyncClubId } from '../../../hooks/useSyncClubId';
 
 interface GearLifePanelProps {
   gear: GearItem[];
@@ -33,6 +34,7 @@ export function GearLifePanel({
   const [type, setType] = useState<GearType>('chaussures');
   const [maxSessions, setMaxSessions] = useState(80);
   const [clubId, setClubId] = useState(clubs[0]?.id || '');
+  useSyncClubId(clubs, clubId, setClubId);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();

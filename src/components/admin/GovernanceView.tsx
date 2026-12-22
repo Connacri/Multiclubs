@@ -43,6 +43,11 @@ import { formatDateShort } from '../../utils/logic';
 import { FreshnessBadge, ModerationStatusPill, ClubVerificationBadge } from '../shared/FreshnessBadge';
 import { isClubDossierComplete } from '../../utils/roleRequestLogic';
 import { Modal } from '../shared/UiPrimitives';
+import {
+  DocumentPreviewModal,
+  DocumentThumbnailCard,
+  type DocumentPreviewItem,
+} from '../shared/DocumentPreviewModal';
 
 export type GovernableEntityKind =
   | 'club'
@@ -144,7 +149,7 @@ export function GovernanceView({
     'Rappel mensuel : veuillez vérifier et mettre à jour vos données et votre planning (horaires, coachs, tarifs) pour garantir leur exactitude auprès des adhérents et du public.'
   );
   const [pendingAction, setPendingAction] = useState<PendingActionModal | null>(null);
-  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string; fileName: string } | null>(null);
+  const [docViewer, setDocViewer] = useState<{ items: DocumentPreviewItem[]; index: number } | null>(null);
   const [actionReason, setActionReason] = useState('');
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
 
@@ -549,19 +554,54 @@ export function GovernanceView({
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {pendingClubReqs.map((req) => (
+                    {pendingClubReqs.map((req) => {
+                      const previewItems: DocumentPreviewItem[] = [
+                        ...(req.verificationDossier?.documents || []).map((doc) => ({
+                          label: doc.label,
+                          fileName: doc.fileName,
+                          url: doc.url,
+                          mimeType: doc.mimeType,
+                          fileSizeKb: doc.fileSizeKb,
+                          uploadedAt: doc.uploadedAt,
+                          kind: doc.kind,
+                        })),
+                        ...(req.logoUrl
+                          ? [
+                              {
+                                label: 'Logo du club',
+                                fileName: `${req.clubName}-logo.png`,
+                                url: req.logoUrl,
+                                mimeType: 'image/png',
+                                uploadedAt: req.requestedAt,
+                              },
+                            ]
+                          : []),
+                        ...(req.imageUrl
+                          ? [
+                              {
+                                label: 'Photo de couverture',
+                                fileName: `${req.clubName}-cover.jpg`,
+                                url: req.imageUrl,
+                                mimeType: 'image/jpeg',
+                                uploadedAt: req.requestedAt,
+                              },
+                            ]
+                          : []),
+                      ];
+                      return (
                       <div
                         key={req.id}
-                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
+                        className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between dark:border-white/10 dark:bg-white/5"
                       >
-                        <div className="space-y-1 min-w-0">
+                        <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="font-bold text-sm text-petrol-950 dark:text-white">
                               {req.clubName}
                             </p>
-                            <ModerationStatusPill status={req.status} />
+                            <ModerationStatusPill status={req.status} size={req.status === 'valide' ? 'md' : 'sm'} />
                             <ClubVerificationBadge
                               isVerified={isClubDossierComplete(req.verificationDossier)}
+                              size={isClubDossierComplete(req.verificationDossier) ? 'lg' : 'md'}
                             />
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -569,72 +609,36 @@ export function GovernanceView({
                             {req.city ? ` · ${req.city}` : ''} · Demandé le {formatDateShort(req.requestedAt)}
                           </p>
                           {req.verificationDossier ? (
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
                               <span className="font-semibold">
-                                Dossier ({req.verificationDossier.documents.length}/4 pièces) :
+                                Dossier ({req.verificationDossier.documents.length}/4 pièces)
                               </span>
                               {req.verificationDossier.registrationNumber && (
                                 <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-mono dark:bg-white/10">
                                   RC {req.verificationDossier.registrationNumber}
                                 </span>
                               )}
-                              {req.verificationDossier.documents.map((doc) => {
-                                const isHttp = Boolean(doc.url && /^https?:\/\//i.test(doc.url));
-                                const isSafeImgData = Boolean(
-                                  doc.url && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(doc.url)
-                                );
-                                const isImg =
-                                  Boolean(doc.mimeType?.startsWith('image/')) || isSafeImgData;
-                                if ((isHttp || isSafeImgData) && isImg && doc.url) {
-                                  return (
-                                    <button
-                                      key={doc.kind}
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewDoc({
-                                          label: doc.label,
-                                          url: doc.url!,
-                                          fileName: doc.fileName,
-                                        })
-                                      }
-                                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 pl-1 pr-2.5 py-0.5 font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200"
-                                    >
-                                      <img
-                                        src={doc.url}
-                                        alt={doc.label}
-                                        className="h-5 w-5 rounded-full object-cover"
-                                      />
-                                      <span>Voir {doc.label}</span>
-                                    </button>
-                                  );
-                                }
-                                if (isHttp && doc.url) {
-                                  return (
-                                    <a
-                                      key={doc.kind}
-                                      href={doc.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="rounded-full bg-petrol-100 px-2 py-0.5 font-semibold text-petrol-800 hover:underline dark:bg-white/10 dark:text-apricot-300"
-                                    >
-                                      {doc.label}
-                                    </a>
-                                  );
-                                }
-                                return (
-                                  <span
-                                    key={doc.kind}
-                                    className="rounded-full bg-slate-200/70 px-2 py-0.5 font-medium dark:bg-white/10"
-                                  >
-                                    {doc.label}
-                                  </span>
-                                );
-                              })}
+                              {req.verificationDossier.taxId && (
+                                <span className="rounded-md bg-white/80 px-1.5 py-0.5 font-mono dark:bg-white/10">
+                                  NIF {req.verificationDossier.taxId}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <p className="text-[11px] text-amber-700 dark:text-amber-300">
                               Aucun dossier joint — sera publié avec le badge <strong>Non vérifié</strong>.
                             </p>
+                          )}
+                          {previewItems.length > 0 && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {previewItems.map((item, idx) => (
+                                <DocumentThumbnailCard
+                                  key={`${req.id}-${item.kind || item.label}-${idx}`}
+                                  doc={item}
+                                  onInspect={() => setDocViewer({ items: previewItems, index: idx })}
+                                />
+                              ))}
+                            </div>
                           )}
                           {req.moderationReason && (
                             <p className="text-[11px] text-rose-700 dark:text-rose-300">
@@ -647,7 +651,8 @@ export function GovernanceView({
                           onApprove: () => actions.onModerateClubRole(req.id, 'valide'),
                         })}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -688,6 +693,54 @@ export function GovernanceView({
                                 {req.applicantName} ({req.email})
                                 {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
                               </p>
+                              {(() => {
+                                const procItems: DocumentPreviewItem[] = [
+                                  ...(req.verificationDossier?.documents || []).map((doc) => ({
+                                    label: doc.label,
+                                    fileName: doc.fileName,
+                                    url: doc.url,
+                                    mimeType: doc.mimeType,
+                                    fileSizeKb: doc.fileSizeKb,
+                                    uploadedAt: doc.uploadedAt,
+                                    kind: doc.kind,
+                                  })),
+                                  ...(req.logoUrl
+                                    ? [
+                                        {
+                                          label: 'Logo du club',
+                                          fileName: `${req.clubName}-logo.png`,
+                                          url: req.logoUrl,
+                                          mimeType: 'image/png',
+                                          uploadedAt: req.requestedAt,
+                                        },
+                                      ]
+                                    : []),
+                                  ...(req.imageUrl
+                                    ? [
+                                        {
+                                          label: 'Photo de couverture',
+                                          fileName: `${req.clubName}-cover.jpg`,
+                                          url: req.imageUrl,
+                                          mimeType: 'image/jpeg',
+                                          uploadedAt: req.requestedAt,
+                                        },
+                                      ]
+                                    : []),
+                                ];
+                                if (procItems.length === 0) return null;
+                                return (
+                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {procItems.map((item, idx) => (
+                                      <DocumentThumbnailCard
+                                        key={`${req.id}-proc-${item.kind || item.label}-${idx}`}
+                                        doc={item}
+                                        compact
+                                        onInspect={() => setDocViewer({ items: procItems, index: idx })}
+                                      />
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {needsClubPublish && canPubliclyApproveClubOrAd && (
@@ -888,8 +941,12 @@ export function GovernanceView({
                       <ClubVerificationBadge
                         isVerified={club.isVerified}
                         verificationStatus={club.verificationStatus}
+                        size={club.isVerified || club.verificationStatus === 'verifie' ? 'lg' : 'md'}
                       />
-                      <ModerationStatusPill status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')} />
+                      <ModerationStatusPill
+                        status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')}
+                        size={(club.moderationStatus || 'valide') === 'valide' ? 'md' : 'sm'}
+                      />
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
                       {club.city} · Direction : {club.managerName} · {club.openingHours}
@@ -903,6 +960,43 @@ export function GovernanceView({
                         Motif : {club.moderationReason}
                       </p>
                     )}
+                    {(() => {
+                      const clubMedia: DocumentPreviewItem[] = [
+                        ...(club.logoUrl
+                          ? [
+                              {
+                                label: 'Logo',
+                                fileName: `${club.name}-logo.png`,
+                                url: club.logoUrl,
+                                mimeType: 'image/png',
+                              },
+                            ]
+                          : []),
+                        ...(club.imageUrl
+                          ? [
+                              {
+                                label: 'Couverture',
+                                fileName: `${club.name}-cover.jpg`,
+                                url: club.imageUrl,
+                                mimeType: 'image/jpeg',
+                              },
+                            ]
+                          : []),
+                      ];
+                      if (clubMedia.length === 0) return null;
+                      return (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {clubMedia.map((item, idx) => (
+                            <DocumentThumbnailCard
+                              key={`${club.id}-${item.label}-${idx}`}
+                              doc={item}
+                              compact
+                              onInspect={() => setDocViewer({ items: clubMedia, index: idx })}
+                            />
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                   {renderModerationButtons('club', club.id, club.name, club.moderationStatus || 'valide', {
                     requirePrimaryForApprove: true,
@@ -969,6 +1063,36 @@ export function GovernanceView({
                         <p className="text-[11px] text-rose-700 dark:text-rose-300">
                           Motif : {ad.moderationReason || ad.rejectionReason}
                         </p>
+                      )}
+                      {ad.imageUrl && (
+                        <div className="pt-1">
+                          <DocumentThumbnailCard
+                            compact
+                            doc={{
+                              label: 'Visuel publicitaire',
+                              fileName: `${ad.referenceCode || ad.id}.jpg`,
+                              url: ad.imageUrl,
+                              mimeType: 'image/jpeg',
+                              fileSizeKb: ad.imageSizeKb,
+                              uploadedAt: ad.createdAt,
+                            }}
+                            onInspect={() =>
+                              setDocViewer({
+                                items: [
+                                  {
+                                    label: `Visuel — ${ad.title}`,
+                                    fileName: `${ad.referenceCode || ad.id}.jpg`,
+                                    url: ad.imageUrl,
+                                    mimeType: 'image/jpeg',
+                                    fileSizeKb: ad.imageSizeKb,
+                                    uploadedAt: ad.createdAt,
+                                  },
+                                ],
+                                index: 0,
+                              })
+                            }
+                          />
+                        </div>
                       )}
                     </div>
                     {renderModerationButtons('ad', ad.id, ad.title, ad.status, {
@@ -1511,45 +1635,13 @@ export function GovernanceView({
         )}
       </Modal>
 
-      {/* Verification Document / Agrément Preview Modal */}
-      <Modal
-        open={Boolean(previewDoc)}
-        onClose={() => setPreviewDoc(null)}
-        title={previewDoc?.label || 'Justificatif'}
-        subtitle={previewDoc?.fileName}
-        maxWidth="max-w-3xl"
-      >
-        {previewDoc && (
-          <div className="space-y-3">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-black/30">
-              <img
-                src={previewDoc.url}
-                alt={previewDoc.label}
-                className="max-h-[70vh] w-full object-contain"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              {/^https?:\/\//i.test(previewDoc.url) && (
-                <a
-                  href={previewDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
-                >
-                  Ouvrir dans un onglet
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setPreviewDoc(null)}
-                className="btn-amber min-h-[40px] rounded-full bg-apricot-500 px-5 text-xs font-extrabold text-petrol-950 cursor-pointer"
-              >
-                Fermer
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {/* In-app Document & Image Inspector Modal (zoom, rotation, PDF, text, download) */}
+      <DocumentPreviewModal
+        open={Boolean(docViewer)}
+        items={docViewer?.items || []}
+        initialIndex={docViewer?.index || 0}
+        onClose={() => setDocViewer(null)}
+      />
     </div>
   );
 }

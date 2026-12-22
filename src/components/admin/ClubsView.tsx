@@ -413,9 +413,11 @@ referrerPolicy="no-referrer"                       src={getClubLogo(club)}
                         <ClubVerificationBadge
                           isVerified={club.isVerified}
                           verificationStatus={club.verificationStatus}
+                          size={club.isVerified || club.verificationStatus === 'verifie' ? 'lg' : 'md'}
                         />
                         <ModerationStatusPill
                           status={club.moderationStatus || (club.isPublic === false ? 'en_attente' : 'valide')}
+                          size={(club.moderationStatus || 'valide') === 'valide' ? 'md' : 'sm'}
                         />
                         <FreshnessBadge
                           label="Données"

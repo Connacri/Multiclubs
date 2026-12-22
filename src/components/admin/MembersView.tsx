@@ -18,6 +18,7 @@ import type {
   PulseClubDatabase,
 } from '../../types/pulseclub';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import { AutocompleteField } from '../shared/AutocompleteField';
 import {
   addDays,
@@ -62,6 +63,7 @@ export interface NewMemberPayload {
 export function MembersView({
   db,
   scopedClubId,
+  canSelectAllClubs = true,
   onAddMember,
   onRenewMember,
   onToggleSuspend,
@@ -73,6 +75,7 @@ export function MembersView({
 }: {
   db: PulseClubDatabase;
   scopedClubId?: string;
+  canSelectAllClubs?: boolean;
   onAddMember: (payload: NewMemberPayload) => { ok: boolean; error?: string };
   onRenewMember: (memberId: string, planType: MembershipPlanType, method: PaymentMethod, cardId?: string, cashReceived?: number) => { ok: boolean; error?: string };
   onToggleSuspend: (memberId: string) => void;
@@ -83,13 +86,19 @@ export function MembersView({
   setShowNewModal: (open: boolean) => void;
 }) {
   const disciplineOptions = useDisciplineCatalog();
+  const { clubs: allClubs } = useMergedClubs(db.clubs, { enabled: !scopedClubId && canSelectAllClubs });
   const visibleClubs = useMemo(
-    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : db.clubs),
-    [db.clubs, scopedClubId]
+    () => (scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : canSelectAllClubs ? allClubs : []),
+    [db.clubs, allClubs, scopedClubId, canSelectAllClubs]
   );
   const visibleMembers = useMemo(
-    () => (scopedClubId ? db.members.filter((m) => isMemberInClub(m, scopedClubId)) : db.members),
-    [db.members, scopedClubId]
+    () =>
+      scopedClubId
+        ? db.members.filter((m) => isMemberInClub(m, scopedClubId))
+        : canSelectAllClubs
+        ? db.members
+        : [],
+    [db.members, scopedClubId, canSelectAllClubs]
   );
   const [search, setSearch] = useState('');
   const [clubFilter, setClubFilter] = useState(scopedClubId || 'all');
@@ -107,7 +116,8 @@ export function MembersView({
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
-  const [clubId, setClubId] = useState(scopedClubId || db.clubs[0]?.id || '');
+  const [clubId, setClubId] = useState(scopedClubId || visibleClubs[0]?.id || '');
+  useSyncClubId(visibleClubs, clubId, setClubId, scopedClubId);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const createdDisciplines = disciplineOptions;
   useEffect(() => {
@@ -324,7 +334,7 @@ export function MembersView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {!scopedClubId && (
+          {canSelectAllClubs && !scopedClubId && (
             <select
               value={clubFilter}
               onChange={(e) => setClubFilter(e.target.value)}
@@ -538,7 +548,7 @@ referrerPolicy="no-referrer"                             src={getMemberAvatar(m)
               <select
                 id="m-club"
                 value={scopedClubId || clubId}
-                disabled={Boolean(scopedClubId)}
+                disabled={!canSelectAllClubs || Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
                 className="field-select"
               >
