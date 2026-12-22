@@ -35,6 +35,10 @@ import type {
   CatalogOrder,
   CatalogOrderStatus,
   Club,
+  ClubRoleRequest,
+  ClubVerificationDocKind,
+  ClubVerificationDocument,
+  ClubVerificationDossier,
   CoachProfile,
   CurrencyCode,
   Discipline,
@@ -3257,3 +3261,251 @@ export async function fetchPlatformCatalogAuditLogs(maxCount = 50): Promise<Audi
     handleFirestoreError(error, OperationType.LIST, 'platform_catalog_audit');
   }
 }
+
+// ─── Club Role Requests (synced with forslog@gmail.com) ───────────────────────
+
+function safeDossierDocUrlOrUndefined(url?: string): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed) && trimmed.length <= 1000) {
+    return trimmed;
+  }
+  // Bounded inline image preview fallback when Supabase Storage isn't configured (stays safely under 1 MB doc cap)
+  if (
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed) &&
+    trimmed.length <= 220_000
+  ) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+function sanitizeVerificationDossier(
+  dossier?: ClubVerificationDossier
+): ClubVerificationDossier | undefined {
+  if (!dossier) return undefined;
+  const allowedKinds: ClubVerificationDocKind[] = [
+    'registre_commerce',
+    'agrement_sportif',
+    'piece_identite',
+    'justificatif_adresse',
+  ];
+  const docs: ClubVerificationDocument[] = (Array.isArray(dossier.documents) ? dossier.documents : [])
+    .slice(0, 6)
+    .map((d) => {
+      const kind: ClubVerificationDocKind = allowedKinds.includes(d.kind)
+        ? d.kind
+        : 'agrement_sportif';
+      const safeUrl = safeDossierDocUrlOrUndefined(d.url);
+      const out: ClubVerificationDocument = {
+        kind,
+        label: clampString(d.label, 120, 'Justificatif'),
+        fileName: clampString(d.fileName, 160, 'document'),
+        fileSizeKb: Math.max(0, Math.min(20000, Math.round(Number(d.fileSizeKb || 0)))),
+        mimeType: clampString(d.mimeType, 80, 'application/octet-stream'),
+        uploadedAt: clampString(d.uploadedAt, 40, new Date().toISOString()),
+      };
+      if (safeUrl) out.url = safeUrl;
+      if (d.storagePath) out.storagePath = clampString(d.storagePath, 240);
+      return out;
+    });
+
+  const clean: ClubVerificationDossier = {
+    documents: docs,
+    isComplete: Boolean(dossier.isComplete),
+    submittedAt: clampString(dossier.submittedAt, 40, new Date().toISOString()),
+  };
+  if (dossier.registrationNumber) {
+    clean.registrationNumber = clampString(dossier.registrationNumber, 80);
+  }
+  if (dossier.taxId) {
+    clean.taxId = clampString(dossier.taxId, 80);
+  }
+  if (dossier.managerFullName) {
+    clean.managerFullName = clampString(dossier.managerFullName, 120);
+  }
+  if (dossier.address) {
+    clean.address = clampString(dossier.address, 220);
+  }
+  if (dossier.phone) {
+    clean.phone = clampString(dossier.phone, 40);
+  }
+  return clean;
+}
+
+export async function saveClubRoleRequestToCloud(
+  user: User,
+  req: ClubRoleRequest
+): Promise<string> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant d’envoyer une demande de club.');
+  }
+  const id = sanitizeId(req.id || `cr-${Date.now()}`);
+  const path = `club_role_requests/${id}`;
+  const clubName = clampString(req.clubName, 140, 'Nouveau Club');
+  const applicantName = clampString(
+    req.applicantName || user.displayName || user.email?.split('@')[0],
+    120,
+    'Demandeur'
+  );
+  const email = clampString(req.email || user.email || '', 200);
+  const safeLogo = safeDossierDocUrlOrUndefined(req.logoUrl);
+  const safeCover = safeDossierDocUrlOrUndefined(req.imageUrl);
+  const cleanDossier = sanitizeVerificationDossier(req.verificationDossier);
+
+  const ref = doc(firestoreDb, 'club_role_requests', id);
+  try {
+    const snap = await getDoc(ref);
+    const basePayload: Record<string, unknown> = {
+      applicantName,
+      email,
+      clubName,
+      status: 'en_attente',
+      requestedAt: clampString(req.requestedAt, 40, new Date().toISOString()),
+      updatedAt: serverTimestamp(),
+    };
+    if (req.phone) basePayload.phone = clampString(req.phone, 40);
+    if (req.clubId) basePayload.clubId = sanitizeId(req.clubId);
+    if (req.city) basePayload.city = clampString(req.city, 100);
+    if (req.message) basePayload.message = clampString(req.message, 1000);
+    if (safeLogo) basePayload.logoUrl = safeLogo;
+    if (safeCover) basePayload.imageUrl = safeCover;
+    if (cleanDossier) basePayload.verificationDossier = cleanDossier;
+
+    if (snap.exists()) {
+      basePayload.reviewedAt = deleteField();
+      basePayload.reviewedBy = deleteField();
+      basePayload.reviewedByEmail = deleteField();
+      basePayload.moderationReason = deleteField();
+      await updateDoc(ref, basePayload);
+    } else {
+      await setDoc(ref, {
+        ...basePayload,
+        userId: sanitizeId(user.uid),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateClubRoleRequestStatusInCloud(
+  user: User,
+  requestId: string,
+  status: ModerationStatus,
+  patch?: { clubId?: string; moderationReason?: string; reviewedAt?: string }
+): Promise<void> {
+  if (!user.emailVerified) {
+    throw new Error('Compte administrateur non vérifié.');
+  }
+  const id = sanitizeId(requestId);
+  const path = `club_role_requests/${id}`;
+  const ref = doc(firestoreDb, 'club_role_requests', id);
+  const payload: Record<string, unknown> = {
+    status,
+    reviewedAt: patch?.reviewedAt || new Date().toISOString(),
+    reviewedBy: clampString(user.email || user.uid, 200),
+    reviewedByEmail: clampString(user.email || '', 200),
+    updatedAt: serverTimestamp(),
+  };
+  if (patch?.clubId) payload.clubId = sanitizeId(patch.clubId);
+  if (patch?.moderationReason) {
+    payload.moderationReason = clampString(patch.moderationReason, 400);
+  }
+  try {
+    await updateDoc(ref, payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteClubRoleRequestFromCloud(requestId: string): Promise<void> {
+  const id = sanitizeId(requestId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'club_role_requests', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `club_role_requests/${id}`);
+  }
+}
+
+export function subscribeClubRoleRequests(
+  user: User | null,
+  isAdmin: boolean,
+  onUpdate: (reqs: ClubRoleRequest[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 50
+): () => void {
+  if (!user) return () => {};
+  const q = isAdmin
+    ? query(collection(firestoreDb, 'club_role_requests'), limit(maxCount))
+    : query(
+        collection(firestoreDb, 'club_role_requests'),
+        where('userId', '==', sanitizeId(user.uid)),
+        limit(10)
+      );
+
+  const validStatuses: ModerationStatus[] = [
+    'en_attente',
+    'valide',
+    'refusee',
+    'pause',
+    'suspendu',
+    'revoque',
+  ];
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items: ClubRoleRequest[] = snap.docs.map((d) => {
+        const data = d.data();
+        const statusRaw = String(data.status || 'en_attente') as ModerationStatus;
+        const status: ModerationStatus = validStatuses.includes(statusRaw)
+          ? statusRaw
+          : 'en_attente';
+        const rawDossier = data.verificationDossier as ClubVerificationDossier | undefined;
+        return {
+          id: d.id,
+          userId: data.userId ? String(data.userId) : undefined,
+          applicantName: String(data.applicantName || data.displayName || 'Demandeur'),
+          email: String(data.email || ''),
+          phone: data.phone ? String(data.phone) : undefined,
+          clubId: data.clubId ? String(data.clubId) : undefined,
+          clubName: String(data.clubName || 'Nouveau Club'),
+          city: data.city ? String(data.city) : undefined,
+          message: data.message ? String(data.message) : undefined,
+          logoUrl: data.logoUrl ? String(data.logoUrl) : undefined,
+          imageUrl: data.imageUrl ? String(data.imageUrl) : undefined,
+          verificationDossier: rawDossier && Array.isArray(rawDossier.documents)
+            ? rawDossier
+            : undefined,
+          status,
+          requestedAt:
+            typeof data.requestedAt === 'string' && data.requestedAt
+              ? data.requestedAt
+              : new Date().toISOString(),
+          reviewedAt: typeof data.reviewedAt === 'string' ? data.reviewedAt : undefined,
+          reviewedBy:
+            typeof data.reviewedBy === 'string'
+              ? data.reviewedBy
+              : typeof data.reviewedByEmail === 'string'
+              ? data.reviewedByEmail
+              : undefined,
+          moderationReason:
+            typeof data.moderationReason === 'string'
+              ? data.moderationReason
+              : typeof data.reason === 'string'
+              ? data.reason
+              : undefined,
+        };
+      });
+      items.sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''));
+      onUpdate(items);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+

@@ -87,12 +87,34 @@ service cloud.firestore {
 
     // ─── 3b. Demandes de rôle Club : validation publique réservée à forslog@gmail.com ──
     match /club_role_requests/{id} {
-      allow get: if isAdmin() || isDocOwner('userId');
+      allow get: if isValidId(id) && (isAdmin() || isDocOwner('userId'));
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if setsSelf('userId') && request.resource.data.status == 'en_attente';
-      allow update: if isPrimaryAdmin()
-        || (isAdmin() && request.resource.data.status != 'valide');
-      allow delete: if isAdmin();
+      allow create: if isValidId(id)
+        && setsSelf('userId')
+        && request.resource.data.status == 'en_attente'
+        && request.resource.data.clubName is string
+        && request.resource.data.clubName.size() >= 1
+        && request.resource.data.clubName.size() <= 140;
+      allow update: if isValidId(id) && (
+        isPrimaryAdmin()
+        || (isAdmin() && request.resource.data.status != 'valide')
+        || (
+          isVerified()
+          && isDocOwner('userId')
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.status == 'en_attente'
+          && request.resource.data.clubName is string
+          && request.resource.data.clubName.size() >= 1
+          && request.resource.data.clubName.size() <= 140
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'applicantName', 'email', 'phone', 'clubId', 'clubName', 'city',
+            'message', 'logoUrl', 'imageUrl', 'verificationDossier', 'status',
+            'requestedAt', 'reviewedAt', 'reviewedBy', 'reviewedByEmail',
+            'moderationReason', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(id) && isAdmin();
     }
 
     // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────

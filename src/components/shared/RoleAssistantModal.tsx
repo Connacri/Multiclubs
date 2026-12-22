@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  Upload,
   UserCheck,
   Users,
   XCircle,
@@ -378,12 +380,42 @@ export function RoleAssistantModal({
     }
   };
 
+  const compressImageDataUrl = (file: File, maxDim = 1100, quality = 0.72): Promise<string | null> => {
+    if (!file.type.startsWith('image/')) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * scale));
+          const h = Math.max(1, Math.round((img.height || 1) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(null);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const out = canvas.toDataURL('image/jpeg', quality);
+          resolve(out.length <= 215_000 ? out : canvas.toDataURL('image/jpeg', 0.52));
+        };
+        img.onerror = () => resolve(null);
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  };
+
   const handlePickDossierDoc = (
     kind: ClubVerificationDocKind,
     label: string,
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setDossierUploadError('');
     setDossierUploadingKind(kind);
@@ -391,14 +423,26 @@ export function RoleAssistantModal({
       ownerId: userId || email || 'applicant',
       allowPdf: true,
     })
-      .then((res) => {
+      .then(async (res) => {
+        let finalUrl = res.url || undefined;
+        // Ensure image previews stay small enough for reliable Firestore sync when Supabase isn't configured.
+        if (
+          res.storage === 'local_fallback' &&
+          file.type.startsWith('image/') &&
+          (!finalUrl || finalUrl.length > 200_000)
+        ) {
+          const compressed = await compressImageDataUrl(file);
+          if (compressed && compressed.length <= 215_000) {
+            finalUrl = compressed;
+          }
+        }
         const nextDoc: ClubVerificationDocument = {
           kind,
           label,
           fileName: file.name,
           fileSizeKb: Math.max(1, Math.round(file.size / 1024)),
           mimeType: file.type || 'application/octet-stream',
-          url: res.url || undefined,
+          url: finalUrl,
           storagePath: res.path,
           uploadedAt: new Date().toISOString(),
         };
@@ -412,6 +456,10 @@ export function RoleAssistantModal({
       .finally(() => {
         setDossierUploadingKind(null);
       });
+  };
+
+  const handleRemoveDossierDoc = (kind: ClubVerificationDocKind) => {
+    setDossierDocs((prev) => prev.filter((item) => item.kind !== kind));
   };
 
   const draftDossier: ClubVerificationDossier | undefined = useMemo(() => {
@@ -769,6 +817,36 @@ export function RoleAssistantModal({
                             « {req.message} »
                           </p>
                         )}
+                        {req.requestedRole === 'club' && (() => {
+                          const linkedClubReq = allClubRoleRequests.find(
+                            (cr) =>
+                              (req.userId && cr.userId === req.userId) ||
+                              (cr.email && req.email && cr.email.trim().toLowerCase() === req.email.trim().toLowerCase())
+                          );
+                          const agrement = linkedClubReq?.verificationDossier?.documents?.find(
+                            (d) => d.kind === 'agrement_sportif'
+                          );
+                          if (!agrement) return null;
+                          const canPreview = Boolean(
+                            agrement.url &&
+                              (/^https?:\/\//i.test(agrement.url) ||
+                                /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(agrement.url))
+                          );
+                          return (
+                            <div className="flex items-center gap-2 pt-1">
+                              {canPreview && agrement.mimeType?.startsWith('image/') && (
+                                <img
+                                  src={agrement.url}
+                                  alt="Agrément sportif"
+                                  className="h-9 w-12 rounded-md object-cover border border-emerald-300 dark:border-emerald-500/40"
+                                />
+                              )}
+                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                Agrément joint : {agrement.fileName}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         {(() => {
@@ -960,21 +1038,45 @@ export function RoleAssistantModal({
                     {targetType === 'club' && (() => {
                       const clubsToDisplay =
                         activeCard.role === 'coach' ? joinableClubs : allClubs;
+                      const pendingClubReqs = allClubRoleRequests.filter(
+                        (r) => r.status === 'en_attente'
+                      );
+                      const ownPendingClub = pendingClubReqs.find(
+                        (r) =>
+                          (userId && r.userId === userId) ||
+                          (userEmail && r.email.trim().toLowerCase() === userEmail.trim().toLowerCase())
+                      );
                       if (clubsToDisplay.length === 0) {
                         return (
-                          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2">
-                            <span>Aucun club n’est encore disponible dans le réseau.</span>
-                            {activeCard.role === 'coach' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTargetType('admin');
-                                  setTargetId('');
-                                }}
-                                className="rounded-full bg-petrol-900 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
-                              >
-                                Continuer en Coach Indépendant
-                              </button>
+                          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-100 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                {ownPendingClub
+                                  ? `Votre demande de club « ${ownPendingClub.clubName} » est en attente de validation par ${PRIMARY_ADMIN_EMAIL}.`
+                                  : `Aucun club validé n’est encore publié dans le réseau.`}
+                              </span>
+                              {activeCard.role === 'coach' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTargetType('admin');
+                                    setTargetId('');
+                                  }}
+                                  className="rounded-full bg-petrol-900 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                                >
+                                  Continuer en Coach Indépendant
+                                </button>
+                              )}
+                            </div>
+                            {!ownPendingClub && pendingClubReqs.length > 0 && (
+                              <p className="text-[11px] opacity-85">
+                                {pendingClubReqs.length} demande{pendingClubReqs.length > 1 ? 's' : ''} de club en cours d’examen par {PRIMARY_ADMIN_EMAIL}. Dès validation, le club apparaîtra ici automatiquement.
+                              </p>
+                            )}
+                            {ownPendingClub && (
+                              <p className="text-[11px] opacity-85">
+                                Un club n’apparaît publiquement dans la liste qu’après validation de votre dossier par {PRIMARY_ADMIN_EMAIL}. En attendant, vous pouvez démarrer en Coach Indépendant.
+                              </p>
                             )}
                           </div>
                         );
@@ -1122,6 +1224,93 @@ export function RoleAssistantModal({
                         </div>
                       </div>
                     )}
+
+                    {/* Direct Agrément / Autorisation sportive upload (always visible) */}
+                    {(() => {
+                      const agrementDoc = dossierDocs.find((d) => d.kind === 'agrement_sportif');
+                      const isUploading = dossierUploadingKind === 'agrement_sportif';
+                      const hasImagePreview = Boolean(
+                        agrementDoc?.url &&
+                          agrementDoc.mimeType?.startsWith('image/') &&
+                          (/^https?:\/\//i.test(agrementDoc.url) ||
+                            /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(agrementDoc.url))
+                      );
+                      return (
+                        <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/50 p-3.5 space-y-2.5 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-extrabold text-petrol-950 dark:text-white">
+                              <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                              <span>Image de l’agrément / Autorisation sportive</span>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                agrementDoc
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-white text-slate-600 border border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/10'
+                              }`}
+                            >
+                              {agrementDoc ? 'Joint' : 'Recommandé'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            Joignez une photo nette de votre agrément officiel (JPG, PNG, WebP, JFIF ou PDF). Il sera transmis à <strong>{PRIMARY_ADMIN_EMAIL}</strong> pour vérifier votre club.
+                          </p>
+                          <div className="flex flex-wrap items-center gap-3">
+                            {hasImagePreview && (
+                              <img
+                                src={agrementDoc!.url}
+                                alt="Aperçu agrément sportif"
+                                className="h-20 w-28 rounded-xl object-cover border border-emerald-300 bg-white shadow-sm dark:border-emerald-500/40"
+                              />
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="inline-flex items-center gap-1.5 rounded-full bg-petrol-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-petrol-800 cursor-pointer dark:bg-apricot-500 dark:text-petrol-950">
+                                <Upload className="h-3.5 w-3.5" />
+                                <span>
+                                  {isUploading
+                                    ? 'Envoi en cours…'
+                                    : agrementDoc
+                                    ? 'Remplacer l’agrément'
+                                    : 'Joindre l’image de l’agrément'}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/*,.jfif,application/pdf"
+                                  className="hidden"
+                                  onChange={(e) =>
+                                    handlePickDossierDoc(
+                                      'agrement_sportif',
+                                      'Agrément / Autorisation sportive',
+                                      e
+                                    )
+                                  }
+                                />
+                              </label>
+                              {agrementDoc && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveDossierDoc('agrement_sportif')}
+                                  className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50 cursor-pointer dark:border-rose-500/40 dark:bg-white/5 dark:text-rose-300"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                  <span>Retirer</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          {agrementDoc && (
+                            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 truncate">
+                              Fichier joint : {agrementDoc.fileName} ({agrementDoc.fileSizeKb} Ko)
+                            </p>
+                          )}
+                          {dossierUploadError && (
+                            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                              {dossierUploadError}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Optional verification dossier for Vérifié vs Non vérifié badge */}
                     <div className="rounded-2xl border border-petrol-200 bg-petrol-50/60 p-3.5 space-y-3 dark:border-white/15 dark:bg-white/5">

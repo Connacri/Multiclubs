@@ -1057,13 +1057,13 @@ export function PublicVisitorShell({
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex flex-wrap items-center gap-2">
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png?v=3`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png?v=4`}
               alt="PulseClub"
               className="h-6 w-6 object-contain select-none shrink-0 dark:hidden"
               draggable={false}
             />
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png?v=3`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png?v=4`}
               alt="PulseClub"
               className="hidden h-6 w-6 object-contain select-none shrink-0 dark:block"
               draggable={false}

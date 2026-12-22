@@ -144,6 +144,7 @@ export function GovernanceView({
     'Rappel mensuel : veuillez vérifier et mettre à jour vos données et votre planning (horaires, coachs, tarifs) pour garantir leur exactitude auprès des adhérents et du public.'
   );
   const [pendingAction, setPendingAction] = useState<PendingActionModal | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ label: string; url: string; fileName: string } | null>(null);
   const [actionReason, setActionReason] = useState('');
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
 
@@ -567,26 +568,58 @@ export function GovernanceView({
                                   RC {req.verificationDossier.registrationNumber}
                                 </span>
                               )}
-                              {req.verificationDossier.documents.map((doc) =>
-                                doc.url && /^https?:\/\//i.test(doc.url) ? (
-                                  <a
-                                    key={doc.kind}
-                                    href={doc.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="rounded-full bg-petrol-100 px-2 py-0.5 font-semibold text-petrol-800 hover:underline dark:bg-white/10 dark:text-apricot-300"
-                                  >
-                                    {doc.label}
-                                  </a>
-                                ) : (
+                              {req.verificationDossier.documents.map((doc) => {
+                                const isHttp = Boolean(doc.url && /^https?:\/\//i.test(doc.url));
+                                const isSafeImgData = Boolean(
+                                  doc.url && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(doc.url)
+                                );
+                                const isImg =
+                                  Boolean(doc.mimeType?.startsWith('image/')) || isSafeImgData;
+                                if ((isHttp || isSafeImgData) && isImg && doc.url) {
+                                  return (
+                                    <button
+                                      key={doc.kind}
+                                      type="button"
+                                      onClick={() =>
+                                        setPreviewDoc({
+                                          label: doc.label,
+                                          url: doc.url!,
+                                          fileName: doc.fileName,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 pl-1 pr-2.5 py-0.5 font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200"
+                                    >
+                                      <img
+                                        src={doc.url}
+                                        alt={doc.label}
+                                        className="h-5 w-5 rounded-full object-cover"
+                                      />
+                                      <span>Voir {doc.label}</span>
+                                    </button>
+                                  );
+                                }
+                                if (isHttp && doc.url) {
+                                  return (
+                                    <a
+                                      key={doc.kind}
+                                      href={doc.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rounded-full bg-petrol-100 px-2 py-0.5 font-semibold text-petrol-800 hover:underline dark:bg-white/10 dark:text-apricot-300"
+                                    >
+                                      {doc.label}
+                                    </a>
+                                  );
+                                }
+                                return (
                                   <span
                                     key={doc.kind}
                                     className="rounded-full bg-slate-200/70 px-2 py-0.5 font-medium dark:bg-white/10"
                                   >
                                     {doc.label}
                                   </span>
-                                )
-                              )}
+                                );
+                              })}
                             </div>
                           ) : (
                             <p className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -1465,6 +1498,46 @@ export function GovernanceView({
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      {/* Verification Document / Agrément Preview Modal */}
+      <Modal
+        open={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        title={previewDoc?.label || 'Justificatif'}
+        subtitle={previewDoc?.fileName}
+        maxWidth="max-w-3xl"
+      >
+        {previewDoc && (
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-black/30">
+              <img
+                src={previewDoc.url}
+                alt={previewDoc.label}
+                className="max-h-[70vh] w-full object-contain"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              {/^https?:\/\//i.test(previewDoc.url) && (
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                >
+                  Ouvrir dans un onglet
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="btn-amber min-h-[40px] rounded-full bg-apricot-500 px-5 text-xs font-extrabold text-petrol-950 cursor-pointer"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
         )}
       </Modal>
     </div>

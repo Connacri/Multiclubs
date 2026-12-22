@@ -1738,16 +1738,27 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 120 },
         "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
         "clubId": { "type": "string", "maxLength": 128 },
-        "status": { "type": "string", "enum": ["en_attente", "valide", "pause", "suspendu", "revoque"] },
+        "clubName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "city": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "verificationDossier": { "type": "object" },
+        "status": { "type": "string", "enum": ["en_attente", "valide", "refusee", "pause", "suspendu", "revoque"] },
+        "moderationReason": { "type": "string", "maxLength": 400 },
         "reason": { "type": "string", "maxLength": 400 },
         "requestedAt": { "type": "string", "format": "date-time" },
         "reviewedAt": { "type": "string", "format": "date-time" },
-        "reviewedByEmail": { "type": "string", "maxLength": 200 }
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "displayName", "status", "requestedAt"]
+      "required": ["userId", "clubName", "status", "requestedAt"]
     },
     "FounderAuditLog": {
       "title": "FounderAuditLog",
