@@ -509,11 +509,21 @@ export function GovernanceView({
         <div className="space-y-6">
           {/* Club Role Requests (Founder only) */}
           {isPrimaryAdmin && (() => {
-            const seenClubReqKeys = new Set<string>();
-            const dedupedClubReqs = clubRoleRequests.filter((r) => {
-              const key = `${(r.userId || r.email || '').trim().toLowerCase()}::${(r.clubId || r.clubName || '').trim().toLowerCase()}`;
-              if (key !== '::' && seenClubReqKeys.has(key)) return false;
-              if (key !== '::') seenClubReqKeys.add(key);
+            const sortedClubReqs = [...clubRoleRequests].sort((a, b) =>
+              (b.requestedAt || '').localeCompare(a.requestedAt || '')
+            );
+            const seenPendingApplicants = new Set<string>();
+            const seenProcessedKeys = new Set<string>();
+            const dedupedClubReqs = sortedClubReqs.filter((r) => {
+              const appKey = (r.userId || r.email || '').trim().toLowerCase();
+              if (r.status === 'en_attente') {
+                if (appKey && seenPendingApplicants.has(appKey)) return false;
+                if (appKey) seenPendingApplicants.add(appKey);
+                return true;
+              }
+              const procKey = `${appKey}::${(r.clubId || r.clubName || '').trim().toLowerCase()}`;
+              if (procKey !== '::' && seenProcessedKeys.has(procKey)) return false;
+              if (procKey !== '::') seenProcessedKeys.add(procKey);
               return true;
             });
             const pendingClubReqs = dedupedClubReqs.filter((r) => r.status === 'en_attente');

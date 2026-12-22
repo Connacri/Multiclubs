@@ -3336,13 +3336,13 @@ function sanitizeVerificationDossier(
 
 export async function saveClubRoleRequestToCloud(
   user: User,
-  req: ClubRoleRequest
+  req: ClubRoleRequest,
+  options?: { isUpdate?: boolean }
 ): Promise<string> {
   if (!user.emailVerified) {
     throw new Error('Veuillez vérifier votre adresse e-mail avant d’envoyer une demande de club.');
   }
   const id = sanitizeId(req.id || `cr-${Date.now()}`);
-  const path = `club_role_requests/${id}`;
   const clubName = clampString(req.clubName, 140, 'Nouveau Club');
   const applicantName = clampString(
     req.applicantName || user.displayName || user.email?.split('@')[0],
@@ -3350,44 +3350,122 @@ export async function saveClubRoleRequestToCloud(
     'Demandeur'
   );
   const email = clampString(req.email || user.email || '', 200);
-  const safeLogo = safeDossierDocUrlOrUndefined(req.logoUrl);
-  const safeCover = safeDossierDocUrlOrUndefined(req.imageUrl);
-  const cleanDossier = sanitizeVerificationDossier(req.verificationDossier);
+  const rawLogo = safeDossierDocUrlOrUndefined(req.logoUrl);
+  const rawCover = safeDossierDocUrlOrUndefined(req.imageUrl);
+  const rawDossier = sanitizeVerificationDossier(req.verificationDossier);
+
+  // Guard Firestore's 1 MB hard document limit when inline data: previews are used (Supabase unconfigured).
+  const MAX_TOTAL_INLINE_BYTES = 680_000;
+  let remainingInlineBytes = MAX_TOTAL_INLINE_BYTES;
+  const takeBudget = (url?: string): string | undefined => {
+    if (!url) return undefined;
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.length <= remainingInlineBytes) {
+      remainingInlineBytes -= url.length;
+      return url;
+    }
+    return undefined;
+  };
+
+  // Prioritize verification dossier images (agrèment first) before logo/cover.
+  let cleanDossier: ClubVerificationDossier | undefined;
+  if (rawDossier) {
+    const sortedDocs = [...rawDossier.documents].sort((a, b) =>
+      a.kind === 'agrement_sportif' ? -1 : b.kind === 'agrement_sportif' ? 1 : 0
+    );
+    cleanDossier = {
+      ...rawDossier,
+      documents: sortedDocs.map((d) => {
+        const safe = takeBudget(d.url);
+        if (!safe) {
+          const { url: _drop, ...rest } = d;
+          return rest;
+        }
+        return { ...d, url: safe };
+      }),
+    };
+  }
+  const safeLogo = takeBudget(rawLogo);
+  const safeCover = takeBudget(rawCover);
+
+  const basePayload: Record<string, unknown> = {
+    applicantName,
+    email,
+    clubName,
+    status: 'en_attente',
+    requestedAt: clampString(req.requestedAt, 40, new Date().toISOString()),
+    updatedAt: serverTimestamp(),
+  };
+  if (req.phone) basePayload.phone = clampString(req.phone, 40);
+  if (req.clubId) basePayload.clubId = sanitizeId(req.clubId);
+  if (req.city) basePayload.city = clampString(req.city, 100);
+  if (req.message) basePayload.message = clampString(req.message, 1000);
+  if (safeLogo) basePayload.logoUrl = safeLogo;
+  if (safeCover) basePayload.imageUrl = safeCover;
+  if (cleanDossier) basePayload.verificationDossier = cleanDossier;
+
+  const createPayload = {
+    ...basePayload,
+    userId: sanitizeId(user.uid),
+  };
+
+  // CRITICAL: Never call getDoc(ref) before setDoc on a non-existent doc — Firestore rules deny get when resource is null!
+  if (options?.isUpdate) {
+    const ref = doc(firestoreDb, 'club_role_requests', id);
+    try {
+      await updateDoc(ref, {
+        ...basePayload,
+        reviewedAt: deleteField(),
+        reviewedBy: deleteField(),
+        reviewedByEmail: deleteField(),
+        moderationReason: deleteField(),
+      });
+      return id;
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+      const canFallbackToRevision =
+        code === 'permission-denied' ||
+        code === 'not-found' ||
+        msg.includes('permission') ||
+        msg.includes('no document to update');
+      if (!canFallbackToRevision) {
+        handleFirestoreError(err, OperationType.UPDATE, `club_role_requests/${id}`);
+      }
+      // Fallback: live rules allow create (not owner update), so write a fresh revision doc that Founder sees newest-first.
+      const revId = sanitizeId(`cr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      try {
+        await setDoc(doc(firestoreDb, 'club_role_requests', revId), createPayload);
+        return revId;
+      } catch (createErr) {
+        handleFirestoreError(createErr, OperationType.CREATE, `club_role_requests/${revId}`);
+      }
+    }
+  }
 
   const ref = doc(firestoreDb, 'club_role_requests', id);
   try {
-    const snap = await getDoc(ref);
-    const basePayload: Record<string, unknown> = {
-      applicantName,
-      email,
-      clubName,
-      status: 'en_attente',
-      requestedAt: clampString(req.requestedAt, 40, new Date().toISOString()),
-      updatedAt: serverTimestamp(),
-    };
-    if (req.phone) basePayload.phone = clampString(req.phone, 40);
-    if (req.clubId) basePayload.clubId = sanitizeId(req.clubId);
-    if (req.city) basePayload.city = clampString(req.city, 100);
-    if (req.message) basePayload.message = clampString(req.message, 1000);
-    if (safeLogo) basePayload.logoUrl = safeLogo;
-    if (safeCover) basePayload.imageUrl = safeCover;
-    if (cleanDossier) basePayload.verificationDossier = cleanDossier;
-
-    if (snap.exists()) {
-      basePayload.reviewedAt = deleteField();
-      basePayload.reviewedBy = deleteField();
-      basePayload.reviewedByEmail = deleteField();
-      basePayload.moderationReason = deleteField();
-      await updateDoc(ref, basePayload);
-    } else {
-      await setDoc(ref, {
-        ...basePayload,
-        userId: sanitizeId(user.uid),
-      });
-    }
+    await setDoc(ref, createPayload);
     return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    // If that exact ID already existed under stricter live rules, create a fresh revision ID.
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    if (code === 'permission-denied' || String(error).toLowerCase().includes('permission')) {
+      const revId = sanitizeId(`cr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      try {
+        await setDoc(doc(firestoreDb, 'club_role_requests', revId), createPayload);
+        return revId;
+      } catch (retryErr) {
+        handleFirestoreError(retryErr, OperationType.CREATE, `club_role_requests/${revId}`);
+      }
+    }
+    handleFirestoreError(error, OperationType.CREATE, `club_role_requests/${id}`);
   }
 }
 

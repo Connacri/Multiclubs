@@ -125,20 +125,17 @@ export function buildPendingApprovalsSummary(
 
   const normText = (val?: string | null) => (val || '').trim().toLowerCase();
 
-  // Deduplicate legacy pending clubRoleRequests (by applicant + clubId or clubName)
+  // Deduplicate pending clubRoleRequests per applicant (newest requestedAt wins)
   const seenPendingClubReqKeys = new Set<string>();
-  const dedupedPendingClubRoles = clubRoleRequests.filter((r) => {
-    if (r.status !== 'en_attente') return false;
-    const idKey = r.userId || normEmail(r.email);
-    const idPair = idKey && r.clubId ? `${idKey}::id::${normText(r.clubId)}` : '';
-    const namePair = idKey && r.clubName ? `${idKey}::name::${normText(r.clubName)}` : '';
-    if ((idPair && seenPendingClubReqKeys.has(idPair)) || (namePair && seenPendingClubReqKeys.has(namePair))) {
-      return false;
-    }
-    if (idPair) seenPendingClubReqKeys.add(idPair);
-    if (namePair) seenPendingClubReqKeys.add(namePair);
-    return true;
-  });
+  const dedupedPendingClubRoles = [...clubRoleRequests]
+    .sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''))
+    .filter((r) => {
+      if (r.status !== 'en_attente') return false;
+      const idKey = (r.userId || normEmail(r.email)).trim().toLowerCase();
+      if (idKey && seenPendingClubReqKeys.has(idKey)) return false;
+      if (idKey) seenPendingClubReqKeys.add(idKey);
+      return true;
+    });
 
   // Track already-validated role approvals so stale duplicate pending requests never resurface
   const validatedRoleKeys = new Set<string>();

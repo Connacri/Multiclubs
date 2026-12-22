@@ -950,6 +950,8 @@ export default function App() {
 
   // Real-time Firestore listener for club role requests (Founder receives all; applicant sees own & decisions)
   const autoPushedClubReqIdsRef = useRef<Set<string>>(new Set());
+  const seenClubReqSigsRef = useRef<Map<string, string>>(new Map());
+  const clubReqSubErrorShownRef = useRef(false);
   const latestClubRoleRequestsRef = useRef<ClubRoleRequest[]>([]);
   useEffect(() => {
     latestClubRoleRequestsRef.current = db?.clubRoleRequests || [];
@@ -957,41 +959,119 @@ export default function App() {
 
   useEffect(() => {
     if (!dbHydrated || !user) return;
+    const isAdminReader = Boolean(isAdmin || isPrimaryAdmin);
     const unsub = subscribeClubRoleRequests(
       user,
-      isAdmin,
+      isAdminReader,
       (remoteReqs) => {
-        const remoteIds = new Set(remoteReqs.map((r) => r.id));
+        clubReqSubErrorShownRef.current = false;
 
-        // If the signed-in user already submitted a local pending club request before Cloud sync existed, push it now.
+        // Deduplicate multiple revision docs for the same applicant (newest requestedAt wins)
+        const latestPendingByApplicant = new Map<string, ClubRoleRequest>();
+        const remoteById = new Map<string, ClubRoleRequest>();
+        const sortedRemote = [...remoteReqs].sort((a, b) =>
+          (b.requestedAt || '').localeCompare(a.requestedAt || '')
+        );
+        sortedRemote.forEach((rr) => {
+          remoteById.set(rr.id, rr);
+          if (rr.status === 'en_attente') {
+            const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
+            if (!latestPendingByApplicant.has(appKey)) {
+              latestPendingByApplicant.set(appKey, rr);
+            }
+          }
+        });
+
+        // If the signed-in user already submitted a local pending club request before Cloud sync worked, push it now.
         if (user.emailVerified) {
-          const localToPush = latestClubRoleRequestsRef.current.filter(
-            (lr) =>
-              lr.status === 'en_attente' &&
-              !remoteIds.has(lr.id) &&
-              !autoPushedClubReqIdsRef.current.has(lr.id) &&
-              matchesRoleRequestUser(
+          const localToPush = latestClubRoleRequestsRef.current.filter((lr) => {
+            if (lr.status !== 'en_attente') return false;
+            if (autoPushedClubReqIdsRef.current.has(lr.id)) return false;
+            if (
+              !matchesRoleRequestUser(
                 { userId: lr.userId, email: lr.email },
                 { userId: user.uid, email: user.email }
               )
-          );
+            ) {
+              return false;
+            }
+            const matchingRemote = remoteById.get(lr.id);
+            if (!matchingRemote) return true;
+            // Push if local edit is newer than remote copy
+            return Boolean(
+              lr.requestedAt &&
+                matchingRemote.requestedAt &&
+                lr.requestedAt > matchingRemote.requestedAt
+            );
+          });
           localToPush.forEach((lr) => {
             autoPushedClubReqIdsRef.current.add(lr.id);
-            void saveClubRoleRequestToCloud(user, { ...lr, userId: user.uid }).catch(() => {
-              autoPushedClubReqIdsRef.current.delete(lr.id);
-            });
+            const alreadyRemote = remoteById.has(lr.id);
+            void saveClubRoleRequestToCloud(
+              user,
+              { ...lr, userId: user.uid },
+              { isUpdate: alreadyRemote }
+            )
+              .then((savedId) => {
+                if (savedId && savedId !== lr.id) {
+                  autoPushedClubReqIdsRef.current.add(savedId);
+                }
+              })
+              .catch((err) => {
+                autoPushedClubReqIdsRef.current.delete(lr.id);
+                console.error('Auto-sync club role request failed:', err);
+              });
           });
         }
 
-        if (remoteReqs.length === 0) return;
+        if (sortedRemote.length === 0) return;
+
+        // Detect newly arrived or edited pending club requests to notify the Founder immediately
+        const newlyNotifiableForFounder: Array<{ req: ClubRoleRequest; isEdit: boolean }> = [];
+        if (isAdminReader) {
+          sortedRemote.forEach((rr) => {
+            const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
+            if (rr.status === 'en_attente' && latestPendingByApplicant.get(appKey)?.id !== rr.id) {
+              return; // Ignore older superseded revisions
+            }
+            const sig = `${rr.status}::${rr.requestedAt}::${rr.clubName}::${rr.verificationDossier?.documents?.length || 0}`;
+            const prevSig = seenClubReqSigsRef.current.get(rr.id);
+            if (prevSig !== sig) {
+              const isEdit = Boolean(prevSig);
+              seenClubReqSigsRef.current.set(rr.id, sig);
+              if (rr.status === 'en_attente') {
+                newlyNotifiableForFounder.push({ req: rr, isEdit });
+              }
+            }
+          });
+        }
 
         setDb((prev) => {
-          if (!prev || prev.settings.isClearedEmpty) return prev;
+          if (!prev) return prev;
           const prevClubReqs = prev.clubRoleRequests || [];
           const localById = new Map(prevClubReqs.map((r) => [r.id, r]));
           const mergedClubMap = new Map<string, ClubRoleRequest>(localById);
 
-          remoteReqs.forEach((rr) => {
+          // Drop stale local pending duplicates superseded by a newer remote revision from the same applicant
+          latestPendingByApplicant.forEach((latestRr, appKey) => {
+            for (const [lid, lr] of mergedClubMap.entries()) {
+              if (
+                lid !== latestRr.id &&
+                lr.status === 'en_attente' &&
+                (lr.userId || lr.email || '').trim().toLowerCase() === appKey &&
+                (lr.requestedAt || '') <= (latestRr.requestedAt || '')
+              ) {
+                mergedClubMap.delete(lid);
+              }
+            }
+          });
+
+          sortedRemote.forEach((rr) => {
+            const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
+            if (rr.status === 'en_attente' && latestPendingByApplicant.get(appKey)?.id !== rr.id) {
+              mergedClubMap.delete(rr.id);
+              return;
+            }
             const existing = localById.get(rr.id);
             mergedClubMap.set(
               rr.id,
@@ -1013,7 +1093,11 @@ export default function App() {
 
           // Mirror synced club role requests into roleRequests so header bell, banner & modal show them immediately
           let nextRoleRequests = [...(prev.roleRequests || [])];
-          remoteReqs.forEach((rr) => {
+          sortedRemote.forEach((rr) => {
+            const appKey = (rr.userId || rr.email || rr.id).trim().toLowerCase();
+            if (rr.status === 'en_attente' && latestPendingByApplicant.get(appKey)?.id !== rr.id) {
+              return;
+            }
             const matchIdx = nextRoleRequests.findIndex(
               (r) =>
                 r.requestedRole === 'club' &&
@@ -1047,22 +1131,70 @@ export default function App() {
             }
           });
 
+          // Create persistent notifications for Founder for unseen new/edited pending club requests
+          let nextNotifications = prev.notifications || [];
+          newlyNotifiableForFounder.forEach(({ req: rr, isEdit }) => {
+            const notifId = `nt-clubreq-${rr.id}-${rr.requestedAt}`;
+            const alreadyNotified = nextNotifications.some(
+              (n) =>
+                n.id === notifId ||
+                (n.title.includes(rr.clubName) && n.createdAt === rr.requestedAt)
+            );
+            if (!alreadyNotified) {
+              nextNotifications = [
+                {
+                  id: notifId,
+                  title: isEdit
+                    ? `Demande Club modifiée · ${rr.clubName}`
+                    : `Nouvelle demande Club · ${rr.clubName}`,
+                  message: `${rr.applicantName} (${rr.email}) demande la validation du club « ${rr.clubName} »${rr.city ? ` (${rr.city})` : ''}${rr.verificationDossier?.documents?.length ? ` · ${rr.verificationDossier.documents.length} pièce(s) jointe(s)` : ''}.`,
+                  category: 'info',
+                  severity: 'warning',
+                  createdAt: rr.requestedAt || new Date().toISOString(),
+                  read: false,
+                  targetRoles: ['admin'],
+                  targetClubId: rr.clubId,
+                  actionView: 'governance',
+                },
+                ...nextNotifications,
+              ];
+            }
+          });
+
           const next = {
             ...prev,
             clubRoleRequests: nextClubRoleRequests,
             roleRequests: nextRoleRequests,
+            notifications: nextNotifications,
           };
           void saveLocalDatabase(next);
           return next;
         });
+
+        if (isAdminReader && newlyNotifiableForFounder.length > 0) {
+          const latest = newlyNotifiableForFounder[0];
+          pushToast(
+            latest.isEdit
+              ? `Demande Club mise à jour : « ${latest.req.clubName} » (${latest.req.applicantName}).`
+              : `Nouvelle demande Club à valider : « ${latest.req.clubName} » (${latest.req.applicantName}).`,
+            'info'
+          );
+        }
       },
-      () => {
-        // Offline / quota fallback keeps local requests usable
+      (err) => {
+        console.error('subscribeClubRoleRequests error:', err);
+        if (isAdminReader && !clubReqSubErrorShownRef.current) {
+          clubReqSubErrorShownRef.current = true;
+          pushToast(
+            'Impossible de synchroniser les demandes Club en temps réel (vérifiez la connexion Cloud).',
+            'error'
+          );
+        }
       },
       50
     );
     return () => unsub();
-  }, [dbHydrated, user, isAdmin]);
+  }, [dbHydrated, user, isAdmin, isPrimaryAdmin]);
 
   // Real-time Firestore listener for catalog items (synced into local IndexedDB)
   useEffect(() => {
@@ -4608,17 +4740,34 @@ export default function App() {
         );
       } else {
         autoPushedClubReqIdsRef.current.add(syncedClubReq.id);
-        void saveClubRoleRequestToCloud(user, { ...syncedClubReq, userId: user.uid })
-          .then(() => {
+        void saveClubRoleRequestToCloud(
+          user,
+          { ...syncedClubReq, userId: user.uid },
+          { isUpdate: wasUpdate }
+        )
+          .then((savedId) => {
+            autoPushedClubReqIdsRef.current.add(savedId);
+            if (savedId && savedId !== syncedClubReq.id) {
+              updateDb((prev) => ({
+                ...prev,
+                clubRoleRequests: (prev.clubRoleRequests || []).map((r) =>
+                  r.id === syncedClubReq.id ? { ...r, id: savedId } : r
+                ),
+              }));
+            }
             pushToast(
-              `Demande de club transmise à ${PRIMARY_ADMIN_EMAIL} pour vérification.`,
+              wasUpdate
+                ? `Demande de club modifiée et transmise à ${PRIMARY_ADMIN_EMAIL}.`
+                : `Demande de club transmise à ${PRIMARY_ADMIN_EMAIL} pour vérification.`,
               'success'
             );
           })
-          .catch(() => {
+          .catch((err) => {
             autoPushedClubReqIdsRef.current.delete(syncedClubReq.id);
+            const raw = err instanceof Error ? err.message : String(err);
+            console.error('saveClubRoleRequestToCloud failed:', raw);
             pushToast(
-              'Demande enregistrée localement, mais son envoi Cloud vers l’administration a échoué.',
+              `Envoi Cloud échoué vers ${PRIMARY_ADMIN_EMAIL}. Vérifiez votre connexion ou votre e-mail vérifié.`,
               'error'
             );
           });
