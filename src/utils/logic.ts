@@ -400,6 +400,16 @@ export function formatMinutesToTime(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+export function computeEndTimeAfterStart(
+  startTime: string,
+  durationMinutes = 60
+): string {
+  const start = parseTimeToMinutes(startTime);
+  if (Number.isNaN(start)) return startTime;
+  const step = Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 60;
+  return formatMinutesToTime(Math.min(24 * 60, start + step));
+}
+
 export function validateTimeRange(
   startTime: string,
   endTime: string

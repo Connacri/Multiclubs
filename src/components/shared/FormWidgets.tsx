@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
-import { addDays } from '../../utils/logic';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, Minus, Plus, X } from 'lucide-react';
+import { addDays, formatMinutesToTime, parseTimeToMinutes } from '../../utils/logic';
 import { EASE_SMOOTH } from './UiPrimitives';
 import { useI18n } from '../../i18n/I18nContext';
 import { LOCALE_MAP } from '../../i18n/types';
 
 const QUICK_TIMES = ['05:00', '07:00', '09:00', '12:00', '15:00', '18:00', '20:00', '22:00', '23:00', '24:00'];
+const MINUTE_STEPS = Array.from({ length: 12 }, (_, i) => i * 5);
 
 function buildWeekdays(dateLocale: string): string[] {
   const fmt = new Intl.DateTimeFormat(dateLocale, { weekday: 'short' });
@@ -293,39 +295,129 @@ export function DatePickerField({
   );
 }
 
+function parseDraftHourMinute(value: string, allowMidnight24: boolean): { hour: number; minute: number } {
+  const mins = parseTimeToMinutes(value || '10:00');
+  if (Number.isNaN(mins)) return { hour: 10, minute: 0 };
+  if (mins >= 24 * 60) {
+    return allowMidnight24 ? { hour: 24, minute: 0 } : { hour: 23, minute: 55 };
+  }
+  return { hour: Math.floor(mins / 60), minute: mins % 60 };
+}
+
 export function TimeSlotField({
   id,
   label,
   value,
   onChange,
   showQuickChips = false,
+  allowMidnight24 = true,
 }: {
   id?: string;
   label?: string;
   value: string;
   onChange: (time: string) => void;
   showQuickChips?: boolean;
+  allowMidnight24?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const initial = useMemo(
+    () => parseDraftHourMinute(value, allowMidnight24),
+    [value, allowMidnight24]
+  );
+  const [draftHour, setDraftHour] = useState(initial.hour);
+  const [draftMinute, setDraftMinute] = useState(initial.minute);
+  const hoursListRef = useRef<HTMLDivElement>(null);
+
+  const hours = useMemo(
+    () => Array.from({ length: allowMidnight24 ? 25 : 24 }, (_, i) => i),
+    [allowMidnight24]
+  );
+
+  const quickTimes = useMemo(
+    () => (allowMidnight24 ? QUICK_TIMES : QUICK_TIMES.filter((t) => t !== '24:00')),
+    [allowMidnight24]
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const parsed = parseDraftHourMinute(value, allowMidnight24);
+    setDraftHour(parsed.hour);
+    setDraftMinute(parsed.minute);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+
+    const scrollTimer = window.setTimeout(() => {
+      const selectedBtn = hoursListRef.current?.querySelector<HTMLButtonElement>(
+        `[data-hour="${parsed.hour}"]`
+      );
+      selectedBtn?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    }, 30);
+
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open, value, allowMidnight24]);
+
+  const draftFormatted =
+    draftHour === 24
+      ? '24:00'
+      : `${String(draftHour).padStart(2, '0')}:${String(draftMinute).padStart(2, '0')}`;
+
+  const adjustMinutes = (delta: number) => {
+    const maxMins = allowMidnight24 ? 24 * 60 : 23 * 60 + 59;
+    const current = draftHour === 24 ? 24 * 60 : draftHour * 60 + draftMinute;
+    const next = Math.max(0, Math.min(maxMins, current + delta));
+    const formatted = formatMinutesToTime(next);
+    const parsed = parseDraftHourMinute(formatted, allowMidnight24);
+    setDraftHour(parsed.hour);
+    setDraftMinute(parsed.minute);
+  };
+
+  const handleConfirm = () => {
+    onChange(draftFormatted);
+    setOpen(false);
+  };
+
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5 min-w-0">
       {label && (
         <label htmlFor={id} className="field-label">
           {label}
         </label>
       )}
-      <div className="relative">
-        <Clock className="h-4 w-4 text-apricot-600 dark:text-apricot-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          id={id}
-          type={value === '24:00' ? 'text' : 'time'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="field-input pl-9 font-mono font-semibold tabular-nums"
-        />
-      </div>
+      <button
+        id={id}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label ? `${label} : ${value}` : `Heure : ${value}`}
+        className={`field-input flex items-center justify-between gap-2 text-left cursor-pointer ${
+          open ? 'border-petrol-800 ring-2 ring-apricot-400/40' : ''
+        }`}
+      >
+        <span className="inline-flex items-center gap-2.5 min-w-0">
+          <Clock className="h-4 w-4 shrink-0 text-apricot-600 dark:text-apricot-400" />
+          <span className="font-mono text-[15px] font-semibold tabular-nums">
+            {value || '10:00'}
+          </span>
+        </span>
+        <span className="text-[11px] font-semibold text-petrol-500 dark:text-slate-400 shrink-0">
+          Choisir
+        </span>
+      </button>
+
       {showQuickChips && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
-          {QUICK_TIMES.map((t) => (
+          {quickTimes.map((t) => (
             <button
               key={t}
               type="button"
@@ -341,6 +433,157 @@ export function TimeSlotField({
           ))}
         </div>
       )}
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <div
+                className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label={label || 'Sélecteur d’heure'}
+              >
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14 }}
+                  onClick={() => setOpen(false)}
+                  className="absolute inset-0 bg-slate-950/55"
+                />
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                  transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+                  className="relative z-10 flex w-full max-w-[min(360px,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-[24px] border border-petrol-900/12 bg-white shadow-2xl dark:border-white/15 dark:bg-[#1A1E36]"
+                >
+                  {/* Pinned Header */}
+                  <div className="shrink-0 flex items-center justify-between gap-2 border-b border-petrol-900/8 px-4 py-3 dark:border-white/10">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-petrol-500 dark:text-slate-400 truncate">
+                        {label || 'Choisir l’heure'}
+                      </p>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <span className="font-mono text-2xl font-extrabold tabular-nums text-petrol-950 dark:text-white">
+                          {draftFormatted}
+                        </span>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => adjustMinutes(-1)}
+                            aria-label="Moins 1 minute"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => adjustMinutes(1)}
+                            aria-label="Plus 1 minute"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-petrol-200 text-petrol-800 hover:bg-petrol-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOpen(false)}
+                      aria-label="Fermer le sélecteur d’heure"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-petrol-50 text-petrol-700 hover:bg-petrol-100 dark:bg-white/10 dark:text-slate-200 cursor-pointer"
+                    >
+                      <X className="h-4.5 w-4.5" />
+                    </button>
+                  </div>
+
+                  {/* Scrollable Hours & Minutes Selector */}
+                  <div className="min-h-0 flex-1 grid grid-cols-2 gap-3 p-3 sm:p-4 overflow-hidden">
+                    <div className="flex flex-col min-h-0">
+                      <p className="shrink-0 mb-1.5 text-center text-[11px] font-bold text-petrol-600 dark:text-slate-300">
+                        Heures
+                      </p>
+                      <div
+                        ref={hoursListRef}
+                        className="min-h-0 max-h-[42dvh] flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-petrol-900/8 bg-petrol-50/40 p-1.5 space-y-1 dark:border-white/10 dark:bg-white/[0.03]"
+                      >
+                        {hours.map((h) => {
+                          const active = h === draftHour;
+                          return (
+                            <button
+                              key={h}
+                              type="button"
+                              data-hour={h}
+                              onClick={() => {
+                                setDraftHour(h);
+                                if (h === 24) setDraftMinute(0);
+                              }}
+                              className={`w-full min-h-[40px] rounded-xl font-mono text-sm font-bold tabular-nums transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-petrol-800 text-white dark:bg-apricot-500 dark:text-petrol-950'
+                                  : 'text-petrol-900 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              {String(h).padStart(2, '0')} h
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col min-h-0">
+                      <p className="shrink-0 mb-1.5 text-center text-[11px] font-bold text-petrol-600 dark:text-slate-300">
+                        Minutes
+                      </p>
+                      <div className="min-h-0 max-h-[42dvh] flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-petrol-900/8 bg-petrol-50/40 p-1.5 grid grid-cols-2 gap-1 content-start dark:border-white/10 dark:bg-white/[0.03]">
+                        {MINUTE_STEPS.map((m) => {
+                          const disabled = draftHour === 24 && m !== 0;
+                          const active = draftMinute === m;
+                          return (
+                            <button
+                              key={m}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => setDraftMinute(m)}
+                              className={`min-h-[40px] rounded-xl font-mono text-sm font-bold tabular-nums transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${
+                                active
+                                  ? 'bg-apricot-500 text-petrol-950 font-extrabold'
+                                  : 'bg-white/70 text-petrol-900 hover:bg-white dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              {String(m).padStart(2, '0')}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pinned Footer — Always visible on mobile */}
+                  <div className="shrink-0 grid grid-cols-2 gap-2.5 border-t border-petrol-900/8 bg-white px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-white/10 dark:bg-[#1A1E36]">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(false)}
+                      className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirm}
+                      className="btn-ghibli min-h-[44px] w-full rounded-xl bg-petrol-800 px-3 text-sm font-bold text-white hover:bg-petrol-700 dark:bg-apricot-500 dark:text-petrol-950 dark:hover:bg-apricot-400 cursor-pointer"
+                    >
+                      Définir
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

@@ -142,6 +142,98 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function isRasterImageFile(file: File): boolean {
+  const mime = (file.type || '').toLowerCase();
+  if (mime.startsWith('image/') && mime !== 'image/svg+xml' && mime !== 'image/gif') {
+    return true;
+  }
+  return /\.(jpe?g|jfif|png|webp|bmp|avif)$/i.test(file.name);
+}
+
+function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',');
+  const base64Len = commaIdx >= 0 ? dataUrl.length - commaIdx - 1 : dataUrl.length;
+  return Math.ceil((base64Len * 3) / 4);
+}
+
+function compressImageToDataUrl(file: File, maxBytes: number): Promise<string | null> {
+  if (
+    typeof document === 'undefined' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    let objectUrl = '';
+    const cleanup = () => {
+      if (objectUrl) {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch {
+          // ignore revoke failures
+        }
+        objectUrl = '';
+      }
+    };
+    try {
+      objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const naturalW = img.naturalWidth || img.width || 0;
+          const naturalH = img.naturalHeight || img.height || 0;
+          if (!naturalW || !naturalH) {
+            cleanup();
+            resolve(null);
+            return;
+          }
+          const maxEdges = [1200, 960, 720];
+          const qualities = [0.8, 0.66, 0.52];
+          for (const maxEdge of maxEdges) {
+            const scale = Math.min(1, maxEdge / Math.max(naturalW, naturalH));
+            const targetW = Math.max(1, Math.round(naturalW * scale));
+            const targetH = Math.max(1, Math.round(naturalH * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              cleanup();
+              resolve(null);
+              return;
+            }
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            for (const q of qualities) {
+              const out = canvas.toDataURL('image/jpeg', q);
+              if (out.startsWith('data:image/') && estimateDataUrlBytes(out) <= maxBytes) {
+                cleanup();
+                resolve(out);
+                return;
+              }
+            }
+          }
+          cleanup();
+          resolve(null);
+        } catch {
+          cleanup();
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+      img.src = objectUrl;
+    } catch {
+      cleanup();
+      resolve(null);
+    }
+  });
+}
+
 /**
  * Uploads an image or verification document to the configured Supabase Storage bucket.
  * Throws a clear French error when validation fails or Supabase returns an error.
@@ -216,6 +308,13 @@ export async function uploadMediaWithFallback(
   }
 
   const fallbackCap = options?.maxFallbackBytes ?? MAX_FALLBACK_DATA_URL_BYTES;
+  if (isRasterImageFile(file)) {
+    const compressed = await compressImageToDataUrl(file, fallbackCap);
+    if (compressed) {
+      return { url: compressed, storage: 'local_fallback' };
+    }
+  }
+
   if (file.size <= fallbackCap) {
     const dataUrl = await readAsDataUrl(file);
     return { url: dataUrl, storage: 'local_fallback' };

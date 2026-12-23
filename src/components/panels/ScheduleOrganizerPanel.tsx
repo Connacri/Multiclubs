@@ -23,6 +23,7 @@ import type {
 } from '../../types/pulseclub';
 import { DEFAULT_COACHES } from '../../data/seedData';
 import {
+  computeEndTimeAfterStart,
   computeEventHours,
   detectScheduleConflicts,
   formatDateShort,
@@ -314,9 +315,7 @@ export function ScheduleOrganizerPanel({
         ? activeCoach.specialties[0]
         : disciplineOptions[0] || '';
     const startSlot = presetStartTime || '10:00';
-    const startHour = Number(startSlot.split(':')[0] || 10);
-    const endHour = Math.min(24, startHour + 1);
-    const endSlot = `${String(endHour).padStart(2, '0')}:${startSlot.split(':')[1] || '00'}`;
+    const endSlot = computeEndTimeAfterStart(startSlot, 60);
     setEditingId(undefined);
     setTitle('');
     setClubId(defaultClub);
@@ -331,10 +330,17 @@ export function ScheduleOrganizerPanel({
     setExtraPrice(1800);
     setLevel('Tous niveaux');
     setImageUrls([]);
+    setGalleryUploading(false);
     setAddingField(null);
     setNewFieldValue('');
     setSubmitError('');
     setModalOpen(true);
+  };
+
+  const handleStartTimeChange = (nextStart: string) => {
+    setStartTime(nextStart);
+    setEndTime(computeEndTimeAfterStart(nextStart, 60));
+    setSubmitError('');
   };
 
   const handleMoveEvent = (
@@ -408,6 +414,7 @@ export function ScheduleOrganizerPanel({
     setImageUrls(
       Array.from(new Set([...(ev.imageUrls || []), ...(ev.imageUrl ? [ev.imageUrl] : [])]))
     );
+    setGalleryUploading(false);
     setAddingField(null);
     setNewFieldValue('');
     setSubmitError('');
@@ -902,7 +909,10 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
       {/* Create / Reschedule Modal with Live Overlap Checker */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setGalleryUploading(false);
+          setModalOpen(false);
+        }}
         title={editingId ? 'Modifier ou déplacer le créneau' : 'Créer un nouvel horaire'}
         subtitle="Vérification en temps réel des disponibilités salle et coach (multi-clubs)"
         maxWidth="max-w-xl"
@@ -1171,14 +1181,16 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
               id="org-start"
               label="Heure de début"
               value={startTime}
-              onChange={setStartTime}
+              onChange={handleStartTimeChange}
               showQuickChips
+              allowMidnight24={false}
             />
             <TimeSlotField
               id="org-end"
               label="Heure de fin"
               value={endTime}
               onChange={setEndTime}
+              allowMidnight24
             />
           </div>
 

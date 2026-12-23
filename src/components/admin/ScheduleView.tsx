@@ -10,6 +10,7 @@ import type {
 } from '../../types/pulseclub';
 import { CLUB_IMAGES } from '../../data/seedData';
 import {
+  computeEndTimeAfterStart,
   detectScheduleConflicts,
   formatCurrency,
   formatDateShort,
@@ -688,14 +689,19 @@ export function ScheduleView({
               id="ev-start"
               label="Heure de début"
               value={startTime}
-              onChange={setStartTime}
+              onChange={(nextStart) => {
+                setStartTime(nextStart);
+                setEndTime(computeEndTimeAfterStart(nextStart, 60));
+              }}
               showQuickChips
+              allowMidnight24={false}
             />
             <TimeSlotField
               id="ev-end"
               label="Heure de fin"
               value={endTime}
               onChange={setEndTime}
+              allowMidnight24
             />
           </div>
 

@@ -6,6 +6,7 @@ import {
   calculateCashChange,
   calculateExtraTotal,
   canRegisterForEvent,
+  computeEndTimeAfterStart,
   computeMemberStatus,
   countConsecutiveAbsences,
   detectScheduleConflicts,
@@ -119,6 +120,16 @@ test('timesOverlap and validateTimeRange handle adjacent and invalid slots', () 
   assert.equal(validateTimeRange('11:00', '10:00').ok, false);
   assert.equal(validateTimeRange('10:00', '10:15').ok, false);
   assert.equal(validateTimeRange('10:00', '11:30').durationMinutes, 90);
+});
+
+test('computeEndTimeAfterStart calibrates end time to one hour after start time', () => {
+  assert.equal(computeEndTimeAfterStart('10:00'), '11:00');
+  assert.equal(computeEndTimeAfterStart('09:30'), '10:30');
+  assert.equal(computeEndTimeAfterStart('18:45'), '19:45');
+  assert.equal(computeEndTimeAfterStart('23:00'), '24:00');
+  assert.equal(computeEndTimeAfterStart('23:30'), '24:00');
+  assert.equal(computeEndTimeAfterStart('invalid'), 'invalid');
+  assert.equal(computeEndTimeAfterStart('10:00', 90), '11:30');
 });
 
 test('detectScheduleConflicts catches room overlap, cross-club coach overlap, and skips self edit', () => {

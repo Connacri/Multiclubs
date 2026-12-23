@@ -148,10 +148,10 @@ export function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 28 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(17, 19, 36,0.45)] dark:border-white/12 dark:bg-[#1A1E36] overflow-hidden`}
+            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(17,19,36,0.45)] dark:border-white/12 dark:bg-[#1A1E36] overflow-hidden`}
           >
             <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#1A1E36]/95 shrink-0">
+            <div className="relative z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#1A1E36] shrink-0">
               <div className="min-w-0">
                 <h2 id={titleId} className="font-display text-base sm:text-xl font-extrabold text-petrol-900 dark:text-white leading-snug">
                   {title}
@@ -170,7 +170,7 @@ export function Modal({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
+            <div className="relative z-0 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1">{children}</div>
           </motion.div>
         </div>
       )}
