@@ -217,7 +217,10 @@ service cloud.firestore {
       match /memberships/{memberUid} {
         allow read: if isOwner(memberUid) || isAdmin()
           || get(/databases/$(database)/documents/groups/$(groupId)).data.creatorUid == request.auth.uid;
-        allow create: if isVerified() && isOwner(memberUid);
+        allow create: if isVerified() && isOwner(memberUid)
+          && (isAdmin()
+            || get(/databases/$(database)/documents/groups/$(groupId)).data.isPublic == true
+            || get(/databases/$(database)/documents/groups/$(groupId)).data.creatorUid == request.auth.uid);
         allow delete: if isAdmin() || (isVerified() && isOwner(memberUid));
       }
     }
@@ -232,7 +235,9 @@ service cloud.firestore {
     match /social_beacons/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
       allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid') && request.resource.data.creatorUid == resource.data.creatorUid)
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pings', 'updatedAt']));
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
@@ -246,28 +251,36 @@ service cloud.firestore {
     match /moonshot_votes/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
       allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin() || (isVerified() && resource.data.isPublic == true);
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid') && request.resource.data.creatorUid == resource.data.creatorUid)
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'updatedAt']));
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
     match /friction_pins/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
       allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin() || (isVerified() && resource.data.isPublic == true);
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid') && request.resource.data.creatorUid == resource.data.creatorUid)
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'updatedAt']));
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
     match /trust_items/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
       allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid') && request.resource.data.creatorUid == resource.data.creatorUid)
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'borrowerName', 'lockerCode', 'updatedAt']));
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 
     match /minute_offers/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
       allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin() || (isVerified() && (isDocOwner('creatorUid') || resource.data.isPublic == true));
+      allow update: if isAdmin()
+        || (isVerified() && isDocOwner('creatorUid') && request.resource.data.creatorUid == resource.data.creatorUid)
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedByName', 'updatedAt']));
       allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
     }
 

@@ -38,6 +38,7 @@ import { getClubLogo, getCoachAvatar } from '../../utils/seasons';
 import { DatePickerField, TimeSlotField } from '../shared/FormWidgets';
 import { FreshnessBadge, ModerationStatusPill } from '../shared/FreshnessBadge';
 import { ProfileBanner } from '../shared/ProfileBanner';
+import { isSafePreviewUrl } from '../shared/DocumentPreviewModal';
 import { Modal } from '../shared/UiPrimitives';
 import { useMergedClubs, useSyncClubId } from '../../hooks/useSyncClubId';
 import {
@@ -1397,7 +1398,7 @@ export function CoachHubView({
                   {app.dossierFiles.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {app.dossierFiles.map((f, idx) => (
-                        f.dataUrl ? (
+                        f.dataUrl && isSafePreviewUrl(f.dataUrl) ? (
                           <a
                             key={`${f.name}-${idx}`}
                             href={f.dataUrl}

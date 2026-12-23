@@ -27,20 +27,6 @@ export const FOUNDER_PREVIEW_ROLES: ReadonlyArray<{
 ];
 
 /**
- * Instant preview roles available exclusively to the Primary Founder (no validation required).
- */
-export const FOUNDER_PREVIEW_ROLES: ReadonlyArray<{
-  role: Exclude<AppRole, 'extra'>;
-  shortLabel: string;
-}> = [
-  { role: 'admin', shortLabel: 'Admin' },
-  { role: 'club', shortLabel: 'Club' },
-  { role: 'coach', shortLabel: 'Coach' },
-  { role: 'client', shortLabel: 'Adhérent' },
-  { role: 'visiteur', shortLabel: 'Visiteur' },
-];
-
-/**
  * Single canonical label source for all roles across the platform.
  * Legacy 'extra' records map to 'Utilisateur' to match 'visiteur' capabilities.
  */
