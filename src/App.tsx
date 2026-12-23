@@ -39,6 +39,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Ticket,
   Trophy,
@@ -259,7 +260,9 @@ import {
   saveJoyLabState,
 } from './utils/joyLab';
 import {
+  FOUNDER_PREVIEW_ROLES,
   ROLE_DEFAULT_VIEW,
+  ROLE_LABELS,
   canActivateRoleDirectly,
   canManageScheduleAndTournaments,
   canSwitchToRole,
@@ -270,6 +273,7 @@ import {
   resolveEffectiveRole,
   type WorkspaceView,
 } from './utils/roleAccess';
+import { groupDrawerNavItems } from './utils/drawerNavigation';
 import {
   MONTHLY_UPDATE_INTERVAL_DAYS,
   PRIMARY_ADMIN_EMAIL,
@@ -277,6 +281,7 @@ import {
   getFreshnessMeta,
 } from './utils/governance';
 import { GovernanceView, type GovernanceTab } from './components/admin/GovernanceView';
+import { FounderFeatureVisibilityPanel } from './components/admin/FounderFeatureVisibilityPanel';
 import { FounderDataManagerView } from './components/admin/FounderDataManagerView';
 import { FreshnessBadge } from './components/shared/FreshnessBadge';
 import {
@@ -335,6 +340,7 @@ const ADMIN_NAV: {
 }[] = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { id: 'governance', label: 'Gouvernance & Alertes', icon: ShieldCheck },
+  { id: 'feature_visibility', label: 'Onglets & Features', icon: SlidersHorizontal },
   { id: 'founder_data', label: 'Données & Référentiels', icon: Database },
   { id: 'organizer', label: 'Horaires & Coachs', icon: CalendarClock },
   { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
@@ -638,7 +644,7 @@ export default function App() {
       return;
     }
     if (mode !== 'client') {
-      if (adminView === 'founder_data' && !isPrimaryAdmin) {
+      if ((adminView === 'founder_data' || adminView === 'feature_visibility') && !isPrimaryAdmin) {
         setAdminView('dashboard');
       } else if (!isWorkspaceViewAllowed(mode, adminView)) {
         setAdminView(getSafeWorkspaceView(mode, adminView));
@@ -1365,7 +1371,10 @@ export default function App() {
         ? COACH_NAV
         : mode === 'visiteur' || mode === 'extra'
         ? VISITOR_NAV
-        : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
+        : ADMIN_NAV.filter(
+            (item) =>
+              (item.id !== 'founder_data' && item.id !== 'feature_visibility') || isPrimaryAdmin
+          );
     const firstVisible = navForMode.find((item) =>
       isFeatureVisibleForRole(db.settings.featureVisibility, mode, item.id, {
         isPrimaryAdmin,
@@ -6363,7 +6372,10 @@ export default function App() {
       ? COACH_NAV
       : mode === 'visiteur' || mode === 'extra'
       ? VISITOR_NAV
-      : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
+      : ADMIN_NAV.filter(
+          (item) =>
+            (item.id !== 'founder_data' && item.id !== 'feature_visibility') || isPrimaryAdmin
+        );
   const activeNav = baseNav.filter((item) =>
     isFeatureVisibleForRole(db.settings.featureVisibility, mode, item.id, {
       isPrimaryAdmin,
@@ -6396,8 +6408,28 @@ export default function App() {
       ? 'Mode Visiteur'
       : 'Espace Client';
 
+  const handleSaveFeatureVisibility = (next: FeatureVisibilityConfig) => {
+    const clean = sanitizeFeatureVisibility(next);
+    handleUpdateSettings({ featureVisibility: clean });
+    if (user && isPrimaryAdmin && user.emailVerified) {
+      void saveFeatureVisibilityToCloud(user, clean)
+        .then(() => {
+          pushToast('Visibilité des onglets synchronisée pour tous les rôles.', 'success');
+        })
+        .catch(() => {
+          pushToast(
+            'Enregistré localement. Déployez firestore.rules pour la synchro Cloud multi-utilisateurs.',
+            'info'
+          );
+        });
+    } else {
+      pushToast('Visibilité des onglets mise à jour localement.', 'success');
+    }
+  };
+
   const handleRoleSwitch = (nextRole: AppRole) => {
-    if (!canSwitchToRole(nextRole, isAdmin)) {
+    const hasAdminAccess = isAdmin || isPrimaryAdmin;
+    if (!canSwitchToRole(nextRole, hasAdminAccess)) {
       emitAudit({
         category: 'security',
         severity: 'warning',
@@ -6421,7 +6453,8 @@ export default function App() {
     );
     if (
       !canActivateRoleDirectly(nextRole, {
-        isAdmin,
+        isAdmin: hasAdminAccess,
+        isPrimaryAdmin,
         approvedRole,
         cloudPreferredRole: userPreferredRole,
       })
@@ -6550,6 +6583,192 @@ export default function App() {
       setAdminView(ROLE_DEFAULT_VIEW[nextRole]);
     }
     setMobileMenuOpen(false);
+    if (isPrimaryAdmin && nextRole !== mode) {
+      pushToast(`Aperçu immédiat : ${ROLE_LABELS[nextRole]} (sans validation).`, 'info');
+    }
+  };
+
+  const organizedDrawerGroups = groupDrawerNavItems(activeNav);
+
+  const renderFounderRolePreviewCard = (compact = false) => {
+    if (!isPrimaryAdmin) return null;
+    return (
+      <div
+        className={`rounded-2xl border border-amber-300/80 bg-amber-50/90 dark:border-amber-400/35 dark:bg-amber-950/35 ${
+          compact ? 'p-2.5' : 'p-2.5'
+        } space-y-2`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-950 dark:text-amber-200">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+            <span>Aperçu rôle (Fondateur)</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              closeAdDetail();
+              setMode('admin');
+              setAdminView('feature_visibility');
+              setMobileMenuOpen(false);
+            }}
+            title="Ouvrir le panel Onglets & Features"
+            className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-petrol-900 border border-amber-300/70 hover:bg-petrol-900 hover:text-white transition-colors cursor-pointer dark:bg-white/10 dark:text-amber-100 dark:border-amber-400/30"
+          >
+            <SlidersHorizontal className="h-2.5 w-2.5 shrink-0" />
+            <span>Features</span>
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {FOUNDER_PREVIEW_ROLES.map((entry) => {
+            const active = mode === entry.role;
+            return (
+              <button
+                key={entry.role}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleRoleSwitch(entry.role)}
+                className={`min-h-[28px] rounded-lg px-1.5 text-[10px] font-bold transition-colors cursor-pointer truncate ${
+                  active
+                    ? 'bg-petrol-950 text-apricot-300 shadow-xs'
+                    : 'bg-white/85 text-petrol-900 border border-amber-200 hover:bg-petrol-800 hover:text-white dark:bg-white/8 dark:text-slate-100 dark:border-white/10'
+                }`}
+              >
+                {entry.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderDrawerNavGroups = (isMobile: boolean) => {
+    const renderItem = (item: (typeof activeNav)[number]) => {
+      const Icon = item.icon;
+      const active = adminView === item.id;
+      const fbNewCount =
+        item.id === 'feedback'
+          ? (db.feedbacks || []).filter((f) => f.status === 'nouveau').length
+          : 0;
+      const badgeCount =
+        item.id === 'notifications'
+          ? unreadCount
+          : item.id === 'feedback'
+          ? fbNewCount
+          : pendingApprovals.byAdminView[item.id] || 0;
+      const isUrgentGov =
+        item.id === 'governance' && pendingApprovals.urgentCount > 0;
+      const isVisibilityItem = item.id === 'feature_visibility';
+
+      return (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={active ? 'page' : undefined}
+          onClick={() => {
+            closeAdDetail();
+            setAdminView(item.id);
+            if (isMobile) setMobileMenuOpen(false);
+            if (item.id === 'profile' && typeof window !== 'undefined') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          className={`relative w-full flex min-h-[40px] items-center justify-between gap-2 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
+            active
+              ? 'text-white'
+              : isVisibilityItem
+              ? 'text-amber-950 bg-amber-50/70 hover:bg-amber-100/80 dark:text-amber-200 dark:bg-amber-500/12 dark:hover:bg-amber-500/20'
+              : 'text-petrol-700/90 hover:bg-petrol-50 hover:text-petrol-950 dark:text-slate-300 dark:hover:bg-white/6 dark:hover:text-white'
+          }`}
+        >
+          {active && !isMobile && (
+            <motion.span
+              layoutId="admin-sidebar-active"
+              transition={{ duration: 0.22, ease: EASE_SMOOTH }}
+              className="absolute inset-0 rounded-full bg-petrol-950 shadow-sm dark:bg-apricot-500/22"
+            />
+          )}
+          {active && isMobile && (
+            <span className="absolute inset-0 rounded-full bg-petrol-950 shadow-sm dark:bg-apricot-500/22" />
+          )}
+          <span className="relative z-10 flex items-center gap-2.5 truncate">
+            <Icon
+              className={`h-4 w-4 shrink-0 ${
+                active
+                  ? 'text-apricot-400'
+                  : isVisibilityItem
+                  ? 'text-amber-600 dark:text-amber-300'
+                  : ''
+              }`}
+            />
+            <span className="truncate">{item.label}</span>
+          </span>
+          {badgeCount > 0 && (
+            <span
+              className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[10px] tabular-nums font-bold shrink-0 ${
+                active
+                  ? 'bg-apricot-500 text-petrol-950'
+                  : isUrgentGov
+                  ? 'bg-rose-600 text-white'
+                  : item.id === 'notifications' || item.id === 'feedback'
+                  ? 'bg-apricot-100 text-petrol-900 dark:bg-apricot-500/25 dark:text-apricot-200'
+                  : 'bg-rose-100 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200'
+              }`}
+            >
+              {badgeCount}
+            </span>
+          )}
+        </button>
+      );
+    };
+
+    return organizedDrawerGroups.map((g, idx) => {
+      const hasActiveItem = g.items.some((it) => it.id === adminView);
+      const isOpen = essentialNavOnly
+        ? (openNavGroups[g.key] ?? (g.defaultOpen || hasActiveItem))
+        : true;
+      const groupBadge = g.items.reduce((sum, it) => {
+        if (it.id === 'notifications') return sum + unreadCount;
+        if (it.id === 'feedback') {
+          return sum + (db.feedbacks || []).filter((f) => f.status === 'nouveau').length;
+        }
+        return sum + (pendingApprovals.byAdminView[it.id] || 0);
+      }, 0);
+      return (
+        <div
+          key={g.key}
+          className={`space-y-1 ${idx > 0 ? 'pt-2 border-t border-petrol-900/6 dark:border-white/6' : ''}`}
+        >
+          <button
+            type="button"
+            onClick={() =>
+              setOpenNavGroups((prev) => ({ ...prev, [g.key]: !isOpen }))
+            }
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-petrol-500 hover:text-petrol-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              <span className="truncate">{g.label}</span>
+              <span className="font-mono text-[10px] font-semibold text-petrol-400 dark:text-slate-500">
+                {g.items.length}
+              </span>
+            </span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              {!isOpen && groupBadge > 0 && (
+                <span className="rounded-full bg-rose-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-rose-800 dark:bg-rose-500/25 dark:text-rose-200">
+                  {groupBadge}
+                </span>
+              )}
+              {essentialNavOnly && (
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                />
+              )}
+            </span>
+          </button>
+          {isOpen && <div className="space-y-0.5">{g.items.map(renderItem)}</div>}
+        </div>
+      );
+    });
   };
 
   const companionOn = db.settings.showCompanion ?? true;
@@ -6614,6 +6833,7 @@ export default function App() {
                   />
                 </span>
               </button>
+              {renderFounderRolePreviewCard()}
               <button
                 type="button"
                 onClick={() => {
@@ -6629,127 +6849,15 @@ export default function App() {
                 }}
                 className="w-full flex items-center justify-between rounded-xl border border-petrol-200/80 bg-petrol-50/70 px-3 py-1.5 text-[11px] font-bold text-petrol-800 hover:bg-petrol-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 cursor-pointer"
               >
-                <span>{essentialNavOnly ? 'Vue : Essentiel' : 'Vue : Tout afficher'}</span>
+                <span>{essentialNavOnly ? 'Catégories : Compactes' : 'Catégories : Dépliées'}</span>
                 <span className="text-[11px] text-apricot-600 dark:text-apricot-300">
-                  {essentialNavOnly ? 'Groupée' : 'Liste'}
+                  {essentialNavOnly ? 'Plier' : 'Tout'}
                 </span>
               </button>
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2" aria-label="Navigation principale">
-              {(() => {
-                const renderItem = (item: (typeof activeNav)[number]) => {
-                  const Icon = item.icon;
-                  const active = adminView === item.id;
-                  const fbNewCount = item.id === 'feedback' ? (db.feedbacks || []).filter((f) => f.status === 'nouveau').length : 0;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => {
-                        closeAdDetail();
-                        setAdminView(item.id);
-                        if (item.id === 'profile' && typeof window !== 'undefined') {
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }
-                      }}
-                      className={`relative w-full flex min-h-[42px] items-center justify-between gap-2.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors cursor-pointer ${
-                        active
-                          ? 'text-white'
-                          : 'text-petrol-700/85 hover:bg-petrol-50 hover:text-petrol-950 dark:text-slate-300 dark:hover:bg-white/6 dark:hover:text-white'
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="admin-sidebar-active"
-                          transition={{ duration: 0.22, ease: EASE_SMOOTH }}
-                          className="absolute inset-0 rounded-full bg-petrol-950 shadow-sm dark:bg-apricot-500/22"
-                        />
-                      )}
-                      <span className="relative z-10 flex items-center gap-2.5 truncate">
-                        <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-apricot-400' : ''}`} />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {item.id === 'notifications' && unreadCount > 0 && (
-                        <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
-                          {unreadCount}
-                        </span>
-                      )}
-                      {item.id === 'feedback' && fbNewCount > 0 && (
-                        <span className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${active ? 'bg-apricot-500 text-petrol-950' : 'bg-apricot-100 text-petrol-900'}`}>
-                          {fbNewCount}
-                        </span>
-                      )}
-                      {item.id !== 'notifications' &&
-                        item.id !== 'feedback' &&
-                        (pendingApprovals.byAdminView[item.id] || 0) > 0 && (
-                          <span
-                            className={`relative z-10 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums font-bold ${
-                              active
-                                ? 'bg-apricot-500 text-petrol-950'
-                                : item.id === 'governance' && pendingApprovals.urgentCount > 0
-                                ? 'bg-rose-600 text-white'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200'
-                            }`}
-                          >
-                            {pendingApprovals.byAdminView[item.id]}
-                          </span>
-                        )}
-                    </button>
-                  );
-                };
-
-                if (!essentialNavOnly) {
-                  return <div className="space-y-1">{activeNav.map(renderItem)}</div>;
-                }
-
-                const groups = [
-                  {
-                    key: 'pilotage',
-                    label: 'Pilotage & Accueil',
-                    ids: new Set(['dashboard', 'governance', 'organizer', 'kiosk', 'members', 'enrollments', 'clubs', 'map_discovery']),
-                  },
-                  {
-                    key: 'planning',
-                    label: 'Planning & Communauté',
-                    ids: new Set(['schedule', 'training', 'challenges', 'innovation', 'tournaments', 'groups', 'badges', 'holidays']),
-                  },
-                  {
-                    key: 'boutique',
-                    label: 'Boutique & Finance',
-                    ids: new Set(['catalog', 'extras', 'payments', 'cash_register', 'ads']),
-                  },
-                  {
-                    key: 'suivi',
-                    label: 'Suivi & Config',
-                    ids: new Set(['coach_hub', 'tracking', 'prints', 'feedback', 'notifications', 'tutorial', 'profile', 'settings', 'about']),
-                  },
-                ];
-
-                return groups.map((g) => {
-                  const items = activeNav.filter((it) => g.ids.has(it.id));
-                  if (!items.length) return null;
-                  const isOpen = openNavGroups[g.key] ?? items.some((it) => it.id === adminView);
-                  return (
-                    <div key={g.key} className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOpenNavGroups((prev) => ({ ...prev, [g.key]: !isOpen }))
-                        }
-                        className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-petrol-500 hover:text-petrol-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
-                      >
-                        <span>{g.label}</span>
-                        <ChevronDown
-                          className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-                      {isOpen && <div className="space-y-0.5">{items.map(renderItem)}</div>}
-                    </div>
-                  );
-                });
-              })()}
+              {renderDrawerNavGroups(false)}
             </nav>
 
             <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 shrink-0">
@@ -6828,7 +6936,7 @@ export default function App() {
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <div className="px-3 pt-3 pb-1 shrink-0">
+                <div className="px-3 pt-3 pb-1 shrink-0 space-y-2">
                   <button
                     type="button"
                     role="switch"
@@ -6863,51 +6971,30 @@ export default function App() {
                       />
                     </span>
                   </button>
+                  {renderFounderRolePreviewCard(true)}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEssentialNavOnly((prev) => {
+                        const next = !prev;
+                        try {
+                          window.localStorage.setItem('pulseclub_essential_nav_v1', next ? '1' : '0');
+                        } catch {
+                          // ignore
+                        }
+                        return next;
+                      });
+                    }}
+                    className="w-full flex items-center justify-between rounded-xl border border-petrol-200/80 bg-petrol-50/70 px-3 py-1.5 text-[11px] font-bold text-petrol-800 hover:bg-petrol-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span>{essentialNavOnly ? 'Catégories : Compactes' : 'Catégories : Dépliées'}</span>
+                    <span className="text-[11px] text-apricot-600 dark:text-apricot-300">
+                      {essentialNavOnly ? 'Plier' : 'Tout'}
+                    </span>
+                  </button>
                 </div>
-                <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-                  {activeNav.map((item) => {
-                    const Icon = item.icon;
-                    const active = adminView === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          closeAdDetail();
-                          setAdminView(item.id);
-                          setMobileMenuOpen(false);
-                          if (item.id === 'profile' && typeof window !== 'undefined') {
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }
-                        }}
-                        className={`w-full flex items-center justify-between rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
-                          active
-                            ? 'bg-petrol-950 text-white shadow-sm dark:bg-apricot-500/22 dark:text-apricot-200'
-                            : 'text-petrol-700 hover:bg-petrol-50 dark:text-slate-300 dark:hover:bg-white/6'
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon className={`h-4 w-4 ${active ? 'text-apricot-400' : ''}`} />
-                          {item.label}
-                        </span>
-                        {item.id === 'notifications' && unreadCount > 0 && (
-                          <span className={`font-mono text-xs font-bold ${active ? 'text-apricot-400' : 'text-petrol-800'}`}>{unreadCount}</span>
-                        )}
-                        {item.id !== 'notifications' &&
-                          (pendingApprovals.byAdminView[item.id] || 0) > 0 && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                                active
-                                  ? 'bg-apricot-500 text-petrol-950'
-                                  : 'bg-rose-600 text-white'
-                              }`}
-                            >
-                              {pendingApprovals.byAdminView[item.id]}
-                            </span>
-                          )}
-                      </button>
-                    );
-                  })}
+                <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2" aria-label="Navigation mobile">
+                  {renderDrawerNavGroups(true)}
                 </nav>
                 <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-2.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/80">
                   <LanguageSwitcher placement="top" />
@@ -7647,6 +7734,15 @@ export default function App() {
                       onLogAuditEvent={emitAudit}
                     />
                   )}
+                  {adminView === 'feature_visibility' && mode === 'admin' && isPrimaryAdmin && (
+                    <div className="space-y-4">
+                      <FounderFeatureVisibilityPanel
+                        config={db.settings.featureVisibility}
+                        actorEmail={user?.email}
+                        onSaveConfig={handleSaveFeatureVisibility}
+                      />
+                    </div>
+                  )}
                   {adminView === 'governance' && mode === 'admin' && isAdmin && (
                     <GovernanceView
                       db={db}
@@ -7692,24 +7788,7 @@ export default function App() {
                         onSendMonthlyWarning: handleSendMonthlyWarning,
                         onUpdateThresholdDays: (days) =>
                           handleUpdateSettings({ monthlyWarningDaysThreshold: days }),
-                        onSaveFeatureVisibility: (next: FeatureVisibilityConfig) => {
-                          const clean = sanitizeFeatureVisibility(next);
-                          handleUpdateSettings({ featureVisibility: clean });
-                          if (user && isPrimaryAdmin && user.emailVerified) {
-                            void saveFeatureVisibilityToCloud(user, clean)
-                              .then(() => {
-                                pushToast('Visibilité des onglets synchronisée pour tous les rôles.', 'success');
-                              })
-                              .catch(() => {
-                                pushToast(
-                                  'Enregistré localement. Déployez firestore.rules pour la synchro Cloud multi-utilisateurs.',
-                                  'info'
-                                );
-                              });
-                          } else {
-                            pushToast('Visibilité des onglets mise à jour localement.', 'success');
-                          }
-                        },
+                        onSaveFeatureVisibility: handleSaveFeatureVisibility,
                       }}
                     />
                   )}
@@ -8183,7 +8262,48 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                  className="space-y-4"
                 >
+                  {isPrimaryAdmin && (
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm dark:border-amber-400/35 dark:bg-amber-950/40">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-950 dark:text-amber-200">
+                        <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                        <span>Aperçu Fondateur : Adhérent (sans validation)</span>
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {FOUNDER_PREVIEW_ROLES.map((entry) => {
+                          const active = mode === entry.role;
+                          return (
+                            <button
+                              key={entry.role}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => handleRoleSwitch(entry.role)}
+                              className={`min-h-[30px] rounded-full px-3 text-[11px] font-bold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-petrol-950 text-apricot-300'
+                                  : 'bg-white text-petrol-900 border border-amber-300/70 hover:bg-petrol-800 hover:text-white dark:bg-white/10 dark:text-amber-100'
+                              }`}
+                            >
+                              {entry.shortLabel}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeAdDetail();
+                            setMode('admin');
+                            setAdminView('feature_visibility');
+                          }}
+                          className="inline-flex min-h-[30px] items-center gap-1 rounded-full bg-apricot-500 px-3 text-[11px] font-bold text-petrol-950 hover:bg-apricot-400 cursor-pointer"
+                        >
+                          <SlidersHorizontal className="h-3 w-3 shrink-0" />
+                          <span>Onglets &amp; Features</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <ClientPortal
                     db={db}
                     activeView={clientView}

@@ -572,32 +572,60 @@ export function RoleAssistantModal({
       maxWidth="max-w-3xl"
     >
       <div className="space-y-5">
-        {/* Quick Admin bar (strictly hidden from non-admins) */}
-        {isAdmin && (
-          <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3 flex flex-wrap items-center justify-between gap-2 dark:border-amber-500/40 dark:bg-amber-950/35">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-200">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>Mode Admin vérifié : aperçu direct disponible</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {currentRole !== 'admin' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onActivateRoleImmediately('admin');
-                    onClose();
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-petrol-800 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
-                >
-                  <LayoutDashboard className="h-3 w-3 text-apricot-400" />
-                  Tableau de bord Admin
-                </button>
-              )}
+        {/* Quick Founder / Admin bar (strictly hidden from non-admins) */}
+        {(isAdmin || isPrimaryAdmin) && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3 space-y-2.5 dark:border-amber-500/40 dark:bg-amber-950/35">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-amber-200">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span>
+                  {isPrimaryAdmin
+                    ? 'Mode Fondateur : bascule instantanée sans validation'
+                    : 'Mode Admin vérifié : aperçu direct disponible'}
+                </span>
+              </div>
               {isPrimaryAdmin && (
-                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:bg-white/10 dark:text-amber-100">
-                  Admin principal
+                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-white/10 dark:text-amber-100">
+                  Fondateur
                 </span>
               )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(isPrimaryAdmin
+                ? (
+                    [
+                      { role: 'admin', label: 'Admin' },
+                      { role: 'club', label: 'Club' },
+                      { role: 'coach', label: 'Coach' },
+                      { role: 'client', label: 'Adhérent' },
+                      { role: 'visiteur', label: 'Visiteur' },
+                    ] as const
+                  )
+                : currentRole !== 'admin'
+                ? ([{ role: 'admin', label: 'Tableau de bord Admin' }] as const)
+                : ([] as const)
+              ).map((entry) => {
+                const isCurrent = currentRole === entry.role;
+                return (
+                  <button
+                    key={entry.role}
+                    type="button"
+                    onClick={() => {
+                      onActivateRoleImmediately(entry.role);
+                      resetForm();
+                      onClose();
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'bg-petrol-950 text-apricot-300 ring-1 ring-apricot-400/60'
+                        : 'bg-white text-petrol-900 border border-amber-300/80 hover:bg-petrol-800 hover:text-white dark:bg-white/10 dark:text-amber-100 dark:border-amber-400/30'
+                    }`}
+                  >
+                    {entry.role === 'admin' && <LayoutDashboard className="h-3 w-3 shrink-0" />}
+                    <span>{entry.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

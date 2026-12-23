@@ -13,6 +13,20 @@ export const SELECTABLE_ROLES: ReadonlyArray<AppRole> = [
 ];
 
 /**
+ * Instant preview roles available exclusively to the Primary Founder (no validation required).
+ */
+export const FOUNDER_PREVIEW_ROLES: ReadonlyArray<{
+  role: Exclude<AppRole, 'extra'>;
+  shortLabel: string;
+}> = [
+  { role: 'admin', shortLabel: 'Admin' },
+  { role: 'club', shortLabel: 'Club' },
+  { role: 'coach', shortLabel: 'Coach' },
+  { role: 'client', shortLabel: 'Adhérent' },
+  { role: 'visiteur', shortLabel: 'Visiteur' },
+];
+
+/**
  * Single canonical label source for all roles across the platform.
  * Legacy 'extra' records map to 'Utilisateur' to match 'visiteur' capabilities.
  */
@@ -82,6 +96,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'public_preview',
     'profile',
     'governance',
+    'feature_visibility',
     'founder_data',
     'settings',
     'tutorial',
@@ -115,6 +130,7 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
   ],
   coach: [
     'organizer',
+    'clubs',
     'training',
     'tracking',
     'prints',
@@ -193,11 +209,12 @@ export function canActivateRoleDirectly(
   target: AppRole,
   context: {
     isAdmin: boolean;
+    isPrimaryAdmin?: boolean;
     approvedRole?: Exclude<AppRole, 'admin'> | null;
     cloudPreferredRole?: AppRole | null;
   }
 ): boolean {
-  if (context.isAdmin) return true;
+  if (context.isAdmin || context.isPrimaryAdmin) return true;
   if (target === 'admin') return false;
   if (target === 'visiteur') return true;
   if (context.approvedRole && context.approvedRole === target) return true;

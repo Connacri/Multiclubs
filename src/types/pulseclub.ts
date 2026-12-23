@@ -1206,6 +1206,7 @@ export type AdminView =
   | 'coach_hub'
   | 'public_preview'
   | 'governance'
+  | 'feature_visibility'
   | 'founder_data'
   | 'about'
   | 'settings';
