@@ -26,6 +26,7 @@ import {
   Info,
   LayoutDashboard,
   Lock,
+  MapPin,
   Megaphone,
   Menu,
   MessageSquarePlus,
@@ -129,6 +130,7 @@ import { ScheduleView, type NewEventPayload } from './components/admin/ScheduleV
 import { TrackingView } from './components/admin/TrackingView';
 import { PaymentsView } from './components/admin/PaymentsView';
 import { ClubsView, type PrefillClubCoords } from './components/admin/ClubsView';
+import { ClubsMapView } from './components/shared/ClubsMapView';
 import { AdminPlacesDiscoveryView } from './components/admin/AdminPlacesDiscoveryView';
 import {
   NotificationsView,
@@ -181,6 +183,7 @@ import {
   saveAuditLogToCloud,
   saveClubRoleRequestToCloud,
   saveClubToCloud,
+  saveCoachToCloud,
   saveEnrollmentMetadataToCloud,
   saveFeedbackToCloud,
   saveGroupToCloud,
@@ -399,6 +402,7 @@ const COACH_NAV: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'organizer', label: 'Mes horaires', icon: CalendarClock },
+  { id: 'clubs', label: 'Carte & Clubs', icon: MapPin },
   { id: 'coach_hub', label: 'Intégrer club & Stages', icon: UserPlus },
   { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
   { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
@@ -2068,11 +2072,46 @@ export default function App() {
         },
       };
     });
+    if (user && user.emailVerified && (isAdmin || mode === 'coach')) {
+      void saveCoachToCloud(user, normalized).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
+        } else {
+          pushToast('Fiche enregistrée localement (synchronisation Cloud réservée au propriétaire/admin).', 'info');
+        }
+      });
+    }
     pushToast(
       normalized.affiliationType === 'independant'
         ? `Fiche publique de ${normalized.name} enregistrée (Indépendant · Free-lance).`
         : `Fiche publique de ${normalized.name} enregistrée.`
     );
+  };
+
+  const handleUpdateCoachLocation = (coachId: string, lat: number, lng: number) => {
+    if (!db) return;
+    const existing = (db.coaches || []).find((c) => c.id === coachId);
+    if (!existing) return;
+    const updatedCoach: CoachProfile = {
+      ...existing,
+      lat,
+      lng,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    updateDb((prev) => ({
+      ...prev,
+      coaches: (prev.coaches || []).map((c) => (c.id === coachId ? updatedCoach : c)),
+    }));
+    if (user && user.emailVerified && (isAdmin || mode === 'coach')) {
+      void saveCoachToCloud(user, updatedCoach).catch((err) => {
+        if (isQuotaExceededError(err)) {
+          pushToast('Quota Cloud atteint pour aujourd’hui.', 'error');
+        } else {
+          pushToast('Position enregistrée localement (synchronisation Cloud réservée au propriétaire/admin).', 'info');
+        }
+      });
+    }
+    pushToast(`Position de ${updatedCoach.name} enregistrée sur la carte.`);
   };
 
   const handleReviewCoachApplication = (
@@ -7848,8 +7887,19 @@ export default function App() {
                       onUpdateClub={handleUpdateClub}
                       onDeleteClub={handleDeleteClub}
                       onUpdateClubLocation={handleUpdateClubLocation}
+                      onUpdateCoachLocation={handleUpdateCoachLocation}
                       prefillCoords={pendingClubCoords}
                       onConsumePrefillCoords={() => setPendingClubCoords(null)}
+                    />
+                  )}
+                  {adminView === 'clubs' && mode === 'coach' && (
+                    <ClubsMapView
+                      db={db}
+                      role="coach"
+                      activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+                      heading="Ma localisation & carte des clubs"
+                      subtitle="Glissez votre pointeur vert ou cliquez sur la carte pour préciser votre position exacte et aider les adhérents à vous trouver."
+                      onSaveCoachLocation={handleUpdateCoachLocation}
                     />
                   )}
                   {adminView === 'map_discovery' && mode === 'admin' && isAdmin && (

@@ -369,6 +369,51 @@ export async function fetchAccessibleClubs(
   }
 }
 
+export async function saveCoachToCloud(
+  user: User,
+  coach: CoachProfile
+): Promise<void> {
+  const coachId = sanitizeId(coach.id);
+  const path = `coaches/${coachId}`;
+  const payload: Record<string, unknown> = {
+    ownerUid: sanitizeId(user.uid),
+    name: clampString(coach.name, 120, 'Coach'),
+    primaryClubId: sanitizeId(coach.primaryClubId || 'independent'),
+    specialties: (coach.specialties || [])
+      .slice(0, 8)
+      .map((s) => clampString(s, 60)),
+    weeklyHoursTarget: Math.max(1, Math.min(80, Math.round(coach.weeklyHoursTarget || 16))),
+    worksOnHolidays: Boolean(coach.worksOnHolidays),
+    isPublic: coach.isPublic !== false,
+    updatedAt: serverTimestamp(),
+  };
+  if (coach.bio) payload.bio = clampString(coach.bio, 600);
+  if (coach.city) payload.city = clampString(coach.city, 100);
+  if (coach.address) payload.address = clampString(coach.address, 240);
+  if (coach.serviceZone) payload.serviceZone = clampString(coach.serviceZone, 160);
+  if (typeof coach.lat === 'number' && Number.isFinite(coach.lat)) {
+    payload.lat = Number(Math.max(-90, Math.min(90, coach.lat)).toFixed(6));
+  }
+  if (typeof coach.lng === 'number' && Number.isFinite(coach.lng)) {
+    payload.lng = Number(Math.max(-180, Math.min(180, coach.lng)).toFixed(6));
+  }
+  try {
+    const ref = doc(firestoreDb, 'coaches', coachId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      delete payload.ownerUid;
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function saveClubToCloud(
   user: User,
   club: Club,

@@ -47,6 +47,7 @@ export function ClubsView({
   onUpdateClub,
   onDeleteClub,
   onUpdateClubLocation,
+  onUpdateCoachLocation,
   prefillCoords,
   onConsumePrefillCoords,
 }: {
@@ -57,6 +58,7 @@ export function ClubsView({
   onUpdateClub?: (clubId: string, patch: Partial<Omit<Club, 'id'>>) => void;
   onDeleteClub?: (clubId: string) => void;
   onUpdateClubLocation?: (clubId: string, lat: number, lng: number, googlePlaceId?: string) => void;
+  onUpdateCoachLocation?: (coachId: string, lat: number, lng: number) => void;
   prefillCoords?: PrefillClubCoords | null;
   onConsumePrefillCoords?: () => void;
 }) {
@@ -258,9 +260,16 @@ export function ClubsView({
       {viewMode === 'map' ? (
         <ClubsMapView
           db={db}
-          heading={isClubRole ? 'Position de mon club & réseau' : 'Carte de tous les clubs enregistrés'}
-          subtitle="Visualisez la position exacte des salles du réseau ou ajustez leur repère GPS."
-          primaryActionLabel="Modifier la position"
+          role={role}
+          activeClubId={scopedClubId}
+          heading={isClubRole ? 'Position de mon club & réseau' : 'Carte des clubs & coachs enregistrés'}
+          subtitle="Glissez le pointeur sur la carte ou cliquez sur « Déplacer le pointeur » pour préciser et enregistrer une localisation exacte."
+          primaryActionLabel="Modifier adresse & fiche"
+          onSaveClubLocation={(clubId, lat, lng) => {
+            if (isClubRole && scopedClubId && clubId !== scopedClubId) return;
+            onUpdateClubLocation?.(clubId, lat, lng);
+          }}
+          onSaveCoachLocation={onUpdateCoachLocation}
           onSelectClubToJoin={(club) => {
             if (isClubRole && scopedClubId && club.id !== scopedClubId) return;
             setRelocatingClub(club);

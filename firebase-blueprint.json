@@ -759,6 +759,24 @@
           "type": "string",
           "maxLength": 600
         },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "serviceZone": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
         "worksOnHolidays": {
           "type": "boolean"
         },

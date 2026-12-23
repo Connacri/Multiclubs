@@ -50,7 +50,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -103,7 +103,7 @@ export default defineConfig(() => {
       },
     ],
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'framer-motion', 'recharts'],
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'framer-motion', 'recharts', 'leaflet'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

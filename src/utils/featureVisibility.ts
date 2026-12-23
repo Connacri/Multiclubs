@@ -79,6 +79,7 @@ const CLUB_FEATURES: FeatureToggleDefinition[] = [
 
 const COACH_FEATURES: FeatureToggleDefinition[] = [
   { id: 'organizer', label: 'Mes horaires', description: 'Créneaux et séances du coach', category: 'Pilotage & Accueil' },
+  { id: 'clubs', label: 'Carte & Clubs', description: 'Localisation coach et carte interactive', category: 'Pilotage & Accueil' },
   { id: 'coach_hub', label: 'Intégrer club & Stages', description: 'Candidatures et masterclasses', category: 'Outils & Aide' },
   { id: 'training', label: 'Carnet entraînement', description: 'Programmes et séances', category: 'Planning & Communauté' },
   { id: 'challenges', label: 'Défis inter-clubs', description: 'Challenges communautaires', category: 'Planning & Communauté' },

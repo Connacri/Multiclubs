@@ -4,6 +4,7 @@ import {
   Building2,
   CheckCircle2,
   Eye,
+  MapPin,
   Plus,
   Save,
   Trash2,
@@ -25,7 +26,9 @@ import {
   parseCommaList,
 } from '../../utils/coachProfile';
 import { getDisciplineColor } from '../../utils/disciplineColors';
+import { getCoachCoords, type LatLngPoint } from '../../utils/geo';
 import { formatCurrency } from '../../utils/logic';
+import { ClubLocationPicker } from '../shared/ClubLocationPicker';
 import { MediaImagePicker } from '../shared/MediaImagePicker';
 
 interface CoachServicesEditorProps {
@@ -76,7 +79,11 @@ export function CoachServicesEditor({
   const [specialties, setSpecialties] = useState<Discipline[]>(coach?.specialties || []);
   const [bio, setBio] = useState(coach?.bio || '');
   const [city, setCity] = useState(coach?.city || '');
+  const [address, setAddress] = useState(coach?.address || '');
   const [serviceZone, setServiceZone] = useState(coach?.serviceZone || '');
+  const [coords, setCoords] = useState<LatLngPoint>(() =>
+    coach ? getCoachCoords(coach, db.clubs) : getCoachCoords({ id: 'new-coach' }, db.clubs)
+  );
   const [experienceYears, setExperienceYears] = useState<number>(coach?.experienceYears ?? 3);
   const [hourlyRateDzd, setHourlyRateDzd] = useState<number>(coach?.hourlyRateDzd ?? 2500);
   const [availabilitySummary, setAvailabilitySummary] = useState(
@@ -159,7 +166,10 @@ export function CoachServicesEditor({
       specialties,
       bio: bio.trim(),
       city: city.trim() || undefined,
+      address: address.trim() || undefined,
       serviceZone: serviceZone.trim() || undefined,
+      lat: coords.lat,
+      lng: coords.lng,
       experienceYears: Math.max(0, Number(experienceYears) || 0),
       hourlyRateDzd: Math.max(0, Number(hourlyRateDzd) || 0),
       availabilitySummary: availabilitySummary.trim() || undefined,
@@ -386,6 +396,43 @@ export function CoachServicesEditor({
                 className="field-input font-mono tabular-nums"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Interactive OSM Location Picker for Coaches */}
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 space-y-2.5 dark:border-emerald-500/25 dark:bg-emerald-950/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <label className="field-label flex items-center gap-1.5 text-emerald-950 dark:text-emerald-200 mb-0">
+              <MapPin className="h-3.5 w-3.5 text-apricot-600 shrink-0" />
+              <span>Localisation exacte sur la carte OpenStreetMap</span>
+            </label>
+            <span className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
+              Glissez le pointeur pour aider les adhérents à vous trouver.
+            </span>
+          </div>
+          <ClubLocationPicker
+            value={coords}
+            darkMode={Boolean(db.settings.darkMode)}
+            entityLabel="du coach"
+            searchPlaceholder="Rechercher votre quartier, salle habituelle ou ville…"
+            heightClass="h-[250px] sm:h-[280px]"
+            onChange={(pt, meta) => {
+              setCoords(pt);
+              if (meta?.address && !address.trim()) {
+                setAddress(meta.address);
+              }
+            }}
+          />
+          <div>
+            <label htmlFor="cs-address" className="field-label">Adresse ou repère affiché</label>
+            <input
+              id="cs-address"
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Ex. Salle Omnisports Hydra, près du Parc Dounia…"
+              className="field-input"
+            />
           </div>
         </div>
 

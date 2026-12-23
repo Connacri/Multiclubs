@@ -29,13 +29,31 @@ export const CITY_PRESETS: CityPreset[] = [
   { label: 'Béjaïa', wilaya: '06', point: { lat: 36.7509, lng: 5.0567 } },
 ];
 
-export function hasCustomCoords(club: { lat?: number; lng?: number }): boolean {
-  return (
-    typeof club.lat === 'number' &&
-    typeof club.lng === 'number' &&
-    Number.isFinite(club.lat) &&
-    Number.isFinite(club.lng)
+export function isValidLatLng(point?: Partial<LatLngPoint> | null): point is LatLngPoint {
+  return Boolean(
+    point &&
+      typeof point.lat === 'number' &&
+      typeof point.lng === 'number' &&
+      Number.isFinite(point.lat) &&
+      Number.isFinite(point.lng) &&
+      point.lat >= -90 &&
+      point.lat <= 90 &&
+      point.lng >= -180 &&
+      point.lng <= 180
   );
+}
+
+export function clampLatLng(point: LatLngPoint): LatLngPoint {
+  const lat = Math.max(-90, Math.min(90, Number.isFinite(point.lat) ? point.lat : DEFAULT_MAP_CENTER.lat));
+  const lng = Math.max(-180, Math.min(180, Number.isFinite(point.lng) ? point.lng : DEFAULT_MAP_CENTER.lng));
+  return {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
+  };
+}
+
+export function hasCustomCoords(entity: { lat?: number; lng?: number }): boolean {
+  return isValidLatLng(entity);
 }
 
 export function getClubCoords(club: { id: string; lat?: number; lng?: number }): LatLngPoint {
@@ -43,6 +61,34 @@ export function getClubCoords(club: { id: string; lat?: number; lng?: number }):
     return { lat: club.lat as number, lng: club.lng as number };
   }
   return CLUB_DEFAULT_COORDS[club.id] || DEFAULT_MAP_CENTER;
+}
+
+/**
+ * Returns a coach's custom coordinates when set, or falls back to their primary club
+ * (slightly offset if multiple coaches share the same club) or the default map center.
+ */
+export function getCoachCoords(
+  coach: { id: string; lat?: number; lng?: number; primaryClubId?: string },
+  clubs: Array<{ id: string; lat?: number; lng?: number }> = []
+): LatLngPoint {
+  if (hasCustomCoords(coach)) {
+    return { lat: coach.lat as number, lng: coach.lng as number };
+  }
+  const linkedClub = coach.primaryClubId
+    ? clubs.find((c) => c.id === coach.primaryClubId)
+    : undefined;
+  const base = linkedClub ? getClubCoords(linkedClub) : DEFAULT_MAP_CENTER;
+  // Deterministic tiny offset so unlocated coach pins don't completely hide behind their club pin
+  let hash = 0;
+  for (let i = 0; i < coach.id.length; i += 1) {
+    hash = (hash * 31 + coach.id.charCodeAt(i)) | 0;
+  }
+  const angle = ((Math.abs(hash) % 360) * Math.PI) / 180;
+  const radius = 0.0022;
+  return clampLatLng({
+    lat: base.lat + Math.sin(angle) * radius,
+    lng: base.lng + Math.cos(angle) * radius,
+  });
 }
 
 /**

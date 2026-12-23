@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Crosshair, ExternalLink, MapPin, SlidersHorizontal } from 'lucide-react';
-import { CITY_PRESETS, DEFAULT_MAP_CENTER, type LatLngPoint } from '../../utils/geo';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Crosshair, ExternalLink, MapPin, Move, SlidersHorizontal } from 'lucide-react';
+import { CITY_PRESETS, DEFAULT_MAP_CENTER, isValidLatLng, type LatLngPoint } from '../../utils/geo';
+import { InteractiveOsmMap, type OsmMapMarker } from './InteractiveOsmMap';
 import { PlaceSearchInput, type SelectedPlaceResult } from './PlaceSearchInput';
 
 interface ClubLocationPickerProps {
@@ -8,23 +9,29 @@ interface ClubLocationPickerProps {
   onChange: (point: LatLngPoint, meta?: { address?: string; placeId?: string }) => void;
   heightClass?: string;
   darkMode?: boolean;
+  entityLabel?: string;
+  searchPlaceholder?: string;
 }
 
-/** OpenStreetMap location picker; coordinates remain the canonical club location. */
+/** Interactive OpenStreetMap location picker with draggable pin and click-to-reposition. */
 export function ClubLocationPicker({
   value,
   onChange,
   heightClass = 'h-[260px] sm:h-[300px]',
   darkMode = false,
+  entityLabel = 'du club',
+  searchPlaceholder,
 }: ClubLocationPickerProps) {
   const [statusMsg, setStatusMsg] = useState('');
   const [locating, setLocating] = useState(false);
   const [showManual, setShowManual] = useState(false);
+  const [focusState, setFocusState] = useState<{ pt: LatLngPoint; zoom: number; seq: number }>({
+    pt: isValidLatLng(value) ? value : DEFAULT_MAP_CENTER,
+    zoom: 15,
+    seq: 1,
+  });
 
-  const safePoint =
-    typeof value?.lat === 'number' && typeof value?.lng === 'number'
-      ? value
-      : DEFAULT_MAP_CENTER;
+  const safePoint = isValidLatLng(value) ? value : DEFAULT_MAP_CENTER;
 
   const [latDraft, setLatDraft] = useState(String(safePoint.lat));
   const [lngDraft, setLngDraft] = useState(String(safePoint.lng));
@@ -33,6 +40,10 @@ export function ClubLocationPicker({
     Math.abs(safePoint.lat - DEFAULT_MAP_CENTER.lat) < 0.0001 &&
       Math.abs(safePoint.lng - DEFAULT_MAP_CENTER.lng) < 0.0001
   );
+
+  const bumpFocus = (pt: LatLngPoint, zoom = 16) => {
+    setFocusState((prev) => ({ pt, zoom, seq: prev.seq + 1 }));
+  };
 
   useEffect(() => {
     setLatDraft(safePoint.lat.toFixed(6));
@@ -54,6 +65,7 @@ export function ClubLocationPicker({
           lng: Number(pos.coords.longitude.toFixed(6)),
         };
         setStatusMsg('Centré sur votre position GPS.');
+        bumpFocus(pt, 15);
         onChange(pt);
       },
       () => {
@@ -70,6 +82,7 @@ export function ClubLocationPicker({
   const handlePlaceSelect = (res: SelectedPlaceResult) => {
     autoLocateCanceledRef.current = true;
     setStatusMsg(res.formattedAddress || 'Lieu sélectionné.');
+    bumpFocus(res.location, 16);
     onChange(res.location, { address: res.formattedAddress });
   };
 
@@ -87,12 +100,13 @@ export function ClubLocationPicker({
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
         };
-        setStatusMsg('Position GPS enregistrée.');
+        setStatusMsg('Position GPS appliquée.');
+        bumpFocus(pt, 16);
         onChange(pt);
       },
       () => {
         setLocating(false);
-        setStatusMsg('Accès GPS refusé. Recherchez une adresse ou saisissez les coordonnées.');
+        setStatusMsg('Accès GPS refusé. Recherchez une adresse ou cliquez sur la carte.');
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -115,17 +129,31 @@ export function ClubLocationPicker({
     const pt = { lat: Number(parsedLat.toFixed(6)), lng: Number(parsedLng.toFixed(6)) };
     autoLocateCanceledRef.current = true;
     setStatusMsg('Coordonnées manuelles appliquées.');
+    bumpFocus(pt, 16);
     onChange(pt);
   };
 
-  const delta = 0.018;
-  const bbox = [
-    safePoint.lng - delta,
-    safePoint.lat - delta,
-    safePoint.lng + delta,
-    safePoint.lat + delta,
-  ].join('%2C');
-  const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${safePoint.lat}%2C${safePoint.lng}`;
+  const handlePinMove = (pt: LatLngPoint) => {
+    autoLocateCanceledRef.current = true;
+    setStatusMsg('Pointeur déplacé — pensez à enregistrer.');
+    onChange(pt);
+  };
+
+  const pickerMarkers: OsmMapMarker[] = useMemo(
+    () => [
+      {
+        id: 'picker-pin',
+        position: safePoint,
+        kind: 'picker',
+        label: `Position ${entityLabel}`,
+        subtitle: `${safePoint.lat.toFixed(5)}, ${safePoint.lng.toFixed(5)}`,
+        draggable: true,
+        selected: true,
+      },
+    ],
+    [safePoint.lat, safePoint.lng, entityLabel]
+  );
+
   const osmOpenUrl = `https://www.openstreetmap.org/?mlat=${safePoint.lat}&mlon=${safePoint.lng}#map=16/${safePoint.lat}/${safePoint.lng}`;
 
   return (
@@ -133,7 +161,7 @@ export function ClubLocationPicker({
       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <div className="flex-1 min-w-0">
           <PlaceSearchInput
-            placeholder="Rechercher l’adresse ou le quartier du club…"
+            placeholder={searchPlaceholder || `Rechercher l’adresse ou le quartier ${entityLabel}…`}
             darkMode={darkMode}
             onSelect={handlePlaceSelect}
             onError={setStatusMsg}
@@ -160,6 +188,7 @@ export function ClubLocationPicker({
               if (found) {
                 autoLocateCanceledRef.current = true;
                 setStatusMsg(`Centré sur ${found.label} (${found.wilaya}).`);
+                bumpFocus(found.point, 14);
                 onChange(found.point);
               }
             }}
@@ -198,13 +227,20 @@ export function ClubLocationPicker({
       )}
 
       <div className={`relative w-full ${heightClass} overflow-hidden rounded-2xl border border-petrol-200 dark:border-white/15`}>
-        <iframe
-          title="Carte OpenStreetMap — position du club"
-          src={osmEmbedUrl}
-          className="h-full w-full border-0"
-          loading="lazy"
-          referrerPolicy="strict-origin-when-cross-origin"
+        <InteractiveOsmMap
+          center={focusState.pt}
+          zoom={focusState.zoom}
+          focusKey={`picker-${focusState.seq}`}
+          markers={pickerMarkers}
+          darkMode={darkMode}
+          ariaLabel={`Carte OpenStreetMap interactive — position ${entityLabel}`}
+          onMarkerDragEnd={(_id, pt) => handlePinMove(pt)}
+          onMapClick={handlePinMove}
         />
+        <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-petrol-900 shadow-sm ring-1 ring-petrol-900/10">
+          <Move className="h-3 w-3 text-apricot-600 shrink-0" />
+          <span>Glissez le pointeur ou cliquez sur la carte</span>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-petrol-700 dark:text-slate-300">
@@ -219,7 +255,7 @@ export function ClubLocationPicker({
           </a>
         </div>
         <span className="text-petrol-600 dark:text-slate-400 truncate max-w-full">
-          {statusMsg || 'Recherchez une adresse, utilisez le GPS ou saisissez les coordonnées.'}
+          {statusMsg || 'Glissez le pointeur, touchez la carte ou utilisez le GPS.'}
         </span>
       </div>
       <p className="text-[10px] text-slate-500">Carte © OpenStreetMap contributors. Les tuiles sont fournies par le service communautaire OpenStreetMap.</p>

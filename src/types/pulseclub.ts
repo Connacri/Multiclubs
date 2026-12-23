@@ -311,7 +311,10 @@ export interface CoachProfile {
   bio?: string;
   avatarUrl?: string;
   city?: string;
+  address?: string;
   serviceZone?: string;
+  lat?: number;
+  lng?: number;
   experienceYears?: number;
   hourlyRateDzd?: number;
   certifications?: string[];
