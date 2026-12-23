@@ -84,8 +84,8 @@ export function ScheduleView({
 
   // Create form
   const [title, setTitle] = useState('');
-  const [clubId, setClubId] = useState(db.clubs[0]?.id || '');
-  useSyncClubId(db.clubs, clubId, setClubId);
+  const [clubId, setClubId] = useState(scopedClubId || db.clubs[0]?.id || '');
+  useSyncClubId(db.clubs, clubId, setClubId, scopedClubId);
   const [discipline, setDiscipline] = useState<Discipline>('');
   const [kind, setKind] = useState<SessionKind>('cours');
   const [coach, setCoach] = useState(db.coaches?.[0]?.name || 'Amira Benali');
@@ -628,15 +628,18 @@ export function ScheduleView({
               </label>
               <select
                 id="ev-club"
-                value={clubId}
+                value={scopedClubId || clubId}
+                disabled={Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
-                className="field-select"
+                className="field-select disabled:opacity-70"
               >
-                {db.clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {db.clubs
+                  .filter((c) => !scopedClubId || c.id === scopedClubId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
             </div>
             <div>

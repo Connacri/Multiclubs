@@ -506,7 +506,10 @@ export function CatalogView({
       ownerUid: editingItem?.ownerUid || currentOwnerId,
       creatorName,
       creatorRole: editingItem?.creatorRole || role,
-      clubId: clubId || db.clubs[0]?.id || 'club-centre',
+      clubId:
+        role === 'club' && scopedClubId
+          ? scopedClubId
+          : clubId || db.clubs[0]?.id || 'club-centre',
       title: title.trim(),
       category,
       description: description.trim(),
@@ -1398,11 +1401,15 @@ export function CatalogView({
               </label>
               <select
                 id="cat-club-id"
-                value={clubId}
+                value={role === 'club' && scopedClubId ? scopedClubId : clubId}
+                disabled={role === 'club' && Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
-                className="field-select"
+                className="field-select disabled:opacity-75 disabled:cursor-not-allowed"
               >
-                {availableClubs.map((c) => (
+                {(role === 'club' && scopedClubId
+                  ? availableClubs.filter((c) => c.id === scopedClubId)
+                  : availableClubs
+                ).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.city})
                   </option>

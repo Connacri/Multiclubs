@@ -178,6 +178,8 @@ import {
   deleteAdFromCloud,
   deleteClubFromCloud,
   deleteClubRoleRequestFromCloud,
+  deleteGroupFromCloud,
+  deleteHolidayFromCloud,
   deleteScheduleEventFromCloud,
   deleteTournamentFromCloud,
   saveAdToCloud,
@@ -188,6 +190,7 @@ import {
   saveEnrollmentMetadataToCloud,
   saveFeedbackToCloud,
   saveGroupToCloud,
+  saveHolidayToCloud,
   saveScheduleEventToCloud,
   saveTournamentToCloud,
   subscribeCatalogItems,
@@ -273,6 +276,12 @@ import {
   resolveEffectiveRole,
   type WorkspaceView,
 } from './utils/roleAccess';
+import {
+  canSyncClubRecordToCloud,
+  checkClubOwnership,
+  getOwnedClubsForSession,
+  resolveSafeManagedClubId,
+} from './utils/clubIsolation';
 import { groupDrawerNavItems } from './utils/drawerNavigation';
 import {
   MONTHLY_UPDATE_INTERVAL_DAYS,
@@ -462,6 +471,7 @@ export default function App() {
   const lastPrivateViewRef = useRef<WorkspaceView>('schedule');
   const [clientView, setClientView] = useState<ClientView>('home');
   const autoRoleAppliedUidRef = useRef<string | null>(null);
+  const recentlyCreatedClubIdsRef = useRef<Set<string>>(new Set());
   const [selectedClubId, setSelectedClubId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileHeaderMenuOpen, setMobileHeaderMenuOpen] = useState(false);
@@ -836,12 +846,15 @@ export default function App() {
         });
         const mergedClubs = Array.from(mergedMap.values());
         const currentMgrId = prev.settings.activeClubManagerId;
-        const hasValidMgr = Boolean(
-          currentMgrId && mergedClubs.some((c) => c.id === currentMgrId)
-        );
+        const nextSafeMgrId = resolveSafeManagedClubId(mergedClubs, {
+          role: mode,
+          isAdmin,
+          userUid: user?.uid,
+          activeClubId: currentMgrId,
+        });
         const nextSettings =
-          !hasValidMgr && mergedClubs.length > 0
-            ? { ...prev.settings, activeClubManagerId: mergedClubs[0].id }
+          nextSafeMgrId && nextSafeMgrId !== currentMgrId
+            ? { ...prev.settings, activeClubManagerId: nextSafeMgrId }
             : prev.settings;
         const next = { ...prev, clubs: mergedClubs, settings: nextSettings };
         void saveLocalDatabase(next);
@@ -1473,8 +1486,48 @@ export default function App() {
     }
   }, [db, updateDb]);
 
+  const getClubOwnershipCtx = () => ({
+    role: mode,
+    isAdmin,
+    userUid: user?.uid,
+    activeClubId: db?.settings.activeClubManagerId,
+    clubs: db?.clubs || [],
+    recentlyCreatedClubIds: recentlyCreatedClubIdsRef.current,
+  });
+
+  const ownedClubsForSession = db
+    ? getOwnedClubsForSession(db.clubs, {
+        role: mode,
+        isAdmin,
+        userUid: user?.uid,
+        activeClubId: db.settings.activeClubManagerId,
+      })
+    : [];
+
+  const safeManagedClubId = db
+    ? resolveSafeManagedClubId(db.clubs, {
+        role: mode,
+        isAdmin,
+        userUid: user?.uid,
+        activeClubId: db.settings.activeClubManagerId,
+      })
+    : undefined;
+
+  const assertClubActionAllowed = (
+    targetClubId: string | undefined | null,
+    existingClubId?: string | null
+  ): { ok: boolean; error?: string } => {
+    const check = checkClubOwnership(getClubOwnershipCtx(), targetClubId, existingClubId);
+    if (!check.ok) {
+      pushToast(check.error || 'Action refusée hors de votre club.', 'error');
+    }
+    return check;
+  };
+
   const handleAddMember = (payload: NewMemberPayload): { ok: boolean; error?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const scopeCheck = assertClubActionAllowed(payload.clubId);
+    if (!scopeCheck.ok) return scopeCheck;
     const plan = getSafeMembershipPlan(db.plans, payload.planType);
     if (!plan) return { ok: false, error: 'Formule introuvable.' };
 
@@ -1708,6 +1761,8 @@ export default function App() {
 
   const handleAddExtra = (payload: NewExtraPayload): { ok: boolean; error?: string } => {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const scopeCheck = assertClubActionAllowed(payload.clubId);
+    if (!scopeCheck.ok) return scopeCheck;
     const totalPrice = calculateExtraTotal(payload.unitPrice, payload.quantity);
     const nowIso = new Date().toISOString();
     let cardCode: string | undefined;
@@ -1775,6 +1830,10 @@ export default function App() {
   };
 
   const handleConsumeExtra = (extraId: string) => {
+    if (!db) return;
+    const targetExtra = db.extras.find((ex) => ex.id === extraId);
+    if (!targetExtra) return;
+    if (!assertClubActionAllowed(targetExtra.clubId).ok) return;
     updateDb((prev) => ({
       ...prev,
       extras: prev.extras.map((ex) => {
@@ -1793,6 +1852,9 @@ export default function App() {
       return { ok: false, error: msg };
     }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const existingEvent = payload.id ? db.events.find((e) => e.id === payload.id) : undefined;
+    const scopeCheck = assertClubActionAllowed(payload.clubId, existingEvent?.clubId);
+    if (!scopeCheck.ok) return scopeCheck;
     const timeCheck = validateTimeRange(payload.startTime, payload.endTime);
     if (!timeCheck.ok) {
       return { ok: false, error: timeCheck.error };
@@ -1842,7 +1904,14 @@ export default function App() {
         ],
       }));
       pushToast(`Créneau « ${payload.title} » déplacé sans conflit.`);
-      if (user && user.emailVerified && isAdmin) {
+      if (
+        user &&
+        canSyncClubRecordToCloud(
+          { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+          payload.clubId,
+          existingEvent?.clubId
+        )
+      ) {
         void saveScheduleEventToCloud(user, { ...payload, id: payload.id }, false).catch((err) => {
           if (isQuotaExceededError(err)) {
             pushToast('Quota Cloud atteint pour le planning.', 'error');
@@ -1894,7 +1963,13 @@ export default function App() {
             : prev.notifications,
       }));
       pushToast(`${payload.title} ajouté au calendrier.`);
-      if (user && user.emailVerified && isAdmin) {
+      if (
+        user &&
+        canSyncClubRecordToCloud(
+          { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+          payload.clubId
+        )
+      ) {
         void saveScheduleEventToCloud(user, { ...eventFields, id: newEventId }, true).catch((err) => {
           if (isQuotaExceededError(err)) {
             pushToast('Quota Cloud atteint pour le planning.', 'error');
@@ -1915,6 +1990,10 @@ export default function App() {
       return { ok: false, error: msg };
     }
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
+    const scopeCheckA = assertClubActionAllowed(evA.clubId);
+    if (!scopeCheckA.ok) return scopeCheckA;
+    const scopeCheckB = assertClubActionAllowed(evB.clubId);
+    if (!scopeCheckB.ok) return scopeCheckB;
     if (evA.id === evB.id) return { ok: true };
     const others = db.events.filter((e) => e.id !== evA.id && e.id !== evB.id);
     const clashesA = detectScheduleConflicts(others, {
@@ -1989,7 +2068,17 @@ export default function App() {
     }));
     pushToast(`Permutation réussie : « ${evA.title} » ↔ « ${evB.title} ».`);
 
-    if (user && user.emailVerified && isAdmin) {
+    if (
+      user &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        updatedA.clubId
+      ) &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        updatedB.clubId
+      )
+    ) {
       const toPayload = (item: ScheduleEvent): SaveEventPayload & { id: string } => ({
         id: item.id,
         title: item.title,
@@ -2369,6 +2458,7 @@ export default function App() {
     }
     if (!db) return;
     const ev = db.events.find((e) => e.id === eventId);
+    if (ev && !assertClubActionAllowed(ev.clubId).ok) return;
     const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
@@ -2399,7 +2489,14 @@ export default function App() {
           ]
         : prev.notifications,
     }));
-    if (user && user.emailVerified && isAdmin) {
+    if (
+      user &&
+      ev &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        ev.clubId
+      )
+    ) {
       void deleteScheduleEventFromCloud(eventId).catch(() => {
         pushToast('Suppression Cloud du créneau impossible.', 'error');
       });
@@ -2796,6 +2893,7 @@ export default function App() {
     const newClub: Club = {
       ...clubData,
       id: `club-${Date.now()}`,
+      ownerUid: user?.uid || undefined,
       rating: 4.9,
       moderationStatus: autoApproved ? 'valide' : 'en_attente',
       isPublic: autoApproved,
@@ -2804,9 +2902,14 @@ export default function App() {
       lastUpdatedAt: nowIso,
       scheduleUpdatedAt: nowIso,
     };
+    recentlyCreatedClubIdsRef.current.add(newClub.id);
     updateDb((prev) => ({
       ...prev,
       clubs: [...prev.clubs, newClub],
+      settings:
+        mode === 'club'
+          ? { ...prev.settings, activeClubManagerId: newClub.id }
+          : prev.settings,
       notifications: autoApproved
         ? prev.notifications
         : [
@@ -2859,6 +2962,7 @@ export default function App() {
 
   const handleUpdateClub = (clubId: string, patch: Partial<Omit<Club, 'id'>>) => {
     if (!db) return;
+    if (!assertClubActionAllowed(clubId).ok) return;
     const existingClub = db.clubs.find((c) => c.id === clubId);
     if (!existingClub) return;
     const nowIso = new Date().toISOString();
@@ -2896,6 +3000,10 @@ export default function App() {
   };
 
   const handleDeleteClub = (clubId: string) => {
+    if (!isAdmin && mode === 'club') {
+      pushToast('La suppression définitive d’un club est réservée à l’administrateur.', 'error');
+      return;
+    }
     if (!db || db.clubs.length <= 1) {
       pushToast('Impossible de supprimer le dernier club du réseau.', 'error');
       return;
@@ -2939,6 +3047,8 @@ export default function App() {
       pushToast('Action non autorisée en mode Visiteur.', 'info');
       return;
     }
+    const existingItem = (db?.catalog || []).find((x) => x.id === item.id);
+    if (!assertClubActionAllowed(item.clubId, existingItem?.clubId).ok) return;
     updateDb((prev) => {
       const current = prev.catalog || [];
       const exists = current.some((x) => x.id === item.id);
@@ -2956,6 +3066,8 @@ export default function App() {
       pushToast('Action non autorisée en mode Visiteur.', 'info');
       return;
     }
+    const existingItem = (db?.catalog || []).find((x) => x.id === itemId);
+    if (existingItem && !assertClubActionAllowed(existingItem.clubId).ok) return;
     updateDb((prev) => ({
       ...prev,
       catalog: (prev.catalog || []).filter((x) => x.id !== itemId),
@@ -3231,6 +3343,7 @@ export default function App() {
       pushToast('Seuls les administrateurs, clubs et coachs peuvent créer un tournoi.', 'error');
       return;
     }
+    if (!assertClubActionAllowed(tournament.clubId).ok) return;
     updateDb((prev) => ({
       ...prev,
       tournaments: [tournament, ...(prev.tournaments || [])],
@@ -3250,7 +3363,14 @@ export default function App() {
         ...prev.notifications,
       ],
     }));
-    if (user && isAdmin && user.emailVerified && isOnline) {
+    if (
+      user &&
+      isOnline &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        tournament.clubId
+      )
+    ) {
       void saveTournamentToCloud(user, tournament, true).catch(() => {
         pushToast('Tournoi sauvegardé en local (synchro Cloud indisponible).', 'info');
       });
@@ -3274,6 +3394,8 @@ export default function App() {
     if (!db) return { ok: false, error: 'Base locale indisponible.' };
     const existing = (db.tournaments || []).find((t) => t.id === tournamentId);
     if (!existing) return { ok: false, error: 'Tournoi introuvable.' };
+    const scopeCheck = assertClubActionAllowed(existing.clubId);
+    if (!scopeCheck.ok) return scopeCheck;
 
     const res = recordMatchResult(existing, matchId, scoreA, scoreB, detail);
     if (!res.ok || !res.tournament) return { ok: false, error: res.error };
@@ -3304,7 +3426,14 @@ export default function App() {
             ]
           : prev.notifications,
     }));
-    if (user && isAdmin && user.emailVerified && isOnline) {
+    if (
+      user &&
+      isOnline &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        updated.clubId
+      )
+    ) {
       void saveTournamentToCloud(user, updated, false).catch(() => {
         // Local state stays updated
       });
@@ -3323,11 +3452,21 @@ export default function App() {
       pushToast('Action réservée aux administrateurs, clubs et coachs.', 'error');
       return;
     }
+    const targetTournament = (db?.tournaments || []).find((t) => t.id === tournamentId);
+    if (targetTournament && !assertClubActionAllowed(targetTournament.clubId).ok) return;
     updateDb((prev) => ({
       ...prev,
       tournaments: (prev.tournaments || []).filter((t) => t.id !== tournamentId),
     }));
-    if (user && isAdmin && user.emailVerified && isOnline) {
+    if (
+      user &&
+      isOnline &&
+      targetTournament &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        targetTournament.clubId
+      )
+    ) {
       void deleteTournamentFromCloud(tournamentId).catch(() => {
         pushToast('Suppression Cloud du tournoi impossible.', 'error');
       });
@@ -3908,6 +4047,7 @@ export default function App() {
   };
 
   const handleSaveDailyClosing = (closing: Omit<DailyClosing, 'id' | 'createdAt'>) => {
+    if (!assertClubActionAllowed(closing.clubId).ok) return;
     const entry: DailyClosing = {
       ...closing,
       id: `cl-${Date.now()}`,
@@ -3961,8 +4101,18 @@ export default function App() {
   };
 
   const handleAddHoliday = (holiday: Omit<Holiday, 'id'>) => {
+    if (mode === 'club') {
+      if (holiday.scope === 'national' || !assertClubActionAllowed(holiday.clubId).ok) {
+        if (holiday.scope === 'national') {
+          pushToast('Un club ne peut ajouter que ses propres fermetures (pas les jours fériés nationaux).', 'error');
+        }
+        return;
+      }
+    }
+    const safeScope = mode === 'club' ? 'club' : holiday.scope;
     const newItem: Holiday = {
       ...holiday,
+      scope: safeScope,
       id: `hol-${Date.now()}`,
     };
     updateDb((prev) => ({
@@ -3972,26 +4122,55 @@ export default function App() {
         {
           id: `nt-${Date.now()}`,
           title: `Jour férié ajouté · ${holiday.title}`,
-          message: `Date : ${holiday.date}${holiday.clubId ? '' : ' (tous les clubs)'}.`,
+          message: `Date : ${holiday.date}${newItem.clubId ? '' : ' (tous les clubs)'}.`,
           category: 'info',
           severity: 'normal',
           createdAt: new Date().toISOString(),
           read: false,
           targetRoles: ['admin', 'club', 'coach', 'client', 'visiteur'],
-          targetClubId: holiday.clubId,
+          targetClubId: newItem.clubId,
           actionView: 'holidays',
         },
         ...prev.notifications,
       ],
     }));
+    if (
+      user &&
+      isOnline &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        newItem.clubId
+      )
+    ) {
+      void saveHolidayToCloud(user, newItem, true).catch(() => {});
+    }
     pushToast(`Jour férié « ${holiday.title} » ajouté au calendrier.`);
   };
 
   const handleDeleteHoliday = (holidayId: string) => {
+    const targetHoliday = (db?.holidays || []).find((h) => h.id === holidayId);
+    if (mode === 'club') {
+      if (!targetHoliday || targetHoliday.scope === 'national') {
+        pushToast('Un club ne peut supprimer que ses propres fermetures.', 'error');
+        return;
+      }
+      if (!assertClubActionAllowed(targetHoliday.clubId).ok) return;
+    }
     updateDb((prev) => ({
       ...prev,
       holidays: (prev.holidays || []).filter((h) => h.id !== holidayId),
     }));
+    if (
+      user &&
+      isOnline &&
+      targetHoliday &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        targetHoliday.clubId
+      )
+    ) {
+      void deleteHolidayFromCloud(holidayId).catch(() => {});
+    }
     pushToast('Jour férié retiré.', 'info');
   };
 
@@ -4000,7 +4179,9 @@ export default function App() {
     worksOnHolidays: boolean,
     holidayHours: string
   ) => {
+    if (!assertClubActionAllowed(clubId).ok) return;
     const nowIso = new Date().toISOString();
+    const existingClub = db?.clubs.find((c) => c.id === clubId);
     updateDb((prev) => ({
       ...prev,
       clubs: prev.clubs.map((c) =>
@@ -4009,10 +4190,35 @@ export default function App() {
           : c
       ),
     }));
+    if (
+      user &&
+      existingClub &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        clubId
+      )
+    ) {
+      void saveClubToCloud(
+        user,
+        { ...existingClub, worksOnHolidays, holidayHours, lastUpdatedAt: nowIso, scheduleUpdatedAt: nowIso },
+        false
+      ).catch(() => {});
+    }
     pushToast('Disponibilité du club mise à jour.');
   };
 
   const handleToggleCoachHoliday = (coachId: string, worksOnHolidays: boolean) => {
+    const targetCoach = (db?.coaches || []).find((ch) => ch.id === coachId);
+    if (mode === 'club' && targetCoach) {
+      const ownedIds = new Set(ownedClubsForSession.map((c) => c.id));
+      const belongsToOwned =
+        (targetCoach.primaryClubId && ownedIds.has(targetCoach.primaryClubId)) ||
+        (targetCoach.clubIds || []).some((cid) => ownedIds.has(cid));
+      if (!belongsToOwned) {
+        pushToast('Action bloquée : ce coach n’est pas rattaché à votre club.', 'error');
+        return;
+      }
+    }
     const nowIso = new Date().toISOString();
     updateDb((prev) => ({
       ...prev,
@@ -4064,6 +4270,10 @@ export default function App() {
       pushToast('Seuls les clubs et administrateurs peuvent répondre ou modifier un statut.', 'error');
       return;
     }
+    const targetFeedback = (db?.feedbacks || []).find((f) => f.id === id);
+    if (mode === 'club' && targetFeedback && !assertClubActionAllowed(targetFeedback.clubId).ok) {
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       feedbacks: (prev.feedbacks || []).map((f) => (f.id === id ? { ...f, ...patch } : f)),
@@ -4072,6 +4282,7 @@ export default function App() {
   };
 
   const handleCreateGroup = (group: Omit<InterestGroup, 'id' | 'createdAt'>) => {
+    if (mode === 'club' && !assertClubActionAllowed(group.clubId).ok) return;
     const newGroup: InterestGroup = {
       ...group,
       id: `grp-${Date.now()}`,
@@ -4091,10 +4302,24 @@ export default function App() {
   };
 
   const handleDeleteGroup = (groupId: string) => {
+    const targetGroup = (db?.groups || []).find((g) => g.id === groupId);
+    if (mode === 'club' && targetGroup && !assertClubActionAllowed(targetGroup.clubId).ok) {
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       groups: (prev.groups || []).filter((g) => g.id !== groupId),
     }));
+    if (
+      user &&
+      targetGroup &&
+      canSyncClubRecordToCloud(
+        { ...getClubOwnershipCtx(), emailVerified: user.emailVerified },
+        targetGroup.clubId
+      )
+    ) {
+      void deleteGroupFromCloud(groupId).catch(() => {});
+    }
     pushToast('Groupe supprimé.', 'info');
   };
 
@@ -4279,6 +4504,12 @@ export default function App() {
       pushToast(AD_FORBIDDEN_REASON, 'error');
       return { ok: false, error: AD_FORBIDDEN_REASON };
     }
+    const effectiveAdClubId =
+      mode === 'club' ? payload.clubId || safeManagedClubId : payload.clubId;
+    if (mode === 'club') {
+      const adScopeCheck = assertClubActionAllowed(effectiveAdClubId);
+      if (!adScopeCheck.ok) return adScopeCheck;
+    }
     const now = new Date();
     const nowIso = now.toISOString();
     const today = nowIso.slice(0, 10);
@@ -4319,7 +4550,7 @@ export default function App() {
           ? Math.max(3, Math.min(30, Math.round(payload.displayDurationSec || 8)))
           : undefined,
       targetAudience: payload.targetAudience,
-      clubId: payload.clubId,
+      clubId: effectiveAdClubId,
       imageUrl: payload.imageUrl,
       imageWidth: payload.imageWidth,
       imageHeight: payload.imageHeight,
@@ -4486,6 +4717,14 @@ export default function App() {
     adId: string,
     patch: UpdateAdPayload
   ): { ok: boolean; error?: string } => {
+    const existingAd = db?.ads?.find((a) => a.id === adId);
+    if (mode === 'club' && existingAd && existingAd.clubId) {
+      const scopeCheck = assertClubActionAllowed(
+        patch.clubId !== undefined ? patch.clubId : existingAd.clubId,
+        existingAd.clubId
+      );
+      if (!scopeCheck.ok) return scopeCheck;
+    }
     updateDb((prev) => ({
       ...prev,
       ads: (prev.ads || []).map((a) =>
@@ -4498,6 +4737,9 @@ export default function App() {
 
   const handleDeleteAd = (adId: string) => {
     const targetAd = db?.ads?.find((a) => a.id === adId);
+    if (mode === 'club' && targetAd && targetAd.clubId && !assertClubActionAllowed(targetAd.clubId).ok) {
+      return;
+    }
     updateDb((prev) => ({
       ...prev,
       ads: (prev.ads || []).filter((a) => a.id !== adId),
@@ -7499,7 +7741,7 @@ export default function App() {
             {(mode === 'club' || mode === 'coach') && (() => {
               const threshold = db.settings.monthlyWarningDaysThreshold || MONTHLY_UPDATE_INTERVAL_DAYS;
               const targetClub = mode === 'club'
-                ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0]
+                ? ownedClubsForSession.find((c) => c.id === safeManagedClubId) || ownedClubsForSession[0]
                 : undefined;
               const targetCoach = mode === 'coach'
                 ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId) || db.coaches?.[0]
@@ -7621,9 +7863,22 @@ export default function App() {
                     <ScheduleOrganizerPanel
                       db={db}
                       scopeRole={mode}
-                      scopedClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      scopedClubId={
+                        mode === 'club'
+                          ? safeManagedClubId
+                          : db.settings.activeClubManagerId || db.clubs[0]?.id
+                      }
+                      allowedClubIds={
+                        mode === 'club' ? ownedClubsForSession.map((c) => c.id) : undefined
+                      }
                       scopedCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
-                      onChangeScopedClub={(clubId) => handleUpdateSettings({ activeClubManagerId: clubId })}
+                      onChangeScopedClub={(clubId) => {
+                        if (mode === 'club' && !ownedClubsForSession.some((c) => c.id === clubId)) {
+                          pushToast('Vous ne pouvez piloter que votre propre club.', 'error');
+                          return;
+                        }
+                        handleUpdateSettings({ activeClubManagerId: clubId });
+                      }}
                       onChangeScopedCoach={(coachId) => handleUpdateSettings({ activeCoachId: coachId })}
                       onSaveEvent={handleSaveEvent}
                       onSwapEvents={handleSwapEvents}
@@ -7631,6 +7886,9 @@ export default function App() {
                       onCreateCoach={(coachName, targetClubId) => {
                         const clean = coachName.trim();
                         if (!clean) return;
+                        const resolvedClubId =
+                          mode === 'club' ? targetClubId || safeManagedClubId : targetClubId;
+                        if (mode === 'club' && !assertClubActionAllowed(resolvedClubId).ok) return;
                         updateDb((prev) => {
                           const list = prev.coaches || [];
                           if (list.some((c) => c.name.toLowerCase() === clean.toLowerCase())) {
@@ -7641,9 +7899,9 @@ export default function App() {
                             name: clean,
                             email: '',
                             phone: '',
-                            primaryClubId: targetClubId,
-                            clubIds: targetClubId ? [targetClubId] : [],
-                            affiliationType: targetClubId ? 'club' : 'independant',
+                            primaryClubId: resolvedClubId || '',
+                            clubIds: resolvedClubId ? [resolvedClubId] : [],
+                            affiliationType: resolvedClubId ? 'club' : 'independant',
                             specialties: [],
                             bio: '',
                             weeklyHoursTarget: 16,
@@ -7658,6 +7916,7 @@ export default function App() {
                       onCreateRoom={(targetClubId, roomName) => {
                         const clean = roomName.trim();
                         if (!clean || !targetClubId) return;
+                        if (mode === 'club' && !assertClubActionAllowed(targetClubId).ok) return;
                         updateDb((prev) => {
                           const cur = prev.settings.customRoomsByClub?.[targetClubId] || [];
                           if (cur.some((r) => r.toLowerCase() === clean.toLowerCase())) return prev;
@@ -7797,11 +8056,11 @@ export default function App() {
                     <EnrollmentView
                       db={db}
                       role={mode}
-                      activeClubId={mode === 'club' ? db.settings.activeClubManagerId : undefined}
+                      activeClubId={mode === 'club' ? safeManagedClubId : undefined}
                       userEmail={user?.email}
                       reviewerName={
                         mode === 'club'
-                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Direction Club'
+                          ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.managerName || 'Direction Club'
                           : user?.displayName || user?.email || 'Administration'
                       }
                       onSubmitEnrollment={handleSubmitEnrollment}
@@ -7818,14 +8077,14 @@ export default function App() {
                       db={db}
                       defaultClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id || 'all'
+                          ? safeManagedClubId || 'all'
                           : mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.primaryClubId || 'all'
                           : 'all'
                       }
                       lockedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       scopeRole={mode}
@@ -7836,7 +8095,7 @@ export default function App() {
                       db={db}
                       scopedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       canSelectAllClubs={mode === 'admin' && isPrimaryAdmin}
@@ -7855,7 +8114,7 @@ export default function App() {
                       db={db}
                       scopedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       onAddExtra={handleAddExtra}
@@ -7873,7 +8132,7 @@ export default function App() {
                         (mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
-                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
+                          ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.name || 'Club'
                           : user?.email?.split('@')[0] || db.settings.organizationName)
                       }
                       initialEditAdId={pendingEditAdId}
@@ -7891,6 +8150,7 @@ export default function App() {
                     <TournamentsView
                       db={db}
                       readOnly={!canManageScheduleAndTournaments(mode)}
+                      scopedClubId={mode === 'club' ? safeManagedClubId : undefined}
                       onCreateTournament={
                         canManageScheduleAndTournaments(mode) ? handleCreateTournament : undefined
                       }
@@ -7922,7 +8182,7 @@ export default function App() {
                         readOnly={!canManageScheduleAndTournaments(mode)}
                         scopedClubId={
                           mode === 'club'
-                            ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                            ? safeManagedClubId
                             : undefined
                         }
                         canSelectAllClubs={mode !== 'club'}
@@ -7938,7 +8198,7 @@ export default function App() {
                       db={db}
                       scopedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       scopedCoachId={
@@ -7962,7 +8222,11 @@ export default function App() {
                     <ClubsView
                       db={db}
                       role={mode}
-                      scopedClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      scopedClubId={
+                        mode === 'club'
+                          ? safeManagedClubId
+                          : db.settings.activeClubManagerId || db.clubs[0]?.id
+                      }
                       onAddClub={handleAddClub}
                       onUpdateClub={handleUpdateClub}
                       onDeleteClub={handleDeleteClub}
@@ -7997,7 +8261,11 @@ export default function App() {
                     <HolidaysView
                       db={db}
                       role={mode}
-                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      activeClubId={
+                        mode === 'club'
+                          ? safeManagedClubId
+                          : db.settings.activeClubManagerId || db.clubs[0]?.id
+                      }
                       onAddHoliday={handleAddHoliday}
                       onDeleteHoliday={handleDeleteHoliday}
                       onUpdateClubHoliday={handleUpdateClubHoliday}
@@ -8008,11 +8276,12 @@ export default function App() {
                     <GroupsView
                       db={db}
                       role={mode}
+                      scopedClubId={mode === 'club' ? safeManagedClubId : undefined}
                       authorName={
                         mode === 'coach'
                           ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                           : mode === 'club'
-                          ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                          ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.managerName || 'Club'
                           : mode === 'visiteur' || mode === 'extra'
                           ? user?.displayName || 'Visiteur'
                           : 'Administrateur'
@@ -8037,13 +8306,17 @@ export default function App() {
                           mode === 'coach'
                             ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
                             : mode === 'club'
-                            ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
+                            ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.managerName || 'Club'
                             : mode === 'visiteur' || mode === 'extra'
                             ? user?.displayName || 'Visiteur'
                             : 'Administrateur'
                         }
                         authorId={mode === 'visiteur' ? user?.uid : undefined}
-                        activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                        activeClubId={
+                          mode === 'club'
+                            ? safeManagedClubId
+                            : db.settings.activeClubManagerId || db.clubs[0]?.id
+                        }
                         onAddFeedback={handleAddFeedback}
                         onUpdateFeedback={handleUpdateFeedback}
                         onSuggestGroupFromFeedback={
@@ -8092,7 +8365,7 @@ export default function App() {
                       visitorMode={mode === 'visiteur'}
                       scopedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       onSaveLocalItem={handleSaveCatalogItem}
@@ -8109,7 +8382,7 @@ export default function App() {
                       actorName={user?.displayName || user?.email?.split('@')[0] || 'Direction'}
                       scopedClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       canSelectAllClubs={mode === 'admin' && isPrimaryAdmin}
@@ -8170,7 +8443,7 @@ export default function App() {
                       db={db}
                       activeClubId={
                         mode === 'club'
-                          ? db.settings.activeClubManagerId || db.clubs[0]?.id
+                          ? safeManagedClubId
                           : undefined
                       }
                       onOpenAuthModal={() => setAccountModalOpen(true)}
@@ -8184,7 +8457,11 @@ export default function App() {
                     <CoachHubView
                       db={db}
                       scopeRole={mode}
-                      activeClubId={db.settings.activeClubManagerId || db.clubs[0]?.id}
+                      activeClubId={
+                        mode === 'club'
+                          ? safeManagedClubId
+                          : db.settings.activeClubManagerId || db.clubs[0]?.id
+                      }
                       activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
                       userEmail={user?.email || undefined}
                       initialManagerTab={coachHubInitialManagerTab}
@@ -8487,7 +8764,7 @@ export default function App() {
             isOnline={isOnline}
             activeClub={
               mode === 'club'
-                ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0]
+                ? ownedClubsForSession.find((c) => c.id === safeManagedClubId) || ownedClubsForSession[0]
                 : db.clubs[0]
             }
             onCheckInMember={handleKioskCheckIn}
@@ -8752,7 +9029,7 @@ export default function App() {
               audience={mode}
               clubId={
                 mode === 'club'
-                  ? db.settings.activeClubManagerId
+                  ? safeManagedClubId
                   : mode === 'client'
                   ? db.members.find((m) => m.id === db.settings.activeClientMemberId)?.clubId
                   : undefined

@@ -49,6 +49,7 @@ interface CreateTournamentModalProps {
   onClose: () => void;
   db: PulseClubDatabase;
   availableClubs: Club[];
+  lockedClubId?: string;
   loadingClubs?: boolean;
   onCreated: (tournament: Tournament) => void;
 }
@@ -79,6 +80,7 @@ export function CreateTournamentModal({
   onClose,
   db,
   availableClubs,
+  lockedClubId,
   loadingClubs = false,
   onCreated,
 }: CreateTournamentModalProps) {
@@ -92,7 +94,7 @@ export function CreateTournamentModal({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [discipline, setDiscipline] = useState<Discipline>('');
-  const [clubId, setClubId] = useState(availableClubs[0]?.id || '');
+  const [clubId, setClubId] = useState(lockedClubId || availableClubs[0]?.id || '');
   const [category, setCategory] = useState<NonNullable<Tournament['category']>>('Open');
   const [playMode, setPlayMode] = useState<NonNullable<Tournament['playMode']>>('doubles');
   const [levelRequired, setLevelRequired] =
@@ -135,10 +137,14 @@ export function CreateTournamentModal({
     )
   );
 
-  // Keep clubId synced when clubs hydrate asynchronously (allow '' for independent events)
-  useSyncClubId(availableClubs, clubId, setClubId, availableClubs[0]?.id, {
-    allowEmpty: true,
-  });
+  // Keep clubId synced when clubs hydrate asynchronously (allow '' for independent events only if unlocked)
+  useSyncClubId(
+    availableClubs,
+    clubId,
+    setClubId,
+    lockedClubId || availableClubs[0]?.id,
+    { allowEmpty: !lockedClubId }
+  );
 
   // Pre-fill defaults when modal opens
   useEffect(() => {
@@ -156,10 +162,12 @@ export function CreateTournamentModal({
         setRestMinutes(std.minRestMinutes);
       }
     }
-    if (!clubId && availableClubs.length > 0) {
+    if (lockedClubId) {
+      setClubId(lockedClubId);
+    } else if (!clubId && availableClubs.length > 0) {
       setClubId(availableClubs[0].id);
     }
-  }, [open, discipline, disciplineOptions, clubId, availableClubs]);
+  }, [open, discipline, disciplineOptions, clubId, availableClubs, lockedClubId]);
 
   const parsedNames = useMemo(
     () =>
@@ -346,6 +354,7 @@ export function CreateTournamentModal({
       return;
     }
 
+    const effectiveClubId = lockedClubId || clubId || '';
     const idPrefix = `tr-${Date.now()}`;
     const participants: TournamentParticipant[] = parsedNames.map((name, idx) => {
       const matchedMember = db.members.find(
@@ -355,7 +364,7 @@ export function CreateTournamentModal({
         id: `${idPrefix}-p${idx + 1}`,
         name,
         seed: idx + 1,
-        clubId: matchedMember?.clubId || clubId || 'independent',
+        clubId: matchedMember?.clubId || effectiveClubId || 'independent',
         memberId: matchedMember?.id,
       };
     });
@@ -371,7 +380,7 @@ export function CreateTournamentModal({
       id: idPrefix,
       title: title.trim(),
       description: description.trim() || undefined,
-      clubId: clubId || '',
+      clubId: effectiveClubId,
       discipline,
       format,
       bracketSize: liveRec.suggestedBracketSize,
@@ -553,12 +562,16 @@ export function CreateTournamentModal({
                 </label>
                 <select
                   id="tr-club"
-                  value={clubId}
+                  value={lockedClubId || clubId}
+                  disabled={Boolean(lockedClubId)}
                   onChange={(e) => setClubId(e.target.value)}
-                  className="field-select"
+                  className="field-select disabled:opacity-75 disabled:cursor-not-allowed"
                 >
-                  <option value="">Événement indépendant (hors club)</option>
-                  {availableClubs.map((c) => (
+                  {!lockedClubId && <option value="">Événement indépendant (hors club)</option>}
+                  {(lockedClubId
+                    ? availableClubs.filter((c) => c.id === lockedClubId)
+                    : availableClubs
+                  ).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                       {c.city ? ` — ${c.city}` : ''}

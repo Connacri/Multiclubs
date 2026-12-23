@@ -82,11 +82,17 @@ export function HolidaysView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newDate) return;
+    const targetClubId =
+      role === 'club' && activeClubId
+        ? activeClubId
+        : newScopeClubId === 'all'
+        ? undefined
+        : newScopeClubId;
     onAddHoliday({
       title: newTitle.trim(),
       date: newDate,
       scope: 'club',
-      clubId: newScopeClubId === 'all' ? undefined : newScopeClubId,
+      clubId: targetClubId,
       notes: newNotes.trim() || undefined,
       createdBy: role === 'club' ? clubMap[activeClubId || '']?.managerName || 'Responsable club' : 'Administrateur',
     });
@@ -120,7 +126,12 @@ export function HolidaysView({
           {canManage && (
             <button
               type="button"
-              onClick={() => setShowAddModal(true)}
+              onClick={() => {
+                if (role === 'club' && activeClubId) {
+                  setNewScopeClubId(activeClubId);
+                }
+                setShowAddModal(true);
+              }}
               className="btn-ghibli inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#F54F1B] px-5 text-sm font-bold text-[#1E223D] hover:bg-[#F87447] cursor-pointer shrink-0"
             >
               <Plus className="h-4 w-4" />
@@ -402,7 +413,9 @@ export function HolidaysView({
                     )}
                   </button>
 
-                  {canManage && h.scope === 'club' && (
+                  {canManage &&
+                    h.scope === 'club' &&
+                    (role === 'admin' || !activeClubId || h.clubId === activeClubId) && (
                     <button
                       type="button"
                       onClick={() => onDeleteHoliday(h.id)}
@@ -455,9 +468,10 @@ export function HolidaysView({
             </label>
             <select
               id="hol-scope"
-              value={newScopeClubId}
+              value={role === 'club' && activeClubId ? activeClubId : newScopeClubId}
+              disabled={role === 'club' && Boolean(activeClubId)}
               onChange={(e) => setNewScopeClubId(e.target.value)}
-              className="field-select"
+              className="field-select disabled:opacity-75 disabled:cursor-not-allowed"
             >
               {role === 'admin' && <option value="all">Tous les clubs du réseau</option>}
               {db.clubs

@@ -38,6 +38,7 @@ import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
 interface GroupsViewProps {
   db: PulseClubDatabase;
   role: AppRole;
+  scopedClubId?: string;
   activeMemberId?: string;
   authorName: string;
   onCreateGroup: (group: Omit<InterestGroup, 'id' | 'createdAt'>) => void;
@@ -65,6 +66,7 @@ const COVER_CHOICES = [
 export function GroupsView({
   db,
   role,
+  scopedClubId,
   activeMemberId,
   authorName,
   onCreateGroup,
@@ -123,10 +125,20 @@ export function GroupsView({
   );
   const activeMember = activeMemberId ? memberMap[activeMemberId] : undefined;
 
+  const selectableClubs = useMemo(
+    () =>
+      role === 'club' && scopedClubId
+        ? availableClubs.filter((c) => c.id === scopedClubId)
+        : availableClubs,
+    [availableClubs, role, scopedClubId]
+  );
+
   // Create form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [clubId, setClubId] = useState(availableClubs[0]?.id || '');
+  const [clubId, setClubId] = useState(
+    role === 'club' && scopedClubId ? scopedClubId : availableClubs[0]?.id || ''
+  );
   const [meetingPlace, setMeetingPlace] = useState('');
   const [meetingPoint, setMeetingPoint] = useState<LatLngPoint | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -139,12 +151,16 @@ export function GroupsView({
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const createdDisciplines = disciplineOptions;
   useEffect(() => {
-    if (availableClubs.length > 0 && clubId && !availableClubs.some((c) => c.id === clubId)) {
-      setClubId(availableClubs[0].id);
-    } else if (availableClubs.length > 0 && !clubId && showCreate) {
-      setClubId(availableClubs[0].id);
+    if (role === 'club' && scopedClubId) {
+      if (clubId !== scopedClubId) setClubId(scopedClubId);
+      return;
     }
-  }, [availableClubs, clubId, showCreate]);
+    if (selectableClubs.length > 0 && clubId && !selectableClubs.some((c) => c.id === clubId)) {
+      setClubId(selectableClubs[0].id);
+    } else if (selectableClubs.length > 0 && !clubId && showCreate) {
+      setClubId(selectableClubs[0].id);
+    }
+  }, [selectableClubs, clubId, showCreate, role, scopedClubId]);
   useEffect(() => {
     if (disciplines.length === 0 && disciplineOptions.length > 0) {
       setDisciplines([disciplineOptions[0]]);
@@ -206,11 +222,12 @@ export function GroupsView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || disciplines.length === 0) return;
+    const effectiveClubId = role === 'club' && scopedClubId ? scopedClubId : clubId;
     onCreateGroup({
       name: name.trim(),
       description:
         description.trim() || 'Groupe sportif communautaire PulseClub.',
-      clubId,
+      clubId: effectiveClubId,
       disciplines,
       interests: interestsRaw
         .split(',')
@@ -514,7 +531,8 @@ referrerPolicy="no-referrer"                             key={id}
                         : joinCheck.reason || 'Indisponible'}
                     </button>
                   ) : (
-                    canManage && (
+                    canManage &&
+                    (role !== 'club' || !scopedClubId || group.clubId === scopedClubId) && (
                       <button
                         type="button"
                         onClick={() => onDeleteGroup(group.id)}
@@ -555,21 +573,26 @@ referrerPolicy="no-referrer"                             key={id}
               />
             </div>
             <div>
-              <label className="field-label">Club (facultatif)</label>
+              <label className="field-label">
+                {role === 'club' && scopedClubId ? 'Votre club' : 'Club (facultatif)'}
+              </label>
               <select
-                value={clubId}
+                value={role === 'club' && scopedClubId ? scopedClubId : clubId}
+                disabled={role === 'club' && Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
-                className="field-select"
+                className="field-select disabled:opacity-75 disabled:cursor-not-allowed"
               >
-                <option value="">Aucun club (groupe libre)</option>
-                {availableClubs.map((c) => (
+                {!(role === 'club' && scopedClubId) && (
+                  <option value="">Aucun club (groupe libre)</option>
+                )}
+                {selectableClubs.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                     {c.city ? ` — ${c.city}` : ''}
                   </option>
                 ))}
               </select>
-              {availableClubs.length === 0 && (
+              {selectableClubs.length === 0 && (
                 <p className="mt-1 text-[11px] text-petrol-600 dark:text-slate-400">
                   {loadingClubs
                     ? 'Chargement des clubs du réseau…'

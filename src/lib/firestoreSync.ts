@@ -287,6 +287,7 @@ function mapClubDoc(id: string, data: Record<string, unknown>): Club {
   const verificationStatus: 'verifie' | 'non_verifie' = isVerified ? 'verifie' : 'non_verifie';
   return {
     id,
+    ownerUid: typeof data.ownerUid === 'string' && data.ownerUid.trim() ? data.ownerUid.trim() : undefined,
     name: String(data.name || ''),
     city: String(data.city || ''),
     address: String(data.address || ''),
@@ -658,6 +659,57 @@ export async function saveGroupToCloud(
     await setDoc(doc(firestoreDb, 'groups', id), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteGroupFromCloud(groupId: string): Promise<void> {
+  const safeId = sanitizeId(groupId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'groups', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `groups/${safeId}`);
+  }
+}
+
+export async function saveHolidayToCloud(
+  user: User,
+  holiday: Holiday,
+  isNew: boolean
+): Promise<void> {
+  if (!user.emailVerified) return;
+  const safeId = sanitizeId(holiday.id);
+  const path = `holidays/${safeId}`;
+  const payload: Record<string, unknown> = {
+    title: clampString(holiday.title, 140, 'Fermeture'),
+    date: clampString(holiday.date, 32),
+    scope: holiday.scope === 'national' ? 'national' : 'club',
+    updatedAt: serverTimestamp(),
+  };
+  if (holiday.clubId) payload.clubId = sanitizeId(holiday.clubId);
+  if (holiday.notes) payload.notes = clampString(holiday.notes, 400);
+  if (holiday.createdBy) payload.createdBy = clampString(holiday.createdBy, 120);
+  try {
+    const ref = doc(firestoreDb, 'holidays', safeId);
+    if (isNew) {
+      await setDoc(ref, {
+        ...payload,
+        creatorUid: sanitizeId(user.uid),
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteHolidayFromCloud(holidayId: string): Promise<void> {
+  const safeId = sanitizeId(holidayId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'holidays', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `holidays/${safeId}`);
   }
 }
 

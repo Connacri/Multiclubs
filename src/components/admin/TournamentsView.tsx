@@ -36,6 +36,7 @@ import { CreateTournamentModal } from './CreateTournamentModal';
 interface TournamentsViewProps {
   db: PulseClubDatabase;
   readOnly?: boolean;
+  scopedClubId?: string;
   onCreateTournament?: (tournament: Tournament) => void;
   onRecordResult?: (
     tournamentId: string,
@@ -53,6 +54,7 @@ interface TournamentsViewProps {
 export function TournamentsView({
   db,
   readOnly = false,
+  scopedClubId,
   onCreateTournament,
   onRecordResult,
   onDeleteTournament,
@@ -60,7 +62,14 @@ export function TournamentsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: TournamentsViewProps) {
-  const { clubs: availableClubs, loading: loadingClubs } = useMergedClubs(db.clubs);
+  const { clubs: allAvailableClubs, loading: loadingClubs } = useMergedClubs(db.clubs);
+  const availableClubs = useMemo(
+    () =>
+      scopedClubId
+        ? allAvailableClubs.filter((c) => c.id === scopedClubId)
+        : allAvailableClubs,
+    [allAvailableClubs, scopedClubId]
+  );
   const tournaments = db.tournaments || [];
   const [selectedId, setSelectedId] = useState<string>(tournaments[0]?.id || '');
   const activeTournament =
@@ -122,8 +131,11 @@ export function TournamentsView({
     setSelectedId(newTournament.id);
   };
 
+  const activeTournamentReadOnly =
+    readOnly || Boolean(scopedClubId && activeTournament && activeTournament.clubId !== scopedClubId);
+
   const handleOpenScore = (match: TournamentMatch) => {
-    if (!match.slotA || !match.slotB || readOnly) return;
+    if (!match.slotA || !match.slotB || activeTournamentReadOnly) return;
     setScoringMatch(match);
     setScoreA(match.scoreA !== null ? String(match.scoreA) : '');
     setScoreB(match.scoreB !== null ? String(match.scoreB) : '');
@@ -342,7 +354,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(availableC
                       {activeProgress.completedMatches} / {activeProgress.totalMatches} matchs
                     </p>
                   </div>
-                  {!readOnly && onDeleteTournament && (
+                  {!activeTournamentReadOnly && onDeleteTournament && (
                     <button
                       type="button"
                       onClick={() => onDeleteTournament(activeTournament.id)}
@@ -408,7 +420,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(availableC
                     Tableau à élimination directe
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {readOnly
+                    {activeTournamentReadOnly
                       ? 'Suivi en temps réel des qualifications'
                       : 'Cliquez sur un match prêt pour saisir le score et qualifier le vainqueur'}
                   </p>
@@ -434,7 +446,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(availableC
                               <BracketMatchCard
                                 key={match.id}
                                 match={match}
-                                readOnly={readOnly}
+                                readOnly={activeTournamentReadOnly}
                                 onScore={() => handleOpenScore(match)}
                               />
                             ))}
@@ -447,7 +459,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(availableC
                                 </p>
                                 <BracketMatchCard
                                   match={thirdPlaceMatch}
-                                  readOnly={readOnly}
+                                  readOnly={activeTournamentReadOnly}
                                   onScore={() => handleOpenScore(thirdPlaceMatch)}
                                 />
                               </div>
@@ -504,6 +516,7 @@ referrerPolicy="no-referrer"                         src={getClubLogo(availableC
         onClose={() => setCreateOpen(false)}
         db={db}
         availableClubs={availableClubs}
+        lockedClubId={scopedClubId}
         loadingClubs={loadingClubs}
         onCreated={handleTournamentCreated}
       />

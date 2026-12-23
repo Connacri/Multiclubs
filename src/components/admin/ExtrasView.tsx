@@ -330,8 +330,9 @@ export function ExtrasView({
               <select
                 id="ex-club"
                 value={clubId}
+                disabled={Boolean(scopedClubId)}
                 onChange={(e) => setClubId(e.target.value)}
-                className="field-select"
+                className="field-select disabled:opacity-75 disabled:cursor-not-allowed"
               >
                 {visibleClubs.map((c) => (
                   <option key={c.id} value={c.id}>

@@ -43,6 +43,21 @@ service cloud.firestore {
       return isVerified() && request.resource.data[field] == request.auth.uid;
     }
 
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidClubId(clubId) {
+      return clubId is string && clubId.size() >= 1 && clubId.size() <= 128 && clubId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isClubOwner(clubId) {
+      return isVerified()
+        && isValidClubId(clubId)
+        && exists(/databases/$(database)/documents/clubs/$(clubId))
+        && get(/databases/$(database)/documents/clubs/$(clubId)).data.ownerUid == request.auth.uid;
+    }
+
     // ─── 1. Administrateurs (forslog@gmail.com + délégués) ─────────────
     match /admins/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -71,18 +86,39 @@ service cloud.firestore {
     // ─── 3. Publicités : lecture active publique, activation publique réservée à forslog@gmail.com ──
     match /ads/{adId} {
       allow read: if resource.data.status == 'active' || isAdmin() || isDocOwner('ownerUid');
-      allow create: if setsSelf('ownerUid')
+      allow create: if isValidId(adId)
+        && setsSelf('ownerUid')
         && canCreateAds()
-        && (isPrimaryAdmin() || request.resource.data.status == 'en_attente');
-      allow update: if isPrimaryAdmin()
+        && (isPrimaryAdmin() || request.resource.data.status == 'en_attente')
+        && (
+          isAdmin()
+          || request.resource.data.advertiserType != 'club'
+          || !('clubId' in request.resource.data)
+          || request.resource.data.clubId == ''
+          || isClubOwner(request.resource.data.clubId)
+        );
+      allow update: if isValidId(adId) && (
+        isPrimaryAdmin()
         || (isAdmin() && request.resource.data.status != 'active')
         || (isAdmin() && resource.data.status == 'active' && request.resource.data.status == 'active')
-        || (isVerified() && isDocOwner('ownerUid') && request.resource.data.status == resource.data.status)
+        || (
+          isVerified()
+          && isDocOwner('ownerUid')
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.status == resource.data.status
+          && (
+            request.resource.data.advertiserType != 'club'
+            || !('clubId' in request.resource.data)
+            || request.resource.data.clubId == ''
+            || isClubOwner(request.resource.data.clubId)
+          )
+        )
         || (
           isVerified() && resource.data.status == 'active'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'impressions', 'updatedAt'])
-        );
-      allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+        )
+      );
+      allow delete: if isValidId(adId) && (isAdmin() || (isVerified() && isDocOwner('ownerUid')));
     }
 
     // ─── 3b. Demandes de rôle Club : validation publique réservée à forslog@gmail.com ──
@@ -150,37 +186,111 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ─── 5. Contenu géré par les admins (validation publique clubs par forslog@gmail.com) ──
+    // ─── 5. Contenu géré par les admins & propriétaires de club (isolation stricte par clubId) ──
     match /clubs/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
-      allow create: if isPrimaryAdmin()
+      allow create: if isValidId(id) && (
+        isPrimaryAdmin()
         || (setsSelf('ownerUid')
           && request.resource.data.isPublic == false
-          && request.resource.data.moderationStatus == 'en_attente');
-      allow delete: if isAdmin();
-      allow update: if isPrimaryAdmin()
+          && request.resource.data.moderationStatus == 'en_attente')
+      );
+      allow delete: if isValidId(id) && isAdmin();
+      allow update: if isValidId(id) && (
+        isPrimaryAdmin()
         || (isAdmin()
           && (request.resource.data.isPublic == resource.data.isPublic || request.resource.data.isPublic != true)
           && (request.resource.data.moderationStatus == resource.data.moderationStatus || request.resource.data.moderationStatus != 'valide'))
         || (isVerified() && isDocOwner('ownerUid')
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.isPublic == resource.data.isPublic
-          && request.resource.data.moderationStatus == resource.data.moderationStatus);
+          && request.resource.data.moderationStatus == resource.data.moderationStatus)
+      );
     }
 
     match /schedule_events/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
-      allow write: if isAdmin();
+      allow create: if isValidId(id) && (
+        isAdmin()
+        || (
+          setsSelf('creatorUid')
+          && ('clubId' in request.resource.data)
+          && isClubOwner(request.resource.data.clubId)
+        )
+      );
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && isClubOwner(resource.data.clubId)
+          && request.resource.data.clubId == resource.data.clubId
+          && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
+        )
+      );
+      allow delete: if isValidId(id) && (
+        isAdmin()
+        || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
+      );
     }
 
     match /tournaments/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
-      allow write: if isAdmin();
+      allow create: if isValidId(id) && (
+        isAdmin()
+        || (
+          setsSelf('creatorUid')
+          && ('clubId' in request.resource.data)
+          && isClubOwner(request.resource.data.clubId)
+        )
+      );
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && isClubOwner(resource.data.clubId)
+          && request.resource.data.clubId == resource.data.clubId
+          && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
+        )
+      );
+      allow delete: if isValidId(id) && (
+        isAdmin()
+        || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
+      );
     }
 
     match /holidays/{id} {
       allow read: if resource.data.scope == 'national' || isAdmin() || isDocOwner('creatorUid');
-      allow write: if isAdmin();
+      allow create: if isValidId(id) && (
+        isAdmin()
+        || (
+          setsSelf('creatorUid')
+          && request.resource.data.scope == 'club'
+          && ('clubId' in request.resource.data)
+          && isClubOwner(request.resource.data.clubId)
+        )
+      );
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && resource.data.scope == 'club'
+          && ('clubId' in resource.data)
+          && isClubOwner(resource.data.clubId)
+          && request.resource.data.scope == resource.data.scope
+          && request.resource.data.clubId == resource.data.clubId
+          && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
+        )
+      );
+      allow delete: if isValidId(id) && (
+        isAdmin()
+        || (
+          resource.data.scope == 'club'
+          && ('clubId' in resource.data)
+          && isClubOwner(resource.data.clubId)
+        )
+      );
     }
 
     // ─── 6. Contenu public créé par les utilisateurs vérifiés ─────────
@@ -199,20 +309,63 @@ service cloud.firestore {
 
     match /catalog_items/{id} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('ownerUid');
-      allow create: if setsSelf('ownerUid');
-      allow update: if isAdmin()
+      allow create: if isValidId(id)
+        && setsSelf('ownerUid')
+        && (
+          isAdmin()
+          || request.resource.data.creatorRole != 'club'
+          || (('clubId' in request.resource.data) && isClubOwner(request.resource.data.clubId))
+        );
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && isDocOwner('ownerUid')
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && (
+            request.resource.data.creatorRole != 'club'
+            || (('clubId' in request.resource.data) && isClubOwner(request.resource.data.clubId))
+          )
+        )
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'isAvailable', 'updatedAt']))
+      );
+      allow delete: if isValidId(id) && (
+        isAdmin()
         || (isVerified() && isDocOwner('ownerUid'))
-        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'isAvailable', 'updatedAt']));
-      allow delete: if isAdmin() || (isVerified() && isDocOwner('ownerUid'));
+        || (resource.data.creatorRole == 'club' && ('clubId' in resource.data) && isClubOwner(resource.data.clubId))
+      );
     }
 
     match /groups/{groupId} {
       allow read: if resource.data.isPublic == true || isAdmin() || isDocOwner('creatorUid');
-      allow create: if setsSelf('creatorUid');
-      allow update: if isAdmin()
+      allow create: if isValidId(groupId)
+        && setsSelf('creatorUid')
+        && (
+          isAdmin()
+          || !('clubId' in request.resource.data)
+          || request.resource.data.clubId == ''
+          || isClubOwner(request.resource.data.clubId)
+        );
+      allow update: if isValidId(groupId) && (
+        isAdmin()
+        || (
+          isVerified()
+          && isDocOwner('creatorUid')
+          && request.resource.data.creatorUid == resource.data.creatorUid
+          && (
+            !('clubId' in request.resource.data)
+            || request.resource.data.clubId == ''
+            || request.resource.data.clubId == resource.data.clubId
+            || isClubOwner(request.resource.data.clubId)
+          )
+        )
+        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt']))
+      );
+      allow delete: if isValidId(groupId) && (
+        isAdmin()
         || (isVerified() && isDocOwner('creatorUid'))
-        || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt']));
-      allow delete: if isAdmin() || (isVerified() && isDocOwner('creatorUid'));
+        || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
+      );
 
       match /memberships/{memberUid} {
         allow read: if isOwner(memberUid) || isAdmin()
@@ -316,9 +469,6 @@ service cloud.firestore {
     }
 
     // ─── 8. Journal d'audit global (visible UNIQUEMENT par le Founder principal) ──
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
 
     function isValidFounderAuditLog(data) {
       return data.keys().hasAll(['id', 'timestamp', 'category', 'severity', 'action', 'summary', 'actorUid', 'actorName', 'actorRole', 'createdAt'])

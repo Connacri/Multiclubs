@@ -72,6 +72,7 @@ export function ScheduleOrganizerPanel({
   db,
   scopeRole,
   scopedClubId,
+  allowedClubIds,
   scopedCoachId,
   onChangeScopedClub,
   onChangeScopedCoach,
@@ -89,6 +90,7 @@ export function ScheduleOrganizerPanel({
   db: PulseClubDatabase;
   scopeRole: 'admin' | 'club' | 'coach';
   scopedClubId?: string;
+  allowedClubIds?: string[];
   scopedCoachId?: string;
   onChangeScopedClub?: (clubId: string) => void;
   onChangeScopedCoach?: (coachId: string) => void;
@@ -110,7 +112,18 @@ export function ScheduleOrganizerPanel({
     ? db.coaches
     : DEFAULT_COACHES;
 
-  const activeClub = db.clubs.find((c) => c.id === scopedClubId) || db.clubs[0];
+  const selectableClubs = useMemo(() => {
+    if (scopeRole !== 'club') return db.clubs;
+    if (allowedClubIds && allowedClubIds.length > 0) {
+      const set = new Set(allowedClubIds);
+      return db.clubs.filter((c) => set.has(c.id));
+    }
+    const own = scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : [];
+    return own.length > 0 ? own : db.clubs.slice(0, 1);
+  }, [db.clubs, scopeRole, allowedClubIds, scopedClubId]);
+
+  const activeClub =
+    selectableClubs.find((c) => c.id === scopedClubId) || selectableClubs[0] || db.clubs[0];
   const activeCoach = coaches.find((c) => c.id === scopedCoachId) || coaches[0];
 
   const today = new Date().toISOString().slice(0, 10);
@@ -440,10 +453,12 @@ export function ScheduleOrganizerPanel({
       setSubmitError('Chevauchement détecté. Choisissez un créneau libre ci-dessous avant d’enregistrer.');
       return;
     }
+    const effectiveClubId =
+      scopeRole === 'club' && activeClub ? activeClub.id : clubId;
     const res = onSaveEvent({
       id: editingId,
       title: title.trim(),
-      clubId,
+      clubId: effectiveClubId,
       discipline,
       kind,
       coach: coachName.trim(),
@@ -522,14 +537,14 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {scopeRole === 'club' && onChangeScopedClub && (
+          {scopeRole === 'club' && onChangeScopedClub && selectableClubs.length > 1 && (
             <select
               value={activeClub?.id || ''}
               onChange={(e) => onChangeScopedClub(e.target.value)}
               aria-label="Choisir le club à gérer"
               className="rounded-xl border border-petrol-200 bg-white px-3 py-2 text-sm text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
             >
-              {db.clubs.map((c) => (
+              {selectableClubs.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>

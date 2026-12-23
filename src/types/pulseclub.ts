@@ -30,6 +30,7 @@ export type ExtraPassUnit = 'seance' | 'heure';
 
 export interface Club {
   id: string;
+  ownerUid?: string;
   name: string;
   city: string;
   address: string;
