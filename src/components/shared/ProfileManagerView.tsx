@@ -38,9 +38,11 @@ import {
   getRoleLabel,
 } from '../../utils/roleAccess';
 import { useDisciplineCatalog } from '../../hooks/useDisciplineCatalog';
+import { isCoachInClub, isMemberInClub } from '../../utils/affiliations';
 import { ProfileBanner, resolveProfileBannerTone } from './ProfileBanner';
 import { MediaImagePicker } from './MediaImagePicker';
 import { AppearanceSelectorPanel } from './AppearanceSelector';
+import { resolveUnifiedSessionScope } from '../../utils/identityModel';
 
 const ROLE_META: Record<
   Exclude<AppRole, 'extra'>,
@@ -99,6 +101,7 @@ export function ProfileManagerView({
   currentRole,
   clubs,
   db,
+  activeClubId,
   onOpenAuthModal,
   onSwitchRole,
   onOpenRoleAssistant,
@@ -143,41 +146,69 @@ export function ProfileManagerView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const onToastRef = useRef(onToast);
   const photoPickerRef = useRef<HTMLDivElement | null>(null);
+  const profileReqIdRef = useRef(0);
 
   useEffect(() => {
     onToastRef.current = onToast;
   }, [onToast]);
 
+  const buildCleanProfileForm = useCallback(
+    (u: typeof user): UserCloudProfile => ({
+      uid: u?.uid || '',
+      displayName: u?.displayName || '',
+      photoURL: u?.photoURL || '',
+      preferredRole: currentRole === 'extra' ? 'visiteur' : currentRole,
+      bio: '',
+      city: '',
+      disciplines: [],
+      email: u?.email || '',
+      phone: '',
+      emergencyContact: '',
+      address: '',
+    }),
+    [currentRole]
+  );
+
   const loadProfile = useCallback(async () => {
     if (!authReady || !user) return;
+    const reqId = ++profileReqIdRef.current;
+    const targetUid = user.uid;
     setLoadingProfile(true);
     setLoadError(null);
+    setProfileForm(buildCleanProfileForm(user));
     try {
       const mine = await fetchMyUserProfile(user);
+      if (reqId !== profileReqIdRef.current || targetUid !== user.uid) return;
       if (mine) {
         setProfileForm({
           ...mine,
+          uid: targetUid,
           preferredRole: mine.preferredRole === 'extra' ? 'visiteur' : mine.preferredRole,
         });
       }
     } catch (err) {
+      if (reqId !== profileReqIdRef.current) return;
       const msg = isQuotaExceededError(err)
         ? 'Quota Cloud dépassé pour aujourd’hui.'
         : 'Impossible de charger votre profil Cloud pour le moment.';
       setLoadError(msg);
       onToastRef.current(msg, 'error');
     } finally {
-      setLoadingProfile(false);
+      if (reqId === profileReqIdRef.current) {
+        setLoadingProfile(false);
+      }
     }
-  }, [authReady, user]);
+  }, [authReady, user, buildCleanProfileForm]);
 
   useEffect(() => {
     if (authReady && user) {
       void loadProfile();
     } else {
+      profileReqIdRef.current += 1;
       setLoadError(null);
+      setProfileForm(buildCleanProfileForm(null));
     }
-  }, [authReady, user, loadProfile]);
+  }, [authReady, user?.uid, loadProfile, buildCleanProfileForm]);
 
   const toggleDiscipline = (target: Discipline[], item: Discipline): Discipline[] =>
     target.includes(item) ? target.filter((d) => d !== item) : [...target, item];
@@ -293,6 +324,25 @@ export function ProfileManagerView({
     }
   };
 
+  const scopedClubsCount =
+    currentRole === 'club'
+      ? activeClubId
+        ? clubs.filter((c) => c.id === activeClubId).length
+        : 0
+      : clubs.length;
+  const scopedCoachesCount =
+    currentRole === 'club'
+      ? activeClubId
+        ? (db.coaches || []).filter((ch) => isCoachInClub(ch, activeClubId)).length
+        : 0
+      : (db.coaches || []).length;
+  const scopedMembersCount =
+    currentRole === 'club'
+      ? activeClubId
+        ? db.members.filter((m) => isMemberInClub(m, activeClubId)).length
+        : 0
+      : db.members.length;
+
   const directoryShortcuts: {
     id: AdminView;
     label: string;
@@ -302,23 +352,23 @@ export function ProfileManagerView({
   }[] = [
     {
       id: 'clubs',
-      label: 'Clubs & Salles',
+      label: currentRole === 'club' ? 'Mon Club & Salles' : 'Clubs & Salles',
       desc: 'Fiches officielles des clubs et leurs disciplines multiples.',
-      count: clubs.length,
+      count: scopedClubsCount,
       icon: Building2,
     },
     {
       id: 'coach_hub',
       label: 'Coachs & Stages',
       desc: 'Coachs certifiés, candidatures et rattachements clubs.',
-      count: (db.coaches || []).length,
+      count: scopedCoachesCount,
       icon: UserPlus,
     },
     {
       id: 'members',
       label: 'Adhérents',
       desc: 'Dossiers membres, abonnements et disciplines pratiquées.',
-      count: db.members.length,
+      count: scopedMembersCount,
       icon: Users,
     },
   ];
@@ -503,7 +553,7 @@ export function ProfileManagerView({
                 Mon profil personnel (Privé &amp; Sécurisé)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Vos coordonnées privées (e-mail, téléphone, contact d’urgence, adresse) sont strictement isolées dans `/users/{user.uid.slice(0, 8)}…/private/info`.
+                Vos coordonnées privées (e-mail, téléphone, contact d’urgence, adresse) sont strictement isolées et réservées à votre compte.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -688,6 +738,81 @@ export function ProfileManagerView({
           </div>
         </div>
       </form>
+
+      {/* Unified Linked Profiles Summary (strictly scoped to the current account & role) */}
+      {(() => {
+        const unifiedScope = resolveUnifiedSessionScope({
+          role: currentRole,
+          isAdmin,
+          userUid: user.uid,
+          userEmail: user.email,
+          userDisplayName: user.displayName,
+          userPhotoUrl: user.photoURL,
+          clubs,
+          coaches: db.coaches || [],
+          members: db.members,
+          preferredClubId: activeClubId ?? db.settings.activeClubManagerId,
+          preferredCoachId: db.settings.activeCoachId,
+          preferredMemberId: db.settings.activeClientMemberId,
+        });
+        const ownCards =
+          currentRole === 'admin' && isAdmin
+            ? []
+            : unifiedScope.profiles;
+        if (ownCards.length === 0) return null;
+        return (
+          <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 className="font-display text-lg font-bold text-petrol-900 dark:text-white flex items-center gap-2">
+                <UserCheck className="h-5 w-5 text-apricot-500" />
+                Mes profils liés (Modèle unifié)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Seules les fiches rattachées à votre compte apparaissent ici, séparées par rôle.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {ownCards.map((card) => {
+                const roleMeta = getRoleBadgeMeta(card.role);
+                const statusLabel =
+                  card.status === 'valide'
+                    ? 'Actif'
+                    : card.status === 'en_attente'
+                    ? 'En attente'
+                    : card.status === 'suspendu'
+                    ? 'Suspendu'
+                    : card.status === 'pause'
+                    ? 'En pause'
+                    : 'Refusé';
+                return (
+                  <div
+                    key={`${card.entityType}:${card.id}`}
+                    className="flex flex-col gap-2 rounded-2xl border border-petrol-900/10 bg-white p-4 dark:border-white/10 dark:bg-[#1A1E36]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${roleMeta.badgeClass}`}>
+                        {roleMeta.label}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-display text-sm font-bold text-petrol-900 dark:text-white truncate">
+                        {card.displayName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {card.subtitle}
+                        {card.city ? ` · ${card.city}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Personal Appearance Studio — Profiles, Clubs, Cards, Widgets, Ads & Animated Backgrounds */}
       <AppearanceSelectorPanel scope="all" />

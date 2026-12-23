@@ -22,7 +22,7 @@
         },
         "preferredRole": {
           "type": "string",
-          "enum": ["admin", "club", "coach", "client", "extra"]
+          "enum": ["admin", "club", "coach", "client", "extra", "visiteur"]
         },
         "bio": {
           "type": "string",
@@ -231,7 +231,7 @@
         },
         "authorRole": {
           "type": "string",
-          "enum": ["admin", "club", "coach", "client", "extra"]
+          "enum": ["admin", "club", "coach", "client", "extra", "visiteur"]
         },
         "kind": {
           "type": "string",
@@ -645,7 +645,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["admin", "club", "coach", "client", "extra"]
+          "enum": ["admin", "club", "coach", "client", "extra", "visiteur"]
         },
         "displayName": {
           "type": "string",
@@ -1169,7 +1169,7 @@
         },
         "creatorRole": {
           "type": "string",
-          "enum": ["admin", "club", "coach", "client", "extra"]
+          "enum": ["admin", "club", "coach", "client", "extra", "visiteur"]
         },
         "clubId": {
           "type": "string",

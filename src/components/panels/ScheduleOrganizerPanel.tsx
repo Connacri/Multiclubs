@@ -74,6 +74,7 @@ export function ScheduleOrganizerPanel({
   scopedClubId,
   allowedClubIds,
   scopedCoachId,
+  allowedCoachIds,
   onChangeScopedClub,
   onChangeScopedCoach,
   onSaveEvent,
@@ -92,6 +93,7 @@ export function ScheduleOrganizerPanel({
   scopedClubId?: string;
   allowedClubIds?: string[];
   scopedCoachId?: string;
+  allowedCoachIds?: string[];
   onChangeScopedClub?: (clubId: string) => void;
   onChangeScopedCoach?: (coachId: string) => void;
   onSaveEvent: (payload: SaveEventPayload) => { ok: boolean; error?: string };
@@ -114,17 +116,30 @@ export function ScheduleOrganizerPanel({
 
   const selectableClubs = useMemo(() => {
     if (scopeRole !== 'club') return db.clubs;
-    if (allowedClubIds && allowedClubIds.length > 0) {
+    if (allowedClubIds) {
       const set = new Set(allowedClubIds);
       return db.clubs.filter((c) => set.has(c.id));
     }
-    const own = scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : [];
-    return own.length > 0 ? own : db.clubs.slice(0, 1);
+    return scopedClubId ? db.clubs.filter((c) => c.id === scopedClubId) : [];
   }, [db.clubs, scopeRole, allowedClubIds, scopedClubId]);
 
+  const selectableCoaches = useMemo(() => {
+    if (scopeRole !== 'coach') return coaches;
+    if (allowedCoachIds) {
+      const set = new Set(allowedCoachIds);
+      return coaches.filter((c) => set.has(c.id));
+    }
+    return scopedCoachId ? coaches.filter((c) => c.id === scopedCoachId) : [];
+  }, [coaches, scopeRole, allowedCoachIds, scopedCoachId]);
+
   const activeClub =
-    selectableClubs.find((c) => c.id === scopedClubId) || selectableClubs[0] || db.clubs[0];
-  const activeCoach = coaches.find((c) => c.id === scopedCoachId) || coaches[0];
+    scopeRole === 'club'
+      ? selectableClubs.find((c) => c.id === scopedClubId) || selectableClubs[0]
+      : selectableClubs.find((c) => c.id === scopedClubId) || selectableClubs[0] || db.clubs[0];
+  const activeCoach =
+    scopeRole === 'coach'
+      ? selectableCoaches.find((c) => c.id === scopedCoachId) || selectableCoaches[0]
+      : coaches.find((c) => c.id === scopedCoachId) || coaches[0];
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -552,14 +567,14 @@ referrerPolicy="no-referrer"               src={scopeRole === 'club' ? getClubLo
             </select>
           )}
 
-          {scopeRole === 'coach' && onChangeScopedCoach && (
+          {scopeRole === 'coach' && onChangeScopedCoach && selectableCoaches.length > 1 && (
             <select
               value={activeCoach?.id || ''}
               onChange={(e) => onChangeScopedCoach(e.target.value)}
               aria-label="Choisir le profil coach"
               className="rounded-xl border border-petrol-200 bg-white px-3 py-2 text-sm text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
             >
-              {coaches.map((c) => (
+              {selectableCoaches.map((c) => (
                 <option key={c.id} value={c.id}>
                   Coach : {c.name}
                 </option>

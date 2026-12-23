@@ -270,10 +270,23 @@ export function CatalogView({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<CatalogOrder | null>(null);
 
-  const activeMember = useMemo(
-    () => db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0],
-    [db.members, db.settings.activeClientMemberId]
-  );
+  const activeMember = useMemo(() => {
+    const selectedId = db.settings.activeClientMemberId;
+    if (selectedId) {
+      const matched = db.members.find((m) => m.id === selectedId);
+      if (matched) {
+        if (role === 'admin' && isAdmin) return matched;
+        const normalizedEmail = user?.email?.trim().toLowerCase();
+        const ownsByUid = Boolean(user?.uid && matched.ownerUid === user.uid);
+        const ownsByEmail = Boolean(
+          normalizedEmail && matched.email?.trim().toLowerCase() === normalizedEmail
+        );
+        if (ownsByUid || ownsByEmail) return matched;
+      }
+    }
+    if (role === 'admin' && isAdmin) return db.members[0];
+    return undefined;
+  }, [db.members, db.settings.activeClientMemberId, role, isAdmin, user?.uid, user?.email]);
   const activeCard = useMemo(
     () =>
       activeMember

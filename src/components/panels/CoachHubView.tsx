@@ -170,8 +170,18 @@ export function CoachHubView({
     : Array.isArray(db.coaches)
     ? db.coaches
     : DEFAULT_COACHES;
-  const activeClub = db.clubs.find((c) => c.id === activeClubId) || db.clubs[0];
-  const activeCoach = coaches.find((c) => c.id === activeCoachId) || coaches[0];
+  const activeClub =
+    scopeRole === 'club'
+      ? activeClubId
+        ? db.clubs.find((c) => c.id === activeClubId)
+        : undefined
+      : db.clubs.find((c) => c.id === activeClubId) || db.clubs[0];
+  const activeCoach =
+    scopeRole === 'coach'
+      ? activeCoachId
+        ? coaches.find((c) => c.id === activeCoachId)
+        : undefined
+      : coaches.find((c) => c.id === activeCoachId) || coaches[0];
   const today = new Date().toISOString().slice(0, 10);
 
   const isCoach = scopeRole === 'coach';

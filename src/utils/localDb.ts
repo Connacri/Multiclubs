@@ -12,13 +12,29 @@ import {
 import { validateImportedDatabase } from './logic';
 import { isAutoDarkMode } from './theme';
 
-const DB_NAME = 'pulseclub-local-db';
+const DB_NAME = 'pulseclub-local-db-v2';
 const DB_VERSION = 1;
 const STORE_NAME = 'snapshot';
-const RECORD_KEY = 'main';
-const FALLBACK_KEY = 'pulseclub-snapshot-v1';
+const FALLBACK_KEY_PREFIX = 'pulseclub-snapshot-v2:';
 
 const DB_VERSION_SCHEMA = 8;
+
+let activeStorageScope = 'anon';
+
+export function setActiveStorageScope(scopeKey: string): void {
+  const clean = (scopeKey || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  activeStorageScope = clean || 'anon';
+}
+
+export function getActiveStorageScope(): string {
+  return activeStorageScope;
+}
+
+function resolveScopeKey(scopeKey?: string): string {
+  if (!scopeKey) return activeStorageScope;
+  const clean = scopeKey.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  return clean || 'anon';
+}
 
 function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
   const ver = raw.version || 1;
@@ -139,8 +155,9 @@ function migrateDatabase(raw: PulseClubDatabase): PulseClubDatabase {
           : raw.settings.organizationName,
       currency: raw.settings.currency || 'DZD',
       activeRole: raw.settings.activeRole || 'visiteur',
-      activeClubManagerId: raw.settings.activeClubManagerId || raw.clubs[0]?.id || 'club-centre',
-      activeCoachId: raw.settings.activeCoachId || DEFAULT_COACHES[0].id,
+      activeClubManagerId: raw.settings.activeClubManagerId || '',
+      activeCoachId: raw.settings.activeCoachId || '',
+      activeClientMemberId: raw.settings.activeClientMemberId || '',
       ghibliAtmosphere: raw.settings.ghibliAtmosphere ?? true,
       showCompanion: raw.settings.showCompanion ?? true,
     },
@@ -165,13 +182,15 @@ function openIndexedDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
+export async function loadLocalDatabase(scopeKey?: string): Promise<PulseClubDatabase> {
+  const scope = resolveScopeKey(scopeKey);
+  const fallbackKey = `${FALLBACK_KEY_PREFIX}${scope}`;
   try {
     const db = await openIndexedDb();
     const record = await new Promise<unknown>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
-      const req = store.get(RECORD_KEY);
+      const req = store.get(scope);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
@@ -179,7 +198,7 @@ export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
     if (validateImportedDatabase(record)) {
       const migrated = migrateDatabase(record);
       if ((record.version || 1) < DB_VERSION_SCHEMA) {
-        await saveLocalDatabase(migrated);
+        await saveLocalDatabase(migrated, scope);
       }
       return migrated;
     }
@@ -188,13 +207,13 @@ export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
   }
 
   try {
-    const raw = window.localStorage.getItem(FALLBACK_KEY);
+    const raw = window.localStorage.getItem(fallbackKey);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (validateImportedDatabase(parsed)) {
         const migrated = migrateDatabase(parsed);
         if ((parsed.version || 1) < DB_VERSION_SCHEMA) {
-          await saveLocalDatabase(migrated);
+          await saveLocalDatabase(migrated, scope);
         }
         return migrated;
       }
@@ -204,13 +223,18 @@ export async function loadLocalDatabase(): Promise<PulseClubDatabase> {
   }
 
   const empty = createEmptyDatabase();
-  await saveLocalDatabase(empty);
+  await saveLocalDatabase(empty, scope);
   return empty;
 }
 
-export async function saveLocalDatabase(data: PulseClubDatabase): Promise<void> {
+export async function saveLocalDatabase(
+  data: PulseClubDatabase,
+  scopeKey?: string
+): Promise<void> {
+  const scope = resolveScopeKey(scopeKey);
+  const fallbackKey = `${FALLBACK_KEY_PREFIX}${scope}`;
   try {
-    window.localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
+    window.localStorage.setItem(fallbackKey, JSON.stringify(data));
   } catch {
     // Ignore quota errors on fallback mirror
   }
@@ -220,7 +244,7 @@ export async function saveLocalDatabase(data: PulseClubDatabase): Promise<void> 
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      const req = store.put(data, RECORD_KEY);
+      const req = store.put(data, scope);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
@@ -295,14 +319,15 @@ export function createEmptyDatabase(existing?: Partial<AppSettings>): PulseClubD
 }
 
 export async function clearLocalDatabase(
-  existingSettings?: Partial<AppSettings>
+  existingSettings?: Partial<AppSettings>,
+  scopeKey?: string
 ): Promise<PulseClubDatabase> {
   const empty = createEmptyDatabase(existingSettings);
-  await saveLocalDatabase(empty);
+  await saveLocalDatabase(empty, scopeKey);
   return empty;
 }
 
-export async function resetLocalDatabase(): Promise<PulseClubDatabase> {
+export async function resetLocalDatabase(scopeKey?: string): Promise<PulseClubDatabase> {
   const seeded = createSeedDatabase();
   const fresh: PulseClubDatabase = {
     ...seeded,
@@ -312,7 +337,7 @@ export async function resetLocalDatabase(): Promise<PulseClubDatabase> {
       isClearedEmpty: false,
     },
   };
-  await saveLocalDatabase(fresh);
+  await saveLocalDatabase(fresh, scopeKey);
   return fresh;
 }
 

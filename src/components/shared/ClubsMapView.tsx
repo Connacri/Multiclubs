@@ -111,25 +111,25 @@ export function ClubsMapView({
   const canEditClub = (club: Club): boolean => {
     if (!onSaveClubLocation) return false;
     if (role === 'admin') return true;
-    if (role === 'club') return !activeClubId || activeClubId === club.id;
+    if (role === 'club') return Boolean(activeClubId && activeClubId === club.id);
     return false;
   };
 
   const canEditCoach = (coach: CoachProfile): boolean => {
     if (!onSaveCoachLocation) return false;
     if (role === 'admin') return true;
-    if (role === 'coach') return !activeCoachId || activeCoachId === coach.id;
+    if (role === 'coach') return Boolean(activeCoachId && activeCoachId === coach.id);
     return false;
   };
 
   const ownClub =
-    role === 'club' && onSaveClubLocation
-      ? clubs.find((c) => c.id === activeClubId) || clubs[0] || null
+    role === 'club' && onSaveClubLocation && activeClubId
+      ? clubs.find((c) => c.id === activeClubId) || null
       : null;
 
   const ownCoach =
-    role === 'coach' && onSaveCoachLocation
-      ? coaches.find((c) => c.id === activeCoachId) || coaches[0] || null
+    role === 'coach' && onSaveCoachLocation && activeCoachId
+      ? coaches.find((c) => c.id === activeCoachId) || null
       : null;
 
   const enrichedClubs = useMemo(() => {

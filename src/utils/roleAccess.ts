@@ -315,7 +315,7 @@ export function filterNotificationsForRole<
 
     // 5. Entity scoping per role (applies to both tagged and untagged notifications)
     if (role === 'club') {
-      if (n.targetClubId && scope?.activeClubId && n.targetClubId !== scope.activeClubId) {
+      if (n.targetClubId && (!scope?.activeClubId || n.targetClubId !== scope.activeClubId)) {
         return false;
       }
       if (!hasExplicitRoles) {
@@ -326,10 +326,10 @@ export function filterNotificationsForRole<
     }
 
     if (role === 'coach') {
-      if (n.targetCoachId && scope?.activeCoachId && n.targetCoachId !== scope.activeCoachId) {
+      if (n.targetCoachId && (!scope?.activeCoachId || n.targetCoachId !== scope.activeCoachId)) {
         return false;
       }
-      if (n.targetClubId && scope?.activeClubId && n.targetClubId !== scope.activeClubId) {
+      if (n.targetClubId && (!scope?.activeClubId || n.targetClubId !== scope.activeClubId)) {
         return false;
       }
       if (!hasExplicitRoles) {
@@ -344,7 +344,7 @@ export function filterNotificationsForRole<
     }
 
     if (role === 'client') {
-      if (n.targetMemberId && scope?.activeMemberId && n.targetMemberId !== scope.activeMemberId) {
+      if (n.targetMemberId && (!scope?.activeMemberId || n.targetMemberId !== scope.activeMemberId)) {
         return false;
       }
       if (!hasExplicitRoles) {

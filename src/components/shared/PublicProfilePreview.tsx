@@ -49,6 +49,9 @@ interface PublicProfilePreviewProps {
   db: PulseClubDatabase;
   role: AppRole;
   userDisplayName?: string;
+  activeClubId?: string;
+  activeCoachId?: string;
+  activeMemberId?: string;
   initialCoachId?: string | null;
   onConsumeInitialCoach?: () => void;
   onBack?: () => void;
@@ -62,6 +65,9 @@ export function PublicProfilePreview({
   db,
   role,
   userDisplayName,
+  activeClubId,
+  activeCoachId,
+  activeMemberId,
   initialCoachId = null,
   onConsumeInitialCoach,
   onBack,
@@ -92,15 +98,28 @@ export function PublicProfilePreview({
     [coaches]
   );
 
-  const activeClub =
-    db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
-  const activeCoach =
-    coaches.find((c) => c.id === db.settings.activeCoachId) || coaches[0];
+  const resolvedClubId = activeClubId !== undefined ? activeClubId : role === 'admin' ? db.settings.activeClubManagerId : undefined;
+  const resolvedCoachId = activeCoachId !== undefined ? activeCoachId : role === 'admin' ? db.settings.activeCoachId : undefined;
+  const resolvedMemberId = activeMemberId !== undefined ? activeMemberId : role === 'admin' ? db.settings.activeClientMemberId : undefined;
+
+  const activeClub = resolvedClubId
+    ? db.clubs.find((c) => c.id === resolvedClubId)
+    : role === 'admin'
+    ? db.clubs[0]
+    : undefined;
+  const activeCoach = resolvedCoachId
+    ? coaches.find((c) => c.id === resolvedCoachId)
+    : role === 'admin'
+    ? coaches[0]
+    : undefined;
   const selectedCoach = selectedCoachId
     ? coaches.find((c) => c.id === selectedCoachId)
     : undefined;
-  const activeMember =
-    db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+  const activeMember = resolvedMemberId
+    ? db.members.find((m) => m.id === resolvedMemberId)
+    : role === 'admin'
+    ? db.members[0]
+    : undefined;
   const activeMemberClubs = activeMember
     ? db.clubs.filter((c) => isMemberInClub(activeMember, c.id))
     : [];

@@ -114,7 +114,15 @@ import {
   loadLocalDatabase,
   resetLocalDatabase,
   saveLocalDatabase,
+  setActiveStorageScope,
 } from './utils/localDb';
+import {
+  getStorageScopeKey,
+} from './utils/profileIsolation';
+import {
+  buildScopedSettingsPatch,
+  resolveUnifiedSessionScope,
+} from './utils/identityModel';
 import { isAutoDarkMode } from './utils/theme';
 import {
   EASE_SMOOTH,
@@ -279,7 +287,6 @@ import {
 import {
   canSyncClubRecordToCloud,
   checkClubOwnership,
-  getOwnedClubsForSession,
   resolveSafeManagedClubId,
 } from './utils/clubIsolation';
 import { groupDrawerNavItems } from './utils/drawerNavigation';
@@ -556,44 +563,69 @@ export default function App() {
     }, 3600);
   }, []);
 
-  // Load IndexedDB / localStorage offline database
+  // Load strictly isolated IndexedDB / localStorage database per authenticated account (or 'anon')
+  const loadedScopeRef = useRef<string | null>(null);
+  const currentScopeKey = getStorageScopeKey(authReady ? user?.uid : null);
+
   useEffect(() => {
+    if (!authReady) return;
     let active = true;
-    loadLocalDatabase().then((loaded) => {
-      if (active) {
-        const isCleared = Boolean(loaded.settings.isClearedEmpty);
-        const needsSeedPersist =
-          !isCleared &&
-          (!Array.isArray(loaded.enrollments) || !Array.isArray(loaded.ads));
-        const hydrated: PulseClubDatabase = {
-          ...loaded,
-          enrollments: isCleared
-            ? []
-            : Array.isArray(loaded.enrollments)
-            ? loaded.enrollments
-            : buildDefaultEnrollments(loaded.members),
-          ads: isCleared
-            ? []
-            : Array.isArray(loaded.ads)
-            ? loaded.ads
-            : buildDefaultAds(),
-        };
-        if (needsSeedPersist) {
-          void saveLocalDatabase(hydrated);
-        }
-        setDb(hydrated);
-        // Never restore the hidden 'admin' role from local storage before Firebase confirms admin claims.
-        const initialRole = resolveEffectiveRole(hydrated.settings.activeRole, false);
-        setMode(initialRole);
-        if (initialRole !== 'client') {
-          setAdminView(ROLE_DEFAULT_VIEW[initialRole]);
-        }
+    const scopeKey = getStorageScopeKey(user?.uid);
+    const scopeChanged = loadedScopeRef.current !== null && loadedScopeRef.current !== scopeKey;
+    loadedScopeRef.current = scopeKey;
+    setActiveStorageScope(scopeKey);
+
+    if (scopeChanged) {
+      // Immediately clear transient UI/entity refs when switching accounts or signing out.
+      autoRoleAppliedUidRef.current = null;
+      recentlyCreatedClubIdsRef.current.clear();
+      smartRemindersScannedRef.current = false;
+      autoPushedClubReqIdsRef.current.clear();
+      seenClubReqSigsRef.current.clear();
+      clubReqSubErrorShownRef.current = false;
+      setSelectedAdId(null);
+      setPendingEditAdId(null);
+      setPendingPublicCoachId(null);
+      setPendingRequestCoachId(null);
+      setSelectedClubId('all');
+      setShowNewMemberModal(false);
+      setDb(null);
+    }
+
+    loadLocalDatabase(scopeKey).then((loaded) => {
+      if (!active || loadedScopeRef.current !== scopeKey) return;
+      const isCleared = Boolean(loaded.settings.isClearedEmpty);
+      const needsSeedPersist =
+        !isCleared &&
+        (!Array.isArray(loaded.enrollments) || !Array.isArray(loaded.ads));
+      const hydrated: PulseClubDatabase = {
+        ...loaded,
+        enrollments: isCleared
+          ? []
+          : Array.isArray(loaded.enrollments)
+          ? loaded.enrollments
+          : buildDefaultEnrollments(loaded.members),
+        ads: isCleared
+          ? []
+          : Array.isArray(loaded.ads)
+          ? loaded.ads
+          : buildDefaultAds(),
+      };
+      if (needsSeedPersist) {
+        void saveLocalDatabase(hydrated, scopeKey);
+      }
+      setDb(hydrated);
+      // Never restore the hidden 'admin' role from local storage before Firebase confirms admin claims.
+      const initialRole = resolveEffectiveRole(hydrated.settings.activeRole, false);
+      setMode(initialRole);
+      if (initialRole !== 'client') {
+        setAdminView(ROLE_DEFAULT_VIEW[initialRole]);
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [authReady, currentScopeKey, user?.uid]);
 
   // Auto-detect verified admins and apply the account's Cloud role (new non-admins start as 'visiteur').
   useEffect(() => {
@@ -632,9 +664,10 @@ export default function App() {
       }
       setDb((prev) => {
         if (!prev || prev.settings.activeRole === nextRole) return prev;
+        const patch = buildScopedSettingsPatch(prev.settings, nextRole, { isAdmin: false });
         const nextDb = {
           ...prev,
-          settings: { ...prev.settings, activeRole: nextRole },
+          settings: { ...prev.settings, ...patch },
         };
         void saveLocalDatabase(nextDb);
         return nextDb;
@@ -1495,23 +1528,66 @@ export default function App() {
     recentlyCreatedClubIds: recentlyCreatedClubIdsRef.current,
   });
 
-  const ownedClubsForSession = db
-    ? getOwnedClubsForSession(db.clubs, {
+  const sessionScope = db
+    ? resolveUnifiedSessionScope({
         role: mode,
         isAdmin,
         userUid: user?.uid,
-        activeClubId: db.settings.activeClubManagerId,
-      })
-    : [];
-
-  const safeManagedClubId = db
-    ? resolveSafeManagedClubId(db.clubs, {
-        role: mode,
-        isAdmin,
-        userUid: user?.uid,
-        activeClubId: db.settings.activeClubManagerId,
+        userEmail: user?.email,
+        userDisplayName: user?.displayName,
+        userPhotoUrl: user?.photoURL,
+        clubs: db.clubs,
+        coaches: db.coaches || [],
+        members: db.members,
+        preferredClubId: db.settings.activeScope?.clubId ?? db.settings.activeClubManagerId,
+        preferredCoachId: db.settings.activeScope?.coachId ?? db.settings.activeCoachId,
+        preferredMemberId: db.settings.activeScope?.memberId ?? db.settings.activeClientMemberId,
       })
     : undefined;
+
+  const ownedClubsForSession =
+    db && sessionScope
+      ? mode === 'admin' && isAdmin
+        ? db.clubs
+        : mode === 'club'
+        ? db.clubs.filter((c) => sessionScope.ownedClubIds.has(c.id))
+        : db.clubs
+      : [];
+
+  const safeManagedClubId = sessionScope?.activeClubId;
+
+  const ownedCoachesForSession =
+    db && sessionScope
+      ? (db.coaches || []).filter((c) => sessionScope.ownedCoachIds.has(c.id))
+      : [];
+
+  const safeActiveCoachId = sessionScope?.activeCoachId;
+
+  const ownedMembersForSession =
+    db && sessionScope
+      ? db.members.filter((m) => sessionScope.ownedMemberIds.has(m.id))
+      : [];
+
+  const safeActiveMemberId = sessionScope?.activeMemberId;
+
+  const activeOwnedClub =
+    mode === 'club' && safeManagedClubId
+      ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)
+      : undefined;
+  const activeOwnedCoach =
+    safeActiveCoachId
+      ? ownedCoachesForSession.find((c) => c.id === safeActiveCoachId)
+      : undefined;
+  const activeOwnedMember =
+    safeActiveMemberId
+      ? ownedMembersForSession.find((m) => m.id === safeActiveMemberId)
+      : undefined;
+
+  const activeProfileIdentity = sessionScope?.identity || {
+    displayName: user?.displayName || 'Visiteur',
+    subtitle: 'Rôle : Visiteur',
+    avatarUrl: user?.photoURL || undefined,
+  };
 
   const assertClubActionAllowed = (
     targetClubId: string | undefined | null,
@@ -2149,9 +2225,20 @@ export default function App() {
 
   const handleSaveCoachProfile = (updated: CoachProfile) => {
     if (!db) return;
+    const existingCoach = (db.coaches || []).find((c) => c.id === updated.id);
+    if (
+      mode === 'coach' &&
+      !isAdmin &&
+      existingCoach &&
+      !ownedCoachesForSession.some((c) => c.id === existingCoach.id)
+    ) {
+      pushToast('Vous ne pouvez modifier que votre propre fiche coach.', 'error');
+      return;
+    }
     const nowIso = new Date().toISOString();
     const normalized: CoachProfile = {
       ...updated,
+      ownerUid: existingCoach?.ownerUid || updated.ownerUid || user?.uid || undefined,
       lastUpdatedAt: nowIso,
       scheduleUpdatedAt: updated.scheduleUpdatedAt || nowIso,
     };
@@ -2166,7 +2253,8 @@ export default function App() {
         coaches: nextCoaches,
         settings: {
           ...prev.settings,
-          activeCoachId: prev.settings.activeCoachId || normalized.id,
+          activeCoachId:
+            mode === 'coach' ? normalized.id : prev.settings.activeCoachId || normalized.id,
         },
       };
     });
@@ -2190,6 +2278,14 @@ export default function App() {
     if (!db) return;
     const existing = (db.coaches || []).find((c) => c.id === coachId);
     if (!existing) return;
+    if (
+      mode === 'coach' &&
+      !isAdmin &&
+      !ownedCoachesForSession.some((c) => c.id === existing.id)
+    ) {
+      pushToast('Vous ne pouvez déplacer que votre propre fiche coach.', 'error');
+      return;
+    }
     const updatedCoach: CoachProfile = {
       ...existing,
       lat,
@@ -2220,11 +2316,11 @@ export default function App() {
     if (!db) return;
     const target = (db.coachApplications || []).find((a) => a.id === appId);
     if (!target) return;
-    const activeClubId = db.settings.activeClubManagerId || db.clubs[0]?.id;
+    const activeClubId = mode === 'club' ? safeManagedClubId : db.settings.activeClubManagerId;
     const canReviewApp =
       isAdmin ||
       mode === 'admin' ||
-      (mode === 'club' && (!target.clubId || !activeClubId || target.clubId === activeClubId));
+      (mode === 'club' && Boolean(activeClubId && target.clubId === activeClubId));
     if (!canReviewApp) {
       pushToast('Action réservée au club concerné ou à l’administrateur.', 'error');
       return;
@@ -6368,16 +6464,7 @@ export default function App() {
 
   const handleReportAd = (ad: AdCampaign, reason: string) => {
     if (!db) return;
-    const authorName =
-      mode === 'client'
-        ? db.members.find((m) => m.id === db.settings.activeClientMemberId)?.fullName || 'Adhérent'
-        : mode === 'coach'
-        ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
-        : mode === 'club'
-        ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Club'
-        : mode === 'visiteur'
-        ? user?.displayName || 'Visiteur'
-        : 'Administrateur';
+    const authorName = activeProfileIdentity.displayName;
     handleAddFeedback({
       authorName,
       authorRole: mode,
@@ -6570,11 +6657,25 @@ export default function App() {
   }
 
   const activeClientMember =
-    db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    mode === 'client'
+      ? activeOwnedMember
+      : mode === 'admin' && isAdmin
+      ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
+      : undefined;
   const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin, {
-    activeClubId: db.settings.activeClubManagerId,
-    activeCoachId: db.settings.activeCoachId,
-    activeMemberId: db.settings.activeClientMemberId,
+    activeClubId:
+      mode === 'club'
+        ? safeManagedClubId
+        : mode === 'admin' && isAdmin
+        ? db.settings.activeClubManagerId
+        : undefined,
+    activeCoachId:
+      mode === 'coach'
+        ? safeActiveCoachId
+        : mode === 'admin' && isAdmin
+        ? db.settings.activeCoachId
+        : undefined,
+    activeMemberId: mode === 'client' ? safeActiveMemberId : undefined,
     userId: user?.uid,
     userEmail: user?.email,
   });
@@ -6583,9 +6684,19 @@ export default function App() {
     role: mode,
     isAdmin,
     isPrimaryAdmin,
-    activeClubId: db.settings.activeClubManagerId,
-    activeCoachId: db.settings.activeCoachId,
-    activeMemberId: db.settings.activeClientMemberId,
+    activeClubId:
+      mode === 'club'
+        ? safeManagedClubId
+        : mode === 'admin' && isAdmin
+        ? db.settings.activeClubManagerId
+        : undefined,
+    activeCoachId:
+      mode === 'coach'
+        ? safeActiveCoachId
+        : mode === 'admin' && isAdmin
+        ? db.settings.activeCoachId
+        : undefined,
+    activeMemberId: mode === 'client' ? safeActiveMemberId : undefined,
     userId: user?.uid,
     userEmail: user?.email,
   });
@@ -6711,7 +6822,7 @@ export default function App() {
         );
         if (!existingReq) {
           const nowIso = new Date().toISOString();
-          const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
+          const activeClub = activeOwnedClub;
           const syncedPreview = upsertSingleRoleRequest(
             db.roleRequests || [],
             db.clubRoleRequests || [],
@@ -6819,7 +6930,10 @@ export default function App() {
     }
     closeAdDetail();
     setMode(nextRole);
-    handleUpdateSettings({ activeRole: nextRole === 'admin' ? 'visiteur' : nextRole });
+    const nextSettingsRole = nextRole === 'admin' ? 'visiteur' : nextRole;
+    handleUpdateSettings(
+      buildScopedSettingsPatch(db.settings, nextSettingsRole, { isAdmin: hasAdminAccess })
+    );
     if (nextRole === 'client') {
       setClientView('home');
     } else {
@@ -7105,33 +7219,23 @@ export default function App() {
 
             <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 shrink-0">
               <div className="flex items-center gap-3">
-                <SafeImage
-                  src={
-                    mode === 'club'
-                      ? getClubLogo(db.clubs.find((c) => c.id === db.settings.activeClubManagerId))
-                      : getCoachAvatar((db.coaches || []).find((c) => c.id === db.settings.activeCoachId))
-                  }
-                  alt="Profil actif"
-                  className="h-9 w-9 rounded-full object-cover shrink-0 ring-2 ring-apricot-400/70 bg-white"
-                />
+                {activeProfileIdentity.avatarUrl ? (
+                  <SafeImage
+                    src={activeProfileIdentity.avatarUrl}
+                    alt={activeProfileIdentity.displayName}
+                    className="h-9 w-9 rounded-full object-cover shrink-0 ring-2 ring-apricot-400/70 bg-white"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-petrol-800 text-xs font-extrabold text-apricot-300 ring-2 ring-apricot-400/70">
+                    {(activeProfileIdentity.displayName || 'U')[0].toUpperCase()}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {mode === 'coach'
-                      ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
-                      : mode === 'club'
-                      ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.managerName || 'Responsable Club'
-                      : mode === 'visiteur' || mode === 'extra'
-                      ? user?.displayName || 'Visiteur'
-                      : user?.displayName || user?.email || 'Administrateur'}
+                    {activeProfileIdentity.displayName}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {mode === 'coach'
-                      ? 'Rôle : Coach'
-                      : mode === 'club'
-                      ? db.clubs.find((c) => c.id === db.settings.activeClubManagerId)?.name || 'Club'
-                      : mode === 'visiteur' || mode === 'extra'
-                      ? 'Rôle : Visiteur'
-                      : 'Rôle : Administrateur'}
+                    {activeProfileIdentity.subtitle}
                   </p>
                 </div>
               </div>
@@ -7743,9 +7847,7 @@ export default function App() {
               const targetClub = mode === 'club'
                 ? ownedClubsForSession.find((c) => c.id === safeManagedClubId) || ownedClubsForSession[0]
                 : undefined;
-              const targetCoach = mode === 'coach'
-                ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId) || db.coaches?.[0]
-                : undefined;
+              const targetCoach = mode === 'coach' ? activeOwnedCoach : undefined;
               const lastData = mode === 'club' ? targetClub?.lastUpdatedAt : targetCoach?.lastUpdatedAt;
               const lastSched = mode === 'club'
                 ? targetClub?.scheduleUpdatedAt || targetClub?.lastUpdatedAt
@@ -7820,7 +7922,7 @@ export default function App() {
               <IntuitiveAssistantBar
                 db={db}
                 role={mode}
-                activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                activeMember={activeClientMember}
                 onNavigateAdmin={(v) => {
                   closeAdDetail();
                   setAdminView(v);
@@ -7871,15 +7973,38 @@ export default function App() {
                       allowedClubIds={
                         mode === 'club' ? ownedClubsForSession.map((c) => c.id) : undefined
                       }
-                      scopedCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+                      scopedCoachId={
+                        mode === 'coach'
+                          ? safeActiveCoachId
+                          : db.settings.activeCoachId || db.coaches?.[0]?.id
+                      }
+                      allowedCoachIds={
+                        mode === 'coach' ? ownedCoachesForSession.map((c) => c.id) : undefined
+                      }
                       onChangeScopedClub={(clubId) => {
                         if (mode === 'club' && !ownedClubsForSession.some((c) => c.id === clubId)) {
                           pushToast('Vous ne pouvez piloter que votre propre club.', 'error');
                           return;
                         }
-                        handleUpdateSettings({ activeClubManagerId: clubId });
+                        handleUpdateSettings(
+                          buildScopedSettingsPatch(db.settings, mode, {
+                            isAdmin,
+                            clubId,
+                          })
+                        );
                       }}
-                      onChangeScopedCoach={(coachId) => handleUpdateSettings({ activeCoachId: coachId })}
+                      onChangeScopedCoach={(coachId) => {
+                        if (mode === 'coach' && !ownedCoachesForSession.some((c) => c.id === coachId)) {
+                          pushToast('Vous ne pouvez piloter que votre propre profil coach.', 'error');
+                          return;
+                        }
+                        handleUpdateSettings(
+                          buildScopedSettingsPatch(db.settings, mode, {
+                            isAdmin,
+                            coachId,
+                          })
+                        );
+                      }}
                       onSaveEvent={handleSaveEvent}
                       onSwapEvents={handleSwapEvents}
                       onDeleteEvent={handleDeleteEvent}
@@ -8079,7 +8204,7 @@ export default function App() {
                         mode === 'club'
                           ? safeManagedClubId || 'all'
                           : mode === 'coach'
-                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.primaryClubId || 'all'
+                          ? activeOwnedCoach?.primaryClubId || 'all'
                           : 'all'
                       }
                       lockedClubId={
@@ -8130,9 +8255,9 @@ export default function App() {
                       defaultAdvertiserName={
                         user?.displayName?.trim() ||
                         (mode === 'coach'
-                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                          ? activeOwnedCoach?.name || 'Coach'
                           : mode === 'club'
-                          ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.name || 'Club'
+                          ? activeOwnedClub?.name || 'Club'
                           : user?.email?.split('@')[0] || db.settings.organizationName)
                       }
                       initialEditAdId={pendingEditAdId}
@@ -8203,7 +8328,7 @@ export default function App() {
                       }
                       scopedCoachId={
                         mode === 'coach'
-                          ? db.settings.activeCoachId || db.coaches?.[0]?.id
+                          ? safeActiveCoachId
                           : undefined
                       }
                       onMarkAttendance={handleMarkAttendance}
@@ -8242,7 +8367,7 @@ export default function App() {
                     <ClubsMapView
                       db={db}
                       role="coach"
-                      activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+                      activeCoachId={safeActiveCoachId}
                       heading="Ma localisation & carte des clubs"
                       subtitle="Glissez votre pointeur vert ou cliquez sur la carte pour préciser votre position exacte et aider les adhérents à vous trouver."
                       onSaveCoachLocation={handleUpdateCoachLocation}
@@ -8279,9 +8404,9 @@ export default function App() {
                       scopedClubId={mode === 'club' ? safeManagedClubId : undefined}
                       authorName={
                         mode === 'coach'
-                          ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                          ? activeOwnedCoach?.name || 'Coach'
                           : mode === 'club'
-                          ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.managerName || 'Club'
+                          ? activeOwnedClub?.managerName || 'Club'
                           : mode === 'visiteur' || mode === 'extra'
                           ? user?.displayName || 'Visiteur'
                           : 'Administrateur'
@@ -8304,9 +8429,9 @@ export default function App() {
                         role={mode}
                         authorName={
                           mode === 'coach'
-                            ? (db.coaches || []).find((c) => c.id === db.settings.activeCoachId)?.name || 'Coach'
+                            ? activeOwnedCoach?.name || 'Coach'
                             : mode === 'club'
-                            ? ownedClubsForSession.find((c) => c.id === safeManagedClubId)?.managerName || 'Club'
+                            ? activeOwnedClub?.managerName || 'Club'
                             : mode === 'visiteur' || mode === 'extra'
                             ? user?.displayName || 'Visiteur'
                             : 'Administrateur'
@@ -8315,7 +8440,9 @@ export default function App() {
                         activeClubId={
                           mode === 'club'
                             ? safeManagedClubId
-                            : db.settings.activeClubManagerId || db.clubs[0]?.id
+                            : mode === 'admin' && isAdmin
+                            ? db.settings.activeClubManagerId
+                            : undefined
                         }
                         onAddFeedback={handleAddFeedback}
                         onUpdateFeedback={handleUpdateFeedback}
@@ -8405,7 +8532,7 @@ export default function App() {
                   {adminView === 'challenges' && (
                     <ChallengesView
                       db={db}
-                      activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                      activeMember={activeClientMember}
                       onClaimChallenge={handleClaimChallenge}
                     />
                   )}
@@ -8413,7 +8540,7 @@ export default function App() {
                     <InnovationHubView
                       db={db}
                       role={mode}
-                      activeMember={db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]}
+                      activeMember={activeClientMember}
                       onCreateMatchProposal={handleCreateMatchProposal}
                       onConfirmMatchProposal={handleConfirmMatchProposal}
                       onUpdateHappyHour={handleUpdateHappyHour}
@@ -8460,9 +8587,17 @@ export default function App() {
                       activeClubId={
                         mode === 'club'
                           ? safeManagedClubId
-                          : db.settings.activeClubManagerId || db.clubs[0]?.id
+                          : mode === 'admin' && isAdmin
+                          ? db.settings.activeClubManagerId
+                          : undefined
                       }
-                      activeCoachId={db.settings.activeCoachId || db.coaches?.[0]?.id}
+                      activeCoachId={
+                        mode === 'coach'
+                          ? safeActiveCoachId
+                          : mode === 'admin' && isAdmin
+                          ? db.settings.activeCoachId
+                          : undefined
+                      }
                       userEmail={user?.email || undefined}
                       initialManagerTab={coachHubInitialManagerTab}
                       initialCoachTab={coachHubInitialCoachTab}
@@ -8489,6 +8624,9 @@ export default function App() {
                       db={db}
                       role={mode}
                       userDisplayName={user?.displayName || undefined}
+                      activeClubId={mode === 'club' ? safeManagedClubId : undefined}
+                      activeCoachId={mode === 'coach' ? safeActiveCoachId : undefined}
+                      activeMemberId={undefined}
                       initialCoachId={pendingPublicCoachId}
                       onConsumeInitialCoach={() => setPendingPublicCoachId(null)}
                       onBack={() => setAdminView(ROLE_DEFAULT_VIEW[mode])}
@@ -8586,11 +8724,21 @@ export default function App() {
                   )}
                   <ClientPortal
                     db={db}
+                    allowedMembers={ownedMembersForSession}
                     activeView={clientView}
                     onChangeView={setClientView}
-                    onChangeClientMember={(memberId) =>
-                      handleUpdateSettings({ activeClientMemberId: memberId })
-                    }
+                    onChangeClientMember={(memberId) => {
+                      if (!ownedMembersForSession.some((m) => m.id === memberId)) {
+                        pushToast('Vous ne pouvez consulter que votre propre profil adhérent.', 'error');
+                        return;
+                      }
+                      handleUpdateSettings(
+                        buildScopedSettingsPatch(db.settings, 'client', {
+                          isAdmin,
+                          memberId,
+                        })
+                      );
+                    }}
                     onToggleRegister={handleToggleRegister}
                     onRechargeSelf={handleRechargeCard}
                     onAddFeedback={handleAddFeedback}
@@ -8798,14 +8946,13 @@ export default function App() {
         )}
 
         {(() => {
-          const qrMember =
-            db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+          const qrMember = activeClientMember;
           const qrCard = qrMember
             ? db.prepaidCards.find(
                 (c) => c.id === qrMember.prepaidCardId || c.memberId === qrMember.id
               )
             : undefined;
-          const qrClub = qrMember ? db.clubs.find((c) => c.id === qrMember.clubId) : db.clubs[0];
+          const qrClub = qrMember ? db.clubs.find((c) => c.id === qrMember.clubId) : undefined;
           return (
             <FullscreenQrModal
               open={fullscreenQrOpen}
@@ -8814,11 +8961,11 @@ export default function App() {
               card={qrCard}
               club={qrClub}
               currency={db.settings.currency}
-              fallbackName={user?.displayName || user?.email || db.settings.organizationName}
+              fallbackName={user?.displayName || user?.email || activeProfileIdentity.displayName}
               fallbackCode={
                 user?.uid
                   ? `PC-${user.uid.slice(0, 6).toUpperCase()}`
-                  : `PC-${(db.clubs[0]?.id || 'CLUB').slice(0, 6).toUpperCase()}`
+                  : 'PC-GUEST'
               }
             />
           );
@@ -8902,9 +9049,7 @@ export default function App() {
           darkMode={db.settings.darkMode}
           pillars={computeKiboPillars(
             db,
-            mode === 'client'
-              ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
-              : undefined
+            mode === 'client' ? activeClientMember : undefined
           )}
           onClose={() => handleUpdateSettings({ showCompanion: false })}
         />
@@ -8998,11 +9143,7 @@ export default function App() {
             setPendingRequestCoachId(null);
           }}
           db={db}
-          activeMember={
-            mode === 'client'
-              ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
-              : undefined
-          }
+          activeMember={mode === 'client' ? activeClientMember : undefined}
           userId={user?.uid}
           userName={user?.displayName}
           userEmail={user?.email}
@@ -9031,7 +9172,7 @@ export default function App() {
                 mode === 'club'
                   ? safeManagedClubId
                   : mode === 'client'
-                  ? db.members.find((m) => m.id === db.settings.activeClientMemberId)?.clubId
+                  ? activeClientMember?.clubId
                   : undefined
               }
               onClickAd={handleClickAd}

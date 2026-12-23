@@ -103,6 +103,7 @@ export interface PlanDefinition {
 
 export interface Member {
   id: string;
+  ownerUid?: string;
   memberCode: string;
   fullName: string;
   email: string;
@@ -258,6 +259,7 @@ export interface AppSettings {
   activeRole?: AppRole;
   activeClubManagerId?: string;
   activeCoachId?: string;
+  activeScope?: ActiveSessionScopeState;
   ghibliAtmosphere?: boolean;
   showCompanion?: boolean;
   seasonTheme?: SeasonEventTheme;
@@ -301,6 +303,7 @@ export interface CoachServiceOffer {
 
 export interface CoachProfile {
   id: string;
+  ownerUid?: string;
   name: string;
   email: string;
   phone: string;
@@ -1177,6 +1180,77 @@ export interface UserCloudProfile {
 
 export type AppRole = 'admin' | 'club' | 'coach' | 'client' | 'extra' | 'visiteur';
 export type AppMode = AppRole;
+
+export type UnifiedEntityType = 'user' | 'club' | 'coach' | 'member' | 'role_profile';
+
+export type UnifiedRequestSource =
+  | 'club_role'
+  | 'role_change'
+  | 'coach_application'
+  | 'membership_coaching';
+
+export interface IdentityOwnerRef {
+  ownerUid?: string;
+  email?: string;
+}
+
+export interface UnifiedProfileSummary extends IdentityOwnerRef {
+  id: string;
+  entityType: UnifiedEntityType;
+  role: AppRole;
+  displayName: string;
+  subtitle: string;
+  avatarUrl?: string;
+  clubId?: string;
+  clubIds?: string[];
+  city?: string;
+  status: ModerationStatus;
+  isPublic: boolean;
+}
+
+export interface ActiveSessionScopeState {
+  role: AppRole;
+  profileId?: string;
+  clubId?: string;
+  coachId?: string;
+  memberId?: string;
+}
+
+export interface UnifiedSessionScope {
+  role: AppRole;
+  isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  userUid?: string;
+  userEmail?: string;
+  storageScopeKey: string;
+  activeClubId?: string;
+  activeCoachId?: string;
+  activeMemberId?: string;
+  ownedClubIds: Set<string>;
+  ownedCoachIds: Set<string>;
+  ownedMemberIds: Set<string>;
+  identity: UnifiedProfileSummary;
+  profiles: UnifiedProfileSummary[];
+}
+
+export interface UnifiedRoleRequestRecord {
+  id: string;
+  source: UnifiedRequestSource;
+  ownerUid?: string;
+  applicantName: string;
+  email: string;
+  requestedRole: AppRole;
+  targetType: 'admin' | 'club' | 'coach';
+  targetId?: string;
+  targetName?: string;
+  clubId?: string;
+  status: ModerationStatus;
+  rawStatus: string;
+  requestedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  reason?: string;
+}
 
 export type AdminView =
   | 'dashboard'

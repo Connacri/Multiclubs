@@ -144,6 +144,7 @@ import { isFeatureVisibleForRole } from '../../utils/featureVisibility';
 
 export function ClientPortal({
   db,
+  allowedMembers,
   activeView,
   onChangeView,
   onChangeClientMember,
@@ -221,6 +222,7 @@ export function ClientPortal({
   onSelectPendingItem,
 }: {
   db: PulseClubDatabase;
+  allowedMembers?: Member[];
   activeView: ClientView;
   onChangeView: (view: ClientView) => void;
   onChangeClientMember: (memberId: string) => void;
@@ -339,8 +341,10 @@ export function ClientPortal({
       return next;
     });
   };
+  const selectableMembers = allowedMembers ?? db.members;
   const member =
-    db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0];
+    selectableMembers.find((m) => m.id === db.settings.activeClientMemberId) ||
+    selectableMembers[0];
   const card = member
     ? db.prepaidCards.find((c) => c.id === member.prepaidCardId || c.memberId === member.id)
     : undefined;
@@ -628,18 +632,24 @@ export function ClientPortal({
           </nav>
 
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <select
-              value={member.id}
-              onChange={(e) => onChangeClientMember(e.target.value)}
-              aria-label="Choisir le profil adhérent affiché"
-              className="min-w-0 min-h-[44px] flex-1 sm:flex-none rounded-xl border border-petrol-900/15 bg-white px-3.5 py-2 text-sm font-medium text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
-            >
-              {db.members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName}
-                </option>
-              ))}
-            </select>
+            {selectableMembers.length > 1 ? (
+              <select
+                value={member.id}
+                onChange={(e) => onChangeClientMember(e.target.value)}
+                aria-label="Choisir le profil adhérent affiché"
+                className="min-w-0 min-h-[44px] flex-1 sm:flex-none rounded-xl border border-petrol-900/15 bg-white px-3.5 py-2 text-sm font-medium text-petrol-900 dark:border-white/15 dark:bg-petrol-900 dark:text-slate-100"
+              >
+                {selectableMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="inline-flex min-h-[44px] items-center rounded-xl border border-petrol-900/10 bg-petrol-50/70 px-3.5 text-sm font-semibold text-petrol-900 truncate dark:border-white/10 dark:bg-white/5 dark:text-slate-100">
+                {member.fullName}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => onChangeView('public_preview')}
