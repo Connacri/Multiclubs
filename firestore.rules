@@ -118,7 +118,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'impressions', 'updatedAt'])
         )
       );
-      allow delete: if isValidId(adId) && (isAdmin() || (isVerified() && isDocOwner('ownerUid')));
+      allow delete: if isPrimaryAdmin() || (isValidId(adId) && (isAdmin() || (isVerified() && isDocOwner('ownerUid'))));
     }
 
     // ─── 3b. Demandes de rôle Club : validation publique réservée à forslog@gmail.com ──
@@ -150,7 +150,7 @@ service cloud.firestore {
           ])
         )
       );
-      allow delete: if isValidId(id) && isAdmin();
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
     }
 
     // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────
@@ -195,7 +195,7 @@ service cloud.firestore {
           && request.resource.data.isPublic == false
           && request.resource.data.moderationStatus == 'en_attente')
       );
-      allow delete: if isValidId(id) && isAdmin();
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
       allow update: if isValidId(id) && (
         isPrimaryAdmin()
         || (isAdmin()
@@ -228,10 +228,10 @@ service cloud.firestore {
           && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
         )
       );
-      allow delete: if isValidId(id) && (
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && (
         isAdmin()
         || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
-      );
+      ));
     }
 
     match /tournaments/{id} {
@@ -254,10 +254,10 @@ service cloud.firestore {
           && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
         )
       );
-      allow delete: if isValidId(id) && (
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && (
         isAdmin()
         || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
-      );
+      ));
     }
 
     match /holidays/{id} {
@@ -283,14 +283,14 @@ service cloud.firestore {
           && (!('creatorUid' in resource.data) || request.resource.data.creatorUid == resource.data.creatorUid)
         )
       );
-      allow delete: if isValidId(id) && (
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && (
         isAdmin()
         || (
           resource.data.scope == 'club'
           && ('clubId' in resource.data)
           && isClubOwner(resource.data.clubId)
         )
-      );
+      ));
     }
 
     // ─── 6. Contenu public créé par les utilisateurs vérifiés ─────────
@@ -329,11 +329,11 @@ service cloud.firestore {
         )
         || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'isAvailable', 'updatedAt']))
       );
-      allow delete: if isValidId(id) && (
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && (
         isAdmin()
         || (isVerified() && isDocOwner('ownerUid'))
         || (resource.data.creatorRole == 'club' && ('clubId' in resource.data) && isClubOwner(resource.data.clubId))
-      );
+      ));
     }
 
     match /groups/{groupId} {
@@ -361,11 +361,11 @@ service cloud.firestore {
         )
         || (isVerified() && resource.data.isPublic == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'updatedAt']))
       );
-      allow delete: if isValidId(groupId) && (
+      allow delete: if isPrimaryAdmin() || (isValidId(groupId) && (
         isAdmin()
         || (isVerified() && isDocOwner('creatorUid'))
         || (('clubId' in resource.data) && isClubOwner(resource.data.clubId))
-      );
+      ));
 
       match /memberships/{memberUid} {
         allow read: if isOwner(memberUid) || isAdmin()
@@ -456,16 +456,31 @@ service cloud.firestore {
       allow create, update, delete: if isPrimaryAdmin();
     }
 
-    // Journal append-only des actions Founder (référentiels).
+    // Journal des actions Founder (référentiels) : mise à jour interdite, suppression forcée Founder uniquement.
     match /platform_catalog_audit/{auditId} {
       allow read, create: if isPrimaryAdmin();
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isPrimaryAdmin();
     }
 
     // Configuration globale de visibilité des onglets/features (Founder uniquement en écriture).
     match /platform_config/{docId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if isPrimaryAdmin() && isValidId(docId);
+      allow create, update: if isPrimaryAdmin() && isValidId(docId);
+      allow delete: if isPrimaryAdmin();
+    }
+
+    // Purge forcée des sous-collections orphelines (Founder vérifié uniquement).
+    match /{path=**}/items/{itemId} {
+      allow read, delete: if isPrimaryAdmin();
+    }
+
+    match /{path=**}/memberships/{memberUid} {
+      allow read, delete: if isPrimaryAdmin();
+    }
+
+    match /{path=**}/private/{docId} {
+      allow read, delete: if isPrimaryAdmin();
     }
 
     // ─── 8. Journal d'audit global (visible UNIQUEMENT par le Founder principal) ──
@@ -512,7 +527,8 @@ service cloud.firestore {
         && isValidId(logId)
         && request.resource.data.id == logId
         && isValidFounderAuditLog(request.resource.data);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isPrimaryAdmin();
     }
   }
 }

@@ -8117,6 +8117,14 @@ export default function App() {
                       clubs={db.clubs}
                       isPrimaryAdmin={isPrimaryAdmin}
                       onLogAuditEvent={emitAudit}
+                      onDataWiped={(options) => {
+                        if (options?.resetLocal) {
+                          void clearLocalDatabase(db.settings).then((empty) => {
+                            setDb(empty);
+                            pushToast('Collections Cloud et cache local réinitialisés.', 'info');
+                          });
+                        }
+                      }}
                     />
                   )}
                   {adminView === 'feature_visibility' && mode === 'admin' && isPrimaryAdmin && (

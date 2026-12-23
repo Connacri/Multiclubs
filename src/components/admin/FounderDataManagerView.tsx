@@ -152,6 +152,7 @@ export interface FounderDataManagerViewProps {
   onLogAuditEvent?: (
     input: Omit<CreateAuditLogInput, 'actorUid' | 'actorEmail' | 'actorName' | 'actorRole'>
   ) => void;
+  onDataWiped?: (options?: { resetLocal?: boolean }) => void;
 }
 
 export function FounderDataManagerView({
@@ -160,6 +161,7 @@ export function FounderDataManagerView({
   isPrimaryAdmin = false,
   initialTab = 'referentiels',
   onLogAuditEvent,
+  onDataWiped,
 }: FounderDataManagerViewProps = {}) {
   const [activeTab, setActiveTab] = useState<'referentiels' | 'journal'>(initialTab);
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
@@ -511,10 +513,11 @@ export function FounderDataManagerView({
         isPrimaryAdmin={isPrimaryAdmin}
         catalogCategoryIds={CATEGORIES.map((item) => item.id)}
         onLogAuditEvent={onLogAuditEvent}
-        onDataWiped={() => {
+        onDataWiped={(options) => {
           setItems([]);
           setCursor(null);
           setHasMore(true);
+          onDataWiped?.(options);
           void loadPage(true);
         }}
       />
