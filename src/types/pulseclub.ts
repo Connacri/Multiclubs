@@ -267,6 +267,15 @@ export interface AppSettings {
   customRoomsByClub?: Record<string, string[]>;
   customSessionKinds?: string[];
   customDisciplines?: string[];
+  featureVisibility?: FeatureVisibilityConfig;
+}
+
+export type FeatureVisibilityRole = 'club' | 'coach' | 'client' | 'visiteur' | 'admin';
+
+export interface FeatureVisibilityConfig {
+  hiddenByRole: Partial<Record<FeatureVisibilityRole, string[]>>;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export type CoachAffiliationType = 'club' | 'independant';

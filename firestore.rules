@@ -296,6 +296,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Configuration globale de visibilité des onglets/features (Founder uniquement en écriture).
+    match /platform_config/{docId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isPrimaryAdmin() && isValidId(docId);
+    }
+
     // ─── 8. Journal d'audit global (visible UNIQUEMENT par le Founder principal) ──
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');

@@ -12,6 +12,7 @@ import {
   PlayCircle,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Trophy,
   UserCheck,
@@ -48,6 +49,9 @@ import {
   DocumentThumbnailCard,
   type DocumentPreviewItem,
 } from '../shared/DocumentPreviewModal';
+import type { FeatureVisibilityConfig } from '../../types/pulseclub';
+import { countTotalHiddenFeatures } from '../../utils/featureVisibility';
+import { FounderFeatureVisibilityPanel } from './FounderFeatureVisibilityPanel';
 
 export type GovernableEntityKind =
   | 'club'
@@ -94,9 +98,10 @@ export interface GovernanceActions {
     customMessage?: string
   ) => void;
   onUpdateThresholdDays: (days: number) => void;
+  onSaveFeatureVisibility?: (next: FeatureVisibilityConfig) => void;
 }
 
-export type GovernanceTab = 'validations' | 'freshness' | 'people' | 'content';
+export type GovernanceTab = 'validations' | 'freshness' | 'people' | 'content' | 'visibility';
 
 interface PendingActionModal {
   kind: GovernableEntityKind;
@@ -476,6 +481,16 @@ export function GovernanceView({
               count: tournaments.length + groups.length + catalogItems.length,
               icon: CalendarClock,
             },
+            ...(isPrimaryAdmin
+              ? [
+                  {
+                    id: 'visibility' as const,
+                    label: 'Onglets & Features',
+                    count: countTotalHiddenFeatures(db.settings.featureVisibility),
+                    icon: SlidersHorizontal,
+                  },
+                ]
+              : []),
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -1500,6 +1515,15 @@ export function GovernanceView({
             </div>
           </section>
         </div>
+      )}
+
+      {/* TAB 5: FOUNDER FEATURE & TAB VISIBILITY CONTROL */}
+      {tab === 'visibility' && isPrimaryAdmin && (
+        <FounderFeatureVisibilityPanel
+          config={db.settings.featureVisibility}
+          actorEmail={actorEmail}
+          onSaveConfig={(next) => actions.onSaveFeatureVisibility?.(next)}
+        />
       )}
 
       {/* Confirm Pause / Suspend / Revoke / Delete Modal */}

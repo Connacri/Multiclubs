@@ -140,6 +140,7 @@ import {
   getNotificationPermissionState,
   requestBrowserNotificationPermission,
 } from '../../utils/smartReminders';
+import { isFeatureVisibleForRole } from '../../utils/featureVisibility';
 
 export function ClientPortal({
   db,
@@ -432,7 +433,7 @@ export function ClientPortal({
   );
 
   type ClientHubId = 'today' | 'activities' | 'community' | 'space';
-  const hubs: {
+  const allHubs: {
     id: ClientHubId;
     label: string;
     mobileLabel: string;
@@ -494,9 +495,35 @@ export function ClientPortal({
       ],
     },
   ];
+  const visibilityCfg = db.settings.featureVisibility;
+  const hubs = useMemo(
+    () =>
+      allHubs
+        .map((hub) => {
+          const visibleItems = hub.items.filter((it) =>
+            isFeatureVisibleForRole(visibilityCfg, 'client', it.id)
+          );
+          if (visibleItems.length === 0) return null;
+          const nextDefault = visibleItems.some((it) => it.id === hub.defaultView)
+            ? hub.defaultView
+            : visibleItems[0].id;
+          return { ...hub, defaultView: nextDefault, items: visibleItems };
+        })
+        .filter((h): h is (typeof allHubs)[number] => Boolean(h)),
+    [allHubs, visibilityCfg]
+  );
+
+  useEffect(() => {
+    if (
+      activeView !== 'home' &&
+      !isFeatureVisibleForRole(visibilityCfg, 'client', activeView)
+    ) {
+      onChangeView('home');
+    }
+  }, [activeView, visibilityCfg, onChangeView]);
 
   const activeHub =
-    hubs.find((hub) => hub.items.some((item) => item.id === activeView)) || hubs[0];
+    hubs.find((hub) => hub.items.some((item) => item.id === activeView)) || hubs[0] || allHubs[0];
 
   if (!member) {
     if (activeView === 'profile') {

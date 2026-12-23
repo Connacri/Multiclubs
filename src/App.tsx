@@ -188,11 +188,13 @@ import {
   saveTournamentToCloud,
   subscribeCatalogItems,
   subscribeClubRoleRequests,
+  subscribeFeatureVisibility,
   subscribePublicAds,
   fetchAccessibleClubs,
   subscribePublicClubs,
   subscribePublicScheduleEvents,
   subscribePublicTournaments,
+  saveFeatureVisibilityToCloud,
   updateAdStatusInCloud,
   updateCatalogOrderStatusCloud,
   updateClubRoleRequestStatusInCloud,
@@ -297,6 +299,11 @@ import {
   upsertSingleRoleRequest,
 } from './utils/roleRequestLogic';
 import { useAutoCompactMobileButtons } from './utils/mobileCompactButtons';
+import {
+  isFeatureVisibleForRole,
+  sanitizeFeatureVisibility,
+} from './utils/featureVisibility';
+import type { FeatureVisibilityConfig } from './types/pulseclub';
 
 function getSafeMembershipPlan(
   plans: PulseClubDatabase['plans'] | null | undefined,
@@ -1313,6 +1320,57 @@ export default function App() {
     );
     return () => unsub();
   }, [dbHydrated, authReady, user, isAdmin]);
+
+  // Real-time Firestore listener for Founder-managed tab/feature visibility
+  useEffect(() => {
+    if (!dbHydrated || !authReady || !user) return;
+    const unsub = subscribeFeatureVisibility(
+      (remoteConfig) => {
+        const clean = sanitizeFeatureVisibility(remoteConfig);
+        setDb((prev) => {
+          if (!prev) return prev;
+          const next = {
+            ...prev,
+            settings: { ...prev.settings, featureVisibility: clean },
+          };
+          void saveLocalDatabase(next);
+          return next;
+        });
+      },
+      () => {
+        // Keep local featureVisibility when rules aren't deployed or offline
+      }
+    );
+    return () => unsub();
+  }, [dbHydrated, authReady, user?.uid]);
+
+  // Redirect active workspace tab if Founder hides it for the current role
+  useEffect(() => {
+    if (!db || mode === 'client' || adminView === 'public_preview') return;
+    if (
+      isFeatureVisibleForRole(db.settings.featureVisibility, mode, adminView, {
+        isPrimaryAdmin,
+      })
+    ) {
+      return;
+    }
+    const navForMode =
+      mode === 'club'
+        ? CLUB_NAV
+        : mode === 'coach'
+        ? COACH_NAV
+        : mode === 'visiteur' || mode === 'extra'
+        ? VISITOR_NAV
+        : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
+    const firstVisible = navForMode.find((item) =>
+      isFeatureVisibleForRole(db.settings.featureVisibility, mode, item.id, {
+        isPrimaryAdmin,
+      })
+    );
+    if (firstVisible && firstVisible.id !== adminView) {
+      setAdminView(firstVisible.id);
+    }
+  }, [db, mode, adminView, isPrimaryAdmin]);
 
   // Resilient offline sync queue monitoring
   const runSyncFlush = useCallback(async () => {
@@ -6259,7 +6317,7 @@ export default function App() {
       setAdminView('notifications');
     }
   };
-  const activeNav =
+  const baseNav =
     mode === 'club'
       ? CLUB_NAV
       : mode === 'coach'
@@ -6267,6 +6325,11 @@ export default function App() {
       : mode === 'visiteur' || mode === 'extra'
       ? VISITOR_NAV
       : ADMIN_NAV.filter((item) => item.id !== 'founder_data' || isPrimaryAdmin);
+  const activeNav = baseNav.filter((item) =>
+    isFeatureVisibleForRole(db.settings.featureVisibility, mode, item.id, {
+      isPrimaryAdmin,
+    })
+  );
   const isPublicPreviewActive = adminView === 'public_preview';
   const handleTogglePublicPreview = () => {
     closeAdDetail();
@@ -7590,6 +7653,24 @@ export default function App() {
                         onSendMonthlyWarning: handleSendMonthlyWarning,
                         onUpdateThresholdDays: (days) =>
                           handleUpdateSettings({ monthlyWarningDaysThreshold: days }),
+                        onSaveFeatureVisibility: (next: FeatureVisibilityConfig) => {
+                          const clean = sanitizeFeatureVisibility(next);
+                          handleUpdateSettings({ featureVisibility: clean });
+                          if (user && isPrimaryAdmin && user.emailVerified) {
+                            void saveFeatureVisibilityToCloud(user, clean)
+                              .then(() => {
+                                pushToast('Visibilité des onglets synchronisée pour tous les rôles.', 'success');
+                              })
+                              .catch(() => {
+                                pushToast(
+                                  'Enregistré localement. Déployez firestore.rules pour la synchro Cloud multi-utilisateurs.',
+                                  'info'
+                                );
+                              });
+                          } else {
+                            pushToast('Visibilité des onglets mise à jour localement.', 'success');
+                          }
+                        },
                       }}
                     />
                   )}

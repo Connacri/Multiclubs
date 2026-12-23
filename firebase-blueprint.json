@@ -1807,6 +1807,17 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "timestamp", "category", "severity", "action", "summary", "actorUid", "actorName", "actorRole", "createdAt"]
+    },
+    "FeatureVisibilityConfig": {
+      "title": "FeatureVisibilityConfig",
+      "description": "Founder-managed visibility map controlling which tabs and features are shown or hidden per role.",
+      "type": "object",
+      "properties": {
+        "hiddenByRole": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["hiddenByRole"]
     }
   },
   "firestore": {
@@ -1925,6 +1936,10 @@
     "/club_role_requests/{requestId}": {
       "schema": { "$ref": "#/entities/ClubRoleRequest" },
       "description": "Club role activation requests validated exclusively by primary admin forslog@gmail.com."
+    },
+    "/platform_config/{docId}": {
+      "schema": { "$ref": "#/entities/FeatureVisibilityConfig" },
+      "description": "Founder-managed platform configuration such as per-role tab/feature visibility (signed-in read, primary admin write)."
     },
     "/founder_audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/FounderAuditLog" },

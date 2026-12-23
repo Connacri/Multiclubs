@@ -51,6 +51,7 @@ import { TimedAdOverlay } from '../shared/TimedAdOverlay';
 import { CoCreationBanner } from '../shared/CoCreationBanner';
 import { EditorialTicketCard, StyledEntityProfileCard } from '../shared/EditorialWidgets';
 import { useAppearance } from '../../contexts/AppearanceContext';
+import { isFeatureVisibleForRole } from '../../utils/featureVisibility';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -122,6 +123,23 @@ export function PublicVisitorShell({
   const [scheduleClubFilter, setScheduleClubFilter] = useState<string>('all');
   const [scheduleDiscFilter, setScheduleDiscFilter] = useState<string>('all');
   const [shareTicket, setShareTicket] = useState<ShareTicketPayload | null>(null);
+
+  const visibleVisitorTabs = useMemo(
+    () =>
+      VISITOR_TABS.filter((item) =>
+        isFeatureVisibleForRole(db.settings.featureVisibility, 'visiteur', item.id)
+      ),
+    [db.settings.featureVisibility]
+  );
+
+  useEffect(() => {
+    if (
+      tab !== 'home' &&
+      !isFeatureVisibleForRole(db.settings.featureVisibility, 'visiteur', tab)
+    ) {
+      setTab('home');
+    }
+  }, [tab, db.settings.featureVisibility]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -371,7 +389,7 @@ export function PublicVisitorShell({
 
           {/* Desktop Public Navigation */}
           <nav className="hidden lg:flex items-center gap-1 bg-petrol-50/80 dark:bg-white/5 p-1 rounded-2xl border border-petrol-900/8 dark:border-white/10">
-            {VISITOR_TABS.map((item) => {
+            {visibleVisitorTabs.map((item) => {
               const Icon = item.icon;
               const active = !selectedAd && tab === item.id;
               return (
@@ -1022,8 +1040,20 @@ export function PublicVisitorShell({
         aria-label="Navigation mobile visiteur"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
       >
-        <div className="pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(30, 34, 61,0.4)] dark:border-white/12 dark:bg-[#1A1E36]/92 p-1.5 grid grid-cols-5 gap-0.5">
-          {VISITOR_TABS.map((item) => {
+        <div
+          className={`pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(30,34,61,0.4)] dark:border-white/12 dark:bg-[#1A1E36]/92 p-1.5 grid gap-0.5 ${
+            visibleVisitorTabs.length <= 1
+              ? 'grid-cols-1'
+              : visibleVisitorTabs.length === 2
+              ? 'grid-cols-2'
+              : visibleVisitorTabs.length === 3
+              ? 'grid-cols-3'
+              : visibleVisitorTabs.length === 4
+              ? 'grid-cols-4'
+              : 'grid-cols-5'
+          }`}
+        >
+          {visibleVisitorTabs.map((item) => {
             const Icon = item.icon;
             const active = !selectedAd && tab === item.id;
             return (

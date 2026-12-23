@@ -3646,3 +3646,47 @@ export function subscribeClubRoleRequests(
   );
 }
 
+export async function saveFeatureVisibilityToCloud(
+  user: User,
+  config: import('../types/pulseclub').FeatureVisibilityConfig
+): Promise<void> {
+  if (!user.emailVerified || !isPrimaryAdminEmail(user.email, BOOTSTRAPPED_ADMIN_EMAIL)) {
+    throw new Error('Seul le Fondateur vérifié peut modifier la visibilité des onglets.');
+  }
+  const path = 'platform_config/feature_visibility';
+  try {
+    await setDoc(doc(firestoreDb, 'platform_config', 'feature_visibility'), {
+      hiddenByRole: config.hiddenByRole || {},
+      updatedAt: config.updatedAt || new Date().toISOString(),
+      updatedBy: clampString(user.email || user.uid, 200),
+      serverUpdatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeFeatureVisibility(
+  onUpdate: (config: import('../types/pulseclub').FeatureVisibilityConfig) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const ref = doc(firestoreDb, 'platform_config', 'feature_visibility');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      onUpdate({
+        hiddenByRole:
+          data.hiddenByRole && typeof data.hiddenByRole === 'object'
+            ? (data.hiddenByRole as import('../types/pulseclub').FeatureVisibilityConfig['hiddenByRole'])
+            : {},
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+        updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
+      });
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
