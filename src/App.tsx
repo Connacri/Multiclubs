@@ -1851,7 +1851,7 @@ export default function App() {
       }
     } else {
       const { id: _unusedId, ...eventFields } = payload;
-      const newEventId = `ev-${Date.now()}`;
+      const newEventId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       updateDb((prev) => ({
         ...prev,
         events: [
@@ -2854,6 +2854,7 @@ export default function App() {
         ? `Club ${clubData.name} validé et ajouté au réseau public.`
         : `Club ${clubData.name} créé en attente de validation par ${PRIMARY_ADMIN_EMAIL}.`
     );
+    return newClub.id;
   };
 
   const handleUpdateClub = (clubId: string, patch: Partial<Omit<Club, 'id'>>) => {
@@ -7967,6 +7968,8 @@ export default function App() {
                       onDeleteClub={handleDeleteClub}
                       onUpdateClubLocation={handleUpdateClubLocation}
                       onUpdateCoachLocation={handleUpdateCoachLocation}
+                      onSaveEvent={handleSaveEvent}
+                      onOpenSchedule={() => setAdminView('schedule')}
                       prefillCoords={pendingClubCoords}
                       onConsumePrefillCoords={() => setPendingClubCoords(null)}
                     />
