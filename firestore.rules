@@ -36,7 +36,7 @@ service cloud.firestore {
     }
 
     function isDocOwner(field) {
-      return isSignedIn() && resource.data[field] == request.auth.uid;
+      return isSignedIn() && (field in resource.data) && resource.data[field] == request.auth.uid;
     }
 
     function setsSelf(field) {
@@ -88,7 +88,7 @@ service cloud.firestore {
     // ─── 3b. Demandes de rôle Club : validation publique réservée à forslog@gmail.com ──
     match /club_role_requests/{id} {
       allow get: if isValidId(id) && (isAdmin() || isDocOwner('userId'));
-      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && ('userId' in resource.data) && resource.data.userId == request.auth.uid);
       allow create: if isValidId(id)
         && setsSelf('userId')
         && request.resource.data.status == 'en_attente'

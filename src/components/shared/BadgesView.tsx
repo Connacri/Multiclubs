@@ -87,12 +87,13 @@ interface BadgesViewProps {
 }
 
 export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
-  const { user, isAdmin } = useFirebase();
+  const { user, authReady, isAdmin } = useFirebase();
   const [tab, setTab] = useState<'members' | 'coaches' | 'clubs' | 'levels'>('members');
   const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
   const [clubsLoading, setClubsLoading] = useState(false);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     let active = true;
     setClubsLoading(true);
     void fetchAccessibleClubs(user, isAdmin, 50)
@@ -108,7 +109,7 @@ export function BadgesView({ db, role, activeMemberId }: BadgesViewProps) {
     return () => {
       active = false;
     };
-  }, [user, isAdmin]);
+  }, [authReady, user, isAdmin]);
 
   const allClubs = useMemo(() => {
     const byId = new Map<string, Club>();

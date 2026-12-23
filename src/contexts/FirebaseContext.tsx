@@ -159,7 +159,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
       const syncedRole = await syncUserProfileOnLogin(cred.user, safeRole);
       const adminFlag = await checkIsAdmin(cred.user);
+      setIsPrimaryAdmin(isBootstrappedAdmin(cred.user));
       setIsAdmin(adminFlag);
+      setAdminResolved(true);
       resolvedRoleUidRef.current = cred.user.uid;
       setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
       setUserPreferredRoleResolved(true);
@@ -183,7 +185,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
         const syncedRole = await syncUserProfileOnLogin(cred.user, safeRole);
         const adminFlag = await checkIsAdmin(cred.user);
+        setIsPrimaryAdmin(isBootstrappedAdmin(cred.user));
         setIsAdmin(adminFlag);
+        setAdminResolved(true);
         resolvedRoleUidRef.current = cred.user.uid;
         setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
         setUserPreferredRoleResolved(true);
@@ -277,7 +281,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         const safeRole: AppRole = preferredRole === 'admin' ? 'visiteur' : preferredRole;
         const syncedRole = await syncUserProfileOnLogin(fresh, safeRole);
         const adminFlag = await checkIsAdmin(fresh);
+        setIsPrimaryAdmin(isBootstrappedAdmin(fresh));
         setIsAdmin(adminFlag);
+        setAdminResolved(true);
         resolvedRoleUidRef.current = fresh.uid;
         setUserPreferredRole(adminFlag ? 'admin' : syncedRole);
         setUserPreferredRoleResolved(true);

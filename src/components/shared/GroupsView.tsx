@@ -74,7 +74,7 @@ export function GroupsView({
   onOpenAdDetail,
   onOpenAdsSpace,
 }: GroupsViewProps) {
-  const { user, isAdmin } = useFirebase();
+  const { user, authReady, isAdmin } = useFirebase();
   const disciplineOptions = useDisciplineCatalog();
   const canManage = role === 'admin' || role === 'club' || role === 'coach';
   const groups = db.groups || [];
@@ -85,6 +85,7 @@ export function GroupsView({
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     let active = true;
     setLoadingClubs(true);
     void fetchAccessibleClubs(user, isAdmin, 50)
@@ -100,7 +101,7 @@ export function GroupsView({
     return () => {
       active = false;
     };
-  }, [user, isAdmin, showCreate]);
+  }, [authReady, user, isAdmin, showCreate]);
 
   const availableClubs = useMemo(() => {
     const byId = new Map<string, Club>();

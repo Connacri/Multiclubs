@@ -11,6 +11,8 @@ import {
   Eye,
   HelpCircle,
   LayoutDashboard,
+  Mail,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -173,7 +175,14 @@ export function RoleAssistantModal({
   onOpenAds,
   onOpenMembershipRequest,
 }: RoleAssistantModalProps) {
-  const { user } = useFirebase();
+  const {
+    user,
+    authReady,
+    resendVerificationEmail,
+    refreshAuthUser,
+    signingIn,
+  } = useFirebase();
+  const [verifyFeedback, setVerifyFeedback] = useState<string>('');
   const disciplineOptions = useDisciplineCatalog();
   const [selectedRole, setSelectedRole] = useState<Exclude<AppRole, 'admin'> | null>(null);
   const [targetType, setTargetType] = useState<'admin' | 'club' | 'coach'>('club');
@@ -200,7 +209,7 @@ export function RoleAssistantModal({
   const [docViewer, setDocViewer] = useState<{ items: DocumentPreviewItem[]; index: number } | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !authReady || !user) return;
     let active = true;
     void fetchAccessibleClubs(user, isAdmin, 50)
       .then((list) => {
@@ -212,7 +221,7 @@ export function RoleAssistantModal({
     return () => {
       active = false;
     };
-  }, [open, user, isAdmin]);
+  }, [open, authReady, user, isAdmin]);
 
   const createdDisciplines = disciplineOptions;
 
@@ -658,6 +667,51 @@ export function RoleAssistantModal({
                         (toute modification repasse en attente de validation des concernés).
                         {existingRequest.targetName ? ` Validateur : ${existingRequest.targetName}.` : ''}
                       </p>
+                      {existingRequest.requestedRole === 'club' && user && !user.emailVerified && (
+                        <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-950 space-y-2 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100">
+                          <p className="font-semibold leading-snug">
+                            Demande enregistrée localement uniquement : votre adresse e-mail n’est pas encore vérifiée.
+                            Cliquez sur le lien reçu par e-mail pour qu’elle soit transmise à {PRIMARY_ADMIN_EMAIL}.
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              disabled={signingIn}
+                              onClick={async () => {
+                                setVerifyFeedback('');
+                                const ok = await resendVerificationEmail();
+                                setVerifyFeedback(
+                                  ok
+                                    ? 'Nouvel e-mail de vérification envoyé. Pensez à vérifier vos spams.'
+                                    : 'Impossible d’envoyer l’e-mail pour le moment.'
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700 disabled:opacity-60 cursor-pointer"
+                            >
+                              <Mail className="h-3 w-3" />
+                              Renvoyer le lien
+                            </button>
+                            <button
+                              type="button"
+                              disabled={signingIn}
+                              onClick={async () => {
+                                setVerifyFeedback('');
+                                const fresh = await refreshAuthUser('visiteur');
+                                setVerifyFeedback(
+                                  fresh?.emailVerified
+                                    ? `E-mail vérifié ! Votre demande est en cours de transmission vers ${PRIMARY_ADMIN_EMAIL}.`
+                                    : 'E-mail non encore vérifié. Ouvrez le lien de confirmation dans votre boîte mail.'
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-white px-3 py-1 font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer dark:bg-transparent dark:text-amber-100"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              J’ai vérifié, actualiser
+                            </button>
+                          </div>
+                          {verifyFeedback && <p className="font-medium">{verifyFeedback}</p>}
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -1599,6 +1653,52 @@ export function RoleAssistantModal({
                     className="field-input"
                   />
                 </div>
+              </div>
+            )}
+
+            {activeCard.role === 'club' && user && !user.emailVerified && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-2 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100">
+                <p className="font-semibold leading-relaxed">
+                  Connexion par e-mail/mot de passe détectée : votre adresse ({user.email}) n’est pas encore vérifiée.
+                  Pour que votre demande de rôle Club soit transmise au Fondateur ({PRIMARY_ADMIN_EMAIL}), confirmez votre e-mail via le lien reçu.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={async () => {
+                      setVerifyFeedback('');
+                      const ok = await resendVerificationEmail();
+                      setVerifyFeedback(
+                        ok
+                          ? 'Nouvel e-mail de vérification envoyé. Pensez à vérifier vos spams.'
+                          : 'Impossible d’envoyer l’e-mail pour le moment.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Mail className="h-3 w-3" />
+                    Renvoyer le lien
+                  </button>
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={async () => {
+                      setVerifyFeedback('');
+                      const fresh = await refreshAuthUser('visiteur');
+                      setVerifyFeedback(
+                        fresh?.emailVerified
+                          ? `E-mail vérifié ! Vous pouvez envoyer la demande vers ${PRIMARY_ADMIN_EMAIL}.`
+                          : 'E-mail non encore vérifié. Ouvrez le lien de confirmation dans votre boîte mail.'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer dark:bg-transparent dark:text-amber-100"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    J’ai vérifié, actualiser
+                  </button>
+                </div>
+                {verifyFeedback && <p className="text-[11px] font-medium">{verifyFeedback}</p>}
               </div>
             )}
 

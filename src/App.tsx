@@ -792,9 +792,9 @@ export default function App() {
   );
 
   const dbHydrated = Boolean(db);
-  // Real-time Firestore listener for public clubs (read-only, bounded limit)
+  // Real-time Firestore listener for clubs (read-only, bounded limit)
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authReady || !user || !adminResolved) return;
     let active = true;
 
     const applyRemoteClubs = (remoteClubs: Club[]) => {
@@ -832,23 +832,11 @@ export default function App() {
       });
     };
 
-    // Immediate one-shot fetch for fast cold-load hydration across all roles/dropdowns
-    void fetchAccessibleClubs(user, isAdmin, 50)
-      .then((list) => applyRemoteClubs(list))
-      .catch(() => {
-        if (isAdmin) {
-          void fetchAccessibleClubs(user, false, 50)
-            .then((list) => applyRemoteClubs(list))
-            .catch(() => {
-              // Offline / quota fallback keeps local clubs functional
-            });
-        }
-      });
-
     const unsub = subscribePublicClubs(
       (remoteClubs) => applyRemoteClubs(remoteClubs),
       () => {
         // If admin listener fails (e.g. claims lag), fall back to public clubs query
+        if (!isAdmin) return;
         void fetchAccessibleClubs(user, false, 50)
           .then((list) => applyRemoteClubs(list))
           .catch(() => {
@@ -862,11 +850,11 @@ export default function App() {
       active = false;
       unsub();
     };
-  }, [dbHydrated, user?.uid, isAdmin]);
+  }, [dbHydrated, authReady, user?.uid, isAdmin, adminResolved]);
 
   // Real-time Firestore listener for public schedule events (read-only, bounded limit)
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authReady || !user) return;
     const unsub = subscribePublicScheduleEvents(
       (remoteEvents) => {
         if (!remoteEvents.length) return;
@@ -899,11 +887,11 @@ export default function App() {
       60
     );
     return () => unsub();
-  }, [dbHydrated]);
+  }, [dbHydrated, authReady, user?.uid]);
 
   // Real-time Firestore listener for public tournaments (read-only, bounded limit)
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authReady || !user) return;
     const unsub = subscribePublicTournaments(
       (remoteTournaments) => {
         if (!remoteTournaments.length) return;
@@ -943,11 +931,11 @@ export default function App() {
       30
     );
     return () => unsub();
-  }, [dbHydrated]);
+  }, [dbHydrated, authReady, user?.uid]);
 
   // Real-time Firestore listener for published active ads (synced into local IndexedDB)
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authReady || !user) return;
     const unsub = subscribePublicAds(
       (remoteAds) => {
         if (!remoteAds.length) return;
@@ -982,7 +970,7 @@ export default function App() {
       40
     );
     return () => unsub();
-  }, [dbHydrated]);
+  }, [dbHydrated, authReady, user?.uid]);
 
   // Real-time Firestore listener for club role requests (Founder receives all; applicant sees own & decisions)
   const autoPushedClubReqIdsRef = useRef<Set<string>>(new Set());
@@ -994,7 +982,7 @@ export default function App() {
   }, [db?.clubRoleRequests]);
 
   useEffect(() => {
-    if (!dbHydrated || !user) return;
+    if (!dbHydrated || !authReady || !user || !adminResolved) return;
     const isAdminReader = Boolean(isAdmin || isPrimaryAdmin);
     const unsub = subscribeClubRoleRequests(
       user,
@@ -1286,11 +1274,11 @@ export default function App() {
       50
     );
     return () => unsub();
-  }, [dbHydrated, user, isAdmin, isPrimaryAdmin]);
+  }, [dbHydrated, authReady, user, isAdmin, isPrimaryAdmin, adminResolved]);
 
   // Real-time Firestore listener for catalog items (synced into local IndexedDB)
   useEffect(() => {
-    if (!dbHydrated) return;
+    if (!dbHydrated || !authReady || !user) return;
     const unsub = subscribeCatalogItems(
       user,
       isAdmin,
@@ -1324,7 +1312,7 @@ export default function App() {
       60
     );
     return () => unsub();
-  }, [dbHydrated, user, isAdmin]);
+  }, [dbHydrated, authReady, user, isAdmin]);
 
   // Resilient offline sync queue monitoring
   const runSyncFlush = useCallback(async () => {
@@ -4939,7 +4927,7 @@ export default function App() {
       clubId: payload.targetType === 'club' ? payload.targetId : undefined,
       metadata: { requestedRole: payload.requestedRole, previousRole: mode, wasUpdate },
     });
-    if (payload.requestedRole !== 'club' || !user?.emailVerified) {
+    if (payload.requestedRole !== 'club') {
       pushToast(
         wasUpdate
           ? `Demande unique mise à jour (${payload.targetName || 'Responsable'}). Elle repasse en attente de validation.`
@@ -6346,6 +6334,24 @@ export default function App() {
         if (!existingReq) {
           const nowIso = new Date().toISOString();
           const activeClub = db.clubs.find((c) => c.id === db.settings.activeClubManagerId) || db.clubs[0];
+          const syncedPreview = upsertSingleRoleRequest(
+            db.roleRequests || [],
+            db.clubRoleRequests || [],
+            {
+              userId: user?.uid,
+              applicantName: user?.displayName || activeClub?.managerName || 'Demandeur Club',
+              email: user?.email || 'club@pulseclub.dz',
+              currentRole: mode,
+              requestedRole: 'club',
+              targetType: 'admin',
+              targetName: `Administration (${PRIMARY_ADMIN_EMAIL})`,
+              clubId: activeClub?.id,
+              clubName: activeClub?.name || 'Nouveau Club',
+              city: activeClub?.city,
+              nowIso,
+            }
+          );
+          const createdClubReq = syncedPreview.clubRoleRequests[0];
           updateDb((prev) => {
             const synced = upsertSingleRoleRequest(
               prev.roleRequests || [],
@@ -6364,10 +6370,14 @@ export default function App() {
                 nowIso,
               }
             );
+            const alignedClubReqs =
+              createdClubReq && synced.clubRoleRequests.length > 0
+                ? [{ ...synced.clubRoleRequests[0], id: createdClubReq.id }, ...synced.clubRoleRequests.slice(1)]
+                : synced.clubRoleRequests;
             return {
               ...prev,
               roleRequests: synced.roleRequests,
-              clubRoleRequests: synced.clubRoleRequests,
+              clubRoleRequests: alignedClubReqs,
               notifications: [
                 {
                   id: `nt-${Date.now()}`,
@@ -6384,11 +6394,42 @@ export default function App() {
               ],
             };
           });
+          if (createdClubReq && user?.emailVerified) {
+            autoPushedClubReqIdsRef.current.add(createdClubReq.id);
+            void saveClubRoleRequestToCloud(user, { ...createdClubReq, userId: user.uid })
+              .then((savedId) => {
+                autoPushedClubReqIdsRef.current.add(savedId);
+                pushToast(
+                  `Demande de club transmise à ${PRIMARY_ADMIN_EMAIL} pour vérification.`,
+                  'success'
+                );
+              })
+              .catch(() => {
+                autoPushedClubReqIdsRef.current.delete(createdClubReq.id);
+                pushToast(
+                  `Envoi Cloud échoué vers ${PRIMARY_ADMIN_EMAIL}. Vérifiez votre connexion.`,
+                  'error'
+                );
+              });
+          } else if (user && !user.emailVerified) {
+            pushToast(
+              `Demande enregistrée localement : vérifiez votre e-mail pour la transmettre à ${PRIMARY_ADMIN_EMAIL}.`,
+              'info'
+            );
+          } else {
+            pushToast(
+              `Validation requise par ${PRIMARY_ADMIN_EMAIL} avant d’activer l’espace Club.`,
+              'info'
+            );
+          }
+        } else {
+          pushToast(
+            user && !user.emailVerified
+              ? `Vérifiez votre e-mail pour transmettre votre demande à ${PRIMARY_ADMIN_EMAIL}.`
+              : `Validation requise par ${PRIMARY_ADMIN_EMAIL} avant d’activer l’espace Club.`,
+            'info'
+          );
         }
-        pushToast(
-          `Validation requise par ${PRIMARY_ADMIN_EMAIL} avant d’activer l’espace Club.`,
-          'info'
-        );
       } else {
         pushToast(
           'Une validation est requise avant d’activer ce rôle. Utilisez l’assistant de demande.',

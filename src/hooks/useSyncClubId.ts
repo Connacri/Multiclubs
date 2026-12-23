@@ -11,14 +11,14 @@ export function useMergedClubs(
   localClubs: Club[] = [],
   options?: { enabled?: boolean; maxCount?: number; refreshKey?: unknown }
 ): { clubs: Club[]; loading: boolean } {
-  const { user, isAdmin } = useFirebase();
+  const { user, authReady, isAdmin } = useFirebase();
   const enabled = options?.enabled !== false;
   const maxCount = options?.maxCount ?? 50;
   const [cloudClubs, setCloudClubs] = useState<Club[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !authReady || !user) return;
     let active = true;
     setLoading(true);
     void fetchAccessibleClubs(user, isAdmin, maxCount)
@@ -36,7 +36,7 @@ export function useMergedClubs(
     return () => {
       active = false;
     };
-  }, [enabled, user, isAdmin, maxCount, options?.refreshKey]);
+  }, [enabled, authReady, user, isAdmin, maxCount, options?.refreshKey]);
 
   const clubs = useMemo(() => {
     const byId = new Map<string, Club>();

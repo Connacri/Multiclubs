@@ -60,6 +60,7 @@ import type {
 import { AD_FORBIDDEN_REASON, canRoleCreateAds } from '../utils/adsPermissions';
 import { isPrimaryAdminEmail } from '../utils/roleAccess';
 import {
+  auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
   firestoreDb,
   handleFirestoreError,
@@ -332,6 +333,9 @@ export async function fetchAccessibleClubs(
   isAdmin: boolean,
   maxCount = 50
 ): Promise<Club[]> {
+  if (!user && !auth.currentUser) {
+    return [];
+  }
   const path = 'clubs';
   const safeMax = Math.max(1, Math.min(100, Math.round(maxCount)));
   try {
