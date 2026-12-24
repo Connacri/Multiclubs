@@ -6,30 +6,30 @@
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Brand Palette: Space Cadet (#1E223D), Gargoyle Gas (#E6D5B7), Orange (#F54F1B) */
-  --color-space-cadet: #1e223d;
+  /* Brand Palette: Deep Teal (#073E46 / #0B7F8C / #39BFBF / #0D0F11), Gargoyle Gas (#E6D5B7), Orange (#F88324) */
+  --color-space-cadet: #073e46;
   --color-gargoyle-gas: #e6d5b7;
-  --color-pulse-orange: #f54f1b;
+  --color-pulse-orange: #f88324;
 
-  /* Space Cadet structural scale (maps legacy petrol-* classes cleanly across the platform) */
-  --color-petrol-950: #111324;
-  --color-petrol-900: #1e223d;
-  --color-petrol-800: #272c4e;
-  --color-petrol-700: #343b67;
-  --color-petrol-600: #464f85;
-  --color-petrol-500: #5c66a1;
-  --color-petrol-400: #8089bd;
-  --color-petrol-300: #b2b9d8;
+  /* Teal structural scale (maps legacy petrol-* classes cleanly across the platform) */
+  --color-petrol-950: #0d0f11;
+  --color-petrol-900: #073e46;
+  --color-petrol-800: #095863;
+  --color-petrol-700: #0b7f8c;
+  --color-petrol-600: #1398a3;
+  --color-petrol-500: #39bfbf;
+  --color-petrol-400: #6a757d;
+  --color-petrol-300: #8ed4d4;
   --color-petrol-200: #dfd2bc;
   --color-petrol-100: #efe5d3;
   --color-petrol-50: #f7f1e6;
 
   /* Orange & Gargoyle Gas accent scale (maps legacy apricot-* classes cleanly across the platform) */
-  --color-apricot-800: #a12c08;
-  --color-apricot-700: #c8380b;
-  --color-apricot-600: #e04413;
-  --color-apricot-500: #f54f1b;
-  --color-apricot-400: #f87447;
+  --color-apricot-800: #8a3c05;
+  --color-apricot-700: #b04f07;
+  --color-apricot-600: #e56f14;
+  --color-apricot-500: #f88324;
+  --color-apricot-400: #fa9d52;
   --color-apricot-300: #e6d5b7;
   --color-apricot-200: #eddcc0;
   --color-apricot-100: #f4ead7;
@@ -41,12 +41,12 @@
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     background-color: #f7f3eb;
-    color: #1e223d;
+    color: #073e46;
     overflow-x: clip;
   }
 
   html.dark {
-    background-color: #14172b;
+    background-color: #062328;
     color: #e6d5b7;
   }
 
@@ -64,12 +64,12 @@
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2.5px solid #f54f1b;
+    outline: 2.5px solid #f88324;
     outline-offset: 2px;
   }
 
   .dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline-color: #f87447;
+    outline-color: #fa9d52;
   }
 
   .tabular-nums {
@@ -110,17 +110,19 @@
 }
 
 @layer components {
-  /* Theme surfaces — Space Cadet (#1E223D), Gargoyle Gas (#E6D5B7), Orange (#F54F1B) */
+  /* Theme surfaces — Deep Teal (#073E46 / #0B7F8C), Gargoyle Gas (#E6D5B7), Orange (#F88324) */
   .card-petrol {
-    background: linear-gradient(135deg, #1e223d 0%, #272c4e 100%);
+    background:
+      radial-gradient(circle at 86% 14%, rgba(57, 191, 191, 0.2), transparent 46%),
+      linear-gradient(135deg, #073e46 0%, #0b7f8c 100%);
     color: #e6d5b7;
-    box-shadow: 0 18px 40px -20px rgba(30, 34, 61, 0.5);
+    box-shadow: 0 18px 40px -20px rgba(7, 62, 70, 0.55);
   }
 
   .card-peach {
     background-color: #f4ead7;
-    color: #1e223d;
-    border: 1px solid rgba(30, 34, 61, 0.1);
+    color: #073e46;
+    border: 1px solid rgba(7, 62, 70, 0.1);
   }
 
   .dark .card-peach {
@@ -131,31 +133,31 @@
 
   .card-porcelain {
     background-color: #fffdf9;
-    border: 1px solid rgba(30, 34, 61, 0.09);
-    box-shadow: 0 10px 28px -18px rgba(30, 34, 61, 0.18);
+    border: 1px solid rgba(7, 62, 70, 0.09);
+    box-shadow: 0 10px 28px -18px rgba(7, 62, 70, 0.18);
   }
 
   .dark .card-porcelain {
-    background-color: #1e223d;
+    background-color: #073e46;
     border-color: rgba(230, 213, 183, 0.11);
   }
 
   /* Bento Reference System — Space Cadet, Gargoyle Gas & Orange */
   .bento-surface {
     background-color: #fffdf9;
-    border: 1px solid rgba(30, 34, 61, 0.08);
-    box-shadow: 0 14px 36px -22px rgba(17, 19, 36, 0.18), 0 2px 6px -2px rgba(17, 19, 36, 0.04);
+    border: 1px solid rgba(7, 62, 70, 0.08);
+    box-shadow: 0 14px 36px -22px rgba(13, 15, 17, 0.18), 0 2px 6px -2px rgba(13, 15, 17, 0.04);
   }
 
   .dark .bento-surface {
-    background-color: #1e223d;
+    background-color: #073e46;
     border-color: rgba(230, 213, 183, 0.1);
     box-shadow: 0 16px 40px -22px rgba(0, 0, 0, 0.55);
   }
 
   .bento-tray {
     background-color: #efe5d3;
-    border: 1px solid rgba(30, 34, 61, 0.07);
+    border: 1px solid rgba(7, 62, 70, 0.07);
   }
 
   .dark .bento-tray {
@@ -165,17 +167,17 @@
 
   .bento-aura-plate {
     background:
-      radial-gradient(circle at 12% 18%, rgba(245, 79, 27, 0.16), transparent 48%),
+      radial-gradient(circle at 12% 18%, rgba(248, 131, 36, 0.16), transparent 48%),
       radial-gradient(circle at 86% 20%, rgba(230, 213, 183, 0.45), transparent 54%),
-      radial-gradient(circle at 60% 95%, rgba(30, 34, 61, 0.08), transparent 52%),
+      radial-gradient(circle at 60% 95%, rgba(7, 62, 70, 0.08), transparent 52%),
       #f7f1e6;
   }
 
   .dark .bento-aura-plate {
     background:
-      radial-gradient(circle at 12% 18%, rgba(245, 79, 27, 0.2), transparent 46%),
+      radial-gradient(circle at 12% 18%, rgba(248, 131, 36, 0.2), transparent 46%),
       radial-gradient(circle at 86% 20%, rgba(230, 213, 183, 0.12), transparent 52%),
-      #171a30;
+      #072c32;
   }
 
   .bento-pill-row {
@@ -197,24 +199,24 @@
 
   .bento-dark-card {
     background:
-      radial-gradient(circle at 16% 0%, rgba(230, 213, 183, 0.14), transparent 52%),
-      radial-gradient(circle at 88% 92%, rgba(245, 79, 27, 0.18), transparent 46%),
-      linear-gradient(155deg, #1e223d 0%, #14172b 100%);
+      radial-gradient(circle at 16% 0%, rgba(57, 191, 191, 0.18), transparent 50%),
+      radial-gradient(circle at 88% 92%, rgba(248, 131, 36, 0.18), transparent 46%),
+      linear-gradient(155deg, #0b7f8c 0%, #073e46 42%, #0d0f11 100%);
     color: #e6d5b7;
-    box-shadow: 0 22px 46px -22px rgba(17, 19, 36, 0.65);
+    box-shadow: 0 22px 46px -22px rgba(13, 15, 17, 0.65);
   }
 
   .bento-accent-card {
-    background: linear-gradient(145deg, #ff6c3d 0%, #f54f1b 58%, #e04413 100%);
-    color: #111324;
-    box-shadow: 0 20px 42px -22px rgba(245, 79, 27, 0.45);
+    background: linear-gradient(145deg, #ff9e4d 0%, #f88324 58%, #e56f14 100%);
+    color: #0d0f11;
+    box-shadow: 0 20px 42px -22px rgba(248, 131, 36, 0.45);
   }
 
   .bento-hatched {
     background-image: repeating-linear-gradient(
       -45deg,
-      rgba(30, 34, 61, 0.06),
-      rgba(30, 34, 61, 0.06) 4px,
+      rgba(7, 62, 70, 0.06),
+      rgba(7, 62, 70, 0.06) 4px,
       transparent 4px,
       transparent 10px
     );
@@ -232,13 +234,13 @@
 
   .bento-dock-glass {
     background-color: rgba(255, 253, 249, 0.94);
-    border: 1px solid rgba(30, 34, 61, 0.09);
-    box-shadow: 0 18px 40px -16px rgba(17, 19, 36, 0.24), 0 2px 8px -2px rgba(17, 19, 36, 0.06);
+    border: 1px solid rgba(7, 62, 70, 0.09);
+    box-shadow: 0 18px 40px -16px rgba(13, 15, 17, 0.24), 0 2px 8px -2px rgba(13, 15, 17, 0.06);
     backdrop-filter: blur(18px);
   }
 
   .dark .bento-dock-glass {
-    background-color: rgba(30, 34, 61, 0.94);
+    background-color: rgba(7, 62, 70, 0.94);
     border-color: rgba(230, 213, 183, 0.12);
     box-shadow: 0 20px 46px -16px rgba(0, 0, 0, 0.65);
   }
@@ -250,7 +252,7 @@
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.3;
-    color: #1e223d;
+    color: #073e46;
   }
 
   .dark .field-label {
@@ -267,7 +269,7 @@
     padding: 0.625rem 0.875rem;
     font-size: 0.9375rem;
     line-height: 1.4;
-    color: #1e223d;
+    color: #073e46;
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
 
@@ -278,8 +280,8 @@
   .field-input:focus,
   .field-select:focus {
     outline: none;
-    border-color: #1e223d;
-    box-shadow: 0 0 0 3px rgba(245, 79, 27, 0.25);
+    border-color: #073e46;
+    box-shadow: 0 0 0 3px rgba(248, 131, 36, 0.25);
   }
 
   .field-input:disabled,
@@ -291,7 +293,7 @@
   .dark .field-input,
   .dark .field-select {
     border-color: rgba(230, 213, 183, 0.22);
-    background-color: #171a30;
+    background-color: #072c32;
     color: #e6d5b7;
   }
 
@@ -301,8 +303,8 @@
 
   .dark .field-input:focus,
   .dark .field-select:focus {
-    border-color: #f54f1b;
-    box-shadow: 0 0 0 3px rgba(245, 79, 27, 0.24);
+    border-color: #f88324;
+    box-shadow: 0 0 0 3px rgba(248, 131, 36, 0.24);
   }
 }
 
@@ -327,7 +329,7 @@ button[class*="bg-slate-900"] {
   button[class*="bg-petrol-800"]:not(:disabled):hover,
   button[class*="bg-slate-900"]:not(:disabled):hover {
     transform: translate3d(0, -1.5px, 0);
-    box-shadow: 0 10px 22px -10px rgba(30, 34, 61, 0.42);
+    box-shadow: 0 10px 22px -10px rgba(7, 62, 70, 0.42);
   }
 
   .btn-ghibli:not(:disabled):hover::after,
@@ -464,12 +466,12 @@ button[class*="bg-petrol-800"]::after {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(30, 34, 61, 0.24);
+  background: rgba(7, 62, 70, 0.24);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(30, 34, 61, 0.42);
+  background: rgba(7, 62, 70, 0.42);
 }
 
 .dark ::-webkit-scrollbar-thumb {
@@ -511,7 +513,7 @@ html.calm-mode button[class*="bg-petrol-800"]::after {
 
 html.calm-mode .card-porcelain,
 html.calm-mode .card-petrol {
-  box-shadow: 0 2px 10px -4px rgba(30, 34, 61, 0.14) !important;
+  box-shadow: 0 2px 10px -4px rgba(7, 62, 70, 0.14) !important;
 }
 
 /* ============================================================================
@@ -561,8 +563,8 @@ html.calm-mode .card-petrol {
 .pc-hatch-surface {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(30, 34, 61, 0.14),
-    rgba(30, 34, 61, 0.14) 2px,
+    rgba(7, 62, 70, 0.14),
+    rgba(7, 62, 70, 0.14) 2px,
     transparent 2px,
     transparent 8px
   );
@@ -599,33 +601,33 @@ html[data-card-style="glass_soft"] .bento-surface,
 html[data-card-style="glass_soft"] .card-porcelain {
   background-color: rgba(255, 253, 249, 0.84);
   backdrop-filter: blur(14px);
-  box-shadow: 0 20px 44px -24px rgba(30, 34, 61, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: 0 20px 44px -24px rgba(7, 62, 70, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 html.dark[data-card-style="glass_soft"] .bento-surface,
 html.dark[data-card-style="glass_soft"] .card-porcelain {
-  background-color: rgba(30, 34, 61, 0.78);
+  background-color: rgba(7, 62, 70, 0.78);
   backdrop-filter: blur(14px);
   box-shadow: 0 22px 48px -22px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(230, 213, 183, 0.12);
 }
 
 html[data-card-style="liquid_wave"] .card-porcelain,
 html[data-card-style="liquid_wave"] .bento-surface {
-  background-image: radial-gradient(circle at 85% 110%, rgba(245, 79, 27, 0.08), transparent 52%),
+  background-image: radial-gradient(circle at 85% 110%, rgba(248, 131, 36, 0.08), transparent 52%),
     radial-gradient(circle at 10% 0%, rgba(230, 213, 183, 0.24), transparent 46%);
 }
 
 html.dark[data-card-style="liquid_wave"] .card-porcelain,
 html.dark[data-card-style="liquid_wave"] .bento-surface {
-  background-image: radial-gradient(circle at 85% 110%, rgba(245, 79, 27, 0.16), transparent 50%),
+  background-image: radial-gradient(circle at 85% 110%, rgba(248, 131, 36, 0.16), transparent 50%),
     radial-gradient(circle at 10% 0%, rgba(230, 213, 183, 0.09), transparent 46%);
 }
 
 html[data-card-style="editorial_hatch"] .card-peach {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(30, 34, 61, 0.025),
-    rgba(30, 34, 61, 0.025) 2px,
+    rgba(7, 62, 70, 0.025),
+    rgba(7, 62, 70, 0.025) 2px,
     transparent 2px,
     transparent 12px
   );
@@ -653,7 +655,7 @@ html[data-animated-bg="on"] .card-petrol::before {
   content: "";
   position: absolute;
   inset: -30%;
-  background: radial-gradient(circle at 72% 28%, rgba(245, 79, 27, 0.18), transparent 44%),
+  background: radial-gradient(circle at 72% 28%, rgba(248, 131, 36, 0.18), transparent 44%),
     radial-gradient(circle at 22% 80%, rgba(230, 213, 183, 0.11), transparent 46%);
   pointer-events: none;
   animation: pc-aura-shift 11s ease-in-out infinite;
@@ -681,7 +683,7 @@ html.calm-mode .card-petrol::before {
   html,
   body {
     background: #ffffff !important;
-    color: #1e223d !important;
+    color: #073e46 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

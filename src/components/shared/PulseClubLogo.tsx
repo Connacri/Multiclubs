@@ -14,8 +14,8 @@ export function PulseClubLogo({
   variant = 'auto',
 }: PulseClubLogoProps) {
   const base = import.meta.env.BASE_URL;
-  const lightSrc = `${base}assets/logo-pulseclub-light.png?v=5`;
-  const darkSrc = `${base}assets/logo-pulseclub-dark.png?v=5`;
+  const lightSrc = `${base}assets/logo-pulseclub-light.png?v=6`;
+  const darkSrc = `${base}assets/logo-pulseclub-dark.png?v=6`;
 
   if (variant === 'light') {
     return (

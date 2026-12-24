@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Activity,
@@ -188,6 +188,7 @@ import {
   deleteClubRoleRequestFromCloud,
   deleteGroupFromCloud,
   deleteHolidayFromCloud,
+  deleteRoleRequestFromCloud,
   deleteScheduleEventFromCloud,
   deleteTournamentFromCloud,
   saveAdToCloud,
@@ -199,20 +200,26 @@ import {
   saveFeedbackToCloud,
   saveGroupToCloud,
   saveHolidayToCloud,
+  saveMembershipRequestToCloud,
+  saveRoleRequestToCloud,
   saveScheduleEventToCloud,
   saveTournamentToCloud,
   subscribeCatalogItems,
   subscribeClubRoleRequests,
   subscribeFeatureVisibility,
+  subscribeMembershipRequests,
   subscribePublicAds,
   fetchAccessibleClubs,
   subscribePublicClubs,
   subscribePublicScheduleEvents,
   subscribePublicTournaments,
+  subscribeRoleRequests,
   saveFeatureVisibilityToCloud,
   updateAdStatusInCloud,
   updateCatalogOrderStatusCloud,
   updateClubRoleRequestStatusInCloud,
+  updateMembershipRequestStatusInCloud,
+  updateRoleRequestStatusInCloud,
   updateUserPreferredRoleByAdmin,
 } from './lib/firestoreSync';
 import {
@@ -1338,6 +1345,445 @@ export default function App() {
     );
     return () => unsub();
   }, [dbHydrated, authReady, user, isAdmin, isPrimaryAdmin, adminResolved]);
+
+  // Real-time Firestore listeners for Coach/Adhérent/Extra role_requests & membership_requests
+  // Founder receives ALL requests (even when targeting a club); Club owners receive requests targeting their owned club(s).
+  const autoPushedRoleReqIdsRef = useRef<Set<string>>(new Set());
+  const seenRoleReqSigsRef = useRef<Map<string, string>>(new Map());
+  const latestRoleRequestsRef = useRef<RoleChangeRequest[]>([]);
+  useEffect(() => {
+    latestRoleRequestsRef.current = db?.roleRequests || [];
+  }, [db?.roleRequests]);
+
+  const autoPushedMembershipReqIdsRef = useRef<Set<string>>(new Set());
+  const seenMembershipReqSigsRef = useRef<Map<string, string>>(new Map());
+  const latestMembershipReqsRef = useRef<MembershipCoachingRequest[]>([]);
+  useEffect(() => {
+    latestMembershipReqsRef.current = db?.membershipCoachingRequests || [];
+  }, [db?.membershipCoachingRequests]);
+
+  const ownedClubIdsKey = useMemo(() => {
+    if (!db || !user) return '';
+    return db.clubs
+      .filter((c) => Boolean(c.ownerUid && c.ownerUid === user.uid))
+      .map((c) => c.id)
+      .sort()
+      .join(',');
+  }, [db?.clubs, user?.uid]);
+
+  useEffect(() => {
+    if (!dbHydrated || !authReady || !user || !adminResolved) return;
+    const isAdminReader = Boolean(isAdmin || isPrimaryAdmin);
+    const ownedClubIds = ownedClubIdsKey ? ownedClubIdsKey.split(',').filter(Boolean) : [];
+    const ownedClubSet = new Set(ownedClubIds);
+
+    const unsubRole = subscribeRoleRequests(
+      user,
+      isAdminReader,
+      ownedClubIds,
+      (remoteReqs) => {
+        const remoteById = new Map(remoteReqs.map((r) => [r.id, r]));
+
+        // Auto-push any local pending coach/client/extra request owned by this verified user
+        if (user.emailVerified) {
+          const localToPush = latestRoleRequestsRef.current.filter((lr) => {
+            if (lr.status !== 'en_attente') return false;
+            if (lr.requestedRole !== 'coach' && lr.requestedRole !== 'client' && lr.requestedRole !== 'extra') {
+              return false;
+            }
+            if (autoPushedRoleReqIdsRef.current.has(lr.id)) return false;
+            if (
+              !matchesRoleRequestUser(
+                { userId: lr.userId, email: lr.email },
+                { userId: user.uid, email: user.email }
+              )
+            ) {
+              return false;
+            }
+            const matchingRemote = remoteById.get(lr.id);
+            if (!matchingRemote) return true;
+            return Boolean(
+              lr.requestedAt &&
+                matchingRemote.requestedAt &&
+                lr.requestedAt > matchingRemote.requestedAt
+            );
+          });
+          localToPush.forEach((lr) => {
+            autoPushedRoleReqIdsRef.current.add(lr.id);
+            const alreadyRemote = remoteById.has(lr.id);
+            void saveRoleRequestToCloud(
+              user,
+              {
+                ...lr,
+                userId: user.uid,
+                clubId: lr.clubId || (lr.targetType === 'club' ? lr.targetId : undefined),
+                clubName: lr.clubName || (lr.targetType === 'club' ? lr.targetName : undefined),
+              },
+              { isUpdate: alreadyRemote }
+            )
+              .then((savedId) => {
+                if (savedId) autoPushedRoleReqIdsRef.current.add(savedId);
+              })
+              .catch((err) => {
+                autoPushedRoleReqIdsRef.current.delete(lr.id);
+                console.error('Auto-sync role request failed:', err);
+              });
+          });
+        }
+
+        if (remoteReqs.length === 0) return;
+
+        const newlyForFounder: Array<{ req: RoleChangeRequest; isEdit: boolean }> = [];
+        const newlyForClub: Array<{ req: RoleChangeRequest; isEdit: boolean }> = [];
+        const newlyDecidedForApplicant: RoleChangeRequest[] = [];
+
+        remoteReqs.forEach((rr) => {
+          const sig = `${rr.status}::${rr.requestedAt}::${rr.reviewedAt || ''}::${rr.clubId || ''}::${rr.targetId || ''}`;
+          const prevSig = seenRoleReqSigsRef.current.get(rr.id);
+          if (prevSig !== sig) {
+            const isEdit = Boolean(prevSig);
+            seenRoleReqSigsRef.current.set(rr.id, sig);
+            if (rr.status === 'en_attente') {
+              if (isAdminReader) newlyForFounder.push({ req: rr, isEdit });
+              const cId = rr.clubId || (rr.targetType === 'club' ? rr.targetId : undefined);
+              if (cId && ownedClubSet.has(cId)) {
+                newlyForClub.push({ req: rr, isEdit });
+              }
+            } else if (
+              matchesRoleRequestUser(
+                { userId: rr.userId, email: rr.email },
+                { userId: user.uid, email: user.email }
+              )
+            ) {
+              newlyDecidedForApplicant.push(rr);
+            }
+          }
+        });
+
+        setDb((prev) => {
+          if (!prev) return prev;
+          const mergedMap = new Map<string, RoleChangeRequest>(
+            (prev.roleRequests || []).map((r) => [r.id, r])
+          );
+          remoteReqs.forEach((rr) => {
+            const existing = mergedMap.get(rr.id);
+            mergedMap.set(rr.id, existing ? { ...existing, ...rr } : rr);
+          });
+          const nextRoleRequests = Array.from(mergedMap.values()).sort((a, b) =>
+            (b.requestedAt || '').localeCompare(a.requestedAt || '')
+          );
+
+          let nextNotifications = prev.notifications || [];
+          const formatRoleReqSummary = (rr: RoleChangeRequest) => {
+            const dest =
+              rr.targetType === 'club'
+                ? `Club : ${rr.clubName || rr.targetName || rr.clubId || 'Club sélectionné'}`
+                : rr.targetType === 'coach'
+                ? `Coach : ${rr.targetName || 'Coach PulseClub'}`
+                : rr.targetName || 'Validation Admin (Indépendant)';
+            const parts = [
+              `De : ${rr.applicantName} (${rr.currentRole}${rr.email ? ` · ${rr.email}` : ''}${rr.phone ? ` · ${rr.phone}` : ''})`,
+              `Rôle demandé : ${rr.requestedRole.toUpperCase()}`,
+              `À : ${dest}`,
+            ];
+            if (rr.discipline) parts.push(`Discipline : ${rr.discipline}`);
+            if (rr.message) parts.push(`Message : « ${rr.message} »`);
+            return parts.join(' | ');
+          };
+
+          newlyForFounder.forEach(({ req: rr, isEdit }) => {
+            const notifId = `nt-rolereq-admin-${rr.id}-${rr.requestedAt}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: isEdit
+                  ? `Demande ${rr.requestedRole.toUpperCase()} modifiée · ${rr.applicantName}`
+                  : `Nouvelle demande ${rr.requestedRole.toUpperCase()} · ${rr.applicantName}`,
+                message: formatRoleReqSummary(rr),
+                category: 'info',
+                severity: 'warning',
+                createdAt: rr.requestedAt || new Date().toISOString(),
+                read: false,
+                targetRoles: ['admin'],
+                targetClubId: rr.clubId || (rr.targetType === 'club' ? rr.targetId : undefined),
+                actionView: 'governance',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          newlyForClub.forEach(({ req: rr, isEdit }) => {
+            const cId = rr.clubId || (rr.targetType === 'club' ? rr.targetId : undefined);
+            if (!cId) return;
+            const notifId = `nt-rolereq-club-${rr.id}-${rr.requestedAt}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: isEdit
+                  ? `Demande ${rr.requestedRole.toUpperCase()} modifiée pour votre club · ${rr.applicantName}`
+                  : `Nouvelle demande ${rr.requestedRole.toUpperCase()} pour votre club · ${rr.applicantName}`,
+                message: formatRoleReqSummary(rr),
+                category: 'info',
+                severity: 'warning',
+                createdAt: rr.requestedAt || new Date().toISOString(),
+                read: false,
+                targetRoles: ['club'],
+                targetClubId: cId,
+                actionView: 'notifications',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          newlyDecidedForApplicant.forEach((rr) => {
+            const isApproved = rr.status === 'valide';
+            const stamp = rr.reviewedAt || rr.requestedAt || '';
+            const notifId = `nt-roledecision-${rr.id}-${rr.status}-${stamp}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: isApproved
+                  ? `Demande acceptée · ${rr.requestedRole.toUpperCase()}`
+                  : `Décision sur votre demande ${rr.requestedRole.toUpperCase()} (${rr.status})`,
+                message: isApproved
+                  ? `Félicitations ${rr.applicantName} ! Votre demande pour devenir ${rr.requestedRole} a été validée.`
+                  : rr.moderationReason ||
+                    `Votre demande pour devenir ${rr.requestedRole} est passée au statut « ${rr.status} ».`,
+                category: 'info',
+                severity: isApproved ? 'normal' : 'warning',
+                createdAt: stamp || new Date().toISOString(),
+                read: false,
+                targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra'],
+                targetUserId: rr.userId,
+                targetEmail: rr.email,
+                actionView: 'profile',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          const next = {
+            ...prev,
+            roleRequests: nextRoleRequests,
+            notifications: nextNotifications,
+          };
+          void saveLocalDatabase(next);
+          return next;
+        });
+
+        if (isAdminReader && newlyForFounder.length > 0) {
+          const latest = newlyForFounder[0].req;
+          pushToast(
+            `Nouvelle demande ${latest.requestedRole.toUpperCase()} : ${latest.applicantName}${latest.clubName ? ` → ${latest.clubName}` : ''}.`,
+            'info'
+          );
+        } else if (newlyForClub.length > 0) {
+          const latest = newlyForClub[0].req;
+          pushToast(
+            `Nouvelle demande ${latest.requestedRole.toUpperCase()} pour votre club : ${latest.applicantName}.`,
+            'info'
+          );
+        }
+        if (newlyDecidedForApplicant.length > 0) {
+          const decided = newlyDecidedForApplicant[0];
+          pushToast(
+            decided.status === 'valide'
+              ? `Votre demande de rôle ${decided.requestedRole.toUpperCase()} a été acceptée !`
+              : `Votre demande de rôle ${decided.requestedRole.toUpperCase()} : ${decided.status}.`,
+            decided.status === 'valide' ? 'success' : 'info'
+          );
+        }
+      },
+      (err) => {
+        console.error('subscribeRoleRequests error:', err);
+      },
+      50
+    );
+
+    const unsubMembership = subscribeMembershipRequests(
+      user,
+      isAdminReader,
+      ownedClubIds,
+      (remoteReqs) => {
+        const remoteById = new Map(remoteReqs.map((r) => [r.id, r]));
+
+        if (user.emailVerified) {
+          const localToPush = latestMembershipReqsRef.current.filter((lr) => {
+            if (lr.status !== 'en_attente') return false;
+            if (autoPushedMembershipReqIdsRef.current.has(lr.id)) return false;
+            if (remoteById.has(lr.id)) return false;
+            return Boolean(
+              (lr.userId && lr.userId === user.uid) ||
+                (user.email && lr.email && lr.email.trim().toLowerCase() === user.email.trim().toLowerCase())
+            );
+          });
+          localToPush.forEach((lr) => {
+            autoPushedMembershipReqIdsRef.current.add(lr.id);
+            void saveMembershipRequestToCloud(user, { ...lr, userId: user.uid }).catch((err) => {
+              autoPushedMembershipReqIdsRef.current.delete(lr.id);
+              console.error('Auto-sync membership request failed:', err);
+            });
+          });
+        }
+
+        if (remoteReqs.length === 0) return;
+
+        const newlyForFounder: MembershipCoachingRequest[] = [];
+        const newlyForClub: MembershipCoachingRequest[] = [];
+        const newlyDecided: MembershipCoachingRequest[] = [];
+
+        remoteReqs.forEach((mr) => {
+          const sig = `${mr.status}::${mr.reviewedAt || ''}::${mr.coachReviewedAt || ''}::${mr.assignedCoachId || ''}`;
+          if (seenMembershipReqSigsRef.current.get(mr.id) !== sig) {
+            seenMembershipReqSigsRef.current.set(mr.id, sig);
+            if (mr.status === 'en_attente') {
+              if (isAdminReader) newlyForFounder.push(mr);
+              if (mr.clubId && ownedClubSet.has(mr.clubId)) newlyForClub.push(mr);
+            } else if (
+              mr.userId === user.uid ||
+              (user.email && mr.email.trim().toLowerCase() === user.email.trim().toLowerCase())
+            ) {
+              newlyDecided.push(mr);
+            }
+          }
+        });
+
+        setDb((prev) => {
+          if (!prev) return prev;
+          const mergedMap = new Map<string, MembershipCoachingRequest>(
+            (prev.membershipCoachingRequests || []).map((r) => [r.id, r])
+          );
+          remoteReqs.forEach((mr) => {
+            const existing = mergedMap.get(mr.id);
+            mergedMap.set(mr.id, existing ? { ...existing, ...mr } : mr);
+          });
+          const nextMembershipReqs = Array.from(mergedMap.values()).sort((a, b) =>
+            (b.createdAt || '').localeCompare(a.createdAt || '')
+          );
+
+          let nextNotifications = prev.notifications || [];
+          const formatMrSummary = (mr: MembershipCoachingRequest) => {
+            const meta = REQUEST_KIND_META[mr.requestKind];
+            const dest = mr.clubName
+              ? `Club : ${mr.clubName}`
+              : mr.requestedCoachName
+              ? `Coach : ${mr.requestedCoachName}`
+              : 'PulseClub';
+            const parts = [
+              `De : ${mr.applicantName}${mr.email ? ` (${mr.email})` : ''}${mr.phone ? ` · ${mr.phone}` : ''}`,
+              `Type : ${meta.label}`,
+              `À : ${dest}`,
+            ];
+            if (mr.targetEventTitle) parts.push(`Créneau : ${mr.targetEventTitle}`);
+            if (mr.discipline) parts.push(`Discipline : ${mr.discipline}`);
+            if (mr.goalNote) parts.push(`Objectif : ${mr.goalNote}`);
+            if (mr.availabilityNote) parts.push(`Dispos : ${mr.availabilityNote}`);
+            return parts.join(' | ');
+          };
+
+          newlyForFounder.forEach((mr) => {
+            const notifId = `nt-mcr-admin-${mr.id}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: `Nouvelle demande adhésion · ${mr.applicantName}`,
+                message: formatMrSummary(mr),
+                category: 'info',
+                severity: 'warning',
+                createdAt: mr.createdAt || new Date().toISOString(),
+                read: false,
+                targetRoles: ['admin'],
+                targetClubId: mr.clubId,
+                actionView: mr.requestKind === 'direct_coach' ? 'coach_hub' : 'enrollments',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          newlyForClub.forEach((mr) => {
+            if (!mr.clubId) return;
+            const notifId = `nt-mcr-club-${mr.id}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            nextNotifications = [
+              {
+                id: notifId,
+                title: `Nouvelle demande adhérent pour votre club · ${mr.applicantName}`,
+                message: formatMrSummary(mr),
+                category: 'info',
+                severity: 'warning',
+                createdAt: mr.createdAt || new Date().toISOString(),
+                read: false,
+                targetRoles: ['club'],
+                targetClubId: mr.clubId,
+                actionView: 'enrollments',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          newlyDecided.forEach((mr) => {
+            const stamp = mr.coachReviewedAt || mr.reviewedAt || mr.createdAt;
+            const notifId = `nt-mcr-decision-${mr.id}-${mr.status}-${stamp}`;
+            if (nextNotifications.some((n) => n.id === notifId)) return;
+            const ok = mr.status === 'valide';
+            nextNotifications = [
+              {
+                id: notifId,
+                title: ok
+                  ? `Demande d’adhésion acceptée${mr.clubName ? ` · ${mr.clubName}` : ''}`
+                  : `Décision sur votre demande d’adhésion (${mr.status})`,
+                message: ok
+                  ? `Bonne nouvelle ${mr.applicantName} ! Votre demande a été acceptée${mr.assignedCoachName ? ` (Coach : ${mr.assignedCoachName})` : ''}.`
+                  : mr.rejectionReason || `Statut : ${mr.status}.`,
+                category: 'abonnement',
+                severity: ok ? 'normal' : 'warning',
+                createdAt: stamp || new Date().toISOString(),
+                read: false,
+                targetRoles: ['visiteur', 'client', 'coach', 'club', 'extra'],
+                targetUserId: mr.userId,
+                targetEmail: mr.email,
+                actionView: 'profile',
+              },
+              ...nextNotifications,
+            ];
+          });
+
+          const next = {
+            ...prev,
+            membershipCoachingRequests: nextMembershipReqs,
+            notifications: nextNotifications,
+          };
+          void saveLocalDatabase(next);
+          return next;
+        });
+
+        if (isAdminReader && newlyForFounder.length > 0) {
+          pushToast(
+            `Nouvelle demande adhésion : ${newlyForFounder[0].applicantName}${newlyForFounder[0].clubName ? ` → ${newlyForFounder[0].clubName}` : ''}.`,
+            'info'
+          );
+        } else if (newlyForClub.length > 0) {
+          pushToast(
+            `Nouvelle demande adhérent pour votre club : ${newlyForClub[0].applicantName}.`,
+            'info'
+          );
+        }
+      },
+      (err) => {
+        console.error('subscribeMembershipRequests error:', err);
+      },
+      50
+    );
+
+    return () => {
+      unsubRole();
+      unsubMembership();
+    };
+  }, [dbHydrated, authReady, user, isAdmin, isPrimaryAdmin, adminResolved, ownedClubIdsKey]);
 
   // Real-time Firestore listener for catalog items (synced into local IndexedDB)
   useEffect(() => {
@@ -5252,6 +5698,26 @@ export default function App() {
     const wasUpdate = previewResult.isUpdate;
     const syncedClubReq =
       payload.requestedRole === 'club' ? previewResult.clubRoleRequests[0] : undefined;
+    const syncedGeneralReq =
+      payload.requestedRole !== 'club' ? previewResult.roleRequests[0] : undefined;
+    const resolvedDestLabel =
+      payload.requestedRole === 'club'
+        ? `Administration (${PRIMARY_ADMIN_EMAIL}) · Club « ${payload.clubName || payload.targetName || 'Nouveau Club'} »`
+        : payload.targetType === 'club'
+        ? `Club : ${payload.clubName || payload.targetName || payload.targetId || 'Club sélectionné'}`
+        : payload.targetType === 'coach'
+        ? `Coach : ${payload.targetName || 'Coach PulseClub'}`
+        : payload.targetName || `Administration (${PRIMARY_ADMIN_EMAIL})`;
+    const detailedRoleNotifMsg = [
+      `De : ${applicantName} (${mode}${email ? ` · ${email}` : ''}${payload.phone ? ` · ${payload.phone}` : ''})`,
+      `Rôle demandé : ${payload.requestedRole.toUpperCase()}`,
+      `À : ${resolvedDestLabel}`,
+      ...(payload.discipline ? [`Discipline : ${payload.discipline}`] : []),
+      ...(payload.message ? [`Message : « ${payload.message} »`] : []),
+    ].join(' | ');
+    const resolvedTargetClubId =
+      payload.clubId || (payload.targetType === 'club' ? payload.targetId : undefined);
+
     updateDb((prev) => {
       const result = upsertSingleRoleRequest(
         prev.roleRequests || [],
@@ -5277,44 +5743,69 @@ export default function App() {
           nowIso,
         }
       );
-      // Preserve exact generated ID so Firestore doc matches local state
+      // Preserve exact generated IDs so Firestore docs match local state
       const alignedClubReqs =
         syncedClubReq && result.clubRoleRequests.length > 0
           ? [{ ...result.clubRoleRequests[0], id: syncedClubReq.id }, ...result.clubRoleRequests.slice(1)]
           : result.clubRoleRequests;
+      const alignedRoleReqs =
+        syncedGeneralReq && result.roleRequests.length > 0
+          ? [{ ...result.roleRequests[0], id: syncedGeneralReq.id }, ...result.roleRequests.slice(1)]
+          : result.roleRequests;
+
+      const adminNotif: AppNotification = {
+        id: `nt-admin-${Date.now()}`,
+        title: result.isUpdate
+          ? `Demande modifiée · ${payload.requestedRole.toUpperCase()} · ${applicantName}`
+          : `Demande de statut · ${payload.requestedRole.toUpperCase()} · ${applicantName}`,
+        message: detailedRoleNotifMsg,
+        category: 'info',
+        severity: 'warning',
+        createdAt: nowIso,
+        read: false,
+        targetRoles: ['admin'],
+        targetClubId: resolvedTargetClubId,
+        actionView: 'governance',
+      };
+      const scopedNotifs: AppNotification[] = [adminNotif];
+      if (payload.requestedRole !== 'club' && payload.targetType === 'club' && resolvedTargetClubId) {
+        scopedNotifs.unshift({
+          id: `nt-club-${Date.now() + 1}`,
+          title: result.isUpdate
+            ? `Demande ${payload.requestedRole.toUpperCase()} modifiée pour votre club · ${applicantName}`
+            : `Nouvelle demande ${payload.requestedRole.toUpperCase()} pour votre club · ${applicantName}`,
+          message: detailedRoleNotifMsg,
+          category: 'info',
+          severity: 'warning',
+          createdAt: nowIso,
+          read: false,
+          targetRoles: ['club'],
+          targetClubId: resolvedTargetClubId,
+          actionView: 'notifications',
+        });
+      } else if (payload.requestedRole !== 'club' && payload.targetType === 'coach' && payload.targetId) {
+        scopedNotifs.unshift({
+          id: `nt-coach-${Date.now() + 1}`,
+          title: `Nouvelle demande ${payload.requestedRole.toUpperCase()} · ${applicantName}`,
+          message: detailedRoleNotifMsg,
+          category: 'info',
+          severity: 'warning',
+          createdAt: nowIso,
+          read: false,
+          targetRoles: ['coach'],
+          targetCoachId: payload.targetId,
+          actionView: 'coach_hub',
+        });
+      }
+
       return {
         ...prev,
-        roleRequests: result.roleRequests,
+        roleRequests: alignedRoleReqs,
         clubRoleRequests: alignedClubReqs,
-        notifications: [
-          {
-            id: `nt-${Date.now()}`,
-            title: result.isUpdate
-              ? `Demande modifiée · ${payload.requestedRole.toUpperCase()} (re-validation)`
-              : `Demande de statut · ${payload.requestedRole.toUpperCase()}`,
-            message: result.isUpdate
-              ? `${applicantName} a modifié sa demande unique vers ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — nouvelle validation requise par les concernés.`
-              : `${applicantName} demande le statut ${payload.requestedRole}${payload.targetName ? ` (${payload.targetName})` : ''} — en attente de validation.`,
-            category: 'info',
-            severity: 'warning',
-            createdAt: nowIso,
-            read: false,
-            targetRoles:
-              payload.requestedRole === 'club'
-                ? ['admin']
-                : payload.targetType === 'club'
-                ? ['admin', 'club']
-                : payload.targetType === 'coach'
-                ? ['admin', 'coach']
-                : ['admin'],
-            targetClubId: payload.targetType === 'club' ? payload.targetId : undefined,
-            targetCoachId: payload.targetType === 'coach' ? payload.targetId : undefined,
-            actionView: payload.requestedRole === 'club' ? 'governance' : 'profile',
-          },
-          ...prev.notifications,
-        ],
+        notifications: [...scopedNotifs, ...prev.notifications],
       };
     });
+
     if (payload.requestedRole === 'club' && syncedClubReq) {
       if (!user) {
         pushToast(
@@ -5360,26 +5851,68 @@ export default function App() {
             );
           });
       }
+    } else if (syncedGeneralReq) {
+      if (!user) {
+        pushToast(
+          `Demande enregistrée localement. Connectez-vous pour la transmettre au Fondateur${resolvedTargetClubId ? ' et au club choisi' : ''}.`,
+          'info'
+        );
+      } else if (!user.emailVerified) {
+        pushToast(
+          `Vérifiez votre e-mail pour transmettre la demande au Fondateur${resolvedTargetClubId ? ' et au club choisi' : ''}.`,
+          'info'
+        );
+      } else {
+        autoPushedRoleReqIdsRef.current.add(syncedGeneralReq.id);
+        void saveRoleRequestToCloud(
+          user,
+          {
+            ...syncedGeneralReq,
+            userId: user.uid,
+            clubId: resolvedTargetClubId,
+            clubName: payload.clubName || (payload.targetType === 'club' ? payload.targetName : undefined),
+          },
+          { isUpdate: wasUpdate }
+        )
+          .then((savedId) => {
+            autoPushedRoleReqIdsRef.current.add(savedId);
+            if (savedId && savedId !== syncedGeneralReq.id) {
+              updateDb((prev) => ({
+                ...prev,
+                roleRequests: (prev.roleRequests || []).map((r) =>
+                  r.id === syncedGeneralReq.id ? { ...r, id: savedId } : r
+                ),
+              }));
+            }
+            pushToast(
+              wasUpdate
+                ? `Demande ${payload.requestedRole.toUpperCase()} modifiée et transmise (${resolvedDestLabel} & Fondateur).`
+                : `Demande ${payload.requestedRole.toUpperCase()} transmise (${resolvedDestLabel} & Fondateur).`,
+              'success'
+            );
+          })
+          .catch((err) => {
+            autoPushedRoleReqIdsRef.current.delete(syncedGeneralReq.id);
+            const raw = err instanceof Error ? err.message : String(err);
+            console.error('saveRoleRequestToCloud failed:', raw);
+            pushToast(
+              `Envoi Cloud échoué. Vérifiez votre connexion ou votre e-mail vérifié.`,
+              'error'
+            );
+          });
+      }
     }
     emitAudit({
       category: 'role',
       severity: 'info',
       action: wasUpdate ? 'Demande de rôle modifiée' : 'Demande de rôle soumise',
-      summary: `${applicantName} demande le rôle « ${payload.requestedRole} »${payload.targetName ? ` (${payload.targetName})` : ''}.`,
+      summary: `${applicantName} (${mode}) demande le rôle « ${payload.requestedRole} » → ${resolvedDestLabel}.`,
       reason: payload.message,
       targetType: 'role_request',
-      targetLabel: payload.targetName || payload.requestedRole,
-      clubId: payload.targetType === 'club' ? payload.targetId : undefined,
+      targetLabel: resolvedDestLabel,
+      clubId: resolvedTargetClubId,
       metadata: { requestedRole: payload.requestedRole, previousRole: mode, wasUpdate },
     });
-    if (payload.requestedRole !== 'club') {
-      pushToast(
-        wasUpdate
-          ? `Demande unique mise à jour (${payload.targetName || 'Responsable'}). Elle repasse en attente de validation.`
-          : `Demande envoyée (${payload.targetName || 'Responsable'}). Vous serez notifié dès validation.`,
-        'success'
-      );
-    }
   };
 
   const handleReviewRoleRequest = (
@@ -5491,6 +6024,16 @@ export default function App() {
           reviewedAt: nowIso,
         }).catch(() => {});
       }
+    } else if (
+      targetReq &&
+      targetReq.requestedRole !== 'club' &&
+      user &&
+      user.emailVerified
+    ) {
+      void updateRoleRequestStatusInCloud(user, targetReq.id, status, {
+        moderationReason: reason,
+        reviewedAt: nowIso,
+      }).catch(() => {});
     }
     if (
       status === 'valide' &&
@@ -5595,6 +6138,8 @@ export default function App() {
     updateDb((prev) => deleteLinkedRoleRequest(prev, { source: 'role_request', requestId }));
     if (linkedClubReq && user && isAdmin && user.emailVerified) {
       void deleteClubRoleRequestFromCloud(linkedClubReq.id).catch(() => {});
+    } else if (targetReq && targetReq.requestedRole !== 'club' && user && isAdmin && user.emailVerified) {
+      void deleteRoleRequestFromCloud(targetReq.id).catch(() => {});
     }
     emitAudit({
       category: 'role',
@@ -5613,6 +6158,19 @@ export default function App() {
   ) => {
     if (!db) return;
     const nowIso = new Date().toISOString();
+    const clubName = payload.clubId
+      ? db.clubs.find((c) => c.id === payload.clubId)?.name
+      : undefined;
+    const targetEvent = payload.targetEventId
+      ? db.events.find((e) => e.id === payload.targetEventId)
+      : undefined;
+    const targetEventTitle = targetEvent
+      ? `${targetEvent.title} (${targetEvent.date} ${targetEvent.startTime})`
+      : undefined;
+    const requestedCoachName = payload.requestedCoachId
+      ? (db.coaches || []).find((c) => c.id === payload.requestedCoachId)?.name
+      : undefined;
+
     const request: MembershipCoachingRequest = {
       id: `mcr-${Date.now()}`,
       userId: user?.uid,
@@ -5622,9 +6180,12 @@ export default function App() {
       phone: payload.phone,
       requestKind: payload.requestKind,
       clubId: payload.clubId,
+      clubName,
       targetEventId: payload.targetEventId,
+      targetEventTitle,
       discipline: payload.discipline,
       requestedCoachId: payload.requestedCoachId,
+      requestedCoachName,
       goalNote: payload.goalNote,
       availabilityNote: payload.availabilityNote,
       status: 'en_attente',
@@ -5633,8 +6194,58 @@ export default function App() {
     const meta = REQUEST_KIND_META[payload.requestKind];
     const targetLabel =
       payload.requestKind === 'direct_coach'
-        ? (db.coaches || []).find((c) => c.id === payload.requestedCoachId)?.name || 'Coach'
-        : db.clubs.find((c) => c.id === payload.clubId)?.name || 'Club';
+        ? `Coach : ${requestedCoachName || 'Coach'}`
+        : `Club : ${clubName || 'Club'}`;
+    const detailedMsg = [
+      `De : ${payload.applicantName}${payload.email ? ` (${payload.email})` : ''}${payload.phone ? ` · ${payload.phone}` : ''}`,
+      `Type : ${meta.label}`,
+      `À : ${targetLabel}`,
+      ...(targetEventTitle ? [`Créneau : ${targetEventTitle}`] : []),
+      ...(payload.discipline ? [`Discipline : ${payload.discipline}`] : []),
+      ...(payload.goalNote ? [`Objectif : ${payload.goalNote}`] : []),
+      ...(payload.availabilityNote ? [`Dispos : ${payload.availabilityNote}`] : []),
+    ].join(' | ');
+
+    const adminNotif: AppNotification = {
+      id: `nt-mcr-admin-${Date.now()}`,
+      title: `Nouvelle demande adhésion · ${meta.shortLabel} · ${payload.applicantName}`,
+      message: detailedMsg,
+      category: 'info',
+      severity: 'warning',
+      createdAt: nowIso,
+      read: false,
+      targetRoles: ['admin'],
+      targetClubId: payload.clubId,
+      actionView: payload.requestKind === 'direct_coach' ? 'coach_hub' : 'enrollments',
+    };
+    const notifs: AppNotification[] = [adminNotif];
+    if (payload.requestKind === 'direct_coach' && payload.requestedCoachId) {
+      notifs.unshift({
+        id: `nt-mcr-coach-${Date.now() + 1}`,
+        title: `Nouvelle demande coaching · ${payload.applicantName}`,
+        message: detailedMsg,
+        category: 'info',
+        severity: 'warning',
+        createdAt: nowIso,
+        read: false,
+        targetRoles: ['coach'],
+        targetCoachId: payload.requestedCoachId,
+        actionView: 'coach_hub',
+      });
+    } else if (payload.clubId) {
+      notifs.unshift({
+        id: `nt-mcr-club-${Date.now() + 1}`,
+        title: `Nouvelle demande adhérent pour votre club · ${payload.applicantName}`,
+        message: detailedMsg,
+        category: 'info',
+        severity: 'warning',
+        createdAt: nowIso,
+        read: false,
+        targetRoles: ['club'],
+        targetClubId: payload.clubId,
+        actionView: 'enrollments',
+      });
+    }
 
     updateDb((prev) => ({
       ...prev,
@@ -5642,28 +6253,24 @@ export default function App() {
         request,
         ...(prev.membershipCoachingRequests || []),
       ],
-      notifications: [
-        {
-          id: `nt-mcr-${Date.now()}`,
-          title: `Nouvelle demande · ${meta.shortLabel}`,
-          message: `${payload.applicantName} a envoyé une demande (${meta.label}) vers ${targetLabel}.`,
-          category: 'info',
-          severity: 'normal',
-          createdAt: nowIso,
-          read: false,
-          targetRoles:
-            payload.requestKind === 'direct_coach' ? ['admin', 'coach'] : ['admin', 'club'],
-          targetClubId: payload.clubId,
-          targetCoachId: payload.requestedCoachId,
-          actionView:
-            payload.requestKind === 'direct_coach' ? 'coach_hub' : 'enrollments',
-        },
-        ...prev.notifications,
-      ],
+      notifications: [...notifs, ...prev.notifications],
     }));
+
+    if (user && user.emailVerified) {
+      autoPushedMembershipReqIdsRef.current.add(request.id);
+      void saveMembershipRequestToCloud(user, request).catch((err) => {
+        autoPushedMembershipReqIdsRef.current.delete(request.id);
+        console.error('saveMembershipRequestToCloud failed:', err);
+        pushToast('Demande enregistrée localement, envoi Cloud échoué.', 'error');
+      });
+    }
+
     setMembershipModalOpen(false);
     setCelebrationTrigger((c) => c + 1);
-    pushToast(`Demande envoyée (${meta.shortLabel} → ${targetLabel}).`, 'success');
+    pushToast(
+      `Demande envoyée (${meta.shortLabel} → ${targetLabel} & Fondateur).`,
+      'success'
+    );
   };
 
   const handleClubReviewMembershipCoachingRequest = (
@@ -5727,6 +6334,14 @@ export default function App() {
           ...prev.notifications,
         ],
       }));
+      if (user && user.emailVerified) {
+        void updateMembershipRequestStatusInCloud(user, requestId, {
+          status: 'refusee',
+          reviewedAt: nowIso,
+          reviewedBy: reviewerName,
+          rejectionReason: options?.reason || 'Demande non retenue par le club.',
+        }).catch(() => {});
+      }
       pushToast('Demande refusée.', 'info');
       return;
     }
@@ -5772,6 +6387,13 @@ export default function App() {
           ],
         };
       });
+      if (user && user.emailVerified) {
+        void updateMembershipRequestStatusInCloud(user, requestId, {
+          status: 'valide',
+          reviewedAt: nowIso,
+          reviewedBy: reviewerName,
+        }).catch(() => {});
+      }
       setCelebrationTrigger((c) => c + 1);
       pushToast(
         resultHolder.outcome === 'registered'
@@ -5855,6 +6477,16 @@ export default function App() {
           ],
         };
       });
+      if (user && user.emailVerified) {
+        void updateMembershipRequestStatusInCloud(user, requestId, {
+          status: nextStatus,
+          assignedCoachId,
+          assignedCoachName,
+          requireCoachConfirmation,
+          reviewedAt: nowIso,
+          reviewedBy: reviewerName,
+        }).catch(() => {});
+      }
       setCelebrationTrigger((c) => c + 1);
       pushToast(
         requireCoachConfirmation
@@ -5931,6 +6563,14 @@ export default function App() {
           ...prev.notifications,
         ],
       }));
+      if (user && user.emailVerified) {
+        void updateMembershipRequestStatusInCloud(user, requestId, {
+          status: 'refusee',
+          coachReviewedAt: nowIso,
+          coachReviewedBy: coachName,
+          rejectionReason: reason || 'Coach indisponible pour ce suivi.',
+        }).catch(() => {});
+      }
       pushToast('Demande de suivi refusée.', 'info');
       return;
     }
@@ -5974,6 +6614,15 @@ export default function App() {
         ],
       };
     });
+    if (user && user.emailVerified) {
+      void updateMembershipRequestStatusInCloud(user, requestId, {
+        status: 'valide',
+        assignedCoachId: coachId || undefined,
+        assignedCoachName: coachName,
+        coachReviewedAt: nowIso,
+        coachReviewedBy: coachName,
+      }).catch(() => {});
+    }
     setCelebrationTrigger((c) => c + 1);
     pushToast(`Suivi personnel confirmé pour ${target.applicantName}.`, 'success');
   };
@@ -6569,7 +7218,7 @@ export default function App() {
 
   if (!db || !authReady) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#F7F3EB] dark:bg-[#14172B]">
+      <div className="min-h-dvh flex items-center justify-center bg-[#F7F3EB] dark:bg-[#062328]">
         <div className="text-center space-y-3">
           <PulseClubLogo className="h-8 sm:h-10 lg:h-11 w-auto max-w-[78vw] mx-auto" />
           <div className="h-7 w-7 mx-auto rounded-full border-2 border-apricot-500 border-t-transparent animate-spin" />
@@ -7144,7 +7793,7 @@ export default function App() {
   return (
 
       <MotionConfig reducedMotion="user">
-        <div className="min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-900 dark:bg-[#14172B] dark:text-slate-100 transition-colors overflow-x-clip">
+        <div className="min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-900 dark:bg-[#062328] dark:text-slate-100 transition-colors overflow-x-clip">
           <div className="relative flex-1 flex min-w-0">
             <GhibliBackdrop enabled darkMode={db.settings.darkMode} />
 
@@ -8465,6 +9114,27 @@ export default function App() {
                   {adminView === 'notifications' && (
                     <NotificationsView
                       notifications={visibleNotifications}
+                      incomingRoleRequests={
+                        mode === 'club' && safeManagedClubId
+                          ? (db.roleRequests || []).filter(
+                              (r) =>
+                                r.status === 'en_attente' &&
+                                r.requestedRole !== 'club' &&
+                                r.requestedRole !== 'visiteur' &&
+                                r.requestedRole !== 'admin' &&
+                                (r.targetId === safeManagedClubId || r.clubId === safeManagedClubId)
+                            )
+                          : mode === 'admin' && isAdmin
+                          ? (db.roleRequests || []).filter(
+                              (r) =>
+                                r.status === 'en_attente' &&
+                                r.requestedRole !== 'club' &&
+                                r.requestedRole !== 'visiteur' &&
+                                r.requestedRole !== 'admin'
+                            )
+                          : []
+                      }
+                      onReviewRoleRequest={handleReviewRoleRequest}
                       onMarkAllRead={() => {
                         const visibleIds = new Set(visibleNotifications.map((n) => n.id));
                         updateDb((prev) => ({
@@ -9079,7 +9749,7 @@ export default function App() {
                   <h3 className="font-display text-sm font-bold text-petrol-900 dark:text-white">
                     {clause.title}
                   </h3>
-                  <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] shrink-0">
+                  <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#B04F07] shrink-0">
                     Obligatoire
                   </span>
                 </div>

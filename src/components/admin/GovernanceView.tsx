@@ -818,22 +818,38 @@ export function GovernanceView({
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {pendingRoleReqs.map((req) => (
+                    {pendingRoleReqs.map((req) => {
+                      const destLabel =
+                        req.targetType === 'club'
+                          ? `Club : ${req.clubName || req.targetName || req.clubId || 'Club sélectionné'}`
+                          : req.targetType === 'coach'
+                          ? `Coach : ${req.targetName || 'Coach PulseClub'}`
+                          : req.targetName || 'Validation Admin (Indépendant)';
+                      return (
                       <div
                         key={req.id}
                         className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
                       >
-                        <div className="space-y-1 min-w-0">
+                        <div className="space-y-1.5 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="font-bold text-sm text-petrol-950 dark:text-white">
-                              {req.applicantName} → {req.requestedRole.toUpperCase()}
+                              {req.applicantName} ({req.currentRole}) → {req.requestedRole.toUpperCase()}
                             </p>
                             <ModerationStatusPill status={req.status} />
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-300">
-                            {req.email}
-                            {req.targetName ? ` · Cible : ${req.targetName}` : ''}
-                            {req.discipline ? ` · ${req.discipline}` : ''} · {formatDateShort(req.requestedAt)}
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-700 dark:text-slate-200">
+                            <span>
+                              <strong>De :</strong> {req.applicantName}
+                              {req.email ? ` · ${req.email}` : ''}
+                              {req.phone ? ` · ${req.phone}` : ''}
+                            </span>
+                            <span>
+                              <strong>À :</strong> {destLabel}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Rôle actuel : {req.currentRole} → Demandé : {req.requestedRole.toUpperCase()}
+                            {req.discipline ? ` · Discipline : ${req.discipline}` : ''} · Le {formatDateShort(req.requestedAt)}
                           </p>
                           {req.message && (
                             <p className="text-xs italic text-slate-600 dark:text-slate-300">
@@ -885,7 +901,8 @@ export function GovernanceView({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -895,7 +912,14 @@ export function GovernanceView({
                       Historique traité ({processedRoleReqs.length})
                     </summary>
                     <div className="mt-3 space-y-2">
-                      {processedRoleReqs.map((req) => (
+                      {processedRoleReqs.map((req) => {
+                        const destLabel =
+                          req.targetType === 'club'
+                            ? `Club : ${req.clubName || req.targetName || req.clubId || 'Club sélectionné'}`
+                            : req.targetType === 'coach'
+                            ? `Coach : ${req.targetName || 'Coach PulseClub'}`
+                            : req.targetName || 'Validation Admin (Indépendant)';
+                        return (
                         <div
                           key={req.id}
                           className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between dark:border-white/10 dark:bg-white/5"
@@ -903,12 +927,14 @@ export function GovernanceView({
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="font-semibold text-xs text-petrol-950 dark:text-white">
-                                {req.applicantName} → {req.requestedRole.toUpperCase()}
+                                {req.applicantName} ({req.currentRole}) → {req.requestedRole.toUpperCase()}
                               </p>
                               <ModerationStatusPill status={req.status} />
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {req.email}
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                              <strong>De :</strong> {req.email}
+                              {req.phone ? ` · ${req.phone}` : ''} · <strong>À :</strong> {destLabel}
+                              {req.discipline ? ` · ${req.discipline}` : ''}
                               {req.reviewedAt ? ` · Traité le ${formatDateShort(req.reviewedAt)}` : ''}
                             </p>
                           </div>
@@ -923,7 +949,8 @@ export function GovernanceView({
                             </button>
                           )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </details>
                 )}

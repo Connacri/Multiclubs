@@ -150,17 +150,17 @@ export function TrainingLogView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-3xl bg-[#073E46] p-6 text-white shadow-lg">
         <img
           src={THEME_ASSETS.trainingLog}
           alt="Carnet d’entraînement PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/45" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D0F11]/92 via-[#073E46]/82 to-[#073E46]/45" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#F54F1B]">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#F88324]">
               Suivi Coach ↔ Adhérent
             </p>
             <h2 className="mt-1 text-2xl font-bold">
@@ -173,7 +173,7 @@ export function TrainingLogView({
             </p>
           </div>
           <div className="rounded-2xl bg-white/12 px-4 py-3 text-center backdrop-blur-sm border border-white/15">
-            <div className="text-2xl font-extrabold text-[#F54F1B]">{completionRate}%</div>
+            <div className="text-2xl font-extrabold text-[#F88324]">{completionRate}%</div>
             <div className="text-[11px] uppercase tracking-wider text-white/80">
               {completedCount}/{memberPlans.length} séance(s)
             </div>
@@ -186,10 +186,10 @@ export function TrainingLogView({
             <select
               value={effectiveMemberId}
               onChange={(e) => setSelectedMemberId(e.target.value)}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F54F1B]"
+              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F88324]"
             >
               {db.members.map((m) => (
-                <option key={m.id} value={m.id} className="text-[#1E223D]">
+                <option key={m.id} value={m.id} className="text-[#073E46]">
                   {m.fullName} ({m.memberCode})
                 </option>
               ))}
@@ -203,11 +203,11 @@ export function TrainingLogView({
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E223D]/10 text-[#1E223D]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#073E46]/10 text-[#073E46]">
                 <Dumbbell className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-bold text-[#1E223D]">Programme de la semaine</h3>
+                <h3 className="font-bold text-[#073E46]">Programme de la semaine</h3>
                 <p className="text-xs text-slate-500">
                   {currentMember?.fullName || 'Adhérent'}
                 </p>
@@ -217,7 +217,7 @@ export function TrainingLogView({
 
           <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-[#F54F1B] transition-all duration-300"
+              className="h-full rounded-full bg-[#F88324] transition-all duration-300"
               style={{ width: `${completionRate}%` }}
             />
           </div>
@@ -234,7 +234,7 @@ export function TrainingLogView({
                   className={`flex items-start justify-between gap-3 rounded-2xl border px-3.5 py-3 transition ${
                     item.completed
                       ? 'border-emerald-200 bg-emerald-50/50'
-                      : 'border-slate-200 bg-white hover:border-[#1E223D]/30'
+                      : 'border-slate-200 bg-white hover:border-[#073E46]/30'
                   }`}
                 >
                   <button
@@ -250,17 +250,17 @@ export function TrainingLogView({
                     <div className="min-w-0">
                       <div
                         className={`text-sm font-semibold ${
-                          item.completed ? 'text-slate-500 line-through' : 'text-[#1E223D]'
+                          item.completed ? 'text-slate-500 line-through' : 'text-[#073E46]'
                         }`}
                       >
                         {item.title}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span className="font-medium text-[#1E223D]/80">{item.dayLabel}</span>
+                        <span className="font-medium text-[#073E46]/80">{item.dayLabel}</span>
                         <span>· {item.discipline}</span>
                         <span>· {item.setsReps}</span>
                         {item.targetLoad && (
-                          <span className="rounded-md bg-[#F54F1B]/20 px-1.5 py-0.5 font-semibold text-[#1E223D]">
+                          <span className="rounded-md bg-[#F88324]/20 px-1.5 py-0.5 font-semibold text-[#073E46]">
                             {item.targetLoad}
                           </span>
                         )}
@@ -290,13 +290,13 @@ export function TrainingLogView({
                 value={planTitle}
                 onChange={(e) => setPlanTitle(e.target.value)}
                 placeholder="Ex: Squat barre guidée"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
                 required
               />
               <select
                 value={planDiscipline}
                 onChange={(e) => setPlanDiscipline(e.target.value as Discipline)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
               >
                 {disciplineOptions.map((d) => (
                   <option key={d} value={d}>
@@ -307,7 +307,7 @@ export function TrainingLogView({
               <select
                 value={planDay}
                 onChange={(e) => setPlanDay(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
               >
                 {['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map(
                   (d) => (
@@ -322,7 +322,7 @@ export function TrainingLogView({
                 value={planSets}
                 onChange={(e) => setPlanSets(e.target.value)}
                 placeholder="Ex: 4 × 10 rép."
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
               />
             </div>
             <div className="flex gap-2">
@@ -331,11 +331,11 @@ export function TrainingLogView({
                 value={planLoad}
                 onChange={(e) => setPlanLoad(e.target.value)}
                 placeholder="Charge cible (optionnel, ex: 60 kg)"
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E223D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#343b67]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#073E46] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0b7f8c]"
               >
                 <Plus className="h-4 w-4" />
                 Ajouter
@@ -348,11 +348,11 @@ export function TrainingLogView({
         {showRecords && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F54F1B]/20 text-[#1E223D]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F88324]/20 text-[#073E46]">
               <Trophy className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-bold text-[#1E223D]">Records personnels (PR)</h3>
+              <h3 className="font-bold text-[#073E46]">Records personnels (PR)</h3>
               <p className="text-xs text-slate-500">Suivi des meilleures performances</p>
             </div>
           </div>
@@ -369,11 +369,11 @@ export function TrainingLogView({
                   className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 px-4 py-3"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E223D] text-[#F54F1B]">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#073E46] text-[#F88324]">
                       <TrendingUp className="h-4 w-4" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-[#1E223D]">{pr.exercise}</div>
+                      <div className="text-sm font-bold text-[#073E46]">{pr.exercise}</div>
                       <div className="text-xs text-slate-500">
                         {formatDateShort(pr.date)}
                         {pr.notes ? ` · ${pr.notes}` : ''}
@@ -381,7 +381,7 @@ export function TrainingLogView({
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded-xl bg-[#F54F1B]/25 px-3 py-1 text-sm font-extrabold text-[#1E223D]">
+                    <span className="rounded-xl bg-[#F88324]/25 px-3 py-1 text-sm font-extrabold text-[#073E46]">
                       {pr.value} {pr.unit}
                     </span>
                     <button
@@ -408,7 +408,7 @@ export function TrainingLogView({
                 value={prExercise}
                 onChange={(e) => setPrExercise(e.target.value)}
                 placeholder="Ex: Développé couché"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D] sm:col-span-2"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46] sm:col-span-2"
                 required
               />
               <div className="flex gap-1.5">
@@ -419,13 +419,13 @@ export function TrainingLogView({
                   value={prValue}
                   onChange={(e) => setPrValue(e.target.value)}
                   placeholder="90"
-                  className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-[#1E223D]"
+                  className="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-[#073E46]"
                   required
                 />
                 <select
                   value={prUnit}
                   onChange={(e) => setPrUnit(e.target.value)}
-                  className="rounded-xl border border-slate-200 px-2 py-2 text-sm outline-none focus:border-[#1E223D]"
+                  className="rounded-xl border border-slate-200 px-2 py-2 text-sm outline-none focus:border-[#073E46]"
                 >
                   <option value="kg">kg</option>
                   <option value="rép">rép</option>
@@ -441,11 +441,11 @@ export function TrainingLogView({
                 value={prNotes}
                 onChange={(e) => setPrNotes(e.target.value)}
                 placeholder="Note optionnelle (ex: tempo contrôlé)"
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F54F1B] px-4 py-2 text-sm font-bold text-[#1E223D] transition hover:bg-[#e79c35]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F88324] px-4 py-2 text-sm font-bold text-[#073E46] transition hover:bg-[#e79c35]"
               >
                 <Plus className="h-4 w-4" />
                 Noter
@@ -459,11 +459,11 @@ export function TrainingLogView({
       {/* Shared Coach <-> Member Notes Thread */}
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E223D]/10 text-[#1E223D]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#073E46]/10 text-[#073E46]">
             <MessageSquare className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="font-bold text-[#1E223D]">Fil de feedback coach ↔ adhérent</h3>
+            <h3 className="font-bold text-[#073E46]">Fil de feedback coach ↔ adhérent</h3>
             <p className="text-xs text-slate-500">
               Retours techniques, sensations après séance et ajustements
             </p>
@@ -489,13 +489,13 @@ export function TrainingLogView({
                   <div
                     className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                       fromCoach
-                        ? 'bg-white text-[#1E223D] ring-1 ring-slate-200'
-                        : 'bg-[#1E223D] text-white'
+                        ? 'bg-white text-[#073E46] ring-1 ring-slate-200'
+                        : 'bg-[#073E46] text-white'
                     }`}
                   >
                     <div
                       className={`mb-0.5 text-[11px] font-bold ${
-                        fromCoach ? 'text-[#1E223D]/70' : 'text-[#F54F1B]'
+                        fromCoach ? 'text-[#073E46]/70' : 'text-[#F88324]'
                       }`}
                     >
                       {note.authorName} · {note.authorRole}
@@ -517,11 +517,11 @@ export function TrainingLogView({
             value={noteMessage}
             onChange={(e) => setNoteMessage(e.target.value)}
             placeholder="Écrire un feedback, une question ou un ajustement de charge..."
-            className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#1E223D]"
+            className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-[#073E46]"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E223D] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#343b67]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#073E46] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0b7f8c]"
           >
             <Send className="h-4 w-4" />
             Envoyer

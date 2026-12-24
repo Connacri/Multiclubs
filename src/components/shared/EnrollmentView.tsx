@@ -157,18 +157,18 @@ function AttestationModal({
         </div>
 
         {/* Printable Corporate Attestation Sheet */}
-        <article className="print-sheet relative overflow-hidden rounded-2xl border border-petrol-900/15 bg-white text-[#1E223D] shadow-lg">
+        <article className="print-sheet relative overflow-hidden rounded-2xl border border-petrol-900/15 bg-white text-[#073E46] shadow-lg">
           {/* Executive Petrol & Amber Header Band */}
-          <div className="bg-[#1E223D] px-6 py-6 sm:px-8 text-white">
+          <div className="bg-[#073E46] px-6 py-6 sm:px-8 text-white">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <img
 referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                   alt={`Logo ${club.name}`}
-                  className="h-14 w-14 shrink-0 rounded-full border-2 border-[#F54F1B] bg-white object-cover shadow-md"
+                  className="h-14 w-14 shrink-0 rounded-full border-2 border-[#F88324] bg-white object-cover shadow-md"
                 />
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F87447]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FA9D52]">
                     {db.settings.organizationName} · Réseau Multi-Clubs
                   </p>
                   <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">
@@ -180,7 +180,7 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                 </div>
               </div>
               <div className="text-left sm:text-right font-mono text-[11px] leading-relaxed text-white/85 shrink-0">
-                <p className="text-[#F87447] font-bold">N° {attNo}</p>
+                <p className="text-[#FA9D52] font-bold">N° {attNo}</p>
                 <p>Dossier : {application.referenceCode}</p>
                 <p>Émis le : {formatDateShort(issueDate)}</p>
               </div>
@@ -188,24 +188,24 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
           </div>
 
           {/* Accent divider stripe */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#F54F1B] via-[#F87447] to-[#1E223D]" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#F88324] via-[#FA9D52] to-[#073E46]" />
 
           {/* Body */}
           <div className="p-6 sm:p-8 space-y-6">
             {/* Declaration + Portrait */}
             <div className="flex flex-col-reverse sm:flex-row items-start justify-between gap-5">
               <div className="space-y-2.5 flex-1 min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E04413]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E56F14]">
                   Certificat de conformité administrative
                 </p>
-                <p className="text-sm leading-relaxed text-[#1E223D]">
+                <p className="text-sm leading-relaxed text-[#073E46]">
                   La direction de <strong>{club.name}</strong> atteste par la présente que{' '}
                   <strong>{application.fullName}</strong> a complété avec succès la procédure
                   d’inscription réglementaire, comprenant le dépôt des pièces justificatives, la
                   vérification d’identité biométrique par selfie et l’acceptation formelle des
                   clauses de confidentialité.
                 </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[#343B67] pt-1">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[#0B7F8C] pt-1">
                   <span>Statut : Dossier validé</span>
                   <span>·</span>
                   <span>Identité : Selfie vérifié</span>
@@ -214,7 +214,7 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                       <span>·</span>
                       <span className="inline-flex items-center gap-1">
                         Niveau {rank.level} ({rank.levelTitle})
-                        <Star className="h-3.5 w-3.5 fill-[#F54F1B] text-[#F54F1B]" />
+                        <Star className="h-3.5 w-3.5 fill-[#F88324] text-[#F88324]" />
                         {rank.stars.toFixed(1)}
                       </span>
                     </>
@@ -228,10 +228,10 @@ referrerPolicy="no-referrer"                   src={getClubLogo(club)}
                   <img
 referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
                     alt={`Portrait vérifié de ${application.fullName}`}
-                    className="h-24 w-24 rounded-2xl object-cover ring-2 ring-[#1E223D]/20"
+                    className="h-24 w-24 rounded-2xl object-cover ring-2 ring-[#073E46]/20"
                   />
                 ) : (
-                  <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-[#F4EAD7] text-[#1E223D] ring-2 ring-[#1E223D]/15 font-display text-2xl font-extrabold">
+                  <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-[#F4EAD7] text-[#073E46] ring-2 ring-[#073E46]/15 font-display text-2xl font-extrabold">
                     {application.fullName
                       .split(' ')
                       .map((p) => p[0])
@@ -239,31 +239,31 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
                       .join('')}
                   </div>
                 )}
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#1E223D]/75">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#073E46]/75">
                   Portrait vérifié
                 </span>
               </div>
             </div>
 
             {/* Structured Corporate Dossier Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[#1E223D]/12 bg-[#FAF7F1] p-4 sm:p-5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[#073E46]/12 bg-[#FAF7F1] p-4 sm:p-5 text-xs">
               <div className="space-y-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#464F85]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1398A3]">
                   Identité &amp; Adhésion
                 </p>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Titulaire</span>
-                  <span className="font-bold text-[#1E223D] text-right">{application.fullName}</span>
+                  <span className="font-bold text-[#073E46] text-right">{application.fullName}</span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Contact</span>
                   <span className="font-medium text-right">{application.phone}</span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Formule</span>
                   <span className="font-bold text-right">{plan?.label || application.planType}</span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Disciplines</span>
                   <span className="font-medium text-right">{application.disciplines.join(', ')}</span>
                 </div>
@@ -274,28 +274,28 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#464F85]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1398A3]">
                   Assurance &amp; Conformité
                 </p>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Police d’assurance</span>
-                  <span className="font-mono font-bold text-[#1E223D]">
+                  <span className="font-mono font-bold text-[#073E46]">
                     {application.insuranceIncluded ? application.insurancePolicyNumber : 'Non souscrite'}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Couverture</span>
                   <span className="font-semibold text-right">
                     {application.insuranceIncluded ? insurance?.label || 'RC Sportive' : 'À charge adhérent'}
                   </span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Pièces archivées</span>
                   <span className="font-bold">{application.documents.length} document(s)</span>
                 </div>
-                <div className="flex justify-between gap-2 border-b border-[#1E223D]/8 pb-1.5">
+                <div className="flex justify-between gap-2 border-b border-[#073E46]/8 pb-1.5">
                   <span className="text-[#6A6D85]">Confidentialité</span>
-                  <span className="font-semibold text-[#1E223D]">
+                  <span className="font-semibold text-[#073E46]">
                     Signée le {formatDateShort(application.privacyConsents.acceptedAt.slice(0, 10))}
                   </span>
                 </div>
@@ -314,7 +314,7 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
                   size={168}
                 />
                 <div className="text-xs leading-relaxed text-[#4C6570] max-w-[210px]">
-                  <p className="font-bold text-[#1E223D]">Contrôle d’authenticité</p>
+                  <p className="font-bold text-[#073E46]">Contrôle d’authenticité</p>
                   <p className="font-mono text-[11px] mt-0.5">{attNo}</p>
                   <p className="mt-1">
                     QR code vérifiable à l’accueil ou lors de tout tournoi officiel.
@@ -324,22 +324,22 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
 
               {/* Official Club Circular Seal Stamp */}
               <div className="flex items-end gap-5">
-                <div className="flex flex-col items-center justify-center rounded-full border-2 border-dashed border-[#1E223D]/45 h-24 w-24 text-center -rotate-6">
-                  <Award className="h-5 w-5 text-[#E04413]" />
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1E223D] mt-0.5 leading-tight px-2">
+                <div className="flex flex-col items-center justify-center rounded-full border-2 border-dashed border-[#073E46]/45 h-24 w-24 text-center -rotate-6">
+                  <Award className="h-5 w-5 text-[#E56F14]" />
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#073E46] mt-0.5 leading-tight px-2">
                     Cachet Officiel
                   </span>
-                  <span className="text-[11px] font-mono text-[#1E223D]/80">{club.city}</span>
+                  <span className="text-[11px] font-mono text-[#073E46]/80">{club.city}</span>
                 </div>
 
                 <div className="text-right min-w-[140px]">
                   <p className="text-[11px] uppercase tracking-wider text-[#6A6D85]">
                     Pour la direction
                   </p>
-                  <p className="mt-3 font-display text-base italic font-bold text-[#1E223D]">
+                  <p className="mt-3 font-display text-base italic font-bold text-[#073E46]">
                     {application.reviewedBy || club.managerName}
                   </p>
-                  <div className="mt-1 border-t border-[#1E223D]/30 pt-1 text-[11px] text-[#6A6D85]">
+                  <div className="mt-1 border-t border-[#073E46]/30 pt-1 text-[11px] text-[#6A6D85]">
                     {club.name} · Direction
                   </div>
                 </div>
@@ -347,7 +347,7 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
             </div>
 
             {/* Legal Privacy Footer */}
-            <div className="border-t border-[#1E223D]/10 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#607A85]">
+            <div className="border-t border-[#073E46]/10 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#607A85]">
               <span>
                 Document confidentiel — Conformité protection des données (Loi 18-07). Usage strictement administratif et sportif.
               </span>
@@ -361,7 +361,7 @@ referrerPolicy="no-referrer"                     src={application.selfieDataUrl}
 }
 
 const STATUS_STYLE = {
-  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#C8380B]' },
+  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#B04F07]' },
   en_revue: { label: 'En revue', cls: 'bg-petrol-100 text-petrol-800' },
   valide: { label: 'Validé & Certifié', cls: 'bg-emerald-100 text-emerald-800' },
   refuse: { label: 'Refusé', cls: 'bg-rose-100 text-rose-800' },
@@ -962,7 +962,7 @@ export function EnrollmentView({
                       type="checkbox"
                       checked={insuranceIncluded}
                       onChange={(e) => setInsuranceIncluded(e.target.checked)}
-                      className="h-4 w-4 accent-[#1E223D]"
+                      className="h-4 w-4 accent-[#073E46]"
                     />
                     Inclure l’assurance
                   </label>
@@ -1105,7 +1105,7 @@ referrerPolicy="no-referrer"                           src={uploaded.dataUrl}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
-                <div className="relative mx-auto w-full max-w-xs aspect-square overflow-hidden rounded-[28px] bg-[#111324] ring-4 ring-apricot-500/25 flex items-center justify-center">
+                <div className="relative mx-auto w-full max-w-xs aspect-square overflow-hidden rounded-[28px] bg-[#0D0F11] ring-4 ring-apricot-500/25 flex items-center justify-center">
                   {selfieDataUrl ? (
                     <img
 referrerPolicy="no-referrer"                       src={selfieDataUrl}
@@ -1228,7 +1228,7 @@ referrerPolicy="no-referrer"                       src={selfieDataUrl}
                               [clause.id]: e.target.checked,
                             }))
                           }
-                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#1E223D] cursor-pointer"
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#073E46] cursor-pointer"
                         />
                         <div className="min-w-0 flex-1">
                           <label

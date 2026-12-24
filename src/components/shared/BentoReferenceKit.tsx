@@ -37,7 +37,7 @@ export function GreetingPillBar({
 }) {
   return (
     <div className="flex items-center gap-3 min-w-0">
-      <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-full bg-petrol-100 ring-2 ring-white shadow-sm dark:bg-petrol-800 dark:ring-[#1e223d]">
+      <div className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-full bg-petrol-100 ring-2 ring-white shadow-sm dark:bg-petrol-800 dark:ring-[#073e46]">
         {avatarUrl ? (
           <img
             src={avatarUrl}
@@ -220,11 +220,11 @@ export function ArcGaugeCard({
                 y1={pinY1}
                 x2={pinX2}
                 y2={pinY2}
-                stroke="#f54f1b"
+                stroke="#f88324"
                 strokeWidth="3"
                 strokeLinecap="round"
               />
-              <circle cx={pinX2} cy={pinY2} r="4.5" fill="#fff" stroke="#1e223d" strokeWidth="2.5" />
+              <circle cx={pinX2} cy={pinY2} r="4.5" fill="#fff" stroke="#073e46" strokeWidth="2.5" />
             </g>
           )}
           <text
@@ -338,7 +338,7 @@ export function PillAnalyticsListCard({
               }`}
             >
               <span className="flex items-center gap-3 min-w-0">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs dark:bg-[#171a30] dark:text-apricot-300">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs dark:bg-[#072c32] dark:text-apricot-300">
                   <RowIcon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0">
@@ -539,12 +539,12 @@ export function WalletAuraCard({
               {icons.slice(0, 3).map((IconComp, idx) => (
                 <span
                   key={idx}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-petrol-800/85 text-white ring-2 ring-white dark:bg-petrol-600 dark:ring-[#171a30]"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-petrol-800/85 text-white ring-2 ring-white dark:bg-petrol-600 dark:ring-[#072c32]"
                 >
                   <IconComp className="h-3.5 w-3.5" />
                 </span>
               ))}
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-petrol-900 ring-2 ring-petrol-100 text-xs font-bold dark:bg-white/15 dark:text-white dark:ring-[#171a30]">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-petrol-900 ring-2 ring-petrol-100 text-xs font-bold dark:bg-white/15 dark:text-white dark:ring-[#072c32]">
                 +
               </span>
             </div>
@@ -560,7 +560,7 @@ export function WalletAuraCard({
             onClick={primaryAction.onClick}
             className="bento-pill-row inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-full px-3 text-xs sm:text-sm font-bold text-petrol-950 dark:text-white cursor-pointer"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-petrol-800 shadow-xs dark:bg-[#171a30] dark:text-apricot-300">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-petrol-800 shadow-xs dark:bg-[#072c32] dark:text-apricot-300">
               <PrimaryIcon className="h-4 w-4" />
             </span>
             <span className="truncate">{primaryAction.label}</span>
@@ -570,7 +570,7 @@ export function WalletAuraCard({
             onClick={secondaryAction.onClick}
             className="bento-pill-row inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-full px-3 text-xs sm:text-sm font-bold text-petrol-950 dark:text-white cursor-pointer"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-petrol-800 shadow-xs dark:bg-[#171a30] dark:text-apricot-300">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-petrol-800 shadow-xs dark:bg-[#072c32] dark:text-apricot-300">
               <SecondaryIcon className="h-4 w-4" />
             </span>
             <span className="truncate">{secondaryAction.label}</span>
@@ -652,9 +652,9 @@ export function AllocationRingCard({
           <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90" aria-label={`${label}: ${ringValue}`}>
             <defs>
               <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#1e223d" />
-                <stop offset="52%" stopColor="#464f85" />
-                <stop offset="100%" stopColor="#f54f1b" />
+                <stop offset="0%" stopColor="#073e46" />
+                <stop offset="52%" stopColor="#1398a3" />
+                <stop offset="100%" stopColor="#f88324" />
               </linearGradient>
             </defs>
             <circle
@@ -702,7 +702,7 @@ export function AllocationRingCard({
             <Tag
               key={alloc.id}
               {...(alloc.onClick ? { type: 'button' as const, onClick: alloc.onClick } : {})}
-              className={`flex shrink-0 items-center gap-2.5 rounded-full bg-white/95 px-2.5 py-2 pe-4 shadow-xs ring-1 ring-petrol-900/6 dark:bg-[#171a30]/90 dark:ring-white/10 ${
+              className={`flex shrink-0 items-center gap-2.5 rounded-full bg-white/95 px-2.5 py-2 pe-4 shadow-xs ring-1 ring-petrol-900/6 dark:bg-[#072c32]/90 dark:ring-white/10 ${
                 alloc.onClick ? 'hover:ring-apricot-400 cursor-pointer' : ''
               }`}
             >
@@ -714,7 +714,7 @@ export function AllocationRingCard({
                     cy="20"
                     r={r}
                     fill="none"
-                    stroke="#f54f1b"
+                    stroke="#f88324"
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeDasharray={c}
@@ -772,7 +772,7 @@ export function NotchedDarkOfferCard({
       className="relative pt-2 min-w-0 flex flex-col h-full"
     >
       {/* Top-right notched floating tab badge matching Ref Image 4 */}
-      <div className="absolute end-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-petrol-950 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-md ring-4 ring-[#F7F3EB] dark:ring-[#14172B]">
+      <div className="absolute end-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-petrol-950 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-md ring-4 ring-[#F7F3EB] dark:ring-[#062328]">
         <Crown className="h-3.5 w-3.5 text-apricot-400" />
         <span>{categoryLabel}</span>
       </div>
@@ -819,7 +819,7 @@ export function NotchedDarkOfferCard({
           <button
             type="button"
             onClick={onCta}
-            className="min-h-[44px] shrink-0 rounded-full bg-gradient-to-r from-apricot-300 via-apricot-400 to-apricot-500 px-5 text-xs sm:text-sm font-extrabold text-petrol-950 shadow-[0_0_24px_-4px_rgba(245, 79, 27,0.65)] hover:brightness-105 transition cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] shrink-0 rounded-full bg-gradient-to-r from-apricot-300 via-apricot-400 to-apricot-500 px-5 text-xs sm:text-sm font-extrabold text-petrol-950 shadow-[0_0_24px_-4px_rgba(248, 131, 36,0.65)] hover:brightness-105 transition cursor-pointer whitespace-nowrap"
           >
             {ctaLabel}
           </button>
@@ -871,7 +871,7 @@ export function NotchedHeroProgressCard({
       className="relative min-w-0 flex flex-col h-full"
     >
       {cornerButtons && cornerButtons.length > 0 && (
-        <div className="absolute end-0 top-0 z-10 flex items-center gap-1.5 rounded-bl-[24px] bg-[#F7F3EB] pb-2 ps-2 dark:bg-[#14172B]">
+        <div className="absolute end-0 top-0 z-10 flex items-center gap-1.5 rounded-bl-[24px] bg-[#F7F3EB] pb-2 ps-2 dark:bg-[#062328]">
           {cornerButtons.slice(0, 2).map((btn) => {
             const BtnIcon = btn.icon;
             return (
@@ -880,7 +880,7 @@ export function NotchedHeroProgressCard({
                 type="button"
                 aria-label={btn.label}
                 onClick={btn.onClick}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs hover:bg-petrol-50 dark:bg-[#1e223d] dark:text-slate-100 cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs hover:bg-petrol-50 dark:bg-[#073e46] dark:text-slate-100 cursor-pointer"
               >
                 <BtnIcon className="h-4 w-4" />
               </button>
@@ -1020,7 +1020,7 @@ export function RoadmapProgressCard({
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 start-[68%] flex flex-col items-center z-10"
         >
-          <span className="h-2.5 w-2.5 rounded-full border-2 border-petrol-950 bg-white dark:border-apricot-400 dark:bg-[#1e223d]" />
+          <span className="h-2.5 w-2.5 rounded-full border-2 border-petrol-950 bg-white dark:border-apricot-400 dark:bg-[#073e46]" />
           <span className="w-px flex-1 bg-petrol-950/75 dark:bg-apricot-400/75" />
         </div>
 
@@ -1141,13 +1141,13 @@ export function EfficiencySparklineCard({
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-28 overflow-visible" aria-label={`${title} ${peakLabel}`}>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f54f1b" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#f54f1b" stopOpacity="0" />
+              <stop offset="0%" stopColor="#f88324" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#f88324" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={areaPath} fill={`url(#${gradId})`} />
-          <path d={linePath} fill="none" stroke="#f54f1b" strokeWidth="2.8" strokeLinecap="round" />
-          <circle cx={peakCoord.x} cy={peakCoord.y} r="5" fill="#14172b" stroke="#e6d5b7" strokeWidth="2.5" />
+          <path d={linePath} fill="none" stroke="#f88324" strokeWidth="2.8" strokeLinecap="round" />
+          <circle cx={peakCoord.x} cy={peakCoord.y} r="5" fill="#062328" stroke="#e6d5b7" strokeWidth="2.5" />
         </svg>
         <span
           style={{
@@ -1206,7 +1206,7 @@ export function SoftMetricTile({
   return (
     <div className="rounded-[28px] bg-petrol-800/12 p-5 flex flex-col justify-between gap-4 dark:bg-white/8 min-w-0">
       <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs dark:bg-[#171a30] dark:text-apricot-300">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-petrol-900 shadow-xs dark:bg-[#072c32] dark:text-apricot-300">
           <Icon className="h-4 w-4" />
         </span>
         <p className="text-xs font-semibold leading-snug text-petrol-900/80 dark:text-slate-200 line-clamp-2">

@@ -67,8 +67,8 @@ export function RetentionRadarPanel({
             onClick={() => setFilter(id)}
             className={`rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer ${
               filter === id
-                ? 'bg-[#1E223D] text-white'
-                : 'bg-white border border-slate-200 text-[#1E223D] hover:bg-slate-50'
+                ? 'bg-[#073E46] text-white'
+                : 'bg-white border border-slate-200 text-[#073E46] hover:bg-slate-50'
             }`}
           >
             {label}
@@ -93,7 +93,7 @@ export function RetentionRadarPanel({
                       : 'text-emerald-600'
                   }`}
                 />
-                <span className="font-display text-base font-bold text-[#1E223D] truncate">
+                <span className="font-display text-base font-bold text-[#073E46] truncate">
                   {row.member.fullName}
                 </span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
@@ -119,7 +119,7 @@ export function RetentionRadarPanel({
                     style={{ width: `${row.riskScore}%` }}
                   />
                 </div>
-                <span className="font-mono text-xs font-bold text-[#1E223D]">
+                <span className="font-mono text-xs font-bold text-[#073E46]">
                   Risque {row.riskScore}/100
                 </span>
               </div>
@@ -129,7 +129,7 @@ export function RetentionRadarPanel({
               <button
                 type="button"
                 onClick={() => onGrantBonusPoints(row.member.id, 50)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F54F1B] bg-[#F54F1B]/15 px-3.5 text-xs font-bold text-[#1E223D] hover:bg-[#F54F1B]/25 cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F88324] bg-[#F88324]/15 px-3.5 text-xs font-bold text-[#073E46] hover:bg-[#F88324]/25 cursor-pointer"
               >
                 <Gift className="h-3.5 w-3.5" />
                 +50 pts
@@ -137,9 +137,9 @@ export function RetentionRadarPanel({
               <button
                 type="button"
                 onClick={() => onQuickRenewMember(row.member.id, 30)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1E223D] px-3.5 text-xs font-bold text-white hover:bg-[#343b67] cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#073E46] px-3.5 text-xs font-bold text-white hover:bg-[#0b7f8c] cursor-pointer"
               >
-                <RefreshCw className="h-3.5 w-3.5 text-[#F54F1B]" />
+                <RefreshCw className="h-3.5 w-3.5 text-[#F88324]" />
                 Prolonger +30 j
               </button>
             </div>

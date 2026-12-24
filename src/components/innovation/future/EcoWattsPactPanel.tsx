@@ -73,10 +73,10 @@ export function EcoWattsPactPanel({
   return (
     <div className="space-y-6">
       {/* Bourse Éco-Watts Solidaire */}
-      <section className="rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg space-y-5">
+      <section className="rounded-3xl bg-[#073E46] p-6 text-white shadow-lg space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F88324]">
               <Leaf className="h-4 w-4" />
               Bourse « Éco-Watts » à impact solidaire
             </p>
@@ -87,7 +87,7 @@ export function EcoWattsPactPanel({
               Chaque séance en heure creuse ou covoiturage finance des pass jeunes &amp; équipements dans le réseau.
             </p>
           </div>
-          <div className="rounded-2xl bg-[#F54F1B] px-4 py-3 text-[#1E223D] shrink-0">
+          <div className="rounded-2xl bg-[#F88324] px-4 py-3 text-[#073E46] shrink-0">
             <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1">
               <HeartHandshake className="h-3.5 w-3.5" />
               Impact débloqué
@@ -101,11 +101,11 @@ export function EcoWattsPactPanel({
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs font-semibold text-white/80">
             <span>Cap collectif vers le prochain lot sportif</span>
-            <span className="font-mono text-[#F54F1B]">{progressPct}%</span>
+            <span className="font-mono text-[#F88324]">{progressPct}%</span>
           </div>
           <div className="h-3 w-full overflow-hidden rounded-full bg-white/15">
             <div
-              className="h-full rounded-full bg-[#F54F1B] transition-all duration-500"
+              className="h-full rounded-full bg-[#F88324] transition-all duration-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -117,9 +117,9 @@ export function EcoWattsPactPanel({
             onClick={() =>
               onLogEcoWatts('heure_creuse', 60, 'Séance effectuée en heure creuse')
             }
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E223D] hover:bg-slate-100 cursor-pointer transition"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#073E46] hover:bg-slate-100 cursor-pointer transition"
           >
-            <Zap className="h-4 w-4 text-[#F54F1B]" />
+            <Zap className="h-4 w-4 text-[#F88324]" />
             <span>+60 W · Heure creuse</span>
           </button>
           <button
@@ -127,7 +127,7 @@ export function EcoWattsPactPanel({
             onClick={() =>
               onLogEcoWatts('covoiturage', 90, 'Trajet partagé vers le club')
             }
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F54F1B] px-4 text-xs font-bold text-[#1E223D] hover:bg-[#e04413] cursor-pointer transition"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F88324] px-4 text-xs font-bold text-[#073E46] hover:bg-[#e56f14] cursor-pointer transition"
           >
             <Car className="h-4 w-4" />
             <span>+90 W · Covoiturage</span>
@@ -139,7 +139,7 @@ export function EcoWattsPactPanel({
             }
             className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white/15 px-4 text-xs font-bold text-white hover:bg-white/25 cursor-pointer transition"
           >
-            <Sparkles className="h-4 w-4 text-[#F54F1B]" />
+            <Sparkles className="h-4 w-4 text-[#F88324]" />
             <span>+120 W · Défi collectif</span>
           </button>
         </div>
@@ -151,7 +151,7 @@ export function EcoWattsPactPanel({
               className="rounded-2xl bg-white/10 p-3.5 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#F88324]">
                   #{idx + 1} Club solidaire
                 </p>
                 <p className="truncate text-sm font-bold">{item.club.name.replace('PulseClub ', '')}</p>
@@ -167,8 +167,8 @@ export function EcoWattsPactPanel({
       {/* Pacte de discipline entre binômes */}
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-5 dark:border-white/10 dark:bg-[#1A1E36]">
         <div>
-          <h3 className="font-display text-lg font-bold text-[#1E223D] dark:text-white flex items-center gap-2">
-            <Handshake className="h-5 w-5 text-[#F54F1B]" />
+          <h3 className="font-display text-lg font-bold text-[#073E46] dark:text-white flex items-center gap-2">
+            <Handshake className="h-5 w-5 text-[#F88324]" />
             Pacte de discipline à mise croisée
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -185,13 +185,13 @@ export function EcoWattsPactPanel({
           className="grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-4 items-end dark:bg-white/5"
         >
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1E223D] dark:text-slate-200">
+            <label className="text-[11px] font-bold text-[#073E46] dark:text-slate-200">
               Partenaire de pacte
             </label>
             <select
               value={partnerId}
               onChange={(e) => setPartnerId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#1E223D] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#073E46] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
             >
               {otherMembers.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -201,13 +201,13 @@ export function EcoWattsPactPanel({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1E223D] dark:text-slate-200">
+            <label className="text-[11px] font-bold text-[#073E46] dark:text-slate-200">
               Mise chacun (pts)
             </label>
             <select
               value={stakePoints}
               onChange={(e) => setStakePoints(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#1E223D] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#073E46] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
             >
               {[30, 60, 100, 150].map((v) => (
                 <option key={v} value={v}>
@@ -217,13 +217,13 @@ export function EcoWattsPactPanel({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#1E223D] dark:text-slate-200">
+            <label className="text-[11px] font-bold text-[#073E46] dark:text-slate-200">
               Objectif séances
             </label>
             <select
               value={targetSessions}
               onChange={(e) => setTargetSessions(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#1E223D] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#073E46] outline-none dark:border-white/15 dark:bg-slate-900 dark:text-white"
             >
               {[2, 3, 4, 5].map((n) => (
                 <option key={n} value={n}>
@@ -235,9 +235,9 @@ export function EcoWattsPactPanel({
           <button
             type="submit"
             disabled={!partnerId}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#1E223D] px-4 text-xs font-bold text-white hover:bg-[#343b67] cursor-pointer disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#073E46] px-4 text-xs font-bold text-white hover:bg-[#0b7f8c] cursor-pointer disabled:opacity-50"
           >
-            <Plus className="h-4 w-4 text-[#F54F1B]" />
+            <Plus className="h-4 w-4 text-[#F88324]" />
             <span>Sceller le pacte</span>
           </button>
         </form>
@@ -259,7 +259,7 @@ export function EcoWattsPactPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-[#1E223D] dark:text-white">
+                      <p className="text-sm font-bold text-[#073E46] dark:text-white">
                         {pact.creatorName.split(' ')[0]} × {pact.partnerName.split(' ')[0]}
                       </p>
                       <p className="text-[11px] text-slate-500">
@@ -294,7 +294,7 @@ export function EcoWattsPactPanel({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
-                        <div className="h-full bg-[#1E223D] dark:bg-[#F54F1B]" style={{ width: `${creatorPct}%` }} />
+                        <div className="h-full bg-[#073E46] dark:bg-[#F88324]" style={{ width: `${creatorPct}%` }} />
                       </div>
                     </div>
                     <div>
@@ -305,7 +305,7 @@ export function EcoWattsPactPanel({
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden dark:bg-white/10">
-                        <div className="h-full bg-[#F54F1B]" style={{ width: `${partnerPct}%` }} />
+                        <div className="h-full bg-[#F88324]" style={{ width: `${partnerPct}%` }} />
                       </div>
                     </div>
                   </div>
@@ -315,21 +315,21 @@ export function EcoWattsPactPanel({
                       <button
                         type="button"
                         onClick={() => onProgressPact(pact.id, 'creator')}
-                        className="rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-[#1E223D] hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:text-white"
+                        className="rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-[#073E46] hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:text-white"
                       >
                         +1 {pact.creatorName.split(' ')[0]}
                       </button>
                       <button
                         type="button"
                         onClick={() => onProgressPact(pact.id, 'partner')}
-                        className="rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-[#1E223D] hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:text-white"
+                        className="rounded-full border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-[#073E46] hover:bg-slate-50 cursor-pointer dark:border-white/15 dark:text-white"
                       >
                         +1 {pact.partnerName.split(' ')[0]}
                       </button>
                       <button
                         type="button"
                         onClick={() => onResolvePact(pact.id)}
-                        className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#F54F1B] px-3 py-1.5 text-[11px] font-bold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
+                        className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#F88324] px-3 py-1.5 text-[11px] font-bold text-[#073E46] hover:bg-[#e56f14] cursor-pointer"
                       >
                         <Trophy className="h-3.5 w-3.5" />
                         <span>Clôturer</span>

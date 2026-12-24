@@ -37,8 +37,8 @@ export function GhibliBackdrop({ enabled, darkMode }: { enabled: boolean; darkMo
       <div
         className={`absolute inset-0 transition-opacity duration-500 ${
           darkMode
-            ? 'bg-[radial-gradient(ellipse_at_top_left,rgba(70,79,133,0.24),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(245,79,27,0.14),transparent_46%),linear-gradient(180deg,#14172B_0%,#1E223D_58%,#14172B_100%)]'
-            : 'bg-[radial-gradient(ellipse_at_top_left,rgba(230,213,183,0.52),transparent_50%),radial-gradient(ellipse_at_top_right,rgba(245,79,27,0.08),transparent_44%),radial-gradient(ellipse_at_bottom_left,rgba(230,213,183,0.34),transparent_48%),linear-gradient(180deg,#F7F3EB_0%,#FAF7F1_55%,#F4EEE1_100%)]'
+            ? 'bg-[radial-gradient(ellipse_at_top_left,rgba(19,152,163,0.24),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(248,131,36,0.14),transparent_46%),linear-gradient(180deg,#062328_0%,#073E46_58%,#062328_100%)]'
+            : 'bg-[radial-gradient(ellipse_at_top_left,rgba(230,213,183,0.52),transparent_50%),radial-gradient(ellipse_at_top_right,rgba(248,131,36,0.08),transparent_44%),radial-gradient(ellipse_at_bottom_left,rgba(230,213,183,0.34),transparent_48%),linear-gradient(180deg,#F7F3EB_0%,#FAF7F1_55%,#F4EEE1_100%)]'
         }`}
       />
 
@@ -84,7 +84,7 @@ export function GhibliBackdrop({ enabled, darkMode }: { enabled: boolean; darkMo
         FIREFLIES.map((f, i) => (
           <span
             key={i}
-            className={`animate-ghibli-firefly absolute rounded-full ${i % 2 === 0 ? 'bg-[#F54F1B]' : 'bg-[#E6D5B7]'}`}
+            className={`animate-ghibli-firefly absolute rounded-full ${i % 2 === 0 ? 'bg-[#F88324]' : 'bg-[#E6D5B7]'}`}
             style={{
               left: f.left,
               top: f.top,
@@ -92,7 +92,7 @@ export function GhibliBackdrop({ enabled, darkMode }: { enabled: boolean; darkMo
               height: `${f.size}px`,
               boxShadow:
                 i % 2 === 0
-                  ? '0 0 12px 3px rgba(245, 79, 27, 0.48)'
+                  ? '0 0 12px 3px rgba(248, 131, 36, 0.48)'
                   : '0 0 12px 3px rgba(230, 213, 183, 0.42)',
               animationDuration: f.duration,
               animationDelay: f.delay,

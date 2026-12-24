@@ -151,7 +151,7 @@ export function LoyaltyPanel({
             referrerPolicy="no-referrer"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#111324]/92 via-[#1E223D]/80 to-[#1E223D]/35" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0D0F11]/92 via-[#073E46]/80 to-[#073E46]/35" />
           <div className="relative flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-apricot-300">
               <Sparkles className="h-4 w-4" />

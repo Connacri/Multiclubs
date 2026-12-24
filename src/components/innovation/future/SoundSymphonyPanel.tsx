@@ -118,8 +118,8 @@ export function SoundSymphonyPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#1E223D] via-[#1E223D] to-[#236A7E] p-5 sm:p-6 text-white shadow-lg">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
+      <div className="rounded-3xl bg-gradient-to-br from-[#073E46] via-[#073E46] to-[#236A7E] p-5 sm:p-6 text-white shadow-lg">
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F88324]">
           <Sparkles className="h-3.5 w-3.5" />
           Inédit mondial · Synthèse audio générative en direct
         </p>
@@ -133,11 +133,11 @@ export function SoundSymphonyPanel({
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-5">
+        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
-                <AudioWaveform className="h-4 w-4 text-[#F54F1B]" />
+              <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#073E46] dark:text-white">
+                <AudioWaveform className="h-4 w-4 text-[#F88324]" />
                 Console harmonique
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -170,12 +170,12 @@ export function SoundSymphonyPanel({
                   }}
                   className={`rounded-2xl border p-3.5 text-left transition cursor-pointer ${
                     active
-                      ? 'border-[#1E223D] bg-[#1E223D] text-white shadow-sm'
-                      : 'border-slate-200 bg-slate-50 text-[#1E223D] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white'
+                      ? 'border-[#073E46] bg-[#073E46] text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-50 text-[#073E46] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-white'
                   }`}
                 >
                   <p className="text-xs font-extrabold">{PRESETS[key].label}</p>
-                  <p className={`text-[11px] tabular-nums mt-0.5 ${active ? 'text-[#F54F1B]' : 'text-slate-500 dark:text-slate-400'}`}>
+                  <p className={`text-[11px] tabular-nums mt-0.5 ${active ? 'text-[#F88324]' : 'text-slate-500 dark:text-slate-400'}`}>
                     {PRESETS[key].bpm} BPM · {PRESETS[key].baseHz} Hz
                   </p>
                 </button>
@@ -186,9 +186,9 @@ export function SoundSymphonyPanel({
           <p className="text-xs text-slate-600 dark:text-slate-300">{spec.desc}</p>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#1E223D] dark:text-slate-200">
+            <div className="flex items-center justify-between text-xs font-bold text-[#073E46] dark:text-slate-200">
               <span className="inline-flex items-center gap-1.5">
-                <Volume2 className="h-4 w-4 text-[#F54F1B]" />
+                <Volume2 className="h-4 w-4 text-[#F88324]" />
                 Volume ambiant
               </span>
               <span className="tabular-nums">{Math.round(volume * 100)}%</span>
@@ -200,7 +200,7 @@ export function SoundSymphonyPanel({
               step={0.01}
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
-              className="w-full accent-[#F54F1B]"
+              className="w-full accent-[#F88324]"
             />
           </div>
 
@@ -209,16 +209,16 @@ export function SoundSymphonyPanel({
               <button
                 type="button"
                 onClick={startAudio}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#1E223D] px-6 text-sm font-bold text-white hover:bg-[#343B67] cursor-pointer"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#073E46] px-6 text-sm font-bold text-white hover:bg-[#0B7F8C] cursor-pointer"
               >
-                <Play className="h-4 w-4 text-[#F54F1B]" />
+                <Play className="h-4 w-4 text-[#F88324]" />
                 Écouter la symphonie
               </button>
             ) : (
               <button
                 type="button"
                 onClick={stopAudio}
-                className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#F54F1B] px-6 text-sm font-extrabold text-[#1E223D] cursor-pointer"
+                className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-2xl bg-[#F88324] px-6 text-sm font-extrabold text-[#073E46] cursor-pointer"
               >
                 <Square className="h-4 w-4" />
                 Arrêter l’audio
@@ -235,17 +235,17 @@ export function SoundSymphonyPanel({
                   clubName: selectedClubName,
                 })
               }
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl border border-slate-200 px-4 text-xs font-bold text-[#1E223D] hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 cursor-pointer"
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-2xl border border-slate-200 px-4 text-xs font-bold text-[#073E46] hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 cursor-pointer"
             >
-              <BookmarkPlus className="h-4 w-4 text-[#F54F1B]" />
+              <BookmarkPlus className="h-4 w-4 text-[#F88324]" />
               Sauvegarder la signature
             </button>
           </div>
         </div>
 
         {/* Saved signatures */}
-        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3">
-          <h4 className="font-display text-base font-bold text-[#1E223D] dark:text-white">
+        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-3">
+          <h4 className="font-display text-base font-bold text-[#073E46] dark:text-white">
             Signatures sonores archivées
           </h4>
           <div className="space-y-2.5">
@@ -255,12 +255,12 @@ export function SoundSymphonyPanel({
                 className="rounded-2xl bg-slate-50 px-3.5 py-3 dark:bg-white/5 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#1E223D] dark:text-white truncate">{s.title}</p>
+                  <p className="text-xs font-bold text-[#073E46] dark:text-white truncate">{s.title}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {s.clubName} · {PRESETS[s.preset]?.label || s.preset}
                   </p>
                 </div>
-                <span className="font-mono text-[11px] font-bold text-[#1E223D] dark:text-[#F54F1B] tabular-nums shrink-0">
+                <span className="font-mono text-[11px] font-bold text-[#073E46] dark:text-[#F88324] tabular-nums shrink-0">
                   {s.bpm} BPM
                 </span>
               </div>

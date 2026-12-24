@@ -140,17 +140,17 @@ export function CashRegisterView({
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg print:bg-white print:text-[#1E223D] print:shadow-none">
+      <div className="relative overflow-hidden rounded-3xl bg-[#073E46] p-6 text-white shadow-lg print:bg-white print:text-[#073E46] print:shadow-none">
         <img
           src={THEME_ASSETS.analytics}
           alt="Caisse journalière PulseClub"
           referrerPolicy="no-referrer"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 print:hidden"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#111324]/92 via-[#1E223D]/82 to-[#1E223D]/45 print:hidden" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D0F11]/92 via-[#073E46]/82 to-[#073E46]/45 print:hidden" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#F54F1B]">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#F88324]">
               Comptabilité &amp; Z de caisse
             </p>
             <h2 className="mt-1 text-2xl font-bold">Caisse journalière multi-clubs</h2>
@@ -170,7 +170,7 @@ export function CashRegisterView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F54F1B] px-3.5 py-2 text-xs font-bold text-[#1E223D] transition hover:bg-[#e04413]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F88324] px-3.5 py-2 text-xs font-bold text-[#073E46] transition hover:bg-[#e56f14]"
             >
               <Printer className="h-4 w-4" />
               Imprimer Z
@@ -180,7 +180,7 @@ export function CashRegisterView({
 
         <div className="mt-5 grid gap-3 border-t border-white/15 pt-4 sm:grid-cols-2 print:hidden">
           <label className="flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm">
-            <Calendar className="h-4 w-4 text-[#F54F1B]" />
+            <Calendar className="h-4 w-4 text-[#F88324]" />
             <input
               type="date"
               value={selectedDate}
@@ -192,13 +192,13 @@ export function CashRegisterView({
             <select
               value={selectedClubId}
               onChange={(e) => setSelectedClubId(e.target.value)}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F54F1B]"
+              className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#F88324]"
             >
-              <option value="all" className="text-[#1E223D]">
+              <option value="all" className="text-[#073E46]">
                 Tous les clubs
               </option>
               {db.clubs.map((c) => (
-                <option key={c.id} value={c.id} className="text-[#1E223D]">
+                <option key={c.id} value={c.id} className="text-[#073E46]">
                   {c.name}
                 </option>
               ))}
@@ -214,25 +214,25 @@ export function CashRegisterView({
             <Banknote className="h-4 w-4 text-emerald-600" />
             Espèces
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#1E223D]">
+          <div className="mt-2 text-2xl font-extrabold text-[#073E46]">
             {formatCurrency(stats.cashTotal, db.settings.currency)}
           </div>
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <CreditCard className="h-4 w-4 text-[#F54F1B]" />
+            <CreditCard className="h-4 w-4 text-[#F88324]" />
             Carte prépayée
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#1E223D]">
+          <div className="mt-2 text-2xl font-extrabold text-[#073E46]">
             {formatCurrency(stats.prepaidTotal, db.settings.currency)}
           </div>
         </div>
-        <div className="rounded-3xl border border-[#1E223D]/20 bg-[#1E223D]/5 p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1E223D]/75">
-            <Receipt className="h-4 w-4 text-[#1E223D]" />
+        <div className="rounded-3xl border border-[#073E46]/20 bg-[#073E46]/5 p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#073E46]/75">
+            <Receipt className="h-4 w-4 text-[#073E46]" />
             Total journée ({stats.count})
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-[#1E223D]">
+          <div className="mt-2 text-2xl font-extrabold text-[#073E46]">
             {formatCurrency(stats.grandTotal, db.settings.currency)}
           </div>
         </div>
@@ -241,7 +241,7 @@ export function CashRegisterView({
       {/* Category breakdown + Closing form */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="mb-3 font-bold text-[#1E223D]">Ventilation par catégorie</h3>
+          <h3 className="mb-3 font-bold text-[#073E46]">Ventilation par catégorie</h3>
           {stats.byCategory.length === 0 ? (
             <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
               Aucune transaction enregistrée le {formatDateShort(selectedDate)} pour{' '}
@@ -254,16 +254,16 @@ export function CashRegisterView({
                 return (
                   <li key={cat} className="space-y-1">
                     <div className="flex justify-between text-sm">
-                      <span className="font-semibold capitalize text-[#1E223D]">
+                      <span className="font-semibold capitalize text-[#073E46]">
                         {cat.replace(/_/g, ' ')}
                       </span>
-                      <span className="font-bold text-[#1E223D]">
+                      <span className="font-bold text-[#073E46]">
                         {formatCurrency(amount, db.settings.currency)} ({pct}%)
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-[#1E223D]"
+                        className="h-full rounded-full bg-[#073E46]"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -276,8 +276,8 @@ export function CashRegisterView({
 
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm print:hidden">
           <div className="mb-3 flex items-center gap-2">
-            <Lock className="h-5 w-5 text-[#1E223D]" />
-            <h3 className="font-bold text-[#1E223D]">Clôturer la caisse du jour</h3>
+            <Lock className="h-5 w-5 text-[#073E46]" />
+            <h3 className="font-bold text-[#073E46]">Clôturer la caisse du jour</h3>
           </div>
           <p className="text-xs text-slate-500">
             Enregistre un arrêté de caisse daté pour {clubName(selectedClubId)} au{' '}
@@ -288,14 +288,14 @@ export function CashRegisterView({
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
             placeholder="Observations (écart de caisse, remise banque, etc.)..."
-            className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+            className="mt-3 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
           />
           <button
             type="button"
             onClick={handleCloseRegister}
-            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E223D] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#343b67]"
+            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#073E46] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0b7f8c]"
           >
-            <CheckCircle2 className="h-4 w-4 text-[#F54F1B]" />
+            <CheckCircle2 className="h-4 w-4 text-[#F88324]" />
             Valider la clôture Z ({formatCurrency(stats.grandTotal, db.settings.currency)})
           </button>
         </section>
@@ -303,7 +303,7 @@ export function CashRegisterView({
 
       {/* History */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-3 font-bold text-[#1E223D]">Historique des clôtures Z</h3>
+        <h3 className="mb-3 font-bold text-[#073E46]">Historique des clôtures Z</h3>
         {closings.length === 0 ? (
           <p className="text-sm text-slate-500">Aucune clôture enregistrée pour l’instant.</p>
         ) : (
@@ -322,7 +322,7 @@ export function CashRegisterView({
               <tbody className="divide-y divide-slate-100">
                 {closings.map((cl) => (
                   <tr key={cl.id}>
-                    <td className="py-2.5 pr-3 font-medium text-[#1E223D]">
+                    <td className="py-2.5 pr-3 font-medium text-[#073E46]">
                       {formatDateShort(cl.date)}
                     </td>
                     <td className="py-2.5 pr-3 text-slate-600">{clubName(cl.clubId)}</td>
@@ -332,7 +332,7 @@ export function CashRegisterView({
                     <td className="py-2.5 pr-3 text-slate-600">
                       {formatCurrency(cl.prepaidTotal, db.settings.currency)}
                     </td>
-                    <td className="py-2.5 pr-3 font-bold text-[#1E223D]">
+                    <td className="py-2.5 pr-3 font-bold text-[#073E46]">
                       {formatCurrency(cl.grandTotal, db.settings.currency)}
                     </td>
                     <td className="py-2.5 text-slate-500">{cl.closedBy}</td>

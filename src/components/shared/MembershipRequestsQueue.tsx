@@ -165,19 +165,35 @@ export function MembershipRequestsQueue({
                         {REQUEST_KIND_META[req.requestKind].shortLabel}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {req.email}
+                    <p className="text-xs text-slate-700 dark:text-slate-200">
+                      <strong>De :</strong> {req.applicantName}
+                      {req.email ? ` · ${req.email}` : ''}
                       {req.phone ? ` · ${req.phone}` : ''}
-                      {req.clubId && clubMap[req.clubId] ? ` · ${clubMap[req.clubId]}` : ''}
+                    </p>
+                    <p className="text-xs text-slate-700 dark:text-slate-200">
+                      <strong>À :</strong>{' '}
+                      {req.clubId && (clubMap[req.clubId] || req.clubName)
+                        ? `Club : ${clubMap[req.clubId] || req.clubName}`
+                        : req.clubName
+                        ? `Club : ${req.clubName}`
+                        : requestedCoachName || req.requestedCoachName
+                        ? `Coach : ${requestedCoachName || req.requestedCoachName}`
+                        : 'PulseClub'}
+                      {event
+                        ? ` · Créneau : ${event.title} (${formatDateShort(event.date)} ${event.startTime})`
+                        : req.targetEventTitle
+                        ? ` · Créneau : ${req.targetEventTitle}`
+                        : ''}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {formatDateShort(req.createdAt.slice(0, 10))}
                       {req.discipline ? ` · Discipline : ${req.discipline}` : ''}
-                      {event
-                        ? ` · Créneau : ${event.title} (${formatDateShort(event.date)} ${event.startTime})`
+                      {(requestedCoachName || req.requestedCoachName)
+                        ? ` · Coach demandé : ${requestedCoachName || req.requestedCoachName}`
                         : ''}
-                      {requestedCoachName ? ` · Coach demandé : ${requestedCoachName}` : ''}
-                      {assignedCoachName ? ` · Coach attribué : ${assignedCoachName}` : ''}
+                      {(assignedCoachName || req.assignedCoachName)
+                        ? ` · Coach attribué : ${assignedCoachName || req.assignedCoachName}`
+                        : ''}
                     </p>
                   </div>
                   <span
@@ -253,7 +269,7 @@ export function MembershipRequestsQueue({
                                 [req.id]: e.target.checked,
                               }))
                             }
-                            className="h-4 w-4 accent-[#1E223D]"
+                            className="h-4 w-4 accent-[#073E46]"
                           />
                           <span>Double confirmation du coach requise</span>
                         </label>

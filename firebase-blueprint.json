@@ -1836,6 +1836,68 @@
         "updatedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["hiddenByRole"]
+    },
+    "RoleChangeRequest": {
+      "title": "RoleChangeRequest",
+      "description": "Role change request (coach, client/adherent, or extra) always visible to Founder/Admin and to the targeted Club owner when targeting a club.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "currentRole": { "type": "string", "enum": ["visiteur", "client", "coach", "club", "extra", "admin"] },
+        "requestedRole": { "type": "string", "enum": ["client", "coach", "extra"] },
+        "targetType": { "type": "string", "enum": ["admin", "club", "coach"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 160 },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "clubName": { "type": "string", "maxLength": 160 },
+        "discipline": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["en_attente", "valide", "refusee", "pause", "suspendu", "revoque"] },
+        "moderationReason": { "type": "string", "maxLength": 400 },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "reviewedByEmail": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicantName", "requestedRole", "status", "requestedAt"]
+    },
+    "MembershipCoachingRequest": {
+      "title": "MembershipCoachingRequest",
+      "description": "Membership / club-slot / personal coaching request visible to Founder/Admin and the targeted Club owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "requestKind": { "type": "string", "enum": ["club_slot", "direct_coach", "club_assigned_coach"] },
+        "clubId": { "type": "string", "maxLength": 128 },
+        "clubName": { "type": "string", "maxLength": 160 },
+        "targetEventId": { "type": "string", "maxLength": 128 },
+        "targetEventTitle": { "type": "string", "maxLength": 160 },
+        "discipline": { "type": "string", "maxLength": 120 },
+        "requestedCoachId": { "type": "string", "maxLength": 128 },
+        "requestedCoachName": { "type": "string", "maxLength": 160 },
+        "assignedCoachId": { "type": "string", "maxLength": 128 },
+        "assignedCoachName": { "type": "string", "maxLength": 160 },
+        "requireCoachConfirmation": { "type": "boolean" },
+        "goalNote": { "type": "string", "maxLength": 600 },
+        "availabilityNote": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["en_attente", "en_attente_coach", "valide", "refusee"] },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "reviewedBy": { "type": "string", "maxLength": 200 },
+        "coachReviewedAt": { "type": "string", "format": "date-time" },
+        "coachReviewedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicantName", "requestKind", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -1954,6 +2016,14 @@
     "/club_role_requests/{requestId}": {
       "schema": { "$ref": "#/entities/ClubRoleRequest" },
       "description": "Club role activation requests validated exclusively by primary admin forslog@gmail.com."
+    },
+    "/role_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RoleChangeRequest" },
+      "description": "Role change requests (coach, adherent/client, extra) delivered to Founder/Admin and to targeted Club owners."
+    },
+    "/membership_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/MembershipCoachingRequest" },
+      "description": "Adherent membership, club slot, and coaching requests delivered to Founder/Admin and targeted Club owners."
     },
     "/platform_config/{docId}": {
       "schema": { "$ref": "#/entities/FeatureVisibilityConfig" },

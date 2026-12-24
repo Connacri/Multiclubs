@@ -148,7 +148,7 @@ export function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 28 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(17,19,36,0.45)] dark:border-white/12 dark:bg-[#1A1E36] overflow-hidden`}
+            className={`relative z-10 w-full ${maxWidth} max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top)))] sm:max-h-[90dvh] min-h-0 flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-petrol-900/10 bg-white shadow-[0_24px_60px_-16px_rgba(13,15,17,0.45)] dark:border-white/12 dark:bg-[#1A1E36] overflow-hidden`}
           >
             <div className="sm:hidden mx-auto mt-2.5 mb-0.5 h-1.5 w-11 rounded-full bg-petrol-900/15 dark:bg-white/25 shrink-0" />
             <div className="relative z-10 flex items-start justify-between gap-3 border-b border-petrol-900/8 bg-white px-4 sm:px-6 py-3.5 sm:py-4 dark:border-white/10 dark:bg-[#1A1E36] shrink-0">
@@ -291,7 +291,7 @@ export function StatusText({ status }: { status: MemberStatus }) {
   }
   if (status === 'en_attente') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C8380B] dark:text-apricot-300 whitespace-nowrap">
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B04F07] dark:text-apricot-300 whitespace-nowrap">
         <Clock className="h-3.5 w-3.5 shrink-0" />
         En attente club
       </span>
@@ -364,7 +364,7 @@ export function SafeImage({
 export function QrBadge({
   code,
   size = 112,
-  darkColor = '#1E223D',
+  darkColor = '#073E46',
 }: {
   code: string;
   size?: number;

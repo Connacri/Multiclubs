@@ -793,7 +793,7 @@ export function ClubsMapView({
                               </p>
                             </div>
                           </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#C8380B] whitespace-nowrap">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#B04F07] whitespace-nowrap">
                             <Navigation className="h-3 w-3" />
                             {formatDistance(distanceKm)}
                           </span>

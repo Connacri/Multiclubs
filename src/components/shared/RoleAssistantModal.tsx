@@ -502,11 +502,20 @@ export function RoleAssistantModal({
     }
 
     let resolvedTargetName: string | undefined;
+    let resolvedTargetId: string | undefined;
     let resolvedTargetType: 'admin' | 'club' | 'coach' = targetType;
+    let resolvedClubId: string | undefined;
+    let resolvedClubName: string | undefined;
 
     if (selectedRole === 'club') {
       resolvedTargetType = 'admin';
       resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
+      const selectedExistingClub = targetId
+        ? allClubs.find((c) => c.id === targetId)
+        : undefined;
+      resolvedClubId = selectedExistingClub?.id;
+      resolvedClubName =
+        selectedExistingClub?.name || clubName.trim() || message.trim().slice(0, 60) || 'Nouveau Club';
     } else if (selectedRole === 'coach' && targetType === 'admin') {
       resolvedTargetType = 'admin';
       resolvedTargetName = `Coach Indépendant · Validation Admin`;
@@ -517,10 +526,14 @@ export function RoleAssistantModal({
         resolvedTargetType = 'admin';
         resolvedTargetName = `Coach Indépendant · Validation Admin`;
       } else {
+        resolvedTargetId = club?.id || targetId || undefined;
         resolvedTargetName = club?.name || 'Club du réseau';
+        resolvedClubId = club?.id || targetId || undefined;
+        resolvedClubName = club?.name || undefined;
       }
     } else if (targetType === 'coach') {
       const coach = (db.coaches || []).find((c) => c.id === targetId) || db.coaches?.[0];
+      resolvedTargetId = coach?.id || targetId || undefined;
       resolvedTargetName = coach?.name || 'Coach PulseClub';
     } else {
       resolvedTargetName = `Administration (${PRIMARY_ADMIN_EMAIL})`;
@@ -530,10 +543,6 @@ export function RoleAssistantModal({
       selectedRole === 'club' && targetId
         ? allClubs.find((c) => c.id === targetId)
         : undefined;
-    const resolvedClubName =
-      selectedRole === 'club'
-        ? selectedExistingClub?.name || clubName.trim() || message.trim().slice(0, 60) || 'Nouveau Club'
-        : undefined;
     const resolvedClubCity =
       selectedRole === 'club'
         ? selectedExistingClub?.city || clubCity.trim() || undefined
@@ -542,9 +551,9 @@ export function RoleAssistantModal({
     onSubmitRoleRequest({
       requestedRole: selectedRole,
       targetType: resolvedTargetType,
-      targetId: resolvedTargetType === 'admin' ? undefined : targetId || undefined,
+      targetId: resolvedTargetType === 'admin' ? undefined : resolvedTargetId,
       targetName: resolvedTargetName,
-      clubId: selectedRole === 'club' ? selectedExistingClub?.id : undefined,
+      clubId: resolvedClubId,
       clubName: resolvedClubName,
       city: resolvedClubCity,
       discipline: discipline || undefined,
@@ -1137,8 +1146,8 @@ export function RoleAssistantModal({
                         </p>
                         <p className="opacity-75 mt-0.5">
                           {activeCard.role === 'client'
-                            ? 'Rejoindre un établissement précis'
-                            : 'Rattaché et validé par le club choisi'}
+                            ? 'Transmis au club choisi et au Fondateur (admin)'
+                            : 'Transmis au club choisi et au Fondateur (admin)'}
                         </p>
                       </button>
                       {activeCard.role === 'coach' && (

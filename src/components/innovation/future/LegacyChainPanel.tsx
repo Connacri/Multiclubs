@@ -64,14 +64,14 @@ export function LegacyChainPanel({
     <div className="grid gap-5 lg:grid-cols-5">
       <form
         onSubmit={handleSubmit}
-        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4"
+        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4"
       >
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F88324]">
             <GitBranch className="h-3.5 w-3.5" />
             Première mondiale · v4
           </p>
-          <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white">
+          <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white">
             Chaîne de Transmission
           </h3>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -80,8 +80,8 @@ export function LegacyChainPanel({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-[#1E223D] p-3.5 text-white">
-            <Sprout className="h-4 w-4 text-[#F54F1B] mb-1" />
+          <div className="rounded-2xl bg-[#073E46] p-3.5 text-white">
+            <Sprout className="h-4 w-4 text-[#F88324] mb-1" />
             <p className="font-display text-xl font-extrabold tabular-nums">{nodes.length}</p>
             <p className="text-[11px] text-white/75">Liens créés</p>
           </div>
@@ -152,16 +152,16 @@ export function LegacyChainPanel({
 
         <button
           type="submit"
-          className="w-full rounded-2xl bg-[#F54F1B] px-4 py-2.5 text-sm font-extrabold text-[#1E223D] hover:bg-[#F87447] transition cursor-pointer"
+          className="w-full rounded-2xl bg-[#F88324] px-4 py-2.5 text-sm font-extrabold text-[#073E46] hover:bg-[#FA9D52] transition cursor-pointer"
         >
           Ajouter à la chaîne
         </button>
       </form>
 
-      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
+      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white inline-flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#F54F1B]" />
+          <h4 className="font-display text-base font-extrabold text-[#073E46] dark:text-white inline-flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#F88324]" />
             Arbre des parrainages actifs
           </h4>
         </div>
@@ -175,9 +175,9 @@ export function LegacyChainPanel({
                 className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/5 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[#1E223D] dark:text-white">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-[#073E46] dark:text-white">
                     <span>{node.mentorName}</span>
-                    <span className="text-[#F54F1B]">→</span>
+                    <span className="text-[#F88324]">→</span>
                     <span>{node.rookieName}</span>
                   </div>
                   <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${meta.colorClass}`}>

@@ -73,12 +73,12 @@ export function LiveChronoPanel({ onCompleteSession }: LiveChronoPanelProps) {
 
   const bgClass =
     phase === 'work'
-      ? 'from-emerald-700 to-[#1E223D]'
+      ? 'from-emerald-700 to-[#073E46]'
       : phase === 'rest'
       ? 'from-amber-500 to-orange-600'
       : phase === 'done'
-      ? 'from-[#1E223D] to-emerald-800'
-      : 'from-[#1A1E36] to-[#1E223D]';
+      ? 'from-[#073E46] to-emerald-800'
+      : 'from-[#1A1E36] to-[#073E46]';
 
   return (
     <div className="space-y-5">
@@ -90,8 +90,8 @@ export function LiveChronoPanel({ onCompleteSession }: LiveChronoPanelProps) {
             onClick={() => selectPreset(p)}
             className={`rounded-full px-4 py-2 text-xs font-bold cursor-pointer transition ${
               preset.id === p.id
-                ? 'bg-[#1E223D] text-white'
-                : 'border border-slate-200 bg-white text-[#1E223D] hover:bg-slate-50'
+                ? 'bg-[#073E46] text-white'
+                : 'border border-slate-200 bg-white text-[#073E46] hover:bg-slate-50'
             }`}
           >
             {p.label} ({p.workSec}s/{p.restSec}s × {p.rounds})
@@ -103,7 +103,7 @@ export function LiveChronoPanel({ onCompleteSession }: LiveChronoPanelProps) {
         className={`rounded-[32px] bg-gradient-to-br ${bgClass} p-8 text-white shadow-xl text-center space-y-6 transition-all`}
       >
         <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1 text-xs font-bold uppercase tracking-widest">
-          <Timer className="h-4 w-4 text-[#F54F1B]" />
+          <Timer className="h-4 w-4 text-[#F88324]" />
           {phase === 'ready'
             ? 'Prêt à démarrer'
             : phase === 'work'
@@ -122,7 +122,7 @@ export function LiveChronoPanel({ onCompleteSession }: LiveChronoPanelProps) {
             Round {round} / {preset.rounds}
           </span>
           <span className="inline-flex items-center gap-1">
-            <Volume2 className="h-4 w-4 text-[#F54F1B]" />
+            <Volume2 className="h-4 w-4 text-[#F88324]" />
             Bips sonores actifs
           </span>
         </div>
@@ -145,7 +145,7 @@ export function LiveChronoPanel({ onCompleteSession }: LiveChronoPanelProps) {
               }
               setRunning((r) => !r);
             }}
-            className="btn-amber inline-flex min-h-[50px] items-center gap-2 rounded-full bg-[#F54F1B] px-8 text-sm font-extrabold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
+            className="btn-amber inline-flex min-h-[50px] items-center gap-2 rounded-full bg-[#F88324] px-8 text-sm font-extrabold text-[#073E46] hover:bg-[#e56f14] cursor-pointer"
           >
             {running ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             <span>{running ? 'Pause' : phase === 'done' ? 'Recommencer' : 'Démarrer'}</span>

@@ -136,7 +136,7 @@ export function ClubsView({
   return (
     <div className="space-y-6">
       {/* Welcoming Illustrated Hero Header */}
-      <section className="overflow-hidden rounded-3xl bg-[#1E223D] text-white grid grid-cols-1 lg:grid-cols-12 items-stretch">
+      <section className="overflow-hidden rounded-3xl bg-[#073E46] text-white grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 p-5 sm:p-7 flex flex-col justify-between gap-4">
           <div className="space-y-2">
             <p className="text-xs font-semibold text-apricot-300">
@@ -162,7 +162,7 @@ export function ClubsView({
                   ? openEditWizard(primaryClub, 'identity')
                   : openCreateWizard('identity')
               }
-              className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-[#1E223D] hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
+              className="btn-amber inline-flex min-h-[46px] items-center gap-2 rounded-full bg-apricot-500 px-5 text-sm font-bold text-[#073E46] hover:bg-apricot-400 cursor-pointer whitespace-nowrap"
             >
               <Wand2 className="h-4 w-4 shrink-0" />
               <span>
@@ -176,7 +176,7 @@ export function ClubsView({
                 onClick={() => setViewMode('grid')}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer whitespace-nowrap ${
                   viewMode === 'grid'
-                    ? 'bg-white text-[#1E223D]'
+                    ? 'bg-white text-[#073E46]'
                     : 'text-white/85 hover:text-white'
                 }`}
               >
@@ -188,7 +188,7 @@ export function ClubsView({
                 onClick={() => setViewMode('map')}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold cursor-pointer whitespace-nowrap ${
                   viewMode === 'map'
-                    ? 'bg-white text-[#1E223D]'
+                    ? 'bg-white text-[#073E46]'
                     : 'text-white/85 hover:text-white'
                 }`}
               >
@@ -242,7 +242,7 @@ export function ClubsView({
             />
           </div>
           <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-center gap-4">
-            <h2 className="font-display text-2xl font-bold text-[#1E223D] dark:text-white text-balance">
+            <h2 className="font-display text-2xl font-bold text-[#073E46] dark:text-white text-balance">
               Prêt à présenter votre salle au monde ?
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 max-w-lg">
@@ -252,7 +252,7 @@ export function ClubsView({
               <button
                 type="button"
                 onClick={() => openCreateWizard('identity')}
-                className="btn-amber inline-flex min-h-[48px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-[#1E223D] hover:bg-apricot-400 cursor-pointer"
+                className="btn-amber inline-flex min-h-[48px] items-center gap-2 rounded-full bg-apricot-500 px-6 text-sm font-bold text-[#073E46] hover:bg-apricot-400 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Créer mon premier club</span>
@@ -270,7 +270,7 @@ export function ClubsView({
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-base sm:text-lg font-bold text-[#1E223D] dark:text-white">
+                  <h2 className="font-display text-base sm:text-lg font-bold text-[#073E46] dark:text-white">
                     Parcours guidé · {primaryClub.name}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -278,7 +278,7 @@ export function ClubsView({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-sm font-bold tabular-nums text-[#1E223D] dark:text-white">
+                  <p className="font-mono text-sm font-bold tabular-nums text-[#073E46] dark:text-white">
                     {primaryCompletion.doneCount} / {primaryCompletion.totalCount} étapes
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
@@ -307,7 +307,7 @@ export function ClubsView({
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#1E223D] dark:text-white">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#073E46] dark:text-white">
                         <span
                           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                             st.done
@@ -509,7 +509,7 @@ export function ClubsView({
                           <button
                             type="button"
                             onClick={() => openEditWizard(club, 'identity')}
-                            className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1E223D] px-4 text-xs font-bold text-white hover:bg-[#2a3054] cursor-pointer dark:bg-apricot-500 dark:text-[#1E223D] whitespace-nowrap"
+                            className="flex-1 min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-full bg-[#073E46] px-4 text-xs font-bold text-white hover:bg-[#2a3054] cursor-pointer dark:bg-apricot-500 dark:text-[#073E46] whitespace-nowrap"
                           >
                             <Wand2 className="h-3.5 w-3.5 shrink-0" />
                             <span>Modifier facilement</span>
@@ -650,7 +650,7 @@ export function ClubsView({
                 }
                 setRelocatingClub(null);
               }}
-              className="btn-amber min-h-[44px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-[#1E223D] cursor-pointer"
+              className="btn-amber min-h-[44px] rounded-full bg-apricot-500 px-5 text-xs font-bold text-[#073E46] cursor-pointer"
             >
               Enregistrer la position
             </button>

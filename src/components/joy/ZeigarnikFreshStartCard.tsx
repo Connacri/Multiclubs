@@ -49,7 +49,7 @@ export function ZeigarnikFreshStartCard({
       className="grid grid-cols-1 gap-3 lg:grid-cols-2"
     >
       {/* Ardoise Fresh Start */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-white/10 dark:bg-[#1E223D]">
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm dark:border-white/10 dark:bg-[#073E46]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-apricot-100 text-apricot-700 dark:bg-apricot-500/20 dark:text-apricot-300">
@@ -105,7 +105,7 @@ export function ZeigarnikFreshStartCard({
       </div>
 
       {/* Fil de Cliffhanger Zeigarnik + Bouton Roue d'Élan */}
-      <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#1E223D] p-4 sm:p-5 text-white shadow-sm">
+      <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#073E46] p-4 sm:p-5 text-white shadow-sm">
         <img
           src={THEME_ASSETS.joyGuerrilla}
           alt=""
@@ -115,11 +115,11 @@ export function ZeigarnikFreshStartCard({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#1E223D]/90 via-[#1E223D]/80 to-[#111324]/92"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#073E46]/90 via-[#073E46]/80 to-[#0D0F11]/92"
         />
         <div className="relative z-10">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#F54F1B]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#F88324]">
               <Sparkles className="h-3.5 w-3.5" />
               {loop.hormoneHint}
             </span>
@@ -140,7 +140,7 @@ export function ZeigarnikFreshStartCard({
             aria-label={loop.title}
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#F54F1B] to-[#E6D5B7] transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#F88324] to-[#E6D5B7] transition-all duration-500"
               style={{ width: `${Math.max(8, loop.percent)}%` }}
             />
           </div>
@@ -150,7 +150,7 @@ export function ZeigarnikFreshStartCard({
           <button
             type="button"
             onClick={handleLoopCta}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F54F1B] px-4 text-xs font-extrabold text-[#111324] hover:bg-[#F87447] transition cursor-pointer"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F88324] px-4 text-xs font-extrabold text-[#0D0F11] hover:bg-[#FA9D52] transition cursor-pointer"
           >
             <span>{loop.ctaLabel}</span>
             <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -160,7 +160,7 @@ export function ZeigarnikFreshStartCard({
             onClick={onOpenWheel}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
           >
-            <Gift className="h-3.5 w-3.5 text-[#F54F1B]" />
+            <Gift className="h-3.5 w-3.5 text-[#F88324]" />
             <span>{canSpinToday ? 'Roue d’Élan prête' : 'Voir mon cadeau'}</span>
           </button>
         </div>

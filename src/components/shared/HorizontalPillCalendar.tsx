@@ -27,7 +27,7 @@ const EDGE_THRESHOLD_PX = 240;
 
 /**
  * Infinite bidirectional lazy-scrolling horizontal calendar wrapped in the
- * deep petrol teal (#1E223D) header panel with warm amber (#F54F1B) active circle,
+ * deep petrol teal (#073E46) header panel with warm amber (#F88324) active circle,
  * matching the user's reference mockup.
  */
 export function HorizontalPillCalendar({
@@ -251,7 +251,7 @@ export function HorizontalPillCalendar({
                 <span
                   className={`relative flex h-[74px] w-full flex-col items-center justify-center gap-1 rounded-full border transition-all ${
                     isSelected
-                      ? 'border-apricot-500 bg-gradient-to-b from-apricot-300 to-apricot-500 text-petrol-950 shadow-[0_10px_22px_-8px_rgba(245, 79, 27,0.65)] scale-[1.03]'
+                      ? 'border-apricot-500 bg-gradient-to-b from-apricot-300 to-apricot-500 text-petrol-950 shadow-[0_10px_22px_-8px_rgba(248, 131, 36,0.65)] scale-[1.03]'
                       : holiday
                       ? 'border-apricot-300 bg-apricot-50 text-petrol-950 dark:border-apricot-400/40 dark:bg-apricot-500/15 dark:text-apricot-100'
                       : isToday
@@ -287,7 +287,7 @@ export function HorizontalPillCalendar({
                   {isSelected ? (
                     <motion.span
                       layoutId="infinite-cal-dot"
-                      className="relative z-10 h-2.5 w-2.5 rounded-full bg-petrol-950 ring-2 ring-white dark:bg-apricot-400 dark:ring-[#1e223d]"
+                      className="relative z-10 h-2.5 w-2.5 rounded-full bg-petrol-950 ring-2 ring-white dark:bg-apricot-400 dark:ring-[#073e46]"
                     />
                   ) : count > 0 ? (
                     <span className="relative z-10 h-2 w-2 rounded-full bg-apricot-500" />

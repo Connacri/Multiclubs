@@ -89,15 +89,15 @@ async function generateTicketBlob(
 
   // Soft outer backdrop
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#111324');
-  bg.addColorStop(1, '#1E223D');
+  bg.addColorStop(0, '#0D0F11');
+  bg.addColorStop(1, '#073E46');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
   // Warm ambient glow
   const glow = ctx.createRadialGradient(W * 0.85, H * 0.12, 40, W * 0.85, H * 0.12, 420);
-  glow.addColorStop(0, 'rgba(245, 79, 27,0.32)');
-  glow.addColorStop(1, 'rgba(245, 79, 27,0)');
+  glow.addColorStop(0, 'rgba(248, 131, 36,0.32)');
+  glow.addColorStop(1, 'rgba(248, 131, 36,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
@@ -116,16 +116,16 @@ async function generateTicketBlob(
 
   // Upper petrol header band
   const hdr = ctx.createLinearGradient(cx, cy, cx + cw, cy + 440);
-  hdr.addColorStop(0, '#1E223D');
+  hdr.addColorStop(0, '#073E46');
   hdr.addColorStop(1, '#1F5E72');
   ctx.fillStyle = hdr;
   ctx.fillRect(cx, cy, cw, 430);
 
   // Brand logo box
   drawRoundedRect(ctx, cx + 60, cy + 56, 72, 72, 20);
-  ctx.fillStyle = '#F54F1B';
+  ctx.fillStyle = '#F88324';
   ctx.fill();
-  ctx.fillStyle = '#1E223D';
+  ctx.fillStyle = '#073E46';
   ctx.font = '800 38px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillText('P', cx + 82, cy + 106);
 
@@ -140,7 +140,7 @@ async function generateTicketBlob(
   drawRoundedRect(ctx, cx + cw - 60 - kindW, cy + 68, kindW, 50, 25);
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.fill();
-  ctx.fillStyle = '#F54F1B';
+  ctx.fillStyle = '#F88324';
   ctx.fillText(kindText, cx + cw - 60 - kindW + 24, cy + 102);
 
   // Title inside upper band
@@ -152,7 +152,7 @@ async function generateTicketBlob(
   });
 
   // Amber accent bar under header
-  ctx.fillStyle = '#F54F1B';
+  ctx.fillStyle = '#F88324';
   ctx.fillRect(cx, cy + 430, cw, 10);
 
   // White content section above tear line
@@ -165,7 +165,7 @@ async function generateTicketBlob(
 
   let infoY = cy + 506 + subLines.length * 44 + 28;
   if (ticket.metaLine) {
-    ctx.fillStyle = '#1E223D';
+    ctx.fillStyle = '#073E46';
     ctx.font = '700 28px "DM Sans", system-ui, sans-serif';
     ctx.fillText(ticket.metaLine.slice(0, 56), cx + 60, infoY);
     infoY += 54;
@@ -179,7 +179,7 @@ async function generateTicketBlob(
     drawRoundedRect(ctx, chipX, infoY - 12, bw, 56, 28);
     ctx.fillStyle = '#F4EAD7';
     ctx.fill();
-    ctx.fillStyle = '#C8380B';
+    ctx.fillStyle = '#B04F07';
     ctx.fillText(ticket.badgeText, chipX + 22, infoY + 26);
     chipX += bw + 18;
   }
@@ -188,9 +188,9 @@ async function generateTicketBlob(
     ctx.font = '800 26px "JetBrains Mono", monospace';
     const pw = ctx.measureText(pText).width + 44;
     drawRoundedRect(ctx, chipX, infoY - 12, pw, 56, 28);
-    ctx.fillStyle = '#1E223D';
+    ctx.fillStyle = '#073E46';
     ctx.fill();
-    ctx.fillStyle = '#F54F1B';
+    ctx.fillStyle = '#F88324';
     ctx.fillText(pText, chipX + 22, infoY + 26);
   }
 
@@ -227,7 +227,7 @@ async function generateTicketBlob(
 
   const ctaX = qrX + qrSize + 54;
   const ctaW = cx + cw - 60 - ctaX;
-  ctx.fillStyle = '#1E223D';
+  ctx.fillStyle = '#073E46';
   ctx.font = '800 34px "Plus Jakarta Sans", system-ui, sans-serif';
   wrapLines(ctx, 'Scannez pour ouvrir l’app & vous inscrire', ctaW, 2).forEach((ln, i) => {
     ctx.fillText(ln, ctaX, qrY + 42 + i * 44);
@@ -253,14 +253,14 @@ async function generateTicketBlob(
   // Bottom bar inside ticket
   ctx.fillStyle = '#F1F5F9';
   ctx.fillRect(cx, cy + ch - 68, cw, 68);
-  ctx.fillStyle = '#1E223D';
+  ctx.fillStyle = '#073E46';
   ctx.font = '700 22px "DM Sans", system-ui, sans-serif';
   ctx.fillText('PulseClub · Multi-Clubs & Abonnements', cx + 60, cy + ch - 26);
 
   ctx.restore();
 
   // Semicircular side notches
-  ctx.fillStyle = '#1E223D';
+  ctx.fillStyle = '#073E46';
   ctx.beginPath();
   ctx.arc(cx, tearY, 28, 0, Math.PI * 2);
   ctx.arc(cx + cw, tearY, 28, 0, Math.PI * 2);
@@ -282,7 +282,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
     QRCode.toDataURL(ticket.shareUrl, {
       width: 280,
       margin: 1,
-      color: { dark: '#1E223D', light: '#FFFFFF' },
+      color: { dark: '#073E46', light: '#FFFFFF' },
     })
       .then((url) => setQrUrl(url))
       .catch(() => setQrUrl(''));
@@ -354,7 +354,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
     >
       <div className="space-y-5">
         {/* Live Boarding-Pass Ticket Preview */}
-        <div className="mx-auto max-w-md rounded-[28px] overflow-hidden bg-white dark:bg-[#1e223d] shadow-[0_24px_60px_-20px_rgba(30, 34, 61,0.45)] border border-petrol-900/12 dark:border-white/15">
+        <div className="mx-auto max-w-md rounded-[28px] overflow-hidden bg-white dark:bg-[#073e46] shadow-[0_24px_60px_-20px_rgba(7, 62, 70,0.45)] border border-petrol-900/12 dark:border-white/15">
           {/* Upper ticket section */}
           <div className="relative bg-gradient-to-br from-petrol-900 via-petrol-800 to-petrol-700 p-5 text-white overflow-hidden">
             {ticket.imageUrl && (
@@ -392,7 +392,7 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
             {(ticket.badgeText || ticket.promoCode) && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {ticket.badgeText && (
-                  <span className="inline-flex items-center rounded-full bg-apricot-100 px-3 py-1 text-xs font-extrabold text-[#C8380B]">
+                  <span className="inline-flex items-center rounded-full bg-apricot-100 px-3 py-1 text-xs font-extrabold text-[#B04F07]">
                     {ticket.badgeText}
                   </span>
                 )}
@@ -408,9 +408,9 @@ export function ShareTicketModal({ ticket, onClose, onToast }: ShareTicketModalP
 
           {/* Perforated tear divider with side notches */}
           <div className="relative flex items-center py-1">
-            <span className="absolute -start-3 h-6 w-6 rounded-full bg-[#F7F3EB] dark:bg-[#14172B] border border-petrol-900/10 dark:border-white/15" />
+            <span className="absolute -start-3 h-6 w-6 rounded-full bg-[#F7F3EB] dark:bg-[#062328] border border-petrol-900/10 dark:border-white/15" />
             <div className="w-full border-t-2 border-dashed border-slate-200 dark:border-white/15 mx-4" />
-            <span className="absolute -end-3 h-6 w-6 rounded-full bg-[#F7F3EB] dark:bg-[#14172B] border border-petrol-900/10 dark:border-white/15" />
+            <span className="absolute -end-3 h-6 w-6 rounded-full bg-[#F7F3EB] dark:bg-[#062328] border border-petrol-900/10 dark:border-white/15" />
           </div>
 
           {/* Lower stub with QR & install/register CTA */}

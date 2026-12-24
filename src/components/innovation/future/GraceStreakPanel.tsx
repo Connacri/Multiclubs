@@ -23,13 +23,13 @@ export function GraceStreakPanel({
 
   return (
     <div className="grid gap-5 lg:grid-cols-5">
-      <div className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
+      <div className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F88324]">
             <HeartHandshake className="h-3.5 w-3.5" />
             Première mondiale · v5
           </p>
-          <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white">
+          <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white">
             Série avec Jours de Grâce
           </h3>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -38,9 +38,9 @@ export function GraceStreakPanel({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-[#1E223D] p-4 text-white">
-            <Flame className="h-4 w-4 text-[#F54F1B] mb-1" />
-            <p className="font-display text-2xl font-extrabold tabular-nums text-[#F54F1B]">
+          <div className="rounded-2xl bg-[#073E46] p-4 text-white">
+            <Flame className="h-4 w-4 text-[#F88324] mb-1" />
+            <p className="font-display text-2xl font-extrabold tabular-nums text-[#F88324]">
               {activeStreak} j
             </p>
             <p className="text-[11px] text-white/75">Série protégée</p>
@@ -64,8 +64,8 @@ export function GraceStreakPanel({
                 onClick={() => setReason(r)}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
                   reason === r
-                    ? 'bg-[#1E223D] text-white'
-                    : 'bg-slate-100 text-[#1E223D] dark:bg-white/5 dark:text-slate-200'
+                    ? 'bg-[#073E46] text-white'
+                    : 'bg-slate-100 text-[#073E46] dark:bg-white/5 dark:text-slate-200'
                 }`}
               >
                 {r}
@@ -87,7 +87,7 @@ export function GraceStreakPanel({
             type="button"
             disabled={graceTokensLeft <= 0}
             onClick={() => onUseGraceToken(reason)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F54F1B] px-3 py-2.5 text-xs font-extrabold text-[#1E223D] hover:bg-[#F87447] disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F88324] px-3 py-2.5 text-xs font-extrabold text-[#073E46] hover:bg-[#FA9D52] disabled:opacity-45 cursor-pointer"
           >
             <Shield className="h-4 w-4" />
             Activer grâce
@@ -95,8 +95,8 @@ export function GraceStreakPanel({
         </div>
       </div>
 
-      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
-        <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white">
+      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
+        <h4 className="font-display text-base font-extrabold text-[#073E46] dark:text-white">
           Rythme bienveillant sur 14 jours
         </h4>
 
@@ -106,7 +106,7 @@ export function GraceStreakPanel({
               day.status === 'trained'
                 ? 'bg-emerald-500 text-white'
                 : day.status === 'grace'
-                ? 'bg-[#F54F1B] text-[#1E223D]'
+                ? 'bg-[#F88324] text-[#073E46]'
                 : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300';
             return (
               <div
@@ -129,7 +129,7 @@ export function GraceStreakPanel({
             Séance réalisée
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#F54F1B]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#F88324]" />
             Jour de grâce (série préservée)
           </span>
           <span className="inline-flex items-center gap-1.5">

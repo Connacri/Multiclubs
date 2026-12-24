@@ -81,15 +81,15 @@ export function SilentBeaconPanel({
     <div className="grid gap-5 lg:grid-cols-5">
       <form
         onSubmit={handlePublish}
-        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4"
+        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F88324]">
               <Radio className="h-3.5 w-3.5" />
               Première mondiale · v4
             </p>
-            <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white">
+            <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white">
               Balise Silence Social
             </h3>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -109,11 +109,11 @@ export function SilentBeaconPanel({
                 onClick={() => setMode(m)}
                 className={`rounded-2xl border p-3 text-left transition cursor-pointer ${
                   active
-                    ? 'border-[#1E223D] bg-[#1E223D] text-white shadow-sm'
-                    : 'border-slate-200 bg-slate-50 text-[#1E223D] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-100'
+                    ? 'border-[#073E46] bg-[#073E46] text-white shadow-sm'
+                    : 'border-slate-200 bg-slate-50 text-[#073E46] hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-100'
                 }`}
               >
-                <Icon className={`h-4 w-4 mb-1.5 ${active ? 'text-[#F54F1B]' : ''}`} />
+                <Icon className={`h-4 w-4 mb-1.5 ${active ? 'text-[#F88324]' : ''}`} />
                 <p className="text-xs font-extrabold">{MODE_META[m].label}</p>
                 <p className={`text-[11px] mt-0.5 ${active ? 'text-white/75' : 'text-slate-500 dark:text-slate-400'}`}>
                   {MODE_META[m].desc}
@@ -165,18 +165,18 @@ export function SilentBeaconPanel({
 
         <button
           type="submit"
-          className="w-full rounded-2xl bg-[#F54F1B] px-4 py-2.5 text-sm font-extrabold text-[#1E223D] hover:bg-[#F87447] transition cursor-pointer"
+          className="w-full rounded-2xl bg-[#F88324] px-4 py-2.5 text-sm font-extrabold text-[#073E46] hover:bg-[#FA9D52] transition cursor-pointer"
         >
           Activer ma balise silencieuse
         </button>
       </form>
 
-      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
+      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white">
+          <h4 className="font-display text-base font-extrabold text-[#073E46] dark:text-white">
             Radar des balises actives en salle
           </h4>
-          <span className="rounded-full bg-[#1E223D]/10 px-3 py-1 text-xs font-bold text-[#1E223D] dark:bg-white/10 dark:text-slate-200 tabular-nums">
+          <span className="rounded-full bg-[#073E46]/10 px-3 py-1 text-xs font-bold text-[#073E46] dark:bg-white/10 dark:text-slate-200 tabular-nums">
             {beacons.length} actives
           </span>
         </div>
@@ -203,7 +203,7 @@ export function SilentBeaconPanel({
                     </span>
                   </div>
                   <div>
-                    <p className="font-bold text-sm text-[#1E223D] dark:text-white">{b.memberName}</p>
+                    <p className="font-bold text-sm text-[#073E46] dark:text-white">{b.memberName}</p>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
                       {clubName(b.clubId)} · {b.zone}
                     </p>
@@ -225,7 +225,7 @@ export function SilentBeaconPanel({
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                         sent
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 cursor-default'
-                          : 'bg-[#1E223D] text-white hover:bg-[#343B67]'
+                          : 'bg-[#073E46] text-white hover:bg-[#0B7F8C]'
                       }`}
                     >
                       <BellRing className="h-3.5 w-3.5" />

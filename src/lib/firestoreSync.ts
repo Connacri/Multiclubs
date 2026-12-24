@@ -47,10 +47,14 @@ import type {
   Holiday,
   InterestGroup,
   Member,
+  MembershipCoachingRequest,
+  MembershipCoachingRequestKind,
+  MembershipCoachingRequestStatus,
   MembershipPlanType,
   ModerationStatus,
   Payment,
   PaymentMethod,
+  RoleChangeRequest,
   RoleProfileEntry,
   RoleProfileStatus,
   ScheduleEvent,
@@ -3741,6 +3745,509 @@ export function subscribeClubRoleRequests(
       if (onError) onError(err);
     }
   );
+}
+
+// ─── Role Change Requests (Coach / Adhérent / Extra) ────────────────────────
+
+function parseRoleChangeRequestDoc(d: QueryDocumentSnapshot<DocumentData>): RoleChangeRequest {
+  const data = d.data();
+  const validStatuses: ModerationStatus[] = [
+    'en_attente',
+    'valide',
+    'refusee',
+    'pause',
+    'suspendu',
+    'revoque',
+  ];
+  const statusRaw = String(data.status || 'en_attente') as ModerationStatus;
+  const status: ModerationStatus = validStatuses.includes(statusRaw) ? statusRaw : 'en_attente';
+  const validTargetTypes = ['admin', 'club', 'coach'] as const;
+  const targetTypeRaw = String(data.targetType || 'admin');
+  const targetType = (validTargetTypes as readonly string[]).includes(targetTypeRaw)
+    ? (targetTypeRaw as 'admin' | 'club' | 'coach')
+    : 'admin';
+  const validRoles: AppRole[] = ['visiteur', 'client', 'coach', 'club', 'extra', 'admin'];
+  const requestedRoleRaw = String(data.requestedRole || 'client') as AppRole;
+  const requestedRole: AppRole = validRoles.includes(requestedRoleRaw) ? requestedRoleRaw : 'client';
+  const currentRoleRaw = String(data.currentRole || 'visiteur') as AppRole;
+  const currentRole: AppRole = validRoles.includes(currentRoleRaw) ? currentRoleRaw : 'visiteur';
+
+  return {
+    id: d.id,
+    userId: data.userId ? String(data.userId) : undefined,
+    applicantName: String(data.applicantName || 'Demandeur'),
+    email: String(data.email || ''),
+    phone: data.phone ? String(data.phone) : undefined,
+    currentRole,
+    requestedRole,
+    targetType,
+    targetId: data.targetId ? String(data.targetId) : undefined,
+    targetName: data.targetName ? String(data.targetName) : undefined,
+    clubId: data.clubId ? String(data.clubId) : undefined,
+    clubName: data.clubName ? String(data.clubName) : undefined,
+    discipline: data.discipline ? String(data.discipline) : undefined,
+    message: data.message ? String(data.message) : undefined,
+    status,
+    requestedAt:
+      typeof data.requestedAt === 'string' && data.requestedAt
+        ? data.requestedAt
+        : new Date().toISOString(),
+    reviewedAt: typeof data.reviewedAt === 'string' ? data.reviewedAt : undefined,
+    reviewedBy:
+      typeof data.reviewedBy === 'string'
+        ? data.reviewedBy
+        : typeof data.reviewedByEmail === 'string'
+        ? data.reviewedByEmail
+        : undefined,
+    moderationReason: typeof data.moderationReason === 'string' ? data.moderationReason : undefined,
+  };
+}
+
+export async function saveRoleRequestToCloud(
+  user: User,
+  req: RoleChangeRequest,
+  options?: { isUpdate?: boolean }
+): Promise<string> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant de transmettre votre demande.');
+  }
+  const id = sanitizeId(req.id);
+  const applicantName = clampString(req.applicantName || user.displayName || 'Demandeur', 120, 'Demandeur');
+  const email = clampString(req.email || user.email || '', 200);
+  const allowedRole =
+    req.requestedRole === 'coach' || req.requestedRole === 'client' || req.requestedRole === 'extra'
+      ? req.requestedRole
+      : 'client';
+  const resolvedClubId = req.clubId || (req.targetType === 'club' ? req.targetId : undefined);
+  const resolvedClubName = req.clubName || (req.targetType === 'club' ? req.targetName : undefined);
+
+  const basePayload: Record<string, unknown> = {
+    applicantName,
+    email,
+    currentRole: req.currentRole || 'visiteur',
+    requestedRole: allowedRole,
+    targetType: req.targetType || 'admin',
+    status: 'en_attente',
+    requestedAt: clampString(req.requestedAt, 40, new Date().toISOString()),
+    updatedAt: serverTimestamp(),
+  };
+  if (req.phone) basePayload.phone = clampString(req.phone, 40);
+  if (req.targetId) basePayload.targetId = sanitizeId(req.targetId);
+  if (req.targetName) basePayload.targetName = clampString(req.targetName, 160);
+  if (resolvedClubId) basePayload.clubId = sanitizeId(resolvedClubId);
+  if (resolvedClubName) basePayload.clubName = clampString(resolvedClubName, 160);
+  if (req.discipline) basePayload.discipline = clampString(req.discipline, 80);
+  if (req.message) basePayload.message = clampString(req.message, 1000);
+
+  const createPayload = {
+    ...basePayload,
+    userId: sanitizeId(user.uid),
+  };
+
+  if (options?.isUpdate) {
+    const ref = doc(firestoreDb, 'role_requests', id);
+    try {
+      await updateDoc(ref, {
+        ...basePayload,
+        reviewedAt: deleteField(),
+        reviewedBy: deleteField(),
+        reviewedByEmail: deleteField(),
+        moderationReason: deleteField(),
+      });
+      return id;
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+      const canFallbackToRevision =
+        code === 'permission-denied' ||
+        code === 'not-found' ||
+        msg.includes('permission') ||
+        msg.includes('no document to update');
+      if (!canFallbackToRevision) {
+        handleFirestoreError(err, OperationType.UPDATE, `role_requests/${id}`);
+      }
+      const revId = sanitizeId(`rr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      try {
+        await setDoc(doc(firestoreDb, 'role_requests', revId), createPayload);
+        return revId;
+      } catch (createErr) {
+        handleFirestoreError(createErr, OperationType.CREATE, `role_requests/${revId}`);
+      }
+    }
+  }
+
+  const ref = doc(firestoreDb, 'role_requests', id);
+  try {
+    await setDoc(ref, createPayload);
+    return id;
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    if (code === 'permission-denied' || String(error).toLowerCase().includes('permission')) {
+      const revId = sanitizeId(`rr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+      try {
+        await setDoc(doc(firestoreDb, 'role_requests', revId), createPayload);
+        return revId;
+      } catch (retryErr) {
+        handleFirestoreError(retryErr, OperationType.CREATE, `role_requests/${revId}`);
+      }
+    }
+    handleFirestoreError(error, OperationType.CREATE, `role_requests/${id}`);
+  }
+}
+
+export async function updateRoleRequestStatusInCloud(
+  user: User,
+  requestId: string,
+  status: ModerationStatus,
+  patch?: { moderationReason?: string; reviewedAt?: string }
+): Promise<void> {
+  if (!user.emailVerified) {
+    throw new Error('Compte non vérifié.');
+  }
+  const id = sanitizeId(requestId);
+  const path = `role_requests/${id}`;
+  const payload: Record<string, unknown> = {
+    status,
+    reviewedAt: patch?.reviewedAt || new Date().toISOString(),
+    reviewedBy: clampString(user.email || user.uid, 200),
+    reviewedByEmail: clampString(user.email || '', 200),
+    updatedAt: serverTimestamp(),
+  };
+  if (patch?.moderationReason) {
+    payload.moderationReason = clampString(patch.moderationReason, 400);
+  }
+  try {
+    await updateDoc(doc(firestoreDb, 'role_requests', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteRoleRequestFromCloud(requestId: string): Promise<void> {
+  const id = sanitizeId(requestId);
+  try {
+    await deleteDoc(doc(firestoreDb, 'role_requests', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `role_requests/${id}`);
+  }
+}
+
+export function subscribeRoleRequests(
+  user: User | null,
+  isAdmin: boolean,
+  ownedClubIds: string[],
+  onUpdate: (reqs: RoleChangeRequest[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 50
+): () => void {
+  if (!user) return () => {};
+
+  if (isAdmin) {
+    const q = query(collection(firestoreDb, 'role_requests'), limit(maxCount));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const items = snap.docs
+          .map(parseRoleChangeRequestDoc)
+          .sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''));
+        onUpdate(items);
+      },
+      (err) => {
+        if (onError) onError(err);
+      }
+    );
+  }
+
+  // Merge listener for applicant's own requests + each club owned by this verified user
+  const buckets = new Map<string, RoleChangeRequest[]>();
+  const emitMerged = () => {
+    const byId = new Map<string, RoleChangeRequest>();
+    buckets.forEach((list) => {
+      list.forEach((item) => byId.set(item.id, item));
+    });
+    const merged = Array.from(byId.values()).sort((a, b) =>
+      (b.requestedAt || '').localeCompare(a.requestedAt || '')
+    );
+    onUpdate(merged);
+  };
+
+  const unsubs: Array<() => void> = [];
+  const selfQ = query(
+    collection(firestoreDb, 'role_requests'),
+    where('userId', '==', sanitizeId(user.uid)),
+    limit(20)
+  );
+  unsubs.push(
+    onSnapshot(
+      selfQ,
+      (snap) => {
+        buckets.set('__self__', snap.docs.map(parseRoleChangeRequestDoc));
+        emitMerged();
+      },
+      (err) => {
+        if (onError) onError(err);
+      }
+    )
+  );
+
+  if (user.emailVerified) {
+    const uniqueClubIds = Array.from(new Set(ownedClubIds.filter(Boolean).map(sanitizeId))).slice(0, 10);
+    uniqueClubIds.forEach((cid) => {
+      const clubQ = query(
+        collection(firestoreDb, 'role_requests'),
+        where('clubId', '==', cid),
+        limit(30)
+      );
+      unsubs.push(
+        onSnapshot(
+          clubQ,
+          (snap) => {
+            buckets.set(`club:${cid}`, snap.docs.map(parseRoleChangeRequestDoc));
+            emitMerged();
+          },
+          (err) => {
+            if (onError) onError(err);
+          }
+        )
+      );
+    });
+  }
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
+}
+
+// ─── Membership & Coaching Requests (Adhérent ↔ Club / Coach) ───────────────
+
+function parseMembershipRequestDoc(
+  d: QueryDocumentSnapshot<DocumentData>
+): MembershipCoachingRequest {
+  const data = d.data();
+  const validKinds: MembershipCoachingRequestKind[] = [
+    'club_slot',
+    'direct_coach',
+    'club_assigned_coach',
+  ];
+  const kindRaw = String(data.requestKind || 'club_slot') as MembershipCoachingRequestKind;
+  const requestKind: MembershipCoachingRequestKind = validKinds.includes(kindRaw)
+    ? kindRaw
+    : 'club_slot';
+
+  const validStatuses: MembershipCoachingRequestStatus[] = [
+    'en_attente',
+    'en_attente_coach',
+    'valide',
+    'refusee',
+  ];
+  const statusRaw = String(data.status || 'en_attente') as MembershipCoachingRequestStatus;
+  const status: MembershipCoachingRequestStatus = validStatuses.includes(statusRaw)
+    ? statusRaw
+    : 'en_attente';
+
+  return {
+    id: d.id,
+    userId: data.userId ? String(data.userId) : undefined,
+    memberId: data.memberId ? String(data.memberId) : undefined,
+    applicantName: String(data.applicantName || 'Adhérent'),
+    email: String(data.email || ''),
+    phone: data.phone ? String(data.phone) : undefined,
+    requestKind,
+    clubId: data.clubId ? String(data.clubId) : undefined,
+    clubName: data.clubName ? String(data.clubName) : undefined,
+    targetEventId: data.targetEventId ? String(data.targetEventId) : undefined,
+    targetEventTitle: data.targetEventTitle ? String(data.targetEventTitle) : undefined,
+    discipline: data.discipline ? String(data.discipline) : undefined,
+    requestedCoachId: data.requestedCoachId ? String(data.requestedCoachId) : undefined,
+    requestedCoachName: data.requestedCoachName ? String(data.requestedCoachName) : undefined,
+    assignedCoachId: data.assignedCoachId ? String(data.assignedCoachId) : undefined,
+    assignedCoachName: data.assignedCoachName ? String(data.assignedCoachName) : undefined,
+    requireCoachConfirmation:
+      typeof data.requireCoachConfirmation === 'boolean'
+        ? data.requireCoachConfirmation
+        : undefined,
+    goalNote: data.goalNote ? String(data.goalNote) : undefined,
+    availabilityNote: data.availabilityNote ? String(data.availabilityNote) : undefined,
+    status,
+    rejectionReason: data.rejectionReason ? String(data.rejectionReason) : undefined,
+    createdAt:
+      typeof data.createdAt === 'string' && data.createdAt
+        ? data.createdAt
+        : new Date().toISOString(),
+    reviewedAt: typeof data.reviewedAt === 'string' ? data.reviewedAt : undefined,
+    reviewedBy: typeof data.reviewedBy === 'string' ? data.reviewedBy : undefined,
+    coachReviewedAt: typeof data.coachReviewedAt === 'string' ? data.coachReviewedAt : undefined,
+    coachReviewedBy: typeof data.coachReviewedBy === 'string' ? data.coachReviewedBy : undefined,
+  };
+}
+
+export async function saveMembershipRequestToCloud(
+  user: User,
+  req: MembershipCoachingRequest
+): Promise<string> {
+  if (!user.emailVerified) {
+    throw new Error('Veuillez vérifier votre adresse e-mail avant de transmettre votre demande.');
+  }
+  const id = sanitizeId(req.id);
+  const payload: Record<string, unknown> = {
+    userId: sanitizeId(user.uid),
+    applicantName: clampString(req.applicantName || user.displayName || 'Adhérent', 120, 'Adhérent'),
+    email: clampString(req.email || user.email || '', 200),
+    requestKind: req.requestKind,
+    status: 'en_attente',
+    createdAt: clampString(req.createdAt, 40, new Date().toISOString()),
+    updatedAt: serverTimestamp(),
+  };
+  if (req.memberId) payload.memberId = sanitizeId(req.memberId);
+  if (req.phone) payload.phone = clampString(req.phone, 40);
+  if (req.clubId) payload.clubId = sanitizeId(req.clubId);
+  if (req.clubName) payload.clubName = clampString(req.clubName, 160);
+  if (req.targetEventId) payload.targetEventId = sanitizeId(req.targetEventId);
+  if (req.targetEventTitle) payload.targetEventTitle = clampString(req.targetEventTitle, 160);
+  if (req.discipline) payload.discipline = clampString(req.discipline, 80);
+  if (req.requestedCoachId) payload.requestedCoachId = sanitizeId(req.requestedCoachId);
+  if (req.requestedCoachName) payload.requestedCoachName = clampString(req.requestedCoachName, 120);
+  if (req.goalNote) payload.goalNote = clampString(req.goalNote, 600);
+  if (req.availabilityNote) payload.availabilityNote = clampString(req.availabilityNote, 400);
+
+  try {
+    await setDoc(doc(firestoreDb, 'membership_requests', id), payload);
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `membership_requests/${id}`);
+  }
+}
+
+export async function updateMembershipRequestStatusInCloud(
+  user: User,
+  requestId: string,
+  patch: {
+    status: MembershipCoachingRequestStatus;
+    assignedCoachId?: string;
+    assignedCoachName?: string;
+    requireCoachConfirmation?: boolean;
+    rejectionReason?: string;
+    reviewedAt?: string;
+    reviewedBy?: string;
+    coachReviewedAt?: string;
+    coachReviewedBy?: string;
+  }
+): Promise<void> {
+  if (!user.emailVerified) {
+    throw new Error('Compte non vérifié.');
+  }
+  const id = sanitizeId(requestId);
+  const path = `membership_requests/${id}`;
+  const payload: Record<string, unknown> = {
+    status: patch.status,
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.assignedCoachId) payload.assignedCoachId = sanitizeId(patch.assignedCoachId);
+  if (patch.assignedCoachName) payload.assignedCoachName = clampString(patch.assignedCoachName, 120);
+  if (typeof patch.requireCoachConfirmation === 'boolean') {
+    payload.requireCoachConfirmation = patch.requireCoachConfirmation;
+  }
+  if (patch.rejectionReason) payload.rejectionReason = clampString(patch.rejectionReason, 400);
+  if (patch.reviewedAt) payload.reviewedAt = clampString(patch.reviewedAt, 40);
+  if (patch.reviewedBy) payload.reviewedBy = clampString(patch.reviewedBy, 120);
+  if (patch.coachReviewedAt) payload.coachReviewedAt = clampString(patch.coachReviewedAt, 40);
+  if (patch.coachReviewedBy) payload.coachReviewedBy = clampString(patch.coachReviewedBy, 120);
+  try {
+    await updateDoc(doc(firestoreDb, 'membership_requests', id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export function subscribeMembershipRequests(
+  user: User | null,
+  isAdmin: boolean,
+  ownedClubIds: string[],
+  onUpdate: (reqs: MembershipCoachingRequest[]) => void,
+  onError?: (err: unknown) => void,
+  maxCount = 50
+): () => void {
+  if (!user) return () => {};
+
+  if (isAdmin) {
+    const q = query(collection(firestoreDb, 'membership_requests'), limit(maxCount));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const items = snap.docs
+          .map(parseMembershipRequestDoc)
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        onUpdate(items);
+      },
+      (err) => {
+        if (onError) onError(err);
+      }
+    );
+  }
+
+  const buckets = new Map<string, MembershipCoachingRequest[]>();
+  const emitMerged = () => {
+    const byId = new Map<string, MembershipCoachingRequest>();
+    buckets.forEach((list) => {
+      list.forEach((item) => byId.set(item.id, item));
+    });
+    const merged = Array.from(byId.values()).sort((a, b) =>
+      (b.createdAt || '').localeCompare(a.createdAt || '')
+    );
+    onUpdate(merged);
+  };
+
+  const unsubs: Array<() => void> = [];
+  const selfQ = query(
+    collection(firestoreDb, 'membership_requests'),
+    where('userId', '==', sanitizeId(user.uid)),
+    limit(20)
+  );
+  unsubs.push(
+    onSnapshot(
+      selfQ,
+      (snap) => {
+        buckets.set('__self__', snap.docs.map(parseMembershipRequestDoc));
+        emitMerged();
+      },
+      (err) => {
+        if (onError) onError(err);
+      }
+    )
+  );
+
+  if (user.emailVerified) {
+    const uniqueClubIds = Array.from(new Set(ownedClubIds.filter(Boolean).map(sanitizeId))).slice(0, 10);
+    uniqueClubIds.forEach((cid) => {
+      const clubQ = query(
+        collection(firestoreDb, 'membership_requests'),
+        where('clubId', '==', cid),
+        limit(30)
+      );
+      unsubs.push(
+        onSnapshot(
+          clubQ,
+          (snap) => {
+            buckets.set(`club:${cid}`, snap.docs.map(parseMembershipRequestDoc));
+            emitMerged();
+          },
+          (err) => {
+            if (onError) onError(err);
+          }
+        )
+      );
+    });
+  }
+
+  return () => {
+    unsubs.forEach((fn) => fn());
+  };
 }
 
 export async function saveFeatureVisibilityToCloud(

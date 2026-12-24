@@ -210,7 +210,7 @@ interface AdsViewProps {
 }
 
 const STATUS_META: Record<AdStatus, { label: string; cls: string }> = {
-  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#C8380B]' },
+  en_attente: { label: 'En attente', cls: 'bg-apricot-100 text-[#B04F07]' },
   active: { label: 'Active', cls: 'bg-emerald-100 text-emerald-800' },
   pause: { label: 'En pause', cls: 'bg-slate-200 text-slate-700' },
   refusee: { label: 'Refusée', cls: 'bg-rose-100 text-rose-800' },
@@ -1564,7 +1564,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                   type="checkbox"
                   checked={termsAccepted}
                   onChange={(e) => setTermsAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E223D]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#073E46]"
                 />
                 <span>
                   J’accepte la charte publicitaire et les clauses de confidentialité (Loi 18-07) : aucun contenu trompeur, respect des mineurs et validation préalable par la direction du club.
@@ -1685,7 +1685,7 @@ referrerPolicy="no-referrer"                           src={ad.imageUrl}
                     step={0.05}
                     value={cropZoom}
                     onChange={(e) => setCropZoom(Number(e.target.value))}
-                    className="w-full accent-[#1E223D]"
+                    className="w-full accent-[#073E46]"
                   />
                   <span className="font-mono text-[11px] tabular-nums w-8 text-right">
                     {cropZoom.toFixed(1)}×
@@ -2181,7 +2181,7 @@ referrerPolicy="no-referrer"                         src={ad.imageUrl}
                       step={0.05}
                       value={editCropZoom}
                       onChange={(e) => setEditCropZoom(Number(e.target.value))}
-                      className="w-full accent-[#1E223D]"
+                      className="w-full accent-[#073E46]"
                     />
                     <span className="font-mono text-[11px] w-8 text-right">{editCropZoom.toFixed(1)}×</span>
                   </label>

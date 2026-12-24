@@ -161,7 +161,7 @@ export function VisitorVotesPanel({
           </div>
         </div>
         {hasAnyVotes && (
-          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
+          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-300">
             Participation ouverte
           </span>
         )}

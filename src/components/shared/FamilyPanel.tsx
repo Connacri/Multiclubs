@@ -72,19 +72,19 @@ export function FamilyPanel({
             src={THEME_ASSETS.familyClub}
             alt="Famille au club PulseClub"
             referrerPolicy="no-referrer"
-            className="h-16 w-20 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-[#1E223D]/10"
+            className="h-16 w-20 shrink-0 rounded-2xl object-cover shadow-sm ring-1 ring-[#073E46]/10"
           />
           <div>
-            <h3 className="font-bold text-[#1E223D]">Abonnement famille &amp; solde partagé</h3>
+            <h3 className="font-bold text-[#073E46]">Abonnement famille &amp; solde partagé</h3>
             <p className="text-xs text-slate-500">
               Rattachez vos proches à votre carte prépayée avec plafond mensuel maîtrisé.
             </p>
           </div>
         </div>
         {card && (
-          <div className="rounded-2xl bg-[#1E223D]/5 px-3.5 py-2 text-right">
+          <div className="rounded-2xl bg-[#073E46]/5 px-3.5 py-2 text-right">
             <div className="text-[11px] uppercase tracking-wider text-slate-500">Solde commun</div>
-            <div className="text-sm font-extrabold text-[#1E223D]">
+            <div className="text-sm font-extrabold text-[#073E46]">
               {formatCurrency(card.balance, currency)}
             </div>
           </div>
@@ -93,7 +93,7 @@ export function FamilyPanel({
 
       {/* Spending Cap Progress */}
       <div className="mt-4 rounded-2xl bg-slate-50 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#1E223D]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#073E46]">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
             Plafond mensuel famille
@@ -106,7 +106,7 @@ export function FamilyPanel({
         <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-200">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              capPercent >= 85 ? 'bg-rose-500' : 'bg-[#F54F1B]'
+              capPercent >= 85 ? 'bg-rose-500' : 'bg-[#F88324]'
             }`}
             style={{ width: `${capPercent}%` }}
           />
@@ -118,11 +118,11 @@ export function FamilyPanel({
             step="500"
             value={capInput}
             onChange={(e) => setCapInput(e.target.value)}
-            className="w-40 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#1E223D]"
+            className="w-40 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#073E46]"
           />
           <button
             type="submit"
-            className="rounded-xl bg-[#1E223D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#343b67]"
+            className="rounded-xl bg-[#073E46] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#0b7f8c]"
           >
             Mettre à jour le plafond
           </button>
@@ -142,18 +142,18 @@ export function FamilyPanel({
               className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3"
             >
               <div className="min-w-0">
-                <div className="truncate text-sm font-bold text-[#1E223D]">{fm.fullName}</div>
+                <div className="truncate text-sm font-bold text-[#073E46]">{fm.fullName}</div>
                 <div className="text-xs text-slate-500">
                   {RELATION_LABELS[fm.relation]}
                   {fm.birthYear ? ` · Né(e) en ${fm.birthYear}` : ''} · Code{' '}
-                  <span className="font-mono font-semibold text-[#1E223D]">{fm.code}</span>
+                  <span className="font-mono font-semibold text-[#073E46]">{fm.code}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedQr(fm)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-[#1E223D] transition hover:border-[#1E223D]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-[#073E46] transition hover:border-[#073E46]"
                 >
                   <QrCode className="h-3.5 w-3.5" />
                   Pass
@@ -179,13 +179,13 @@ export function FamilyPanel({
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           placeholder="Nom complet du proche"
-          className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D] sm:col-span-2"
+          className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46] sm:col-span-2"
           required
         />
         <select
           value={relation}
           onChange={(e) => setRelation(e.target.value as FamilyMember['relation'])}
-          className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#1E223D]"
+          className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#073E46]"
         >
           <option value="conjoint">Conjoint(e)</option>
           <option value="enfant">Enfant</option>
@@ -200,11 +200,11 @@ export function FamilyPanel({
             value={birthYear}
             onChange={(e) => setBirthYear(e.target.value)}
             placeholder="Année"
-            className="w-20 rounded-xl border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-[#1E223D]"
+            className="w-20 rounded-xl border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-[#073E46]"
           />
           <button
             type="submit"
-            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#F54F1B] px-3 py-2 text-xs font-bold text-[#1E223D] transition hover:bg-[#e04413]"
+            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#F88324] px-3 py-2 text-xs font-bold text-[#073E46] transition hover:bg-[#e56f14]"
           >
             <Plus className="h-4 w-4" />
             Lier
@@ -221,7 +221,7 @@ export function FamilyPanel({
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <QrBadge code={`PULSECLUB-FAMILY:${selectedQr.code}`} size={160} />
             <div>
-              <div className="font-mono text-base font-extrabold text-[#1E223D]">
+              <div className="font-mono text-base font-extrabold text-[#073E46]">
                 {selectedQr.code}
               </div>
               <p className="mt-1 text-xs text-slate-500">

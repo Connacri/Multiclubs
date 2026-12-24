@@ -97,9 +97,9 @@ export function LiquidAreaKpiCard({
         </p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-xs font-semibold tabular-nums">
-          <span className="text-[#F87447]">{hidden ? '•••' : active.delta}</span>
+          <span className="text-[#FA9D52]">{hidden ? '•••' : active.delta}</span>
           <span className="text-[#E6D5B7]/50" aria-hidden="true">·</span>
-          <span className="inline-flex items-center rounded-md bg-[#F54F1B]/20 px-2 py-0.5 text-[11px] font-bold text-[#F87447]">
+          <span className="inline-flex items-center rounded-md bg-[#F88324]/20 px-2 py-0.5 text-[11px] font-bold text-[#FA9D52]">
             {active.trend}
           </span>
         </div>
@@ -109,16 +109,16 @@ export function LiquidAreaKpiCard({
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full block">
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F54F1B" stopOpacity="0.52" />
-              <stop offset="65%" stopColor="#F54F1B" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#14172B" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#F88324" stopOpacity="0.52" />
+              <stop offset="65%" stopColor="#F88324" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#062328" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           <path d={areaPath} fill={`url(#${gradId})`} />
           <path
             d={linePath}
             fill="none"
-            stroke="#F87447"
+            stroke="#FA9D52"
             strokeWidth="2.8"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
@@ -128,7 +128,7 @@ export function LiquidAreaKpiCard({
         {prefs.animatedBg && (
           <div
             aria-hidden="true"
-            className="pc-aura-animate pointer-events-none absolute -bottom-10 left-1/4 h-28 w-1/2 rounded-full bg-[#F54F1B]/22 blur-2xl"
+            className="pc-aura-animate pointer-events-none absolute -bottom-10 left-1/4 h-28 w-1/2 rounded-full bg-[#F88324]/22 blur-2xl"
           />
         )}
 
@@ -143,7 +143,7 @@ export function LiquidAreaKpiCard({
                 onClick={() => setActiveId(item.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-[#14172B]/90 text-[#E6D5B7] ring-1 ring-[#E6D5B7]/25 shadow-sm'
+                    ? 'bg-[#062328]/90 text-[#E6D5B7] ring-1 ring-[#E6D5B7]/25 shadow-sm'
                     : 'text-[#E6D5B7]/75 hover:text-white hover:bg-white/10'
                 }`}
               >
@@ -208,17 +208,17 @@ export function HatchedSparkWidgetCard({
         onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''
       } ${
         isDark
-          ? 'bg-[#1E223D] text-[#E6D5B7] border border-[#E6D5B7]/14 shadow-md'
-          : 'bento-surface text-[#1E223D] dark:text-[#E6D5B7]'
+          ? 'bg-[#073E46] text-[#E6D5B7] border border-[#E6D5B7]/14 shadow-md'
+          : 'bento-surface text-[#073E46] dark:text-[#E6D5B7]'
       }`}
     >
       <div className="relative z-10 flex items-start justify-between gap-2 w-full">
         <div className="min-w-0">
-          <p className={`font-display text-sm sm:text-base font-extrabold leading-tight ${isDark ? 'text-white' : 'text-[#1E223D] dark:text-white'}`}>
+          <p className={`font-display text-sm sm:text-base font-extrabold leading-tight ${isDark ? 'text-white' : 'text-[#073E46] dark:text-white'}`}>
             {title}
           </p>
           {value && (
-            <p className={`mt-1 text-xs font-bold tabular-nums ${isDark ? 'text-[#F87447]' : 'text-[#F54F1B]'}`}>
+            <p className={`mt-1 text-xs font-bold tabular-nums ${isDark ? 'text-[#FA9D52]' : 'text-[#F88324]'}`}>
               {value}
             </p>
           )}
@@ -226,8 +226,8 @@ export function HatchedSparkWidgetCard({
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-xs ${
             isDark
-              ? 'bg-[#E6D5B7] text-[#1E223D]'
-              : 'bg-[#F4EAD7] text-[#1E223D] dark:bg-white/10 dark:text-[#E6D5B7]'
+              ? 'bg-[#E6D5B7] text-[#073E46]'
+              : 'bg-[#F4EAD7] text-[#073E46] dark:bg-white/10 dark:text-[#E6D5B7]'
           }`}
         >
           <Icon className="h-4 w-4" />
@@ -243,7 +243,7 @@ export function HatchedSparkWidgetCard({
                 y1="0"
                 x2="0"
                 y2="8"
-                stroke={isDark ? '#E6D5B7' : '#1E223D'}
+                stroke={isDark ? '#E6D5B7' : '#073E46'}
                 strokeOpacity={isDark ? '0.28' : '0.16'}
                 strokeWidth="2.2"
               />
@@ -253,8 +253,8 @@ export function HatchedSparkWidgetCard({
             </clipPath>
           </defs>
           <rect width={W} height={H} fill={`url(#${hatchId})`} clipPath={`url(#${clipId})`} />
-          <path d={linePath} fill="none" stroke="#F54F1B" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          <circle cx={focusPt.x} cy={focusPt.y} r="5.5" fill="#F54F1B" stroke="#E6D5B7" strokeWidth="2.5" />
+          <path d={linePath} fill="none" stroke="#F88324" strokeWidth="3.2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <circle cx={focusPt.x} cy={focusPt.y} r="5.5" fill="#F88324" stroke="#E6D5B7" strokeWidth="2.5" />
         </svg>
       </div>
     </Tag>
@@ -302,10 +302,10 @@ export function SilhouetteProgressWidgetCard({
       </svg>
 
       <div className="relative z-10 flex items-start justify-between gap-2 w-full">
-        <p className="font-display text-sm sm:text-base font-extrabold text-[#1E223D] dark:text-white leading-tight">
+        <p className="font-display text-sm sm:text-base font-extrabold text-[#073E46] dark:text-white leading-tight">
           {title}
         </p>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#1E223D] dark:bg-white/10 dark:text-[#E6D5B7]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#073E46] dark:bg-white/10 dark:text-[#E6D5B7]">
           <Icon className="h-4 w-4" />
         </span>
       </div>
@@ -315,7 +315,7 @@ export function SilhouetteProgressWidgetCard({
           <span className="text-xs font-semibold text-[#6A6D85] dark:text-[#E6D5B7]/75">
             {progressLabel}
           </span>
-          <span className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white tabular-nums leading-none">
+          <span className="font-display text-lg font-extrabold text-[#073E46] dark:text-white tabular-nums leading-none">
             {clamped}%
           </span>
         </div>
@@ -327,10 +327,10 @@ export function SilhouetteProgressWidgetCard({
               animate={{ scaleX: Math.max(0.06, clamped / 100) }}
               transition={{ duration: 0.65, ease: EASE_SMOOTH }}
               style={{ transformOrigin: 'left center' }}
-              className="h-full w-full rounded-full bg-[#F54F1B]"
+              className="h-full w-full rounded-full bg-[#F88324]"
             />
           </div>
-          <span className="h-5 w-1 rounded-full bg-[#1E223D] dark:bg-[#E6D5B7] shrink-0" />
+          <span className="h-5 w-1 rounded-full bg-[#073E46] dark:bg-[#E6D5B7] shrink-0" />
         </div>
       </div>
     </Tag>
@@ -366,14 +366,14 @@ export function DotMatrixPercentCard({
     >
       <div className="flex items-start justify-between gap-2 w-full">
         <div className="min-w-0">
-          <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#1E223D] dark:text-white tabular-nums leading-none">
+          <p className="font-display text-2xl sm:text-3xl font-extrabold text-[#073E46] dark:text-white tabular-nums leading-none">
             {clamped}%
           </p>
           <p className="mt-1 text-xs font-semibold text-[#6A6D85] dark:text-[#E6D5B7]/80 truncate">
             {title}
           </p>
         </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#1E223D] dark:bg-white/10 dark:text-[#E6D5B7]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#073E46] dark:bg-white/10 dark:text-[#E6D5B7]">
           <Icon className="h-4 w-4" />
         </span>
       </div>
@@ -386,8 +386,8 @@ export function DotMatrixPercentCard({
               key={idx}
               className={`aspect-square w-full rounded-full transition-colors ${
                 filled
-                  ? 'bg-[#F54F1B]'
-                  : 'pc-hatch-surface border border-[#1E223D]/15 dark:border-[#E6D5B7]/20'
+                  ? 'bg-[#F88324]'
+                  : 'pc-hatch-surface border border-[#073E46]/15 dark:border-[#E6D5B7]/20'
               }`}
             />
           );
@@ -433,10 +433,10 @@ export function HatchedRadialSplitCard({
       }`}
     >
       <div className="flex items-start justify-between gap-2 w-full">
-        <p className="font-display text-xs sm:text-sm font-extrabold text-[#1E223D] dark:text-white leading-tight truncate">
+        <p className="font-display text-xs sm:text-sm font-extrabold text-[#073E46] dark:text-white leading-tight truncate">
           {title}
         </p>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#1E223D] dark:bg-white/10 dark:text-[#E6D5B7]">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F4EAD7] text-[#073E46] dark:bg-white/10 dark:text-[#E6D5B7]">
           <Icon className="h-3.5 w-3.5" />
         </span>
       </div>
@@ -446,7 +446,7 @@ export function HatchedRadialSplitCard({
           <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90">
             <defs>
               <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#1E223D" strokeOpacity="0.32" strokeWidth="1.8" />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#073E46" strokeOpacity="0.32" strokeWidth="1.8" />
               </pattern>
             </defs>
             <circle cx="56" cy="56" r={r} fill="none" stroke={`url(#${hatchId})`} strokeWidth="14" />
@@ -465,26 +465,26 @@ export function HatchedRadialSplitCard({
               cy="56"
               r={r}
               fill="none"
-              stroke="#F54F1B"
+              stroke="#F88324"
               strokeWidth="18"
               strokeDasharray={`${(p1 / 100) * c} ${c}`}
               strokeDashoffset={`${-((p2 + 8) / 100) * c}`}
             />
           </svg>
-          <span className="absolute inset-0 flex items-center justify-center font-display text-sm font-extrabold text-[#1E223D] dark:text-white tabular-nums">
+          <span className="absolute inset-0 flex items-center justify-center font-display text-sm font-extrabold text-[#073E46] dark:text-white tabular-nums">
             {p1}%
           </span>
         </div>
 
         <div className="min-w-0 space-y-1.5 text-xs">
           <div>
-            <span className="font-bold text-[#F54F1B] tabular-nums">{p1}%</span>
+            <span className="font-bold text-[#F88324] tabular-nums">{p1}%</span>
             <p className="text-[11px] text-[#6A6D85] dark:text-[#E6D5B7]/75 truncate">
               {primaryLabel || 'Actif'}
             </p>
           </div>
           <div>
-            <span className="font-bold text-[#1E223D] dark:text-[#E6D5B7] tabular-nums">{p2}%</span>
+            <span className="font-bold text-[#073E46] dark:text-[#E6D5B7] tabular-nums">{p2}%</span>
             <p className="text-[11px] text-[#6A6D85] dark:text-[#E6D5B7]/75 truncate">
               {secondaryLabel || 'En cours'}
             </p>
@@ -515,15 +515,15 @@ export function AnimatedWaveFillCard({
   const { prefs } = useAppearance();
   const clamped = Math.max(8, Math.min(100, Math.round(percent)));
   const waveColor =
-    tone === 'gargoyle' ? '#E6D5B7' : tone === 'indigo' ? '#5C66A1' : '#F54F1B';
+    tone === 'gargoyle' ? '#E6D5B7' : tone === 'indigo' ? '#39BFBF' : '#F88324';
   const waveBack =
-    tone === 'gargoyle' ? '#C7B492' : tone === 'indigo' ? '#343B67' : '#CC380B';
+    tone === 'gargoyle' ? '#C7B492' : tone === 'indigo' ? '#0B7F8C' : '#CC380B';
   const Tag = onClick ? 'button' : 'div';
 
   return (
     <Tag
       {...(onClick ? { type: 'button' as const, onClick } : {})}
-      className={`relative overflow-hidden rounded-[28px] bg-[#14172B] text-white min-h-[156px] p-4 flex flex-col justify-between text-start border border-[#E6D5B7]/14 min-w-0 ${
+      className={`relative overflow-hidden rounded-[28px] bg-[#062328] text-white min-h-[156px] p-4 flex flex-col justify-between text-start border border-[#E6D5B7]/14 min-w-0 ${
         onClick ? 'cursor-pointer hover:-translate-y-0.5 transition-transform' : ''
       }`}
     >
@@ -564,8 +564,8 @@ export function AnimatedWaveFillCard({
       <p className="relative z-10 text-xs font-semibold text-[#E6D5B7] truncate">{label}</p>
 
       <div className="relative z-10 flex flex-col items-center justify-center py-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#14172B]/80 backdrop-blur-xs px-3.5 py-1.5 font-display text-lg font-extrabold text-[#E6D5B7] ring-1 ring-white/15 tabular-nums shadow-md">
-          <Zap className="h-4 w-4 text-[#F54F1B]" />
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#062328]/80 backdrop-blur-xs px-3.5 py-1.5 font-display text-lg font-extrabold text-[#E6D5B7] ring-1 ring-white/15 tabular-nums shadow-md">
+          <Zap className="h-4 w-4 text-[#F88324]" />
           {clamped}%
         </span>
         {subLabel && (
@@ -605,22 +605,22 @@ export function EditorialTicketCard({
     <article
       className={`bento-surface relative overflow-hidden rounded-[28px] grid grid-cols-12 items-stretch min-w-0 ${className}`}
     >
-      <div className="col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4 border-e border-[#1E223D]/10 dark:border-[#E6D5B7]/12 min-w-0">
+      <div className="col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-4 border-e border-[#073E46]/10 dark:border-[#E6D5B7]/12 min-w-0">
         <div>
           {eyebrow && (
-            <p className="text-[11px] font-semibold text-[#F54F1B] truncate">{eyebrow}</p>
+            <p className="text-[11px] font-semibold text-[#F88324] truncate">{eyebrow}</p>
           )}
-          <h3 className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-[#1E223D] dark:text-white leading-tight line-clamp-2">
+          <h3 className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-[#073E46] dark:text-white leading-tight line-clamp-2">
             {primaryTitle}
           </h3>
         </div>
         <div className="space-y-0.5 text-xs text-[#6A6D85] dark:text-[#E6D5B7]/80">
-          <p className="font-semibold text-[#1E223D] dark:text-[#E6D5B7] line-clamp-1">{secondaryMeta}</p>
+          <p className="font-semibold text-[#073E46] dark:text-[#E6D5B7] line-clamp-1">{secondaryMeta}</p>
           {location && <p className="line-clamp-1">{location}</p>}
         </div>
       </div>
 
-      <div className="col-span-5 relative overflow-hidden p-4 flex flex-col justify-end items-end min-h-[146px] bg-[#FAF5EB] dark:bg-[#171A30]">
+      <div className="col-span-5 relative overflow-hidden p-4 flex flex-col justify-end items-end min-h-[146px] bg-[#FAF5EB] dark:bg-[#072C32]">
         {imageUrl ? (
           <>
             <img
@@ -629,12 +629,12 @@ export function EditorialTicketCard({
               referrerPolicy="no-referrer"
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#14172B]/80 via-[#14172B]/25 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/80 via-[#062328]/25 to-transparent" />
           </>
         ) : (
           <div
             aria-hidden="true"
-            className={`absolute -end-8 top-1/2 -translate-y-1/2 h-36 w-36 rounded-full bg-gradient-to-br from-[#F54F1B] via-[#F87447] to-[#E6D5B7] blur-sm opacity-90 ${
+            className={`absolute -end-8 top-1/2 -translate-y-1/2 h-36 w-36 rounded-full bg-gradient-to-br from-[#F88324] via-[#FA9D52] to-[#E6D5B7] blur-sm opacity-90 ${
               prefs.animatedBg ? 'pc-aura-animate' : ''
             }`}
           />
@@ -642,7 +642,7 @@ export function EditorialTicketCard({
         <button
           type="button"
           onClick={onCta}
-          className="relative z-10 inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#1E223D] px-4 text-xs font-bold text-[#E6D5B7] hover:bg-[#111324] dark:bg-[#E6D5B7] dark:text-[#1E223D] transition-colors whitespace-nowrap cursor-pointer shadow-sm"
+          className="relative z-10 inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#073E46] px-4 text-xs font-bold text-[#E6D5B7] hover:bg-[#0D0F11] dark:bg-[#E6D5B7] dark:text-[#073E46] transition-colors whitespace-nowrap cursor-pointer shadow-sm"
         >
           <span>{ctaLabel}</span>
           <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
@@ -692,7 +692,7 @@ export function PulseWaveMicroCard({
       }`}
     >
       <div className="px-4">
-        <p className="font-display text-2xl font-extrabold text-[#1E223D] dark:text-white tabular-nums leading-none">
+        <p className="font-display text-2xl font-extrabold text-[#073E46] dark:text-white tabular-nums leading-none">
           {value}
         </p>
         <p className="mt-1 text-[11px] font-semibold text-[#6A6D85] dark:text-[#E6D5B7]/75">
@@ -702,12 +702,12 @@ export function PulseWaveMicroCard({
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-2 h-16 w-full block">
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F54F1B" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#F54F1B" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#F88324" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#F88324" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         <path d={area} fill={`url(#${gradId})`} />
-        <path d={line} fill="none" stroke="#F54F1B" strokeWidth="2.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="#F88324" strokeWidth="2.4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
     </Tag>
   );
@@ -763,28 +763,28 @@ export function StyledEntityProfileCard({
       type="button"
       onClick={onBookmark}
       aria-label={bookmarked ? 'Retirer des favoris' : 'Enregistrer'}
-      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFFDF9]/90 text-[#1E223D] shadow-sm backdrop-blur-xs hover:bg-white cursor-pointer"
+      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFFDF9]/90 text-[#073E46] shadow-sm backdrop-blur-xs hover:bg-white cursor-pointer"
     >
-      <Bookmark className={`h-4 w-4 ${bookmarked ? 'fill-[#F54F1B] text-[#F54F1B]' : ''}`} />
+      <Bookmark className={`h-4 w-4 ${bookmarked ? 'fill-[#F88324] text-[#F88324]' : ''}`} />
     </button>
   ) : null;
 
   if (mode === 'split_blur') {
     return (
       <article className={`bento-surface relative overflow-hidden rounded-[28px] min-h-[250px] grid grid-cols-12 items-stretch ${className}`}>
-        <div className="col-span-7 relative z-10 p-5 flex flex-col justify-between gap-4 bg-gradient-to-r from-[#FFFDF9] via-[#FFFDF9]/95 to-transparent dark:from-[#1E223D] dark:via-[#1E223D]/95">
+        <div className="col-span-7 relative z-10 p-5 flex flex-col justify-between gap-4 bg-gradient-to-r from-[#FFFDF9] via-[#FFFDF9]/95 to-transparent dark:from-[#073E46] dark:via-[#073E46]/95">
           <div className="space-y-3">
             <div className="h-14 w-14 overflow-hidden rounded-full ring-2 ring-[#E6D5B7] bg-[#F4EAD7] shrink-0">
               {avatarUrl ? (
                 <img src={avatarUrl} alt={name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
               ) : (
-                <span className="flex h-full w-full items-center justify-center font-display text-base font-extrabold text-[#1E223D]">{initials}</span>
+                <span className="flex h-full w-full items-center justify-center font-display text-base font-extrabold text-[#073E46]">{initials}</span>
               )}
             </div>
             <div>
-              <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white flex items-center gap-1.5 leading-snug">
+              <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white flex items-center gap-1.5 leading-snug">
                 <span className="truncate">{name}</span>
-                {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F54F1B]" />}
+                {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F88324]" />}
               </h3>
               <p className="mt-0.5 text-xs text-[#6A6D85] dark:text-[#E6D5B7]/80 line-clamp-2">{subtitle}</p>
               {metaLine && <p className="mt-1 text-[11px] font-medium text-[#6A6D85] dark:text-[#E6D5B7]/65 truncate">{metaLine}</p>}
@@ -792,10 +792,10 @@ export function StyledEntityProfileCard({
           </div>
 
           {stats.length > 0 && (
-            <div className="flex flex-wrap items-center gap-4 border-t border-[#1E223D]/10 dark:border-[#E6D5B7]/12 pt-3">
+            <div className="flex flex-wrap items-center gap-4 border-t border-[#073E46]/10 dark:border-[#E6D5B7]/12 pt-3">
               {stats.slice(0, 3).map((s) => (
                 <div key={s.label}>
-                  <p className="font-display text-sm font-extrabold text-[#1E223D] dark:text-white tabular-nums">{s.value}</p>
+                  <p className="font-display text-sm font-extrabold text-[#073E46] dark:text-white tabular-nums">{s.value}</p>
                   <p className="text-[11px] text-[#6A6D85] dark:text-[#E6D5B7]/70">{s.label}</p>
                 </div>
               ))}
@@ -807,14 +807,14 @@ export function StyledEntityProfileCard({
           {heroSrc ? (
             <img src={heroSrc} alt={name} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-[#1E223D] via-[#343B67] to-[#F54F1B]" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#073E46] via-[#0B7F8C] to-[#F88324]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9] via-transparent to-transparent dark:from-[#1E223D]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FFFDF9] via-transparent to-transparent dark:from-[#073E46]" />
           {BookmarkBtn && <div className="absolute top-3 end-3 z-10">{BookmarkBtn}</div>}
           <button
             type="button"
             onClick={onCta}
-            className="absolute bottom-3 end-3 z-10 rounded-full bg-[#FFFDF9] px-4 py-2 text-xs font-extrabold text-[#1E223D] shadow-md hover:bg-[#E6D5B7] transition-colors whitespace-nowrap cursor-pointer"
+            className="absolute bottom-3 end-3 z-10 rounded-full bg-[#FFFDF9] px-4 py-2 text-xs font-extrabold text-[#073E46] shadow-md hover:bg-[#E6D5B7] transition-colors whitespace-nowrap cursor-pointer"
           >
             {ctaLabel}
           </button>
@@ -826,11 +826,11 @@ export function StyledEntityProfileCard({
   if (mode === 'framed_card') {
     return (
       <article className={`bento-surface overflow-hidden rounded-[28px] p-3 flex flex-col gap-3.5 ${className}`}>
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-[#1E223D]">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[22px] bg-[#073E46]">
           {heroSrc ? (
             <img src={heroSrc} alt={name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1E223D] to-[#343B67] font-display text-3xl font-extrabold text-[#E6D5B7]">
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#073E46] to-[#0B7F8C] font-display text-3xl font-extrabold text-[#E6D5B7]">
               {initials}
             </div>
           )}
@@ -838,9 +838,9 @@ export function StyledEntityProfileCard({
         </div>
         <div className="px-2 pb-2 space-y-3">
           <div>
-            <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white flex items-center gap-1.5">
+            <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white flex items-center gap-1.5">
               <span className="truncate">{name}</span>
-              {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F54F1B]" />}
+              {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F88324]" />}
             </h3>
             <p className="mt-0.5 text-xs text-[#6A6D85] dark:text-[#E6D5B7]/80 line-clamp-2">{subtitle}</p>
           </div>
@@ -848,14 +848,14 @@ export function StyledEntityProfileCard({
             <div className="flex items-center gap-3 text-xs text-[#6A6D85] dark:text-[#E6D5B7]/75 tabular-nums min-w-0">
               {stats.slice(0, 2).map((s) => (
                 <span key={s.label} className="truncate">
-                  <strong className="text-[#1E223D] dark:text-white">{s.value}</strong> {s.label}
+                  <strong className="text-[#073E46] dark:text-white">{s.value}</strong> {s.label}
                 </span>
               ))}
             </div>
             <button
               type="button"
               onClick={onCta}
-              className="shrink-0 rounded-full bg-[#1E223D] px-4 py-2 text-xs font-bold text-[#E6D5B7] hover:bg-[#111324] dark:bg-[#F54F1B] dark:text-[#111324] transition-colors whitespace-nowrap cursor-pointer"
+              className="shrink-0 rounded-full bg-[#073E46] px-4 py-2 text-xs font-bold text-[#E6D5B7] hover:bg-[#0D0F11] dark:bg-[#F88324] dark:text-[#0D0F11] transition-colors whitespace-nowrap cursor-pointer"
             >
               {ctaLabel}
             </button>
@@ -871,11 +871,11 @@ export function StyledEntityProfileCard({
         {heroSrc ? (
           <img src={heroSrc} alt={name} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[#1E223D] via-[#272C4E] to-[#F54F1B]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#073E46] via-[#095863] to-[#F88324]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#14172B]/92 via-[#14172B]/42 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/92 via-[#062328]/42 to-transparent" />
         {BookmarkBtn && <div className="absolute top-3.5 end-3.5 z-10">{BookmarkBtn}</div>}
-        <div className="relative z-10 p-5 backdrop-blur-[6px] bg-[#14172B]/28 space-y-3">
+        <div className="relative z-10 p-5 backdrop-blur-[6px] bg-[#062328]/28 space-y-3">
           <div>
             <h3 className="font-display text-xl font-extrabold text-white flex items-center gap-1.5">
               <span className="truncate">{name}</span>
@@ -894,7 +894,7 @@ export function StyledEntityProfileCard({
             <button
               type="button"
               onClick={onCta}
-              className="shrink-0 rounded-full bg-[#E6D5B7] px-4 py-2 text-xs font-extrabold text-[#1E223D] hover:bg-white transition-colors whitespace-nowrap cursor-pointer shadow-sm"
+              className="shrink-0 rounded-full bg-[#E6D5B7] px-4 py-2 text-xs font-extrabold text-[#073E46] hover:bg-white transition-colors whitespace-nowrap cursor-pointer shadow-sm"
             >
               {ctaLabel}
             </button>
@@ -907,38 +907,38 @@ export function StyledEntityProfileCard({
   // Default: 'top_fade' (Ref Image 3 top)
   return (
     <article className={`bento-surface overflow-hidden rounded-[28px] flex flex-col ${className}`}>
-      <div className="relative h-32 w-full bg-[#1E223D]">
+      <div className="relative h-32 w-full bg-[#073E46]">
         {heroSrc ? (
           <img src={heroSrc} alt={name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         ) : (
-          <div className="h-full w-full bg-gradient-to-r from-[#1E223D] via-[#343B67] to-[#F54F1B]/80" />
+          <div className="h-full w-full bg-gradient-to-r from-[#073E46] via-[#0B7F8C] to-[#F88324]/80" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#FFFDF9] via-[#FFFDF9]/25 to-transparent dark:from-[#1E223D] dark:via-[#1E223D]/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#FFFDF9] via-[#FFFDF9]/25 to-transparent dark:from-[#073E46] dark:via-[#073E46]/30" />
         {BookmarkBtn && <div className="absolute top-3 end-3">{BookmarkBtn}</div>}
       </div>
       <div className="relative px-5 pb-5 -mt-8 space-y-3">
-        <div className="h-14 w-14 overflow-hidden rounded-full ring-4 ring-[#FFFDF9] dark:ring-[#1E223D] bg-[#F4EAD7] shadow-sm">
+        <div className="h-14 w-14 overflow-hidden rounded-full ring-4 ring-[#FFFDF9] dark:ring-[#073E46] bg-[#F4EAD7] shadow-sm">
           {avatarUrl ? (
             <img src={avatarUrl} alt={name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center font-display text-base font-extrabold text-[#1E223D]">
+            <span className="flex h-full w-full items-center justify-center font-display text-base font-extrabold text-[#073E46]">
               {initials}
             </span>
           )}
         </div>
         <div>
-          <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white flex items-center gap-1.5">
+          <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white flex items-center gap-1.5">
             <span className="truncate">{name}</span>
-            {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F54F1B]" />}
+            {verified && <BadgeCheck className="h-4 w-4 shrink-0 text-[#F88324]" />}
           </h3>
           <p className="mt-0.5 text-xs text-[#6A6D85] dark:text-[#E6D5B7]/80 line-clamp-2">{subtitle}</p>
           {metaLine && <p className="mt-1 text-[11px] font-medium text-[#6A6D85] dark:text-[#E6D5B7]/65 truncate">{metaLine}</p>}
         </div>
-        <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#1E223D]/8 dark:border-[#E6D5B7]/10">
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#073E46]/8 dark:border-[#E6D5B7]/10">
           <div className="flex items-center gap-3.5 min-w-0">
             {stats.slice(0, 3).map((s) => (
               <div key={s.label}>
-                <p className="font-display text-xs sm:text-sm font-extrabold text-[#1E223D] dark:text-white tabular-nums">{s.value}</p>
+                <p className="font-display text-xs sm:text-sm font-extrabold text-[#073E46] dark:text-white tabular-nums">{s.value}</p>
                 <p className="text-[10px] text-[#6A6D85] dark:text-[#E6D5B7]/70">{s.label}</p>
               </div>
             ))}
@@ -946,7 +946,7 @@ export function StyledEntityProfileCard({
           <button
             type="button"
             onClick={onCta}
-            className="shrink-0 rounded-full bg-[#1E223D] px-4 py-2 text-xs font-bold text-[#E6D5B7] hover:bg-[#111324] dark:bg-[#F54F1B] dark:text-[#111324] transition-colors whitespace-nowrap cursor-pointer"
+            className="shrink-0 rounded-full bg-[#073E46] px-4 py-2 text-xs font-bold text-[#E6D5B7] hover:bg-[#0D0F11] dark:bg-[#F88324] dark:text-[#0D0F11] transition-colors whitespace-nowrap cursor-pointer"
           >
             {ctaLabel}
           </button>
@@ -1004,19 +1004,19 @@ export function StyledAdCard({
         {imageUrl ? (
           <img src={imageUrl} alt={title} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[#1E223D] to-[#F54F1B]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#073E46] to-[#F88324]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#14172B]/92 via-[#14172B]/48 to-transparent" />
-        <div className="relative z-10 p-5 backdrop-blur-[4px] bg-[#14172B]/25 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/92 via-[#062328]/48 to-transparent" />
+        <div className="relative z-10 p-5 backdrop-blur-[4px] bg-[#062328]/25 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <p className="text-[11px] font-bold text-[#F87447]">{eyebrow} · {advertiserName}</p>
+            <p className="text-[11px] font-bold text-[#FA9D52]">{eyebrow} · {advertiserName}</p>
             <h3 className="font-display text-lg font-extrabold text-white leading-snug">{title}</h3>
             <p className="text-xs text-[#E6D5B7]/85 line-clamp-2">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClick}
-            className="shrink-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E6D5B7] px-4 text-xs font-extrabold text-[#1E223D] hover:bg-white cursor-pointer whitespace-nowrap"
+            className="shrink-0 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E6D5B7] px-4 text-xs font-extrabold text-[#073E46] hover:bg-white cursor-pointer whitespace-nowrap"
           >
             <span>{ctaLabel}</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1035,19 +1035,19 @@ export function StyledAdCard({
               src={imageUrl}
               alt={title}
               referrerPolicy="no-referrer"
-              className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-2 ring-[#111324]/15"
+              className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-2 ring-[#0D0F11]/15"
             />
           )}
           <div className="min-w-0 space-y-1">
-            <p className="text-[11px] font-bold text-[#111324]/80">{eyebrow} · {advertiserName}</p>
-            <h3 className="font-display text-lg font-extrabold text-[#111324] leading-snug">{title}</h3>
-            <p className="text-xs font-medium text-[#111324]/80 line-clamp-2">{subtitle}</p>
+            <p className="text-[11px] font-bold text-[#0D0F11]/80">{eyebrow} · {advertiserName}</p>
+            <h3 className="font-display text-lg font-extrabold text-[#0D0F11] leading-snug">{title}</h3>
+            <p className="text-xs font-medium text-[#0D0F11]/80 line-clamp-2">{subtitle}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClick}
-          className="shrink-0 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#1E223D] px-5 text-xs font-extrabold text-[#E6D5B7] hover:bg-[#111324] cursor-pointer whitespace-nowrap"
+          className="shrink-0 inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#073E46] px-5 text-xs font-extrabold text-[#E6D5B7] hover:bg-[#0D0F11] cursor-pointer whitespace-nowrap"
         >
           <span>{ctaLabel}</span>
           <ArrowUpRight className="h-3.5 w-3.5" />
@@ -1061,8 +1061,8 @@ export function StyledAdCard({
     <article className="bento-surface overflow-hidden rounded-[26px] grid grid-cols-1 md:grid-cols-12 items-stretch min-w-0">
       <div className="md:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
         <div className="space-y-1">
-          <p className="text-[11px] font-bold text-[#F54F1B]">{eyebrow} · {advertiserName}</p>
-          <h3 className="font-display text-base sm:text-lg font-extrabold text-[#1E223D] dark:text-white leading-snug">
+          <p className="text-[11px] font-bold text-[#F88324]">{eyebrow} · {advertiserName}</p>
+          <h3 className="font-display text-base sm:text-lg font-extrabold text-[#073E46] dark:text-white leading-snug">
             {title}
           </h3>
           <p className="text-xs text-[#6A6D85] dark:text-[#E6D5B7]/80 line-clamp-2">{subtitle}</p>
@@ -1071,13 +1071,13 @@ export function StyledAdCard({
           <button
             type="button"
             onClick={onClick}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F54F1B] px-4 text-xs font-extrabold text-[#111324] hover:brightness-105 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#F88324] px-4 text-xs font-extrabold text-[#0D0F11] hover:brightness-105 cursor-pointer whitespace-nowrap"
           >
             <span>{ctaLabel}</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
           {promoCode && (
-            <span className="font-mono text-xs font-bold text-[#1E223D] dark:text-[#E6D5B7]">
+            <span className="font-mono text-xs font-bold text-[#073E46] dark:text-[#E6D5B7]">
               Code {promoCode}
             </span>
           )}
@@ -1087,7 +1087,7 @@ export function StyledAdCard({
         <button
           type="button"
           onClick={onClick}
-          className="md:col-span-5 relative min-h-[140px] md:min-h-0 cursor-pointer bg-[#1E223D]"
+          className="md:col-span-5 relative min-h-[140px] md:min-h-0 cursor-pointer bg-[#073E46]"
           aria-label={title}
         >
           <img src={imageUrl} alt={title} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />

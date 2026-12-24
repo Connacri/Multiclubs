@@ -383,7 +383,7 @@ export function CoCreationPage({
     <div
       dir={dir}
       data-no-translate="true"
-      className="min-h-dvh bg-[#F6F7F5] text-petrol-950 dark:bg-[#14172B] dark:text-slate-100"
+      className="min-h-dvh bg-[#F6F7F5] text-petrol-950 dark:bg-[#062328] dark:text-slate-100"
     >
       {/* Clean Sticky Navigation Header */}
       <header className="sticky top-0 z-40 border-b border-petrol-900/10 bg-white/95 backdrop-blur-xl dark:border-white/10 dark:bg-[#1A1E36]/95">
@@ -660,7 +660,7 @@ export function CoCreationPage({
                 key={track.id}
                 type="button"
                 onClick={() => scrollToForm(track.id)}
-                className="group text-start rounded-2xl bg-white p-6 border border-petrol-900/8 hover:border-apricot-400 transition-colors dark:bg-[#1e223d] dark:border-white/10 dark:hover:border-apricot-400 cursor-pointer flex flex-col justify-between gap-4"
+                className="group text-start rounded-2xl bg-white p-6 border border-petrol-900/8 hover:border-apricot-400 transition-colors dark:bg-[#073e46] dark:border-white/10 dark:hover:border-apricot-400 cursor-pointer flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
                   <p className="font-mono text-xs font-bold text-apricot-600 dark:text-apricot-300">
@@ -683,7 +683,7 @@ export function CoCreationPage({
         </section>
 
         {/* Interactive 3-Question Orientation Quiz */}
-        <section className="rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#1e223d]">
+        <section className="rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#073e46]">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
             <div className="lg:col-span-5 space-y-2.5">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-apricot-600 dark:text-apricot-300">
@@ -888,7 +888,7 @@ export function CoCreationPage({
               return (
                 <div
                   key={seed.id}
-                  className="rounded-2xl border border-petrol-900/10 bg-white p-5 flex items-start justify-between gap-4 dark:border-white/10 dark:bg-[#1e223d]"
+                  className="rounded-2xl border border-petrol-900/10 bg-white p-5 flex items-start justify-between gap-4 dark:border-white/10 dark:bg-[#073e46]"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <p className="text-xs font-semibold text-apricot-600 dark:text-apricot-300">
@@ -931,7 +931,7 @@ export function CoCreationPage({
                   return (
                     <div
                       key={idea.id}
-                      className="rounded-2xl border border-petrol-300/70 bg-white p-4 flex items-start justify-between gap-4 dark:border-apricot-500/30 dark:bg-[#1e223d]"
+                      className="rounded-2xl border border-petrol-300/70 bg-white p-4 flex items-start justify-between gap-4 dark:border-apricot-500/30 dark:bg-[#073e46]"
                     >
                       <div className="space-y-1 min-w-0">
                         <p className="text-xs font-semibold text-petrol-700 dark:text-apricot-300">
@@ -1024,7 +1024,7 @@ export function CoCreationPage({
                   className={`rounded-2xl border p-5 space-y-2 transition-colors ${
                     unlocked
                       ? 'border-apricot-400 bg-apricot-50/70 dark:border-apricot-500/50 dark:bg-apricot-500/12'
-                      : 'border-petrol-900/10 bg-white dark:border-white/10 dark:bg-[#1e223d]'
+                      : 'border-petrol-900/10 bg-white dark:border-white/10 dark:bg-[#073e46]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1091,7 +1091,7 @@ export function CoCreationPage({
         {/* Chapter 07 — Collaborator & Idea Submission Form */}
         <section
           ref={formRef}
-          className="scroll-mt-24 rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#1e223d]"
+          className="scroll-mt-24 rounded-3xl border border-petrol-900/10 bg-white p-6 sm:p-10 dark:border-white/10 dark:bg-[#073e46]"
         >
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <div className="lg:col-span-4 space-y-3">

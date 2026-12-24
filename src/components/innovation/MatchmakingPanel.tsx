@@ -43,7 +43,7 @@ export function MatchmakingPanel({
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-base font-bold text-[#1E223D]">
+                    <h3 className="font-display text-base font-bold text-[#073E46]">
                       {cand.member.fullName}
                     </h3>
                     <p className="text-xs text-slate-500">{cand.clubName}</p>
@@ -58,18 +58,18 @@ export function MatchmakingPanel({
                   {cand.sharedDisciplines.map((d) => (
                     <span
                       key={d}
-                      className="rounded-full bg-[#1E223D]/8 px-2.5 py-0.5 font-semibold text-[#1E223D]"
+                      className="rounded-full bg-[#073E46]/8 px-2.5 py-0.5 font-semibold text-[#073E46]"
                     >
                       {d}
                     </span>
                   ))}
-                  <span className="rounded-full bg-[#F54F1B]/20 px-2.5 py-0.5 font-semibold text-[#1E223D]">
+                  <span className="rounded-full bg-[#F88324]/20 px-2.5 py-0.5 font-semibold text-[#073E46]">
                     Écart niveau : {cand.levelGap} pts
                   </span>
                 </div>
 
                 <p className="text-xs text-slate-500">
-                  Créneau idéal : <strong className="text-[#1E223D]">{cand.suggestedSlot}</strong> le{' '}
+                  Créneau idéal : <strong className="text-[#073E46]">{cand.suggestedSlot}</strong> le{' '}
                   {formatDateShort(selectedDate)}
                 </p>
               </div>
@@ -90,7 +90,7 @@ export function MatchmakingPanel({
                       compatibilityScore: cand.compatibilityScore,
                     })
                   }
-                  className="btn-amber w-full inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[#F54F1B] px-4 text-xs font-bold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
+                  className="btn-amber w-full inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-[#F88324] px-4 text-xs font-bold text-[#073E46] hover:bg-[#e56f14] cursor-pointer"
                 >
                   <Swords className="h-4 w-4" />
                   Proposer un match
@@ -104,11 +104,11 @@ export function MatchmakingPanel({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#1E223D]/10 text-[#1E223D]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#073E46]/10 text-[#073E46]">
               <Handshake className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-bold text-[#1E223D]">Matchs proposés ({proposals.length})</h3>
+              <h3 className="font-bold text-[#073E46]">Matchs proposés ({proposals.length})</h3>
               <p className="text-xs text-slate-500">Confirmez vos rencontres en 1 clic</p>
             </div>
           </div>
@@ -118,7 +118,7 @@ export function MatchmakingPanel({
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-[#1E223D]"
+              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-[#073E46]"
             />
           </label>
         </div>
@@ -135,8 +135,8 @@ export function MatchmakingPanel({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3"
               >
                 <div>
-                  <p className="text-sm font-bold text-[#1E223D]">
-                    {p.creatorName} <span className="text-[#F54F1B]">vs</span> {p.partnerName}
+                  <p className="text-sm font-bold text-[#073E46]">
+                    {p.creatorName} <span className="text-[#F88324]">vs</span> {p.partnerName}
                   </p>
                   <p className="text-xs text-slate-500">
                     {p.discipline} · {formatDateShort(p.date)} à {p.timeSlot} · Compatibilité{' '}
@@ -152,9 +152,9 @@ export function MatchmakingPanel({
                   <button
                     type="button"
                     onClick={() => onConfirmMatchProposal(p.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#1E223D] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#343b67] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#073E46] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0b7f8c] cursor-pointer"
                   >
-                    <CalendarCheck className="h-3.5 w-3.5 text-[#F54F1B]" />
+                    <CalendarCheck className="h-3.5 w-3.5 text-[#F88324]" />
                     Confirmer
                   </button>
                 )}

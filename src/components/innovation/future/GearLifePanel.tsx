@@ -53,14 +53,14 @@ export function GearLifePanel({
     <div className="grid gap-5 lg:grid-cols-5">
       <form
         onSubmit={handleAdd}
-        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4"
+        className="lg:col-span-2 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4"
       >
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F54F1B]">
+          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F88324]">
             <Recycle className="h-3.5 w-3.5" />
             Première mondiale · v5
           </p>
-          <h3 className="font-display text-lg font-extrabold text-[#1E223D] dark:text-white">
+          <h3 className="font-display text-lg font-extrabold text-[#073E46] dark:text-white">
             Vie du Matériel &amp; Re-Sport
           </h3>
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
@@ -68,16 +68,16 @@ export function GearLifePanel({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[#1E223D] p-4 text-white flex items-center justify-between">
+        <div className="rounded-2xl bg-[#073E46] p-4 text-white flex items-center justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-wider text-white/70 font-bold">
               Déchets évités
             </p>
-            <p className="font-display text-2xl font-extrabold tabular-nums text-[#F54F1B]">
+            <p className="font-display text-2xl font-extrabold tabular-nums text-[#F88324]">
               {savedKgWaste.toFixed(1)} kg
             </p>
           </div>
-          <Recycle className="h-8 w-8 text-[#F54F1B]" />
+          <Recycle className="h-8 w-8 text-[#F88324]" />
         </div>
 
         <label className="block space-y-1">
@@ -141,16 +141,16 @@ export function GearLifePanel({
 
         <button
           type="submit"
-          className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F54F1B] px-4 py-2.5 text-sm font-extrabold text-[#1E223D] hover:bg-[#F87447] cursor-pointer"
+          className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#F88324] px-4 py-2.5 text-sm font-extrabold text-[#073E46] hover:bg-[#FA9D52] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           Suivre cet équipement
         </button>
       </form>
 
-      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
-        <h4 className="font-display text-base font-extrabold text-[#1E223D] dark:text-white inline-flex items-center gap-2">
-          <Wrench className="h-4 w-4 text-[#F54F1B]" />
+      <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
+        <h4 className="font-display text-base font-extrabold text-[#073E46] dark:text-white inline-flex items-center gap-2">
+          <Wrench className="h-4 w-4 text-[#F88324]" />
           Jauges d’usure actives
         </h4>
 
@@ -175,7 +175,7 @@ export function GearLifePanel({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-bold text-sm text-[#1E223D] dark:text-white">{item.name}</p>
+                    <p className="font-bold text-sm text-[#073E46] dark:text-white">{item.name}</p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {GEAR_TYPE_LABELS[item.type]} · {item.sessionsUsed}/{item.maxSessions} séances
                     </p>
@@ -186,7 +186,7 @@ export function GearLifePanel({
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                         : pct >= 85
                         ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                        : 'bg-[#1E223D]/10 text-[#1E223D] dark:bg-white/10 dark:text-slate-200'
+                        : 'bg-[#073E46]/10 text-[#073E46] dark:bg-white/10 dark:text-slate-200'
                     }`}
                   >
                     {stageLabel}
@@ -203,7 +203,7 @@ export function GearLifePanel({
                       <button
                         type="button"
                         onClick={() => onLogSession(item.id)}
-                        className="rounded-xl bg-[#1E223D] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#343B67] cursor-pointer"
+                        className="rounded-xl bg-[#073E46] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#0B7F8C] cursor-pointer"
                       >
                         +1 séance
                       </button>

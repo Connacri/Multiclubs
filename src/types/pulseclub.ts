@@ -746,6 +746,8 @@ export interface RoleChangeRequest {
   targetType?: 'admin' | 'club' | 'coach';
   targetId?: string;
   targetName?: string;
+  clubId?: string;
+  clubName?: string;
   discipline?: string;
   message?: string;
   status: ModerationStatus;
@@ -775,10 +777,14 @@ export interface MembershipCoachingRequest {
   phone?: string;
   requestKind: MembershipCoachingRequestKind;
   clubId?: string;
+  clubName?: string;
   targetEventId?: string;
+  targetEventTitle?: string;
   discipline?: Discipline;
   requestedCoachId?: string;
+  requestedCoachName?: string;
   assignedCoachId?: string;
+  assignedCoachName?: string;
   requireCoachConfirmation?: boolean;
   goalNote?: string;
   availabilityNote?: string;

@@ -71,7 +71,7 @@ export function MomentumWheelModal({
       onClick={onClose}
     >
       <div
-        className="relative my-auto w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-petrol-950 shadow-2xl dark:bg-[#1E223D] dark:text-white"
+        className="relative my-auto w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-petrol-950 shadow-2xl dark:bg-[#073E46] dark:text-white"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -100,7 +100,7 @@ export function MomentumWheelModal({
         <div className="relative mx-auto mt-6 h-56 w-56">
           <div
             aria-hidden="true"
-            className="absolute left-1/2 -top-2 z-20 -translate-x-1/2 border-x-[10px] border-t-[18px] border-x-transparent border-t-[#1E223D] dark:border-t-[#F54F1B]"
+            className="absolute left-1/2 -top-2 z-20 -translate-x-1/2 border-x-[10px] border-t-[18px] border-x-transparent border-t-[#073E46] dark:border-t-[#F88324]"
           />
           <div
             className="relative h-full w-full rounded-full border-4 border-white shadow-xl transition-transform duration-[2300ms] ease-out dark:border-white/20"
@@ -124,7 +124,7 @@ export function MomentumWheelModal({
               );
             })}
           </div>
-          <div className="absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-[#1E223D] text-[#F54F1B] shadow-md">
+          <div className="absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-[#073E46] text-[#F88324] shadow-md">
             <Gift className="h-5 w-5" />
           </div>
         </div>
@@ -167,7 +167,7 @@ export function MomentumWheelModal({
               type="button"
               disabled={spinning}
               onClick={handleSpin}
-              className="w-full min-h-[48px] rounded-full bg-[#F54F1B] px-6 text-sm font-extrabold text-[#111324] shadow-md hover:bg-[#F87447] disabled:opacity-60 transition cursor-pointer"
+              className="w-full min-h-[48px] rounded-full bg-[#F88324] px-6 text-sm font-extrabold text-[#0D0F11] shadow-md hover:bg-[#FA9D52] disabled:opacity-60 transition cursor-pointer"
             >
               {spinning ? 'La roue tourne…' : 'Lancer ma Roue d’Élan'}
             </button>

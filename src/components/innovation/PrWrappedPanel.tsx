@@ -35,13 +35,13 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
 
     const grad = ctx.createLinearGradient(0, 0, w, h);
     grad.addColorStop(0, '#1A1E36');
-    grad.addColorStop(0.55, '#1E223D');
+    grad.addColorStop(0.55, '#073E46');
     grad.addColorStop(1, '#1E5B6D');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     // Subtle decorative circles
-    ctx.fillStyle = 'rgba(245, 79, 27, 0.16)';
+    ctx.fillStyle = 'rgba(248, 131, 36, 0.16)';
     ctx.beginPath();
     ctx.arc(w - 90, 100, 150, 0, Math.PI * 2);
     ctx.fill();
@@ -52,7 +52,7 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
     ctx.fill();
 
     // Header
-    ctx.fillStyle = '#F54F1B';
+    ctx.fillStyle = '#F88324';
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText('PULSECLUB · WRAPPED 2026', 44, 62);
 
@@ -75,7 +75,7 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
       const y = 205;
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
       ctx.fillRect(x, y, 218, 122);
-      ctx.fillStyle = '#F54F1B';
+      ctx.fillStyle = '#F88324';
       ctx.font = 'bold 38px monospace';
       ctx.fillText(c.value, x + 18, y + 66);
       ctx.fillStyle = 'rgba(255,255,255,0.78)';
@@ -84,9 +84,9 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
     });
 
     // PR Highlight
-    ctx.fillStyle = '#F54F1B';
+    ctx.fillStyle = '#F88324';
     ctx.fillRect(44, 360, w - 88, 92);
-    ctx.fillStyle = '#1E223D';
+    ctx.fillStyle = '#073E46';
     ctx.font = 'bold 15px sans-serif';
     ctx.fillText('MEILLEUR RECORD PERSONNEL (PR)', 68, 394);
     ctx.font = 'bold 30px sans-serif';
@@ -121,8 +121,8 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-display text-lg font-bold text-[#1E223D] flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-[#F54F1B]" />
+          <h3 className="font-display text-lg font-bold text-[#073E46] flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[#F88324]" />
             Votre carte « PR Wrapped » prête à partager
           </h3>
           <p className="text-xs text-slate-500">
@@ -132,7 +132,7 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
         <button
           type="button"
           onClick={handleDownload}
-          className="btn-amber inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F54F1B] px-5 text-xs font-extrabold text-[#1E223D] hover:bg-[#e04413] cursor-pointer"
+          className="btn-amber inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#F88324] px-5 text-xs font-extrabold text-[#073E46] hover:bg-[#e56f14] cursor-pointer"
         >
           <Download className="h-4 w-4" />
           Télécharger la carte PNG
@@ -149,7 +149,7 @@ export function PrWrappedPanel({ db, activeMember }: PrWrappedPanelProps) {
       </div>
 
       <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <Sparkles className="h-3.5 w-3.5 text-[#F54F1B]" />
+        <Sparkles className="h-3.5 w-3.5 text-[#F88324]" />
         Astuce : ajoutez un nouveau record dans le Carnet d’entraînement pour actualiser automatiquement votre carte !
       </p>
     </div>

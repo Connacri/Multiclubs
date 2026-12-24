@@ -136,7 +136,7 @@ export function IntuitiveAssistantBar({
       {/* Contextual "Now / To Do" Strip */}
       <div className="flex flex-col gap-2.5 rounded-2xl border border-petrol-900/10 bg-white/95 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#102933] lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-apricot-500/20 text-[#C8380B] dark:text-apricot-300">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-apricot-500/20 text-[#B04F07] dark:text-apricot-300">
             <Sparkles className="h-4 w-4" />
           </div>
           <div className="min-w-0">

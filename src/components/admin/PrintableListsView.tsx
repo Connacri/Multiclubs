@@ -593,7 +593,7 @@ export function PrintableListsView({
                 type="checkbox"
                 checked={includePhone}
                 onChange={(e) => setIncludePhone(e.target.checked)}
-                className="h-4 w-4 accent-[#1E223D]"
+                className="h-4 w-4 accent-[#073E46]"
               />
               Afficher téléphone
             </label>
@@ -603,7 +603,7 @@ export function PrintableListsView({
                   type="checkbox"
                   checked={includeSignature}
                   onChange={(e) => setIncludeSignature(e.target.checked)}
-                  className="h-4 w-4 accent-[#1E223D]"
+                  className="h-4 w-4 accent-[#073E46]"
                 />
                 Ajouter colonne signature
               </label>
@@ -637,20 +637,20 @@ export function PrintableListsView({
       </div>
 
       {/* Live A4 Preview Sheet */}
-      <section className="print-sheet card-porcelain rounded-[28px] overflow-hidden bg-white text-[#1E223D] min-w-0">
-        <div className="bg-[#1E223D] px-5 py-5 sm:px-7 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="print-sheet card-porcelain rounded-[28px] overflow-hidden bg-white text-[#073E46] min-w-0">
+        <div className="bg-[#073E46] px-5 py-5 sm:px-7 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
 referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.clubs[0])}
               alt={`Logo ${selectedClub?.name || db.settings.organizationName}`}
-              className="h-12 w-12 shrink-0 rounded-full border-2 border-[#F54F1B] bg-white object-cover"
+              className="h-12 w-12 shrink-0 rounded-full border-2 border-[#F88324] bg-white object-cover"
             />
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F87447] truncate">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#FA9D52] truncate">
                 {db.settings.organizationName} · {selectedClub ? selectedClub.name : 'Réseau complet'}
               </p>
               <h2 className="font-display text-lg sm:text-xl font-extrabold text-white mt-0.5 flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 text-[#F54F1B] shrink-0" />
+                <FileSpreadsheet className="h-5 w-5 text-[#F88324] shrink-0" />
                 <span className="truncate">Liste officielle — {activeDef.label}</span>
               </h2>
             </div>
@@ -666,12 +666,12 @@ referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.c
             />
           </div>
         </div>
-        <div className="h-1 w-full bg-[#F54F1B]" />
+        <div className="h-1 w-full bg-[#F88324]" />
 
         <div className="overflow-x-auto p-4 sm:p-6">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b-2 border-[#1E223D]/20 text-[11px] font-bold uppercase tracking-wider text-[#1E223D]">
+              <tr className="border-b-2 border-[#073E46]/20 text-[11px] font-bold uppercase tracking-wider text-[#073E46]">
                 {visibleHeaders.map((h) => (
                   <th key={h} className="px-2.5 py-2.5 whitespace-nowrap">
                     {h}
@@ -679,7 +679,7 @@ referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.c
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E223D]/10">
+            <tbody className="divide-y divide-[#073E46]/10">
               {visibleRows.length === 0 ? (
                 <tr>
                   <td
@@ -695,7 +695,7 @@ referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.c
                     {r.map((cell, cIdx) => (
                       <td
                         key={cIdx}
-                        className="px-2.5 py-2.5 text-[#1E223D] tabular-nums whitespace-nowrap"
+                        className="px-2.5 py-2.5 text-[#073E46] tabular-nums whitespace-nowrap"
                       >
                         {cell}
                       </td>
@@ -706,7 +706,7 @@ referrerPolicy="no-referrer"               src={getClubLogo(selectedClub || db.c
             </tbody>
           </table>
 
-          <div className="mt-6 pt-3 border-t border-[#1E223D]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#607A85]">
+          <div className="mt-6 pt-3 border-t border-[#073E46]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#607A85]">
             <span>Document confidentiel conforme Loi 18-07 — réservé à l’administration {db.settings.organizationName}.</span>
             <span>Visa direction : __________________________</span>
           </div>

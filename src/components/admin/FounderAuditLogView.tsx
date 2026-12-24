@@ -271,7 +271,7 @@ export function FounderAuditLogView({
   // Strict UI fail-closed guard
   if (!isPrimaryAdmin) {
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-[#1e223d]">
+      <div className="mx-auto max-w-xl rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-[#073e46]">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
           <Lock className="h-7 w-7" />
         </div>
@@ -287,7 +287,7 @@ export function FounderAuditLogView({
 
   return (
     <div className="space-y-6">
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#1e223d]">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#073e46]">
         <ProfileBanner
           tone="admin"
           label="Fondateur · Journal d’audit"
@@ -384,7 +384,7 @@ export function FounderAuditLogView({
       </div>
 
       {/* Filters */}
-      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#1e223d] sm:p-5">
+      <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#073e46] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
             <Filter className="h-3.5 w-3.5 text-amber-500" />
@@ -506,7 +506,7 @@ export function FounderAuditLogView({
       {/* Event list */}
       <section className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white/80 p-10 text-center dark:border-white/15 dark:bg-[#1e223d]/60">
+          <div className="rounded-3xl border border-dashed border-slate-300 bg-white/80 p-10 text-center dark:border-white/15 dark:bg-[#073e46]/60">
             <Clock className="mx-auto h-9 w-9 text-slate-400" />
             <h3 className="mt-3 text-base font-extrabold text-slate-800 dark:text-white">
               {allMerged.length === 0
@@ -531,7 +531,7 @@ export function FounderAuditLogView({
             return (
               <article
                 key={entry.id}
-                className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition dark:border-white/10 dark:bg-[#1e223d] ${sev.border}`}
+                className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition dark:border-white/10 dark:bg-[#073e46] ${sev.border}`}
               >
                 <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 flex-1 space-y-2">
@@ -553,7 +553,7 @@ export function FounderAuditLogView({
                         {src.label}
                       </span>
                       {(entry.clubName || entry.clubId) && (
-                        <span className="rounded-lg bg-[#1E223D]/8 px-2 py-0.5 text-[11px] font-semibold text-[#1E223D] dark:bg-white/10 dark:text-amber-200">
+                        <span className="rounded-lg bg-[#073E46]/8 px-2 py-0.5 text-[11px] font-semibold text-[#073E46] dark:bg-white/10 dark:text-amber-200">
                           {entry.clubName || entry.clubId}
                         </span>
                       )}
@@ -736,7 +736,7 @@ export function FounderAuditLogView({
               type="button"
               disabled={loadingCloud}
               onClick={() => void loadCloudLogs(false)}
-              className="min-h-10 rounded-full bg-[#272C4E] px-6 text-xs font-bold text-white transition hover:bg-[#1E223D] disabled:opacity-50"
+              className="min-h-10 rounded-full bg-[#095863] px-6 text-xs font-bold text-white transition hover:bg-[#073E46] disabled:opacity-50"
             >
               {loadingCloud ? 'Chargement…' : 'Charger plus d’événements Cloud'}
             </button>

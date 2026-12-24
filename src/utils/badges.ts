@@ -30,7 +30,7 @@ export const TIER_META: Record<
   or: {
     label: 'Or',
     bg: 'bg-apricot-100 dark:bg-apricot-500/20',
-    text: 'text-[#C8380B] dark:text-apricot-300',
+    text: 'text-[#B04F07] dark:text-apricot-300',
     ring: 'ring-apricot-500/45',
   },
   platine: {

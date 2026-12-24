@@ -1583,7 +1583,7 @@ export function ClientPortal({
                             fontSize: '12px',
                           }}
                         />
-                        <Line type="monotone" dataKey="score" stroke="#F54F1B" strokeWidth={2.5} dot={{ r: 4, fill: '#F54F1B' }} />
+                        <Line type="monotone" dataKey="score" stroke="#F88324" strokeWidth={2.5} dot={{ r: 4, fill: '#F88324' }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>

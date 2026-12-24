@@ -256,7 +256,7 @@ export function DashboardView({
       </div>
 
       {/* Club Selector Pills */}
-      <div className="flex items-center gap-1.5 rounded-full border border-petrol-900/8 bg-white/90 p-1.5 shadow-xs dark:border-white/10 dark:bg-[#1e223d] overflow-x-auto no-scrollbar max-w-full w-fit">
+      <div className="flex items-center gap-1.5 rounded-full border border-petrol-900/8 bg-white/90 p-1.5 shadow-xs dark:border-white/10 dark:bg-[#073e46] overflow-x-auto no-scrollbar max-w-full w-fit">
         <button
           type="button"
           onClick={() => onSelectClub('all')}
@@ -424,7 +424,7 @@ export function DashboardView({
 
       {/* Row 1: Wallet Aura Card (Ref 2) + Arc Dial Gauge (Ref 1) + Analytics Pill List (Ref 1) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch min-w-0">
-        <div className="lg:col-span-4 min-w-0">
+        <div className={`${disciplineRows.length > 0 ? 'lg:col-span-4' : 'lg:col-span-6'} min-w-0`}>
           <WalletAuraCard
             label={selectedClub ? `Portefeuille · ${selectedClub.city}` : 'Revenus réseau'}
             code={`PC-2026-${(selectedClub?.id || 'MULTI').toUpperCase().slice(0, 8)}`}
@@ -444,7 +444,7 @@ export function DashboardView({
           />
         </div>
 
-        <div className="lg:col-span-4 min-w-0">
+        <div className={`${disciplineRows.length > 0 ? 'lg:col-span-4' : 'lg:col-span-6'} min-w-0`}>
           <ArcGaugeCard
             title={gaugeShowAttendance ? 'Taux de présence' : 'Adhérents actifs'}
             subtitle={gaugeShowAttendance ? 'Présences enregistrées' : 'Membres en règle'}
@@ -465,16 +465,18 @@ export function DashboardView({
           />
         </div>
 
-        <div className="lg:col-span-4 min-w-0">
-          <PillAnalyticsListCard
-            title="Disciplines populaires"
-            subtitle="Répartition des inscriptions"
-            icon={Zap}
-            items={disciplineRows}
-            onHeaderAction={() => onNavigate('clubs')}
-            headerActionLabel="Voir les clubs"
-          />
-        </div>
+        {disciplineRows.length > 0 && (
+          <div className="lg:col-span-4 min-w-0">
+            <PillAnalyticsListCard
+              title="Disciplines populaires"
+              subtitle="Répartition des inscriptions"
+              icon={Zap}
+              items={disciplineRows}
+              onHeaderAction={() => onNavigate('clubs')}
+              headerActionLabel="Voir les clubs"
+            />
+          </div>
+        )}
       </div>
 
       {/* Row 2: Notched Apricot Hero (Ref 6) + Allocation Ring Card (Ref 3) + Summary Bar (Ref 1) */}
@@ -686,8 +688,8 @@ export function DashboardView({
               <AreaChart data={metrics.monthlyTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="pulseTealGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F54F1B" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#F54F1B" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#F88324" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#F88324" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
@@ -712,7 +714,7 @@ export function DashboardView({
                 <Area
                   type="monotone"
                   dataKey="revenus"
-                  stroke="#F54F1B"
+                  stroke="#F88324"
                   strokeWidth={2.5}
                   fill="url(#pulseTealGrad)"
                 />
@@ -760,8 +762,8 @@ export function DashboardView({
                     name === 'cash' ? 'Espèces' : 'Carte prépayée',
                   ]}
                 />
-                <Bar dataKey="cash" name="cash" fill={dark ? '#b2b9d8' : '#1e223d'} radius={[10, 10, 0, 0]} maxBarSize={32} />
-                <Bar dataKey="prepaid" name="prepaid" fill="#F54F1B" radius={[10, 10, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="cash" name="cash" fill={dark ? '#8ed4d4' : '#073e46'} radius={[10, 10, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="prepaid" name="prepaid" fill="#F88324" radius={[10, 10, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>

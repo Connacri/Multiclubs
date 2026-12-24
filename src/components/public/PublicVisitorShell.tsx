@@ -289,7 +289,7 @@ export function PublicVisitorShell({
           onClickAd(ad.id);
           onOpenAdDetail(ad.id);
         }}
-        className={`group text-left w-full rounded-3xl overflow-hidden bg-white dark:bg-[#1e223d] border border-petrol-900/10 dark:border-white/10 shadow-sm hover:shadow-xl hover:border-apricot-400/60 transition-all cursor-pointer flex ${
+        className={`group text-left w-full rounded-3xl overflow-hidden bg-white dark:bg-[#073e46] border border-petrol-900/10 dark:border-white/10 shadow-sm hover:shadow-xl hover:border-apricot-400/60 transition-all cursor-pointer flex ${
           compact ? 'flex-col' : 'flex-col sm:flex-row'
         }`}
       >
@@ -367,7 +367,7 @@ export function PublicVisitorShell({
   };
 
   return (
-    <div className="relative min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-950 dark:bg-[#14172B] dark:text-slate-100">
+    <div className="relative min-h-dvh flex flex-col bg-[#F7F3EB] text-petrol-950 dark:bg-[#062328] dark:text-slate-100">
       <GhibliBackdrop enabled darkMode={Boolean(db.settings.darkMode)} />
 
       {/* Clean Public Visitor Header (NO role selector, NO internal tools) */}
@@ -532,25 +532,43 @@ export function PublicVisitorShell({
                   </div>
                 </div>
 
-                {/* Public KPI Row */}
-                <div className="relative z-10 mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{publicClubs.length}</p>
-                    <p className="text-xs font-semibold text-white/75">Clubs ouverts</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
-                    <p className="font-display text-2xl font-extrabold text-apricot-300 tabular-nums">{allDisciplines.length}</p>
-                    <p className="text-xs font-semibold text-white/75">Disciplines</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
-                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">{publicTournaments.length}</p>
-                    <p className="text-xs font-semibold text-white/75">Tournois publics</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm">
-                    <p className="font-display text-2xl font-extrabold text-apricot-300 tabular-nums">{publishedAds.length}</p>
-                    <p className="text-xs font-semibold text-white/75">Annonces publiées</p>
-                  </div>
-                </div>
+                {/* Public KPI Row (only cards with data > 0) */}
+                {(() => {
+                  const kpiCards = [
+                    { label: 'Clubs ouverts', value: publicClubs.length, accent: false },
+                    { label: 'Disciplines', value: allDisciplines.length, accent: true },
+                    { label: 'Tournois publics', value: publicTournaments.length, accent: false },
+                    { label: 'Annonces publiées', value: publishedAds.length, accent: true },
+                  ].filter((card) => card.value > 0);
+                  if (kpiCards.length === 0) return null;
+                  const gridCols =
+                    kpiCards.length === 1
+                      ? 'grid-cols-1 max-w-xs'
+                      : kpiCards.length === 2
+                      ? 'grid-cols-2 max-w-lg'
+                      : kpiCards.length === 3
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : 'grid-cols-2 sm:grid-cols-4';
+                  return (
+                    <div className={`relative z-10 mt-8 grid gap-3 ${gridCols}`}>
+                      {kpiCards.map((card) => (
+                        <div
+                          key={card.label}
+                          className="rounded-2xl bg-white/10 border border-white/15 p-3.5 backdrop-blur-sm"
+                        >
+                          <p
+                            className={`font-display text-2xl font-extrabold tabular-nums ${
+                              card.accent ? 'text-apricot-300' : 'text-white'
+                            }`}
+                          >
+                            {card.value}
+                          </p>
+                          <p className="text-xs font-semibold text-white/75">{card.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 </div>
               </section>
 
@@ -574,55 +592,47 @@ export function PublicVisitorShell({
                 </div>
               )}
 
-              {/* Featured Clubs */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
-                    Nos clubs du réseau
-                  </h2>
-                  <button
-                    type="button"
-                    data-keep-label="true"
-                    onClick={() => openTab('clubs')}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
-                  >
-                    <span>Voir la carte</span>
-                    <ArrowRight className={`h-3.5 w-3.5 ${isRtl ? 'rotate-180' : ''}`} />
-                  </button>
-                </div>
+              {/* Featured Clubs (hidden when empty) */}
+              {publicClubs.length > 0 && (
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-xl sm:text-2xl font-extrabold text-petrol-950 dark:text-white">
+                      Nos clubs du réseau
+                    </h2>
+                    <button
+                      type="button"
+                      data-keep-label="true"
+                      onClick={() => openTab('clubs')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Voir la carte</span>
+                      <ArrowRight className={`h-3.5 w-3.5 ${isRtl ? 'rotate-180' : ''}`} />
+                    </button>
+                  </div>
 
-                {publicClubs.length === 0 ? (
-                  <EmptyState
-                    icon={Compass}
-                    title="Aucun club disponible"
-                    description="Aucun club public n’est encore affiché dans le réseau."
-                    actionLabel="Voir la carte"
-                    onAction={() => openTab('clubs')}
-                  />
-                ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {publicClubs.slice(0, 6).map((club) => (
-                    <StyledEntityProfileCard
-                      key={club.id}
-                      styleOverride={getClubStyle(club.id)}
-                      name={club.name}
-                      subtitle={club.disciplines.slice(0, 4).join(' · ') || 'Club sportif'}
-                      metaLine={`${club.city} · ${club.openingHours}`}
-                      coverUrl={club.imageUrl}
-                      avatarUrl={getClubLogo(club)}
-                      avatarFallback={club.name.slice(0, 2)}
-                      verified={club.isVerified}
-                      stats={[
-                        { label: 'Note', value: club.rating.toFixed(1) },
-                        { label: 'Capacité', value: String(club.capacity) },
-                      ]}
-                      ctaLabel="Explorer"
-                      onCta={() => openTab('clubs')}
-                    />
-                  ))}
-                </div>
-                )}
-              </section>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {publicClubs.slice(0, 6).map((club) => (
+                      <StyledEntityProfileCard
+                        key={club.id}
+                        styleOverride={getClubStyle(club.id)}
+                        name={club.name}
+                        subtitle={club.disciplines.slice(0, 4).join(' · ') || 'Club sportif'}
+                        metaLine={`${club.city} · ${club.openingHours}`}
+                        coverUrl={club.imageUrl}
+                        avatarUrl={getClubLogo(club)}
+                        avatarFallback={club.name.slice(0, 2)}
+                        verified={club.isVerified}
+                        stats={[
+                          { label: 'Note', value: club.rating.toFixed(1) },
+                          { label: 'Capacité', value: String(club.capacity) },
+                        ]}
+                        ctaLabel="Explorer"
+                        onCta={() => openTab('clubs')}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
 
               {upcomingEvents.length > 0 && (
                 <EditorialTicketCard
@@ -635,106 +645,96 @@ export function PublicVisitorShell({
                 />
               )}
 
-              {/* Preview: Upcoming Public Sessions & Open Tournaments */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
-                      <CalendarDays className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
-                      <span>Prochaines séances</span>
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => openTab('schedule')}
-                      className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
-                    >
-                      Tout voir
-                    </button>
-                  </div>
-                  {upcomingEvents.length === 0 ? (
-                    <EmptyState
-                      icon={CalendarDays}
-                      title="Aucune séance programmée"
-                      description="Aucune séance publique n’est planifiée pour le moment."
-                      actionLabel={onOpenCoCreation ? 'Rejoindre la co-création' : 'Voir la carte'}
-                      onAction={onOpenCoCreation ? onOpenCoCreation : () => openTab('clubs')}
-                    />
-                  ) : (
-                  <div className="space-y-2.5">
-                    {upcomingEvents.slice(0, 4).map((ev) => {
-                      const club = clubMap.get(ev.clubId);
-                      return (
-                        <div
-                          key={ev.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+              {/* Preview: Upcoming Public Sessions & Open Tournaments (only non-empty cards) */}
+              {(upcomingEvents.length > 0 || publicTournaments.length > 0) && (
+                <div
+                  className={`grid grid-cols-1 gap-6 ${
+                    upcomingEvents.length > 0 && publicTournaments.length > 0 ? 'xl:grid-cols-2' : ''
+                  }`}
+                >
+                  {upcomingEvents.length > 0 && (
+                    <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
+                          <CalendarDays className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
+                          <span>Prochaines séances</span>
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => openTab('schedule')}
+                          className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
-                              {ev.title}
-                            </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {ev.discipline} · {club?.name || ''} · {ev.date} · {ev.startTime}–{ev.endTime}
-                            </p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-petrol-100 px-2.5 py-1 text-[11px] font-bold text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-300">
-                            {ev.level}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          Tout voir
+                        </button>
+                      </div>
+                      <div className="space-y-2.5">
+                        {upcomingEvents.slice(0, 4).map((ev) => {
+                          const club = clubMap.get(ev.clubId);
+                          return (
+                            <div
+                              key={ev.id}
+                              className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
+                                  {ev.title}
+                                </p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {ev.discipline} · {club?.name || ''} · {ev.date} · {ev.startTime}–{ev.endTime}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-petrol-100 px-2.5 py-1 text-[11px] font-bold text-petrol-900 dark:bg-apricot-500/20 dark:text-apricot-300">
+                                {ev.level}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
                   )}
-                </section>
 
-                <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
-                      <Trophy className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
-                      <span>Tournois ouverts</span>
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => openTab('tournaments')}
-                      className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
-                    >
-                      Tout voir
-                    </button>
-                  </div>
-                  {publicTournaments.length === 0 ? (
-                    <EmptyState
-                      icon={Trophy}
-                      title="Aucun tournoi ouvert"
-                      description="Aucun tournoi public n’est ouvert aux inscriptions actuellement."
-                      actionLabel={onOpenCoCreation ? 'Rejoindre la co-création' : 'Voir la carte'}
-                      onAction={onOpenCoCreation ? onOpenCoCreation : () => openTab('clubs')}
-                    />
-                  ) : (
-                  <div className="space-y-2.5">
-                    {publicTournaments.slice(0, 4).map((t) => {
-                      const club = clubMap.get(t.clubId);
-                      return (
-                        <div
-                          key={t.id}
-                          className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+                  {publicTournaments.length > 0 && (
+                    <section className="card-porcelain rounded-3xl p-5 sm:p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white flex items-center gap-2">
+                          <Trophy className="h-5 w-5 text-apricot-600 dark:text-apricot-300" />
+                          <span>Tournois ouverts</span>
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => openTab('tournaments')}
+                          className="text-xs font-bold text-petrol-800 hover:text-apricot-700 dark:text-apricot-300 dark:hover:text-apricot-200 cursor-pointer whitespace-nowrap"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
-                              {t.title}
-                            </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {t.discipline} · {club?.name || ''} · {t.startDate}
-                            </p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
-                            {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          Tout voir
+                        </button>
+                      </div>
+                      <div className="space-y-2.5">
+                        {publicTournaments.slice(0, 4).map((t) => {
+                          const club = clubMap.get(t.clubId);
+                          return (
+                            <div
+                              key={t.id}
+                              className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-white/5"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-petrol-950 dark:text-white truncate">
+                                  {t.title}
+                                </p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                  {t.discipline} · {club?.name || ''} · {t.startDate}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-apricot-100 px-2.5 py-1 text-[11px] font-bold text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-300">
+                                {t.entryFee > 0 ? formatCurrency(t.entryFee, currency) : 'Gratuit'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
                   )}
-                </section>
-              </div>
+                </div>
+              )}
 
               {/* Clean Call-to-Action to Sign In */}
               <section className="card-peach rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -890,7 +890,7 @@ export function PublicVisitorShell({
                           <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
                             {ev.discipline}
                           </span>
-                          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                          <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-300">
                             {ev.level}
                           </span>
                         </div>
@@ -978,7 +978,7 @@ export function PublicVisitorShell({
                             <span className="rounded-full bg-petrol-50 px-2.5 py-0.5 text-[11px] font-bold text-petrol-800 dark:bg-white/10 dark:text-slate-200">
                               {t.discipline}
                             </span>
-                            <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-300">
+                            <span className="rounded-full bg-apricot-100 px-2.5 py-0.5 text-[11px] font-bold text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-300">
                               {t.standardRef}
                             </span>
                           </div>
@@ -1041,7 +1041,7 @@ export function PublicVisitorShell({
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
       >
         <div
-          className={`pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(30,34,61,0.4)] dark:border-white/12 dark:bg-[#1A1E36]/92 p-1.5 grid gap-0.5 ${
+          className={`pointer-events-auto mx-auto max-w-md rounded-[26px] border border-petrol-900/10 bg-white/92 backdrop-blur-xl shadow-[0_14px_38px_-14px_rgba(7,62,70,0.4)] dark:border-white/12 dark:bg-[#1A1E36]/92 p-1.5 grid gap-0.5 ${
             visibleVisitorTabs.length <= 1
               ? 'grid-cols-1'
               : visibleVisitorTabs.length === 2
@@ -1087,13 +1087,13 @@ export function PublicVisitorShell({
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 text-xs text-slate-600 dark:text-slate-300">
           <div className="flex flex-wrap items-center gap-2">
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png?v=5`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-light.png?v=6`}
               alt="PulseClub"
               className="h-6 w-6 object-contain select-none shrink-0 dark:hidden"
               draggable={false}
             />
             <img
-              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png?v=5`}
+              src={`${import.meta.env.BASE_URL}assets/logo-pulseclub-p-dark.png?v=6`}
               alt="PulseClub"
               className="hidden h-6 w-6 object-contain select-none shrink-0 dark:block"
               draggable={false}

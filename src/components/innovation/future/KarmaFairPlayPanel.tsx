@@ -55,10 +55,10 @@ export function KarmaFairPlayPanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#1E223D] to-[#343B67] p-5 sm:p-6 text-white shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-br from-[#073E46] to-[#0B7F8C] p-5 sm:p-6 text-white shadow-lg">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F88324]">
               <Sparkles className="h-3.5 w-3.5" />
               Inédit mondial · Reconnaissance positive entre pairs
             </p>
@@ -71,7 +71,7 @@ export function KarmaFairPlayPanel({
             </p>
           </div>
           <div className="rounded-2xl bg-white/10 px-4 py-3 text-center backdrop-blur-sm shrink-0">
-            <p className="text-2xl font-extrabold text-[#F54F1B] tabular-nums">{weeklyKarmaLeft}</p>
+            <p className="text-2xl font-extrabold text-[#F88324] tabular-nums">{weeklyKarmaLeft}</p>
             <p className="text-[11px] uppercase tracking-wider text-white/75">Jetons restants</p>
           </div>
         </div>
@@ -80,10 +80,10 @@ export function KarmaFairPlayPanel({
       <div className="grid gap-5 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3.5"
+          className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-3.5"
         >
-          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
-            <Heart className="h-4 w-4 text-[#F54F1B]" />
+          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#073E46] dark:text-white">
+            <Heart className="h-4 w-4 text-[#F88324]" />
             Offrir un jeton Karma
           </h4>
           <div>
@@ -126,7 +126,7 @@ export function KarmaFairPlayPanel({
           <button
             type="submit"
             disabled={weeklyKarmaLeft <= 0}
-            className="btn-amber w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F54F1B] px-4 text-sm font-extrabold text-[#1E223D] disabled:opacity-45 cursor-pointer"
+            className="btn-amber w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F88324] px-4 text-sm font-extrabold text-[#073E46] disabled:opacity-45 cursor-pointer"
           >
             <Send className="h-4 w-4" />
             {weeklyKarmaLeft > 0 ? 'Envoyer le jeton Karma' : 'Budget hebdomadaire utilisé'}
@@ -135,9 +135,9 @@ export function KarmaFairPlayPanel({
 
         <div className="lg:col-span-7 space-y-4">
           {/* Ambassadors */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3">
-            <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
-              <Award className="h-4 w-4 text-[#F54F1B]" />
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-3">
+            <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#073E46] dark:text-white">
+              <Award className="h-4 w-4 text-[#F88324]" />
               Ambassadeurs Fair-Play
             </h4>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -146,10 +146,10 @@ export function KarmaFairPlayPanel({
                   key={entry.id}
                   className="flex items-center justify-between rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/5"
                 >
-                  <span className="text-xs font-bold text-[#1E223D] dark:text-white truncate">
+                  <span className="text-xs font-bold text-[#073E46] dark:text-white truncate">
                     {idx + 1}. {entry.name}
                   </span>
-                  <span className="font-mono text-xs font-extrabold text-[#F54F1B] tabular-nums shrink-0">
+                  <span className="font-mono text-xs font-extrabold text-[#F88324] tabular-nums shrink-0">
                     {entry.count} ★
                   </span>
                 </div>
@@ -158,8 +158,8 @@ export function KarmaFairPlayPanel({
           </div>
 
           {/* Feed */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-2.5">
-            <h4 className="font-display text-base font-bold text-[#1E223D] dark:text-white">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-2.5">
+            <h4 className="font-display text-base font-bold text-[#073E46] dark:text-white">
               Mur des beaux gestes
             </h4>
             {gifts.slice(0, 5).map((g) => (
@@ -167,9 +167,9 @@ export function KarmaFairPlayPanel({
                 key={g.id}
                 className="rounded-2xl bg-slate-50 p-3 dark:bg-white/5 space-y-0.5"
               >
-                <p className="text-xs font-bold text-[#1E223D] dark:text-white">
+                <p className="text-xs font-bold text-[#073E46] dark:text-white">
                   {g.fromName} → {g.toName}{' '}
-                  <span className="font-normal text-[#1E223D] dark:text-[#F54F1B]">· {g.reason}</span>
+                  <span className="font-normal text-[#073E46] dark:text-[#F88324]">· {g.reason}</span>
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">{g.note}</p>
               </div>

@@ -109,7 +109,7 @@ export function getModerationBadgeMeta(status?: string): { label: string; cls: s
     case 'en_attente':
       return {
         label: 'En attente de validation',
-        cls: 'bg-apricot-100 text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-200',
+        cls: 'bg-apricot-100 text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-200',
       };
     case 'pause':
       return {

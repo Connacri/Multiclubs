@@ -153,6 +153,124 @@ service cloud.firestore {
       allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
     }
 
+    // ─── 3c. Demandes de rôle Coach / Adhérent / Extra : visibles par Founder & Club ciblé ──
+    match /role_requests/{id} {
+      allow get: if isValidId(id) && (
+        isAdmin()
+        || isDocOwner('userId')
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+        )
+      );
+      allow list: if isAdmin()
+        || (isSignedIn() && ('userId' in resource.data) && resource.data.userId == request.auth.uid)
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+        );
+      allow create: if isValidId(id)
+        && setsSelf('userId')
+        && request.resource.data.status == 'en_attente'
+        && request.resource.data.requestedRole in ['client', 'coach', 'extra']
+        && request.resource.data.applicantName is string
+        && request.resource.data.applicantName.size() >= 1
+        && request.resource.data.applicantName.size() <= 120
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 1000))
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 200));
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.requestedRole == resource.data.requestedRole
+          && request.resource.data.clubId == resource.data.clubId
+          && request.resource.data.status in ['en_attente', 'valide', 'refusee', 'pause', 'suspendu', 'revoque']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'moderationReason', 'updatedAt'
+          ])
+        )
+        || (
+          isVerified()
+          && isDocOwner('userId')
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.status == 'en_attente'
+          && request.resource.data.requestedRole in ['client', 'coach', 'extra']
+          && request.resource.data.applicantName is string
+          && request.resource.data.applicantName.size() >= 1
+          && request.resource.data.applicantName.size() <= 120
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'applicantName', 'email', 'phone', 'currentRole', 'requestedRole',
+            'targetType', 'targetId', 'targetName', 'clubId', 'clubName',
+            'discipline', 'message', 'status', 'requestedAt',
+            'reviewedAt', 'reviewedBy', 'reviewedByEmail', 'moderationReason', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
+    }
+
+    // ─── 3d. Demandes d'adhésion / créneau / coaching : visibles par Founder & Club ciblé ──
+    match /membership_requests/{id} {
+      allow get: if isValidId(id) && (
+        isAdmin()
+        || isDocOwner('userId')
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+        )
+      );
+      allow list: if isAdmin()
+        || (isSignedIn() && ('userId' in resource.data) && resource.data.userId == request.auth.uid)
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+        );
+      allow create: if isValidId(id)
+        && setsSelf('userId')
+        && request.resource.data.status == 'en_attente'
+        && request.resource.data.requestKind in ['club_slot', 'direct_coach', 'club_assigned_coach']
+        && request.resource.data.applicantName is string
+        && request.resource.data.applicantName.size() >= 1
+        && request.resource.data.applicantName.size() <= 120
+        && (!('goalNote' in request.resource.data) || (request.resource.data.goalNote is string && request.resource.data.goalNote.size() <= 600))
+        && (!('availabilityNote' in request.resource.data) || (request.resource.data.availabilityNote is string && request.resource.data.availabilityNote.size() <= 400));
+      allow update: if isValidId(id) && (
+        isAdmin()
+        || (
+          isVerified()
+          && ('clubId' in resource.data)
+          && resource.data.clubId is string
+          && resource.data.clubId.size() > 0
+          && isClubOwner(resource.data.clubId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.clubId == resource.data.clubId
+          && request.resource.data.status in ['en_attente', 'en_attente_coach', 'valide', 'refusee']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'assignedCoachId', 'assignedCoachName', 'requireCoachConfirmation',
+            'rejectionReason', 'reviewedAt', 'reviewedBy', 'coachReviewedAt', 'coachReviewedBy', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
+    }
+
     // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────
     match /enrollments/{id} {
       allow read: if isAdmin() || isDocOwner('applicantUid');

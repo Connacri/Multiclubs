@@ -39,10 +39,10 @@ export function FairPricePanel({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-br from-[#1E223D] to-[#1E5E70] p-5 sm:p-6 text-white shadow-lg">
+      <div className="rounded-3xl bg-gradient-to-br from-[#073E46] to-[#1E5E70] p-5 sm:p-6 text-white shadow-lg">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5 max-w-2xl">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F54F1B]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F88324]">
               <Sparkles className="h-3.5 w-3.5" />
               Inédit mondial · Anti-surge pricing solidaire
             </p>
@@ -55,7 +55,7 @@ export function FairPricePanel({
             </p>
           </div>
           <div className="rounded-2xl bg-white/10 px-4 py-3 text-center backdrop-blur-sm shrink-0">
-            <p className="text-xl font-extrabold text-[#F54F1B] tabular-nums">
+            <p className="text-xl font-extrabold text-[#F88324] tabular-nums">
               {totalSaved.toLocaleString('fr-FR')} DZD
             </p>
             <p className="text-[11px] uppercase tracking-wider text-white/75">
@@ -67,9 +67,9 @@ export function FairPricePanel({
 
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Simulator */}
-        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-4">
-          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E223D] dark:text-white">
-            <Scale className="h-4 w-4 text-[#F54F1B]" />
+        <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-4">
+          <h4 className="inline-flex items-center gap-2 font-display text-base font-bold text-[#073E46] dark:text-white">
+            <Scale className="h-4 w-4 text-[#F88324]" />
             Simulateur transparent de remise équitable
           </h4>
 
@@ -128,13 +128,13 @@ export function FairPricePanel({
             </button>
           </div>
 
-          <div className="rounded-2xl bg-[#FAF5EB] border border-[#F54F1B]/35 p-4 dark:bg-[#F54F1B]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl bg-[#FAF5EB] border border-[#F88324]/35 p-4 dark:bg-[#F88324]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Tarif solidaire appliqué (plafonné à -45%)
               </p>
               <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="font-display text-3xl font-extrabold text-[#1E223D] dark:text-[#F54F1B] font-mono tabular-nums">
+                <span className="font-display text-3xl font-extrabold text-[#073E46] dark:text-[#F88324] font-mono tabular-nums">
                   {calc.finalPriceDzd} DZD
                 </span>
                 <span className="text-xs line-through text-slate-400 tabular-nums">
@@ -156,7 +156,7 @@ export function FairPricePanel({
                   savingsDzd: calc.savingsDzd,
                 })
               }
-              className="btn-amber min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F54F1B] px-5 text-xs font-extrabold text-[#1E223D] shrink-0 cursor-pointer"
+              className="btn-amber min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#F88324] px-5 text-xs font-extrabold text-[#073E46] shrink-0 cursor-pointer"
             >
               <HeartHandshake className="h-4 w-4" />
               Valider ce créneau solidaire
@@ -174,8 +174,8 @@ export function FairPricePanel({
         </div>
 
         {/* History */}
-        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#1e223d] space-y-3">
-          <h4 className="font-display text-base font-bold text-[#1E223D] dark:text-white">
+        <div className="lg:col-span-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#073e46] space-y-3">
+          <h4 className="font-display text-base font-bold text-[#073E46] dark:text-white">
             Sessions équitables récentes
           </h4>
           <div className="space-y-2.5">
@@ -185,7 +185,7 @@ export function FairPricePanel({
                 className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-white/5"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-[#1E223D] dark:text-white truncate">
+                  <p className="text-xs font-bold text-[#073E46] dark:text-white truncate">
                     {l.mentorName} · {l.partnerType}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">

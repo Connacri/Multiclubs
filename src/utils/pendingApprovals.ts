@@ -672,7 +672,7 @@ export function buildPendingApprovalsSummary(
         r.requestedRole !== 'admin' &&
         !isRoleRequestStale(r) &&
         r.targetType === 'club' &&
-        Boolean(ctx.activeClubId && r.targetId === ctx.activeClubId)
+        Boolean(ctx.activeClubId && (r.targetId === ctx.activeClubId || r.clubId === ctx.activeClubId))
     );
     if (clubRoleChangeReqs.length > 0) {
       items.push({

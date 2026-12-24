@@ -236,11 +236,11 @@ export function PublicProfilePreview({
       <div
         className={`mx-auto transition-all duration-300 ${
           device === 'mobile'
-            ? 'max-w-[390px] rounded-[36px] border-[8px] border-petrol-950 bg-[#F8F6F2] p-3 shadow-2xl dark:bg-[#171A30]'
+            ? 'max-w-[390px] rounded-[36px] border-[8px] border-petrol-950 bg-[#F8F6F2] p-3 shadow-2xl dark:bg-[#072C32]'
             : 'w-full'
         }`}
       >
-        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-[#1e223d]">
+        <div className="space-y-5 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-[#073e46]">
           {/* Tiny browser/visitor badge */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
@@ -449,29 +449,54 @@ export function PublicProfilePreview({
               </div>
               </div>
 
-              <div className={`grid gap-3 ${device === 'mobile' ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-900">
-                  <Award className="h-4 w-4 text-apricot-500" />
-                  <p className="mt-1 font-display text-xl font-extrabold text-petrol-900 dark:text-white tabular-nums">
-                    {activeMember.performanceScore}
-                  </p>
-                  <p className="text-[11px] text-slate-500">Indice sportif public</p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-900">
-                  <Users className="h-4 w-4 text-emerald-600" />
-                  <p className="mt-1 font-display text-xl font-extrabold text-petrol-900 dark:text-white tabular-nums">
-                    {memberGroups.length}
-                  </p>
-                  <p className="text-[11px] text-slate-500">Groupes rejoints</p>
-                </div>
-                <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-900">
-                  <Trophy className="h-4 w-4 text-amber-500" />
-                  <p className="mt-1 font-display text-xl font-extrabold text-petrol-900 dark:text-white tabular-nums">
-                    {activeMember.sessionsGoalPerWeek}
-                  </p>
-                  <p className="text-[11px] text-slate-500">Objectif / semaine</p>
-                </div>
-              </div>
+              {(() => {
+                const memberKpis = [
+                  {
+                    key: 'score',
+                    label: 'Indice sportif public',
+                    value: activeMember.performanceScore,
+                    icon: Award,
+                    iconClass: 'text-apricot-500',
+                  },
+                  {
+                    key: 'groups',
+                    label: 'Groupes rejoints',
+                    value: memberGroups.length,
+                    icon: Users,
+                    iconClass: 'text-emerald-600',
+                  },
+                  {
+                    key: 'goal',
+                    label: 'Objectif / semaine',
+                    value: activeMember.sessionsGoalPerWeek,
+                    icon: Trophy,
+                    iconClass: 'text-amber-500',
+                  },
+                ].filter((item) => item.value > 0);
+                if (memberKpis.length === 0) return null;
+                const gridCols =
+                  memberKpis.length === 1
+                    ? 'grid-cols-1 max-w-xs'
+                    : device === 'mobile' || memberKpis.length === 2
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3';
+                return (
+                  <div className={`grid gap-3 ${gridCols}`}>
+                    {memberKpis.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div key={item.key} className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-900">
+                          <Icon className={`h-4 w-4 ${item.iconClass}`} />
+                          <p className="mt-1 font-display text-xl font-extrabold text-petrol-900 dark:text-white tabular-nums">
+                            {item.value}
+                          </p>
+                          <p className="text-[11px] text-slate-500">{item.label}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/35 dark:text-emerald-200 flex items-start gap-2">
                 <EyeOff className="h-4 w-4 shrink-0 mt-0.5" />
@@ -573,27 +598,37 @@ export function PublicProfilePreview({
                     ? 'Consultez librement les clubs ouverts et les fiches détaillées des coachs de club ou indépendants.'
                     : 'Aperçu exact de ce qu’un visiteur non connecté consulte avant inscription.'}
                 </p>
-                <div className={`mt-4 grid gap-2.5 ${device === 'mobile' ? 'grid-cols-2' : 'grid-cols-4'}`}>
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <p className="font-display text-xl font-extrabold tabular-nums">{db.clubs.length}</p>
-                    <p className="text-[11px] text-white/75">Clubs ouverts</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <p className="font-display text-xl font-extrabold tabular-nums">{db.events.length}</p>
-                    <p className="text-[11px] text-white/75">Séances publiques</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <p className="font-display text-xl font-extrabold tabular-nums">{publicCoaches.length}</p>
-                    <p className="text-[11px] text-white/75">Coachs</p>
-                  </div>
-                  <div className="rounded-2xl bg-white/10 p-3">
-                    <p className="font-display text-xl font-extrabold tabular-nums">{activeAds.length}</p>
-                    <p className="text-[11px] text-white/75">Annonces actives</p>
-                  </div>
-                </div>
+                {(() => {
+                  const overviewKpis = [
+                    { label: 'Clubs ouverts', value: db.clubs.length },
+                    { label: 'Séances publiques', value: db.events.length },
+                    { label: 'Coachs', value: publicCoaches.length },
+                    { label: 'Annonces actives', value: activeAds.length },
+                  ].filter((item) => item.value > 0);
+                  if (overviewKpis.length === 0) return null;
+                  const gridCols =
+                    overviewKpis.length === 1
+                      ? 'grid-cols-1 max-w-xs'
+                      : device === 'mobile' || overviewKpis.length === 2
+                      ? 'grid-cols-2'
+                      : overviewKpis.length === 3
+                      ? 'grid-cols-3'
+                      : 'grid-cols-4';
+                  return (
+                    <div className={`mt-4 grid gap-2.5 ${gridCols}`}>
+                      {overviewKpis.map((item) => (
+                        <div key={item.label} className="rounded-2xl bg-white/10 p-3">
+                          <p className="font-display text-xl font-extrabold tabular-nums">{item.value}</p>
+                          <p className="text-[11px] text-white/75">{item.label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
                 </div>
               </div>
 
+              {db.clubs.length > 0 && (
               <div className={`grid gap-3 ${device === 'mobile' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'}`}>
                 {db.clubs.map((club) => (
                   <div key={club.id} className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col">
@@ -632,6 +667,7 @@ export function PublicProfilePreview({
                   </div>
                 ))}
               </div>
+              )}
             </div>
           )}
 

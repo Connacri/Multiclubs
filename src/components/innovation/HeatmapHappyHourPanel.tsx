@@ -47,8 +47,8 @@ export function HeatmapHappyHourPanel({
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#1E223D] flex items-center gap-2">
-              <Flame className="h-5 w-5 text-[#F54F1B]" />
+            <h3 className="font-display text-lg font-bold text-[#073E46] flex items-center gap-2">
+              <Flame className="h-5 w-5 text-[#F88324]" />
               Carte thermique d’affluence (7 j × 15 h)
             </h3>
             <p className="text-xs text-slate-500">
@@ -58,7 +58,7 @@ export function HeatmapHappyHourPanel({
           <select
             value={selectedClubId}
             onChange={(e) => setSelectedClubId(e.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#1E223D] outline-none focus:border-[#1E223D]"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-[#073E46] outline-none focus:border-[#073E46]"
           >
             {db.clubs.map((c) => (
               <option key={c.id} value={c.id}>
@@ -81,7 +81,7 @@ export function HeatmapHappyHourPanel({
             <div className="space-y-1">
               {heatmap.days.map((dayLabel, dIdx) => (
                 <div key={dayLabel} className="grid grid-cols-[44px_repeat(15,minmax(0,1fr))] gap-1 items-center">
-                  <div className="text-xs font-bold text-[#1E223D] pr-1">{dayLabel}</div>
+                  <div className="text-xs font-bold text-[#073E46] pr-1">{dayLabel}</div>
                   {heatmap.hours.map((h) => {
                     const cell = heatmap.cells.find(
                       (c) => c.dayIndex === dIdx && c.hour === h
@@ -91,9 +91,9 @@ export function HeatmapHappyHourPanel({
                       cell?.level === 'sature'
                         ? 'bg-rose-500 text-white'
                         : cell?.level === 'charge'
-                        ? 'bg-[#F54F1B] text-[#1E223D]'
+                        ? 'bg-[#F88324] text-[#073E46]'
                         : cell?.level === 'fluide'
-                        ? 'bg-sky-200 text-[#1E223D]'
+                        ? 'bg-sky-200 text-[#073E46]'
                         : 'bg-emerald-100 text-emerald-900';
                     const isHappy = currentCfg.enabled && pct <= currentCfg.maxOccupancyThreshold;
                     return (
@@ -124,7 +124,7 @@ export function HeatmapHappyHourPanel({
             Fluide (35–55%)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-[#F54F1B]" />
+            <span className="h-3 w-3 rounded bg-[#F88324]" />
             Chargé (56–77%)
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -135,10 +135,10 @@ export function HeatmapHappyHourPanel({
       </section>
 
       {/* Happy Hour Dynamic Pricing + Revenue Simulator */}
-      <section className="rounded-3xl bg-[#1E223D] p-6 text-white shadow-lg space-y-5">
+      <section className="rounded-3xl bg-[#073E46] p-6 text-white shadow-lg space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F54F1B]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F88324]">
               <Zap className="h-4 w-4" />
               Tarification dynamique « Happy Hour »
             </p>
@@ -158,7 +158,7 @@ export function HeatmapHappyHourPanel({
               className={`min-h-[42px] rounded-full px-5 text-xs font-bold cursor-pointer transition ${
                 currentCfg.enabled
                   ? 'bg-white/15 text-white hover:bg-white/25'
-                  : 'bg-[#F54F1B] text-[#1E223D] hover:bg-[#e04413]'
+                  : 'bg-[#F88324] text-[#073E46] hover:bg-[#e56f14]'
               }`}
             >
               {currentCfg.enabled ? 'Mettre en pause' : 'Activer Happy Hour'}
@@ -169,7 +169,7 @@ export function HeatmapHappyHourPanel({
         <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl bg-white/10 p-4 space-y-2">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
-              <Percent className="h-3.5 w-3.5 text-[#F54F1B]" />
+              <Percent className="h-3.5 w-3.5 text-[#F88324]" />
               Remise heures creuses (%)
             </label>
             <input
@@ -185,16 +185,16 @@ export function HeatmapHappyHourPanel({
                   discountPercent: Number(e.target.value),
                 })
               }
-              className="w-full accent-[#F54F1B]"
+              className="w-full accent-[#F88324]"
             />
-            <div className="font-mono text-lg font-extrabold text-[#F54F1B]">
+            <div className="font-mono text-lg font-extrabold text-[#F88324]">
               -{currentCfg.discountPercent}%
             </div>
           </div>
 
           <div className="rounded-2xl bg-white/10 p-4 space-y-2">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-white/80">
-              <Sparkles className="h-3.5 w-3.5 text-[#F54F1B]" />
+              <Sparkles className="h-3.5 w-3.5 text-[#F88324]" />
               Séances suppl. / semaine (simu.)
             </label>
             <input
@@ -204,7 +204,7 @@ export function HeatmapHappyHourPanel({
               step={1}
               value={expectedExtraBookings}
               onChange={(e) => setExpectedExtraBookings(Number(e.target.value))}
-              className="w-full accent-[#F54F1B]"
+              className="w-full accent-[#F88324]"
             />
             <div className="flex items-center justify-between text-sm font-mono font-bold">
               <span>{expectedExtraBookings} résa/sem</span>
@@ -220,7 +220,7 @@ export function HeatmapHappyHourPanel({
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#F54F1B] p-4 text-[#1E223D] flex flex-col justify-between">
+          <div className="rounded-2xl bg-[#F88324] p-4 text-[#073E46] flex flex-col justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
               <TrendingUp className="h-4 w-4" />
               Gain mensuel simulé

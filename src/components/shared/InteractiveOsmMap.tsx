@@ -63,7 +63,7 @@ function buildMarkerIcon(marker: OsmMapMarker): L.DivIcon {
     ? '#059669'
     : marker.kind === 'picker'
     ? '#f97316'
-    : '#1e223d';
+    : '#073e46';
   const border = isEditing || isSelected ? '#fef3c7' : '#ffffff';
   const ring = isEditing
     ? '0 0 0 6px rgba(249,115,22,0.32), 0 8px 18px rgba(15,23,42,0.35)'
@@ -82,7 +82,7 @@ function buildMarkerIcon(marker: OsmMapMarker): L.DivIcon {
     : '';
 
   const dragBadge = isEditing
-    ? `<span style="position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:9999px;background:#1e223d;color:#fef3c7;padding:2px 7px;font-size:10px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,0.28);">Glisser</span>`
+    ? `<span style="position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:9999px;background:#073e46;color:#fef3c7;padding:2px 7px;font-size:10px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,0.28);">Glisser</span>`
     : '';
 
   return L.divIcon({

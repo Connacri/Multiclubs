@@ -67,7 +67,7 @@ const CATEGORY_META: Record<
   pack: {
     label: 'Pack séances',
     icon: Package,
-    badgeClass: 'bg-apricot-100 text-[#C8380B] dark:bg-apricot-500/20 dark:text-apricot-200',
+    badgeClass: 'bg-apricot-100 text-[#B04F07] dark:bg-apricot-500/20 dark:text-apricot-200',
   },
   coaching: {
     label: 'Coaching',
