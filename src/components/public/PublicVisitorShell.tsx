@@ -52,6 +52,12 @@ import { CoCreationBanner } from '../shared/CoCreationBanner';
 import { EditorialTicketCard, StyledEntityProfileCard } from '../shared/EditorialWidgets';
 import { useAppearance } from '../../contexts/AppearanceContext';
 import { isFeatureVisibleForRole } from '../../utils/featureVisibility';
+import fitnessCommunity from '../../assets/images/family_wellness_club_1797720430041.jpg';
+import sportsDisciplines from '../../assets/images/club_step_disciplines_1798065538141.jpg';
+import outdoorSports from '../../assets/images/season_banner_ete_1797676120437.jpg';
+import tournamentSports from '../../assets/images/season_banner_tournoi_1797676120599.jpg';
+import trainingVisual from '../../assets/images/palette_widget_training_1797949091624.jpg';
+import communityVisual from '../../assets/images/cocreation_hero_1797849923676.jpg';
 
 type VisitorTab = 'home' | 'clubs' | 'catalog' | 'schedule' | 'tournaments';
 
@@ -591,6 +597,78 @@ export function PublicVisitorShell({
                   </button>
                 </div>
               )}
+
+              {/* Editorial sports discovery — local optimized artwork already shipped with the app */}
+              <section aria-labelledby="sports-discovery-title" className="space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="max-w-2xl space-y-2">
+                    <p className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-apricot-700 dark:text-apricot-300">
+                      <Sparkles className="h-3.5 w-3.5" /> L’esprit PulseClub
+                    </p>
+                    <h2 id="sports-discovery-title" className="font-display text-2xl sm:text-3xl font-extrabold text-petrol-950 dark:text-white">
+                      Le sport se vit ensemble.
+                    </h2>
+                    <p className="max-w-xl text-sm leading-relaxed text-petrol-700/80 dark:text-slate-300">
+                      Découvrez les disciplines, les entraînements et les communautés qui font vivre le réseau PulseClub.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => openTab('clubs')} className="inline-flex items-center gap-2 rounded-full border border-petrol-900/15 px-4 py-2 text-xs font-bold text-petrol-800 transition hover:border-apricot-500 hover:text-apricot-700 dark:border-white/15 dark:text-white dark:hover:text-apricot-300">
+                    Explorer les clubs <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <article className="group relative min-h-[250px] overflow-hidden rounded-3xl bg-petrol-950 sm:col-span-2">
+                    <img src={fitnessCommunity} alt="Communauté sportive réunie autour du bien-être et de l’activité physique" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/95 via-[#062328]/25 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Communauté</span>
+                      <h3 className="mt-1 font-display text-xl font-extrabold text-white">Plus forts ensemble</h3>
+                      <p className="mt-1 max-w-md text-xs leading-relaxed text-white/80">Des clubs, des rencontres et une dynamique collective.</p>
+                    </div>
+                  </article>
+                  <article className="group relative min-h-[250px] overflow-hidden rounded-3xl bg-petrol-950">
+                    <img src={sportsDisciplines} alt="Équipements et disciplines sportives" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/95 via-[#062328]/15 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Disciplines</span>
+                      <h3 className="mt-1 font-display text-lg font-extrabold text-white">Trouvez votre sport</h3>
+                    </div>
+                  </article>
+                  <article className="group relative min-h-[250px] overflow-hidden rounded-3xl bg-petrol-950">
+                    <img src={outdoorSports} alt="Activités sportives en plein air" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/95 via-[#062328]/15 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Outdoor</span>
+                      <h3 className="mt-1 font-display text-lg font-extrabold text-white">Bougez autrement</h3>
+                    </div>
+                  </article>
+                  <article className="group relative min-h-[220px] overflow-hidden rounded-3xl bg-petrol-950">
+                    <img src={tournamentSports} alt="Compétition sportive et esprit tournoi" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/95 via-[#062328]/15 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Compétition</span>
+                      <h3 className="mt-1 font-display text-lg font-extrabold text-white">Vivez les tournois</h3>
+                    </div>
+                  </article>
+                  <article className="group relative min-h-[220px] overflow-hidden rounded-3xl bg-petrol-950 sm:col-span-2">
+                    <img src={trainingVisual} alt="Suivi et organisation des entraînements sportifs" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#062328]/95 via-[#062328]/55 to-transparent" />
+                    <div className="absolute inset-y-0 start-0 flex max-w-sm flex-col justify-end p-5 sm:p-6">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Progression</span>
+                      <h3 className="mt-1 font-display text-xl font-extrabold text-white">Chaque séance compte</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-white/80">Un espace pour organiser, suivre et faire progresser vos activités.</p>
+                    </div>
+                  </article>
+                  <article className="group relative min-h-[220px] overflow-hidden rounded-3xl bg-petrol-950 sm:col-span-2">
+                    <img src={communityVisual} alt="Communauté PulseClub et collaboration entre sportifs" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/95 via-[#062328]/20 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
+                      <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-300">Réseau</span>
+                      <h3 className="mt-1 font-display text-xl font-extrabold text-white">Une communauté qui avance</h3>
+                    </div>
+                  </article>
+                </div>
+              </section>
 
               {/* Featured Clubs (hidden when empty) */}
               {publicClubs.length > 0 && (
