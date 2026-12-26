@@ -668,6 +668,29 @@ export function PublicVisitorShell({
                     </div>
                   </article>
                 </div>
+                <div className="pt-3 space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-apricot-600 dark:text-apricot-400">En images</p>
+                      <h3 className="font-display text-lg font-extrabold text-petrol-950 dark:text-white">Tous les univers sportifs</h3>
+                    </div>
+                    <span className="text-xs text-petrol-600/75 dark:text-slate-400">Galerie PulseClub</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                    {["0aed3cc2fcb539af360554f28298a2af.jpg","0eccbe104bf70f8f02af4349d153148b.jpg","1375c4f6c6783755f390f55c29aeebc3.jpg","25fa42021db1423064c2f710b2b92a40.jpg","29eb38bcc71b7e02ed8c374305215472.jpg","2f27ebfcade7fe89c2e89e04d420dd30.jpg","31b08f4f1c030075089126748b81d884.jpg","3b1cbb097b37b5a1475c2d2f70737029.jpg","3d1d2609553bfb6daf00f36a6f434059.jpg","446c2b1ab1e0907dd6cdf64f69066be1.jpg","47feb5a65f4eefe55f574fa6585aa424.jpg","4e5d4ecf7db7f9011971c3b508d482f9.jpg","79014635c5ee2c3fdf2594679dc9b968.jpg","81e353468b8abb72d6a919bce64769e4.jpg","8291c3d601b4b90cd6c70f6857514858.jpg","93c575bf600a86c9cfeb180d78b1cd4e.jpg","941f25500505f9b35c6bb97983f8118f.jpg","96d8112a92f819bc82153fb54099eee0.jpg","9c9cb4d1fcc666428fc6d014447b29d5.jpg","a9def18f4e4d7c5726e456588236d483.jpg","c29090961e4cba9373857e430e7e42d1.jpg","e46384dc502feb635a21123765b3f16e.jpg","ec71233f757afe351df7425e92bf574d.jpg","ee020d3bbaaa22049d0d4821ef08ec3f.jpg"].map((image, index) => (
+                      <figure key={image} className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-petrol-950">
+                        <img
+                          src={`${import.meta.env.BASE_URL}public/images/sports/${image}`}
+                          alt={`Illustration sportive PulseClub ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#062328]/55 via-transparent to-transparent opacity-70 transition-opacity group-hover:opacity-100" />
+                      </figure>
+                    ))}
+                  </div>
+                </div>
               </section>
 
               {/* Featured Clubs (hidden when empty) */}
