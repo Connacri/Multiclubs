@@ -37,7 +37,7 @@ test('getOwnedClubsForSession never exposes another owner club even with zero ow
   });
   assert.deepEqual(
     owned.map((c) => c.id),
-    ['club-legacy']
+    [] // cloisonnement strict : un club sans propriétaire n'est attribué à personne
   );
 
   const ownedOnlyOthers = getOwnedClubsForSession(

@@ -611,7 +611,7 @@ export function buildPendingApprovalsSummary(
         direction: 'to_validate',
         validatorLabel: `Vous (${activeClubLabel})`,
         previewNames: takePreview(clubEnrollments.map((e) => e.fullName)),
-        targetAdminView: 'enrollments',
+        targetAdminView: 'members',
         ctaLabel: 'Vérifier',
       });
     }

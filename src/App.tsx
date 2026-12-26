@@ -1,3 +1,5 @@
+import { isMemberInClub } from './utils/affiliations';
+import { getTodayIsoLocal } from './utils/smartReminders';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -297,6 +299,14 @@ import {
   resolveSafeManagedClubId,
 } from './utils/clubIsolation';
 import { groupDrawerNavItems } from './utils/drawerNavigation';
+import { scopeDatabaseForClub, backfillClubOwners } from './utils/clubScope';
+import { mergeExchangeNotifications } from './utils/exchangeNotifications';
+import { repairClubOwner, sendClubNotices, subscribeClubExchange, type ClubNotice, type ClubStage, type StageApplication } from './lib/clubExchange';
+import { ClubStagesPanel } from './components/panels/ClubStagesPanel';
+import { reconcileRoleNotifications } from './utils/roleNotifications';
+import { buildMemberNotices, expandDateRange } from './utils/clubCalendar';
+import { dedupeImport, type ImportedMemberRow } from './utils/memberImport';
+import { ClubCalendarPanel, type SessionChange } from './components/admin/ClubCalendarPanel';
 import {
   MONTHLY_UPDATE_INTERVAL_DAYS,
   PRIMARY_ADMIN_EMAIL,
@@ -404,15 +414,13 @@ const CLUB_NAV: {
   { id: 'coach_hub', label: 'Recrutement & Stages', icon: UserPlus },
   { id: 'kiosk', label: 'Mode Kiosque', icon: QrCode },
   { id: 'cash_register', label: 'Caisse & Z du jour', icon: Banknote },
-  { id: 'enrollments', label: 'Inscriptions & Assur.', icon: ShieldCheck },
   { id: 'groups', label: 'Groupes & Cercles', icon: UsersRound },
   { id: 'badges', label: 'Badges & Niveaux', icon: Award },
   { id: 'ads', label: 'Publicités & Ads', icon: Megaphone },
   { id: 'prints', label: 'Listes imprimables', icon: Printer },
-  { id: 'tournaments', label: 'Tournois & Brackets', icon: Trophy },
-  { id: 'challenges', label: 'Défis inter-clubs', icon: Flame },
+  { id: 'tournaments', label: 'Tournois & Compétitions', icon: Trophy },
   { id: 'training', label: 'Carnet entraînement', icon: Dumbbell },
-  { id: 'holidays', label: 'Jours fériés DZ', icon: Flag },
+  { id: 'holidays', label: 'Calendrier du club', icon: Flag },
   { id: 'members', label: 'Adhérents', icon: Users },
   { id: 'extras', label: 'Extras & Séances', icon: Ticket },
   { id: 'catalog', label: 'Catalogue', icon: ShoppingBag },
@@ -1964,6 +1972,55 @@ export default function App() {
       });
     }
   }, [db, updateDb]);
+
+  useEffect(() => {
+    if (!db) return;
+    if (reconcileRoleNotifications(backfillClubOwners(db)) === db) return;
+    updateDb((prev) => reconcileRoleNotifications(backfillClubOwners(prev)));
+  }, [db, updateDb]);
+
+  const [exchange, setExchange] = useState<{ stages: ClubStage[]; applications: StageApplication[]; notices: ClubNotice[] }>(
+    { stages: [], applications: [], notices: [] }
+  );
+  const [exchangeFailed, setExchangeFailed] = useState(false);
+  const repairedClubsRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    setExchange({ stages: [], applications: [], notices: [] });
+    setExchangeFailed(false);
+    if (!user?.emailVerified) return;
+    return subscribeClubExchange(user, {
+      stages: (stages) => setExchange((p) => ({ ...p, stages })),
+      applications: (applications) => setExchange((p) => ({ ...p, applications })),
+      notices: (notices) => setExchange((p) => ({ ...p, notices })),
+      error: () => setExchangeFailed(true),
+    });
+  }, [user?.uid, user?.emailVerified]);
+
+  useEffect(() => {
+    if (!db || !dbHydrated || !user) return;
+    if (mergeExchangeNotifications(db, user.uid, exchange) === db) return;
+    updateDb((prev) => mergeExchangeNotifications(prev, user.uid, exchange));
+  }, [db, dbHydrated, user?.uid, exchange, updateDb]);
+
+  useEffect(() => {
+    if (!db || !isPrimaryAdmin || !user?.emailVerified) return;
+    (db.clubRoleRequests || []).forEach((r) => {
+      if (r.status !== 'valide' || !r.clubId || !r.userId || repairedClubsRef.current.has(r.clubId)) return;
+      repairedClubsRef.current.add(r.clubId);
+      void repairClubOwner(r.clubId, r.userId).catch(() => repairedClubsRef.current.delete(r.clubId!));
+    });
+  }, [db?.clubRoleRequests, isPrimaryAdmin, user?.uid]);
+
+  const notifyMembersOnline = (clubId: string, members: Member[], title: string, message: string) => {
+    const emails = members.filter((m) => isMemberInClub(m, clubId) && m.email).map((m) => m.email);
+    if (!emails.length) return;
+    if (!user?.emailVerified) return pushToast('Non connecté : les adhérents ne seront pas prévenus en ligne.', 'error');
+    void sendClubNotices(user, clubId, emails, title, message).then(
+      (count) => pushToast(`${count} adhérent(s) prévenu(s) en ligne.`),
+      () => pushToast('Envoi aux adhérents refusé. Vérifiez les règles Firestore et la validation du club.', 'error')
+    );
+  };
 
   const getClubOwnershipCtx = () => ({
     role: mode,
@@ -4689,6 +4746,109 @@ export default function App() {
     pushToast(`Jour férié « ${holiday.title} » ajouté au calendrier.`);
   };
 
+  const handleImportMembers = (rows: ImportedMemberRow[]) => {
+    const clubId = safeManagedClubId;
+    if (!db || mode !== 'club' || !clubId || !assertClubActionAllowed(clubId).ok) return;
+    const plan = db.plans[0];
+    if (!plan) return pushToast('Créez d’abord une formule d’abonnement.', 'error');
+    const fresh = dedupeImport(rows, db.members.filter((m) => isMemberInClub(m, clubId)));
+    const nowIso = new Date().toISOString();
+    const today = getTodayIsoLocal();
+    const stamp = Date.now();
+    const added = fresh.map((r, i): Member => ({
+      id: `m-${stamp}-${i}`,
+      memberCode: generateCode('ADH', 100 + db.members.length + i + 1),
+      fullName: r.fullName,
+      email: r.email,
+      phone: r.phone,
+      emergencyContact: r.phone,
+      clubId,
+      clubIds: [clubId],
+      disciplines: r.discipline ? [r.discipline as Member['disciplines'][number]] : [],
+      planType: plan.id,
+      startDate: today,
+      endDate: addDays(today, plan.durationDays),
+      status: 'actif',
+      performanceScore: 70,
+      sessionsGoalPerWeek: 3,
+      createdAt: nowIso,
+      approvalStatus: 'valide',
+      validatedByClubId: clubId,
+      validatedAt: nowIso,
+    }));
+    updateDb((prev) => ({ ...prev, members: [...added, ...prev.members] }));
+    pushToast(`${added.length} adhérent(s) ajouté(s) · ${rows.length - added.length} doublon(s) ignoré(s).`);
+  };
+
+  const handleSaveSeason = (start: string, end: string) => {
+    const clubId = safeManagedClubId;
+    if (!clubId || !assertClubActionAllowed(clubId).ok) return;
+    updateDb((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, clubSeasons: { ...prev.settings.clubSeasons, [clubId]: { start, end } } },
+    }));
+    pushToast('Année de travail enregistrée.');
+  };
+
+  const handleCloseDays = (from: string, to: string, reason: string) => {
+    const clubId = safeManagedClubId;
+    if (!db || !clubId || !assertClubActionAllowed(clubId).ok) return;
+    const days = expandDateRange(from, to);
+    if (!days.length) return pushToast('Période invalide (62 jours maximum).', 'error');
+    const taken = new Set((db.holidays || []).filter((h) => h.clubId === clubId).map((h) => h.date));
+    const added: Holiday[] = days
+      .filter((d) => !taken.has(d))
+      .map((date) => ({ id: `hol-${clubId}-${date}`, date, title: reason, scope: 'club', clubId }));
+    if (!added.length) return pushToast('Ces jours sont déjà fermés.', 'info');
+    const nowIso = new Date().toISOString();
+    updateDb((prev) => ({
+      ...prev,
+      holidays: [...added, ...(prev.holidays || [])],
+      notifications: [
+        ...buildMemberNotices(prev.members, clubId, `close-${from}-${to}-${Date.now()}`, `Club fermé · ${reason}`, `Du ${from} au ${to}.`, nowIso),
+        ...prev.notifications,
+      ],
+    }));
+    if (user && isOnline && canSyncClubRecordToCloud({ ...getClubOwnershipCtx(), emailVerified: user.emailVerified }, clubId)) {
+      added.forEach((h) => void saveHolidayToCloud(user, h, true).catch(() => {}));
+    }
+    notifyMembersOnline(clubId, db.members, `Club fermé · ${reason}`, `Du ${from} au ${to}.`);
+    pushToast(`${added.length} jour(s) de fermeture ajouté(s).`);
+  };
+
+  const handleChangeSession = ({ eventId, date, startTime, endTime }: SessionChange) => {
+    const event = db?.events.find((e) => e.id === eventId);
+    if (!event || !assertClubActionAllowed(event.clubId, event.clubId).ok) return;
+    const nowIso = new Date().toISOString();
+    const postponed = Boolean(date && startTime && endTime);
+    const next = postponed
+      ? { ...event, date: date!, startTime: startTime!, endTime: endTime!, updatedAt: nowIso }
+      : { ...event, status: 'suspendu' as const, moderationReason: 'Annulée par le club', updatedAt: nowIso };
+    updateDb((prev) => ({
+      ...prev,
+      events: prev.events.map((e) => (e.id === eventId ? next : e)),
+      notifications: [
+        ...buildMemberNotices(
+          // Inscrits à la séance, sinon tout le club.
+          event.registeredMemberIds.length ? prev.members.filter((m) => event.registeredMemberIds.includes(m.id)) : prev.members,
+          event.clubId,
+          `session-${eventId}-${Date.now()}`,
+          `${postponed ? 'Séance reportée' : 'Séance annulée'} · ${event.title}`,
+          postponed ? `Nouveau créneau : ${date} de ${startTime} à ${endTime}.` : `Séance du ${event.date} à ${event.startTime} annulée.`,
+          nowIso
+        ),
+        ...prev.notifications,
+      ],
+    }));
+    notifyMembersOnline(
+      event.clubId,
+      event.registeredMemberIds.length ? db!.members.filter((m) => event.registeredMemberIds.includes(m.id)) : db!.members,
+      `${postponed ? 'Séance reportée' : 'Séance annulée'} · ${event.title}`,
+      postponed ? `Nouveau créneau : ${date} de ${startTime} à ${endTime}.` : `Séance du ${event.date} à ${event.startTime} annulée.`
+    );
+    pushToast(postponed ? 'Séance reportée.' : 'Séance annulée.');
+  };
+
   const handleDeleteHoliday = (holidayId: string) => {
     const targetHoliday = (db?.holidays || []).find((h) => h.id === holidayId);
     if (mode === 'club') {
@@ -5485,8 +5645,8 @@ export default function App() {
         mode,
         isAdmin,
         isPrimaryAdmin,
-        activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
-        activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+        activeClubId: mode === 'club' ? safeManagedClubId : db.settings.activeClubManagerId,
+        activeCoachId: mode === 'coach' ? safeActiveCoachId : db.settings.activeCoachId,
       },
       nowIso,
     });
@@ -5507,8 +5667,8 @@ export default function App() {
           mode,
           isAdmin,
           isPrimaryAdmin,
-          activeClubId: prev.settings.activeClubManagerId || prev.clubs[0]?.id,
-          activeCoachId: prev.settings.activeCoachId || prev.coaches?.[0]?.id,
+          activeClubId: mode === 'club' ? safeManagedClubId : prev.settings.activeClubManagerId,
+          activeCoachId: mode === 'coach' ? safeActiveCoachId : prev.settings.activeCoachId,
         },
         nowIso,
       });
@@ -5933,8 +6093,8 @@ export default function App() {
         mode,
         isAdmin,
         isPrimaryAdmin,
-        activeClubId: db.settings.activeClubManagerId || db.clubs[0]?.id,
-        activeCoachId: db.settings.activeCoachId || db.coaches?.[0]?.id,
+        activeClubId: mode === 'club' ? safeManagedClubId : db.settings.activeClubManagerId,
+        activeCoachId: mode === 'coach' ? safeActiveCoachId : db.settings.activeCoachId,
       },
       nowIso,
     });
@@ -5956,8 +6116,8 @@ export default function App() {
           mode,
           isAdmin,
           isPrimaryAdmin,
-          activeClubId: prev.settings.activeClubManagerId || prev.clubs[0]?.id,
-          activeCoachId: prev.settings.activeCoachId || prev.coaches?.[0]?.id,
+          activeClubId: mode === 'club' ? safeManagedClubId : prev.settings.activeClubManagerId,
+          activeCoachId: mode === 'coach' ? safeActiveCoachId : prev.settings.activeCoachId,
         },
         nowIso,
       });
@@ -7311,7 +7471,15 @@ export default function App() {
       : mode === 'admin' && isAdmin
       ? db.members.find((m) => m.id === db.settings.activeClientMemberId) || db.members[0]
       : undefined;
+  const viewDb =
+    mode === 'club'
+      ? scopeDatabaseForClub(db, new Set([...ownedClubsForSession.map((c) => c.id), ...recentlyCreatedClubIdsRef.current]))
+      : db;
+  const isHome = mode === 'client' ? clientView === 'home' : adminView === ROLE_DEFAULT_VIEW[mode];
   const visibleNotifications = filterNotificationsForRole(db.notifications, mode, isAdmin, {
+    memberClubIds: activeClientMember
+      ? [activeClientMember.clubId, ...(activeClientMember.clubIds || [])].filter(Boolean)
+      : undefined,
     activeClubId:
       mode === 'club'
         ? safeManagedClubId
@@ -8113,7 +8281,7 @@ export default function App() {
                 <LanguageSwitcher compact />
               </div>
 
-              {(mode === 'admin' || mode === 'club' || mode === 'client') && (
+              {isHome && (mode === 'admin' || mode === 'club' || mode === 'client') && (
                 <button
                   type="button"
                   onClick={() => setFullscreenQrOpen(true)}
@@ -8324,7 +8492,7 @@ export default function App() {
                           <span className="truncate">Vue publique</span>
                         </button>
 
-                        {(mode === 'admin' || mode === 'club' || mode === 'client') && (
+                        {isHome && (mode === 'admin' || mode === 'club' || mode === 'client') && (
                           <button
                             type="button"
                             role="menuitem"
@@ -8434,7 +8602,7 @@ export default function App() {
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-12 min-w-0 overflow-x-clip">
-            {adminView !== 'kiosk' && (
+            {isHome && (
               <div className="mb-4 sm:mb-5">
                 <CoCreationBanner onOpen={openCoCreationPage} />
               </div>
@@ -8516,7 +8684,7 @@ export default function App() {
                   (db.clubRoleRequests || []).some(
                     (r) => r.status === 'en_attente' && (user?.uid ? r.userId === user.uid : false)
                   ));
-              if (!needsUpdate && !isClubPending) return null;
+              if (!isHome || (!needsUpdate && !isClubPending)) return null;
               return (
                 <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-xs sm:text-sm text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-100">
                   <div className="space-y-1 min-w-0">
@@ -8567,9 +8735,9 @@ export default function App() {
                   />
                 </div>
               )}
-            {adminView !== 'kiosk' && (
+            {isHome && (
               <IntuitiveAssistantBar
-                db={db}
+                db={viewDb}
                 role={mode}
                 activeMember={activeClientMember}
                 onNavigateAdmin={(v) => {
@@ -8591,7 +8759,7 @@ export default function App() {
                 <AdDetailPage
                   key={`ad-detail-${selectedAdId}`}
                   ad={db.ads.find((a) => a.id === selectedAdId)!}
-                  db={db}
+                  db={viewDb}
                   role={mode}
                   onBack={closeAdDetail}
                   onOpenOtherAd={openAdDetail}
@@ -8612,7 +8780,7 @@ export default function App() {
                 >
                   {adminView === 'organizer' && (mode === 'admin' || mode === 'club' || mode === 'coach') && (
                     <ScheduleOrganizerPanel
-                      db={db}
+                      db={viewDb}
                       scopeRole={mode}
                       scopedClubId={
                         mode === 'club'
@@ -8746,7 +8914,7 @@ export default function App() {
                   )}
                   {adminView === 'dashboard' && mode === 'admin' && isAdmin && (
                     <DashboardView
-                      db={db}
+                      db={viewDb}
                       selectedClubId={selectedClubId}
                       onSelectClub={setSelectedClubId}
                       onNavigate={setAdminView}
@@ -8763,7 +8931,7 @@ export default function App() {
                   {adminView === 'founder_data' && mode === 'admin' && isPrimaryAdmin && (
                     <FounderDataManagerView
                       auditLogs={db.auditLogs || []}
-                      clubs={db.clubs}
+                      clubs={viewDb.clubs}
                       isPrimaryAdmin={isPrimaryAdmin}
                       onLogAuditEvent={emitAudit}
                       onDataWiped={(options) => {
@@ -8787,7 +8955,7 @@ export default function App() {
                   )}
                   {adminView === 'governance' && mode === 'admin' && isAdmin && (
                     <GovernanceView
-                      db={db}
+                      db={viewDb}
                       isPrimaryAdmin={isPrimaryAdmin}
                       actorEmail={user?.email}
                       initialTab={governanceInitialTab}
@@ -8836,7 +9004,7 @@ export default function App() {
                   )}
                   {adminView === 'enrollments' && (mode === 'admin' || mode === 'club') && (
                     <EnrollmentView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       activeClubId={mode === 'club' ? safeManagedClubId : undefined}
                       userEmail={user?.email}
@@ -8852,11 +9020,11 @@ export default function App() {
                     />
                   )}
                   {adminView === 'badges' && (
-                    <BadgesView db={db} role={mode} />
+                    <BadgesView db={viewDb} role={mode} />
                   )}
                   {adminView === 'prints' && (
                     <PrintableListsView
-                      db={db}
+                      db={viewDb}
                       defaultClubId={
                         mode === 'club'
                           ? safeManagedClubId || 'all'
@@ -8874,7 +9042,7 @@ export default function App() {
                   )}
                   {adminView === 'members' && (mode === 'admin' || mode === 'club') && (
                     <MembersView
-                      db={db}
+                      db={viewDb}
                       scopedClubId={
                         mode === 'club'
                           ? safeManagedClubId
@@ -8887,13 +9055,14 @@ export default function App() {
                       onModerateMember={handleModerateMember}
                       onEditMember={handleEditMember}
                       onDeleteMember={mode === 'admin' ? handleDeleteMember : undefined}
+                      onImportMembers={mode === 'club' ? handleImportMembers : undefined}
                       showNewModal={showNewMemberModal}
                       setShowNewModal={setShowNewMemberModal}
                     />
                   )}
                   {adminView === 'extras' && (
                     <ExtrasView
-                      db={db}
+                      db={viewDb}
                       scopedClubId={
                         mode === 'club'
                           ? safeManagedClubId
@@ -8905,7 +9074,7 @@ export default function App() {
                   )}
                   {adminView === 'ads' && (
                     <AdsView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       userEmail={user?.email}
                       canPubliclyActivateAds={isPrimaryAdmin}
@@ -8930,7 +9099,7 @@ export default function App() {
                   )}
                   {adminView === 'tournaments' && (
                     <TournamentsView
-                      db={db}
+                      db={viewDb}
                       readOnly={!canManageScheduleAndTournaments(mode)}
                       scopedClubId={mode === 'club' ? safeManagedClubId : undefined}
                       onCreateTournament={
@@ -8960,7 +9129,7 @@ export default function App() {
                         />
                       )}
                       <ScheduleView
-                        db={db}
+                        db={viewDb}
                         readOnly={!canManageScheduleAndTournaments(mode)}
                         scopedClubId={
                           mode === 'club'
@@ -8977,7 +9146,7 @@ export default function App() {
                   )}
                   {adminView === 'tracking' && (
                     <TrackingView
-                      db={db}
+                      db={viewDb}
                       scopedClubId={
                         mode === 'club'
                           ? safeManagedClubId
@@ -8994,7 +9163,7 @@ export default function App() {
                   )}
                   {adminView === 'payments' && mode === 'admin' && isAdmin && (
                     <PaymentsView
-                      db={db}
+                      db={viewDb}
                       onCreateCard={handleCreateCard}
                       onRechargeCard={handleRechargeCard}
                       onToggleCardStatus={handleToggleCardStatus}
@@ -9002,7 +9171,7 @@ export default function App() {
                   )}
                   {adminView === 'clubs' && (mode === 'admin' || mode === 'club') && (
                     <ClubsView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       scopedClubId={
                         mode === 'club'
@@ -9022,7 +9191,7 @@ export default function App() {
                   )}
                   {adminView === 'clubs' && mode === 'coach' && (
                     <ClubsMapView
-                      db={db}
+                      db={viewDb}
                       role="coach"
                       activeCoachId={safeActiveCoachId}
                       heading="Ma localisation & carte des clubs"
@@ -9039,9 +9208,20 @@ export default function App() {
                       }}
                     />
                   )}
+                  {adminView === 'holidays' && mode === 'club' && safeManagedClubId && (
+                    <ClubCalendarPanel
+                      key={safeManagedClubId}
+                      db={viewDb}
+                      clubId={safeManagedClubId}
+                      today={getTodayIsoLocal()}
+                      onSaveSeason={handleSaveSeason}
+                      onClose={handleCloseDays}
+                      onChangeSession={handleChangeSession}
+                    />
+                  )}
                   {adminView === 'holidays' && (
                     <HolidaysView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       activeClubId={
                         mode === 'club'
@@ -9056,7 +9236,7 @@ export default function App() {
                   )}
                   {adminView === 'groups' && (
                     <GroupsView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       scopedClubId={mode === 'club' ? safeManagedClubId : undefined}
                       authorName={
@@ -9082,7 +9262,7 @@ export default function App() {
                         <VisitorVotesPanel user={user} onToast={pushToast} />
                       )}
                       <FeedbackView
-                        db={db}
+                        db={viewDb}
                         role={mode}
                         authorName={
                           mode === 'coach'
@@ -9165,7 +9345,7 @@ export default function App() {
                   )}
                   {adminView === 'catalog' && (
                     <CatalogView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       visitorMode={mode === 'visiteur'}
                       scopedClubId={
@@ -9183,7 +9363,7 @@ export default function App() {
                   )}
                   {adminView === 'cash_register' && (mode === 'admin' || mode === 'club') && (
                     <CashRegisterView
-                      db={db}
+                      db={viewDb}
                       actorName={user?.displayName || user?.email?.split('@')[0] || 'Direction'}
                       scopedClubId={
                         mode === 'club'
@@ -9196,7 +9376,7 @@ export default function App() {
                   )}
                   {adminView === 'training' && (
                     <TrainingLogView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       actorName={user?.displayName || user?.email?.split('@')[0] || (mode === 'coach' ? 'Coach' : 'Direction')}
                       onAddPlanItem={handleAddTrainingPlan}
@@ -9207,16 +9387,16 @@ export default function App() {
                       onAddNote={handleAddCoachNote}
                     />
                   )}
-                  {adminView === 'challenges' && (
+                  {(adminView === 'challenges' || (adminView === 'tournaments' && mode === 'club')) && (
                     <ChallengesView
-                      db={db}
+                      db={viewDb}
                       activeMember={activeClientMember}
                       onClaimChallenge={handleClaimChallenge}
                     />
                   )}
                   {adminView === 'innovation' && mode === 'admin' && isAdmin && (
                     <InnovationHubView
-                      db={db}
+                      db={viewDb}
                       role={mode}
                       activeMember={activeClientMember}
                       onCreateMatchProposal={handleCreateMatchProposal}
@@ -9244,8 +9424,8 @@ export default function App() {
                   {adminView === 'profile' && (
                     <ProfileManagerView
                       currentRole={mode}
-                      clubs={db.clubs}
-                      db={db}
+                      clubs={viewDb.clubs}
+                      db={viewDb}
                       activeClubId={
                         mode === 'club'
                           ? safeManagedClubId
@@ -9258,9 +9438,22 @@ export default function App() {
                       onToast={pushToast}
                     />
                   )}
+                  {adminView === 'coach_hub' && (mode === 'club' || mode === 'coach') && (
+                    <ClubStagesPanel
+                      user={user}
+                      applicantName={mode === 'club' ? activeOwnedClub?.name || '' : activeOwnedCoach?.name || user?.displayName || ''}
+                      club={mode === 'club' && activeOwnedClub?.moderationStatus === 'valide' ? activeOwnedClub : undefined}
+                      disciplines={activeOwnedClub?.disciplines || []}
+                      today={getTodayIsoLocal()}
+                      stages={exchange.stages}
+                      applications={exchange.applications}
+                      failed={exchangeFailed}
+                      onToast={pushToast}
+                    />
+                  )}
                   {adminView === 'coach_hub' && (mode === 'admin' || mode === 'club' || mode === 'coach') && (
                     <CoachHubView
-                      db={db}
+                      db={viewDb}
                       scopeRole={mode}
                       activeClubId={
                         mode === 'club'
@@ -9339,7 +9532,7 @@ export default function App() {
                   )}
                   {adminView === 'settings' && mode === 'admin' && isAdmin && (
                     <SettingsView
-                      db={db}
+                      db={viewDb}
                       onUpdateSettings={handleUpdateSettings}
                       onImportDatabase={(next) => {
                         setDb(next);
@@ -9401,7 +9594,7 @@ export default function App() {
                     </div>
                   )}
                   <ClientPortal
-                    db={db}
+                    db={viewDb}
                     allowedMembers={ownedMembersForSession}
                     activeView={clientView}
                     onChangeView={setClientView}
@@ -9586,7 +9779,7 @@ export default function App() {
 
         {mode !== 'client' && adminView === 'kiosk' && (
           <KioskView
-            db={db}
+            db={viewDb}
             isOnline={isOnline}
             activeClub={
               mode === 'club'
@@ -9603,7 +9796,7 @@ export default function App() {
         <CommandPalette
           open={commandPaletteOpen}
           onClose={() => setCommandPaletteOpen(false)}
-          db={db}
+          db={viewDb}
           role={mode}
           onNavigateAdmin={(v) => {
             closeAdDetail();
@@ -9768,7 +9961,7 @@ export default function App() {
           open={accountModalOpen}
           onClose={() => setAccountModalOpen(false)}
           currentRole={mode}
-          db={db}
+          db={viewDb}
           onOpenProfileView={() => {
             setAccountModalOpen(false);
             setMobileMenuOpen(false);
@@ -9798,7 +9991,7 @@ export default function App() {
           open={roleAssistantOpen}
           onClose={() => setRoleAssistantOpen(false)}
           currentRole={mode}
-          db={db}
+          db={viewDb}
           isAdmin={isAdmin}
           isPrimaryAdmin={isPrimaryAdmin}
           userId={user?.uid}
@@ -9820,7 +10013,7 @@ export default function App() {
             setMembershipModalOpen(false);
             setPendingRequestCoachId(null);
           }}
-          db={db}
+          db={viewDb}
           activeMember={mode === 'client' ? activeClientMember : undefined}
           userId={user?.uid}
           userName={user?.displayName}

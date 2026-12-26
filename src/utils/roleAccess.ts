@@ -106,7 +106,6 @@ export const ROLE_ALLOWED_WORKSPACE_VIEWS: Record<
     'organizer',
     'kiosk',
     'members',
-    'enrollments',
     'clubs',
     'cash_register',
     'catalog',
@@ -226,6 +225,7 @@ export interface NotificationFilterScope {
   activeClubId?: string;
   activeCoachId?: string;
   activeMemberId?: string;
+  memberClubIds?: string[];
   userId?: string;
   userEmail?: string | null;
 }
@@ -344,6 +344,9 @@ export function filterNotificationsForRole<
     }
 
     if (role === 'client') {
+      if (n.targetClubId && scope?.memberClubIds && !scope.memberClubIds.includes(n.targetClubId)) {
+        return false;
+      }
       if (n.targetMemberId && (!scope?.activeMemberId || n.targetMemberId !== scope.activeMemberId)) {
         return false;
       }

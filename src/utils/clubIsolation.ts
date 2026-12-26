@@ -49,12 +49,11 @@ export function getOwnedClubsForSession<T extends Pick<Club, 'id' | 'ownerUid'>>
     if (strictlyOwned.length > 0) {
       return strictlyOwned;
     }
-    const active = clubs.find((c) => c.id === context.activeClubId);
-    if (active && (!active.ownerUid || active.ownerUid === uid)) {
-      return [active];
-    }
-    const firstUnowned = clubs.find((c) => !c.ownerUid);
-    return firstUnowned ? [firstUnowned] : [];
+    // Fondateur en aperçu Club : il consulte le club sélectionné.
+    const preview = context.isAdmin ? clubs.find((c) => c.id === context.activeClubId) : undefined;
+    if (preview) return [preview];
+    // Compte connecté : jamais de repli sur un club qu'il ne possède pas.
+    return [];
   }
 
   const active = clubs.find((c) => c.id === context.activeClubId);

@@ -44,6 +44,9 @@ import {
 } from '../shared/UiPrimitives';
 import { MediaImagePicker } from '../shared/MediaImagePicker';
 
+import { BulkMemberImport } from './BulkMemberImport';
+import type { ImportedMemberRow } from '../../utils/memberImport';
+
 export interface NewMemberPayload {
   fullName: string;
   email: string;
@@ -61,6 +64,7 @@ export interface NewMemberPayload {
 }
 
 export function MembersView({
+  onImportMembers,
   db,
   scopedClubId,
   canSelectAllClubs = true,
@@ -75,6 +79,7 @@ export function MembersView({
 }: {
   db: PulseClubDatabase;
   scopedClubId?: string;
+  onImportMembers?: (rows: ImportedMemberRow[]) => void;
   canSelectAllClubs?: boolean;
   onAddMember: (payload: NewMemberPayload) => { ok: boolean; error?: string };
   onRenewMember: (memberId: string, planType: MembershipPlanType, method: PaymentMethod, cardId?: string, cashReceived?: number) => { ok: boolean; error?: string };
@@ -318,6 +323,13 @@ export function MembersView({
         </div>
         </div>
       </div>
+
+      {scopedClubId && onImportMembers && (
+        <BulkMemberImport
+          disciplines={db.clubs.find((c) => c.id === scopedClubId)?.disciplines || []}
+          onImport={onImportMembers}
+        />
+      )}
 
       {/* Filters Toolbar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">

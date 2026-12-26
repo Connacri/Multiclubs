@@ -270,6 +270,8 @@ export interface AppSettings {
   customRoomsByClub?: Record<string, string[]>;
   customSessionKinds?: string[];
   customDisciplines?: string[];
+  /** Année de travail par club (stockée localement). */
+  clubSeasons?: Record<string, { start: string; end: string }>;
   featureVisibility?: FeatureVisibilityConfig;
 }
 

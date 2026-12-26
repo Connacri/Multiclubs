@@ -432,8 +432,10 @@ export async function saveClubToCloud(
     club.isPublic !== undefined
       ? Boolean(club.isPublic)
       : derivedModerationStatus === 'valide';
+  // Le Fondateur publie pour le compte du gérant : ne pas s'approprier le club.
+  const isFounder = isPrimaryAdminEmail(user.email, BOOTSTRAPPED_ADMIN_EMAIL);
   const payload: Record<string, unknown> = {
-    ownerUid: sanitizeId(user.uid),
+    ownerUid: sanitizeId(isFounder && club.ownerUid ? club.ownerUid : user.uid),
     name: clampString(club.name, 120, 'Club'),
     city: clampString(club.city, 100, 'Alger'),
     address: clampString(club.address, 240, 'Adresse principale'),
@@ -485,7 +487,7 @@ export async function saveClubToCloud(
       const ref = doc(firestoreDb, 'clubs', clubId);
       const snap = await getDoc(ref);
       if (snap.exists()) {
-        delete payload.ownerUid;
+        if (!(isFounder && club.ownerUid)) delete payload.ownerUid;
         delete payload.rating;
         await updateDoc(ref, payload);
       } else {

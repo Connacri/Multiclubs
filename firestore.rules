@@ -271,6 +271,61 @@ service cloud.firestore {
       allow delete: if isPrimaryAdmin() || (isValidId(id) && isAdmin());
     }
 
+    // ─── 3c. Stages de club, candidatures et notices aux adhérents ──
+    function isApprovedClubOwner(clubId) {
+      return isClubOwner(clubId)
+        && get(/databases/$(database)/documents/clubs/$(clubId)).data.moderationStatus == 'valide';
+    }
+
+    match /club_stages/{id} {
+      allow read: if isAdmin() || isDocOwner('creatorUid') || (isVerified() && resource.data.status == 'publiee');
+      allow create: if isValidId(id)
+        && setsSelf('creatorUid')
+        && isApprovedClubOwner(request.resource.data.clubId)
+        && request.resource.data.keys().hasOnly(['clubId', 'clubName', 'creatorUid', 'title', 'discipline', 'format',
+          'date', 'startTime', 'endTime', 'priceDzd', 'capacity', 'description', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.status == 'publiee'
+        && request.resource.data.title is string && request.resource.data.title.size() <= 140
+        && request.resource.data.description is string && request.resource.data.description.size() <= 1000;
+      allow update: if isAdmin() || (isVerified() && isDocOwner('creatorUid')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'archivee');
+      allow delete: if isAdmin();
+    }
+
+    match /stage_applications/{id} {
+      allow read: if isAdmin() || isDocOwner('applicantUid') || isDocOwner('organizerUid');
+      allow create: if setsSelf('applicantUid')
+        && id == request.resource.data.stageId + '__' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['stageId', 'stageTitle', 'organizerUid', 'applicantUid',
+          'applicantName', 'message', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.status == 'en_attente'
+        && request.resource.data.applicantName is string && request.resource.data.applicantName.size() <= 120
+        && request.resource.data.message is string && request.resource.data.message.size() <= 600
+        && get(/databases/$(database)/documents/club_stages/$(request.resource.data.stageId)).data.status == 'publiee'
+        && get(/databases/$(database)/documents/club_stages/$(request.resource.data.stageId)).data.creatorUid == request.resource.data.organizerUid
+        && get(/databases/$(database)/documents/club_stages/$(request.resource.data.stageId)).data.title == request.resource.data.stageTitle;
+      allow update: if isVerified() && isDocOwner('organizerUid')
+        && resource.data.status == 'en_attente'
+        && request.resource.data.status in ['acceptee', 'refusee']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() || (isVerified() && isDocOwner('applicantUid') && resource.data.status == 'en_attente');
+    }
+
+    match /club_notices/{id} {
+      allow read: if isAdmin() || isDocOwner('creatorUid')
+        || (isVerified() && resource.data.recipientEmail == request.auth.token.email.lower());
+      allow create: if isValidId(id)
+        && setsSelf('creatorUid')
+        && isApprovedClubOwner(request.resource.data.clubId)
+        && request.resource.data.keys().hasOnly(['clubId', 'creatorUid', 'recipientEmail', 'title', 'message', 'createdAt'])
+        && request.resource.data.recipientEmail is string
+        && request.resource.data.title is string && request.resource.data.title.size() <= 160
+        && request.resource.data.message is string && request.resource.data.message.size() <= 600;
+      allow update: if false;
+      allow delete: if isAdmin() || isDocOwner('creatorUid');
+    }
+
     // ─── 4. Dossiers privés (propriétaire ou admin uniquement) ────────
     match /enrollments/{id} {
       allow read: if isAdmin() || isDocOwner('applicantUid');

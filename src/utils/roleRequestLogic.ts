@@ -370,7 +370,7 @@ export function canActorReviewRoleRequest(
     if (
       req.targetType === 'club' &&
       actor.mode === 'club' &&
-      (!req.targetId || !actor.activeClubId || req.targetId === actor.activeClubId)
+      Boolean(req.targetId && req.targetId === actor.activeClubId)
     ) {
       return { allowed: true };
     }
@@ -385,14 +385,14 @@ export function canActorReviewRoleRequest(
     if (
       req.targetType === 'club' &&
       actor.mode === 'club' &&
-      (!req.targetId || !actor.activeClubId || req.targetId === actor.activeClubId)
+      Boolean(req.targetId && req.targetId === actor.activeClubId)
     ) {
       return { allowed: true };
     }
     if (
       req.targetType === 'coach' &&
       actor.mode === 'coach' &&
-      (!req.targetId || !actor.activeCoachId || req.targetId === actor.activeCoachId)
+      Boolean(req.targetId && req.targetId === actor.activeCoachId)
     ) {
       return { allowed: true };
     }
@@ -599,7 +599,9 @@ export function applyRoleRequestModeration(
         const matchesName = Boolean(
           targetClubNameNorm && normText(c.name) === targetClubNameNorm
         );
-        return matchesId || matchesName;
+        // Un homonyme appartenant à un autre compte n'est jamais repris.
+        const foreign = Boolean(c.ownerUid && c.ownerUid !== identity.userId);
+        return !foreign && (matchesId || matchesName);
       });
 
       targetClubDisplayName = requestedClubName;
@@ -617,6 +619,7 @@ export function applyRoleRequestModeration(
               : isClubDossierComplete(mergedDossier) || Boolean(c.isVerified);
           return {
             ...c,
+            ownerUid: c.ownerUid || identity.userId || undefined,
             moderationStatus: 'valide',
             isPublic: true,
             isVerified: finalVerified,
@@ -641,6 +644,7 @@ export function applyRoleRequestModeration(
         const resolvedCity = clubTarget?.city || linkedClubRequest?.city || 'Alger';
         const createdClub: Club = {
           id: nextClubId,
+          ownerUid: identity.userId || undefined,
           name: requestedClubName,
           city: resolvedCity,
           address: effectiveDossier?.address?.trim() || resolvedCity,
