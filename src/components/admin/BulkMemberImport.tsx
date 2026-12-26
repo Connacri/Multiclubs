@@ -18,15 +18,30 @@ export function BulkMemberImport({
   onImport: (rows: ImportedMemberRow[]) => void;
 }) {
   const [rows, setRows] = useState<ImportedMemberRow[]>([{ ...EMPTY }]);
+  const [fileError, setFileError] = useState('');
   const valid = rows.filter((r) => r.fullName.trim().length >= 2);
+  const atLimit = rows.length >= MAX_IMPORT_ROWS;
 
   const update = (i: number, key: keyof ImportedMemberRow, value: string) =>
     setRows((prev) => prev.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
 
   const readFile = async (file?: File) => {
-    if (!file || file.size > 1_000_000) return;
-    const parsed = parseMemberList(await file.text());
-    if (parsed.length) setRows(parsed);
+    setFileError('');
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setFileError('Fichier trop volumineux (1 Mo maximum).');
+      return;
+    }
+    try {
+      const parsed = parseMemberList(await file.text());
+      if (!parsed.length) {
+        setFileError('Aucune ligne valide détectée (format : nom ; téléphone ; email ; discipline).');
+        return;
+      }
+      setRows(parsed);
+    } catch {
+      setFileError('Impossible de lire ce fichier.');
+    }
   };
 
   return (
@@ -46,6 +61,11 @@ export function BulkMemberImport({
             e.target.value = '';
           }}
         />
+        {fileError && (
+          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            {fileError}
+          </p>
+        )}
         <datalist id="bulk-disciplines">
           {disciplines.map((d) => (
             <option key={d} value={d} />
@@ -79,8 +99,13 @@ export function BulkMemberImport({
             </tbody>
           </table>
         </div>
-        <div className="flex gap-2">
-          <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setRows((p) => [...p, { ...EMPTY }])}>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={atLimit}
+            className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
+            onClick={() => setRows((p) => (p.length >= MAX_IMPORT_ROWS ? p : [...p, { ...EMPTY }]))}
+          >
             + Ligne
           </button>
           <button
@@ -90,10 +115,14 @@ export function BulkMemberImport({
             onClick={() => {
               onImport(valid);
               setRows([{ ...EMPTY }]);
+              setFileError('');
             }}
           >
             Ajouter {valid.length} adhérent(s)
           </button>
+          {atLimit && (
+            <span className="text-xs text-slate-500">Limite de {MAX_IMPORT_ROWS} lignes atteinte.</span>
+          )}
         </div>
       </div>
     </details>

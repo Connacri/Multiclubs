@@ -69,8 +69,11 @@ export function ClubCalendarPanel({
           <input type="date" aria-label="Fermé du" className={FIELD} value={from} onChange={(e) => setFrom(e.target.value)} />
           <input type="date" aria-label="Fermé au" className={FIELD} value={to} onChange={(e) => setTo(e.target.value)} />
           <input aria-label="Motif" placeholder="Motif" className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button type="button" className={BUTTON} disabled={!from || !reason.trim()} onClick={() => { onClose(from, to || from, reason.trim()); setFrom(''); setTo(''); setReason(''); }}>Fermer</button>
+          <button type="button" className={BUTTON} disabled={!from || !reason.trim() || (Boolean(to) && to < from)} onClick={() => { onClose(from, to || from, reason.trim()); setFrom(''); setTo(''); setReason(''); }}>Fermer</button>
         </div>
+        {Boolean(to && from && to < from) && (
+          <p role="alert" className="text-xs text-red-600 dark:text-red-400">La date de fin doit être postérieure ou égale à la date de début.</p>
+        )}
       </div>
 
       <div className="space-y-2">
@@ -88,7 +91,7 @@ export function ClubCalendarPanel({
           <input type="date" aria-label="Nouvelle date" className={FIELD} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
           <input type="time" aria-label="Nouveau début" className={FIELD} value={newStart} onChange={(e) => setNewStart(e.target.value)} />
           <input type="time" aria-label="Nouvelle fin" className={FIELD} value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
-          <button type="button" className={BUTTON} disabled={!eventId || newDate < today || !newStart || newEnd <= newStart} onClick={() => { onChangeSession({ eventId, date: newDate, startTime: newStart, endTime: newEnd }); setEventId(''); }}>Reporter</button>
+          <button type="button" className={BUTTON} disabled={!eventId || !newDate || newDate < today || !newStart || !newEnd || newEnd <= newStart} onClick={() => { onChangeSession({ eventId, date: newDate, startTime: newStart, endTime: newEnd }); setEventId(''); setNewDate(''); setNewStart(''); setNewEnd(''); }}>Reporter</button>
         </div>
       </div>
 

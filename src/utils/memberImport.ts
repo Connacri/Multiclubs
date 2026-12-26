@@ -49,7 +49,7 @@ export function parseMemberList(text: string): ImportedMemberRow[] {
 const phoneKey = (v?: string) => (v || '').replace(/\D/g, '');
 const textKey = (v?: string) => (v || '').trim().toLowerCase();
 
-/** Doublon : même email, ou même nom avec le même téléphone (un parent peut partager son numéro). */
+/** Doublon : même couple (email, nom) ou même couple (nom, téléphone) — un parent peut partager son email ou numéro. */
 export function dedupeImport(
   rows: ImportedMemberRow[],
   existing: ReadonlyArray<{ fullName: string; phone?: string; email?: string }>

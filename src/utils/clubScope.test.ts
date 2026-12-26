@@ -39,6 +39,20 @@ test('notifications de rôle : stables, sans doublon, soldées après décision'
   assert.ok(done.notifications.find((n) => n.id.endsWith(':reviewer'))!.read);
 });
 
+test('import : email partagé autorisé pour noms différents, doublon exact bloqué', () => {
+  const existing = [{ fullName: 'Ali Ben', phone: '0550111222', email: 'parent@x.dz' }];
+  const rows = [
+    { fullName: 'Ali Ben', phone: '0660000000', email: 'parent@x.dz', discipline: '' },
+    { fullName: 'Sara Ben', phone: '0550111222', email: 'parent@x.dz', discipline: '' },
+  ];
+  assert.deepEqual(dedupeImport(rows, existing).map((r) => r.fullName), ['Sara Ben']);
+});
+
+test('import : plafond à 500 lignes', () => {
+  const csv = ['Nom;Téléphone;Email', ...Array.from({ length: 520 }, (_, i) => `Membre ${i};0550${i};`)].join('\n');
+  assert.equal(parseMemberList(csv).length, 500);
+});
+
 test('plage de fermeture', () => {
   assert.equal(expandDateRange('2026-12-30', '2027-01-02').length, 4);
   assert.equal(expandDateRange('2027-01-02', '2027-01-01').length, 0);

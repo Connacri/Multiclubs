@@ -30,13 +30,28 @@ export function ClubStagesPanel({
   onToast: (message: string, tone?: 'error') => void;
 }) {
   const [form, setForm] = useState<Omit<ClubStage, 'id' | 'clubId' | 'clubName' | 'creatorUid' | 'status' | 'createdAt'>>(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   if (!user?.emailVerified) {
     return <p className="text-sm text-slate-500">Connectez-vous avec un e-mail vérifié pour voir les stages des clubs.</p>;
   }
-  const run = (job: Promise<unknown>, done: string) =>
-    void job.then(() => onToast(done), () => onToast('Envoi refusé ou hors ligne. Vérifiez la connexion et les droits.', 'error'));
+  const run = (job: Promise<unknown>, done: string, onSuccess?: () => void) => {
+    setBusy(true);
+    void job
+      .then(
+        () => {
+          onSuccess?.();
+          onToast(done);
+        },
+        () => onToast('Envoi refusé ou hors ligne. Vérifiez la connexion et les droits.', 'error')
+      )
+      .finally(() => setBusy(false));
+  };
   const ready = form.title.trim() && form.discipline.trim() && form.date >= today && form.endTime > form.startTime;
+  const upcoming = stages
+    .filter((s) => s.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <section className="mb-5 space-y-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
@@ -60,15 +75,27 @@ export function ClubStagesPanel({
             <label className="text-sm">Prix (DZD) <input className={`${FIELD} w-24`} type="number" min={0} value={form.priceDzd} onChange={(e) => set({ priceDzd: Math.max(0, Number(e.target.value) || 0) })} /></label>
             <label className="text-sm">Places <input className={`${FIELD} w-20`} type="number" min={1} value={form.capacity} onChange={(e) => set({ capacity: Math.max(1, Number(e.target.value) || 1) })} /></label>
             <textarea className={`${FIELD} w-full`} aria-label="Description" placeholder="Description" value={form.description} onChange={(e) => set({ description: e.target.value })} />
-            <button type="button" className={BUTTON} disabled={!ready} onClick={() => { run(publishStage(user, { ...form, clubId: club.id, clubName: club.name }), 'Stage publié.'); setForm(EMPTY); }}>Publier</button>
+            <button
+              type="button"
+              className={BUTTON}
+              disabled={!ready || busy}
+              onClick={() => run(publishStage(user, { ...form, clubId: club.id, clubName: club.name }), 'Stage publié.', () => setForm(EMPTY))}
+            >
+              Publier
+            </button>
           </div>
         </details>
       )}
 
-      {stages.filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date)).map((s) => {
+      {upcoming.length === 0 && (
+        <p className="text-sm text-slate-500">Aucun stage ou masterclass à venir pour le moment.</p>
+      )}
+
+      {upcoming.map((s) => {
         const mine = s.creatorUid === user.uid;
         const received = applications.filter((a) => a.stageId === s.id && mine);
         const sent = applications.find((a) => a.stageId === s.id && a.applicantUid === user.uid);
+        const note = notes[s.id] || '';
         return (
           <article key={s.id} className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
             <p className="text-sm font-medium">{s.title} · {s.clubName}</p>
@@ -82,18 +109,35 @@ export function ClubStagesPanel({
                     {a.message && <span className="text-xs text-slate-500">{a.message}</span>}
                     {a.status === 'en_attente' && (
                       <>
-                        <button type="button" className={BUTTON} disabled={received.filter((x) => x.status === 'acceptee').length >= s.capacity} onClick={() => run(decideApplication(a.id, 'acceptee'), 'Candidature acceptée.')}>Accepter</button>
-                        <button type="button" className="text-sm underline" onClick={() => run(decideApplication(a.id, 'refusee'), 'Candidature refusée.')}>Refuser</button>
+                        <button type="button" className={BUTTON} disabled={busy || received.filter((x) => x.status === 'acceptee').length >= s.capacity} onClick={() => run(decideApplication(a.id, 'acceptee'), 'Candidature acceptée.')}>Accepter</button>
+                        <button type="button" className="text-sm underline disabled:opacity-40" disabled={busy} onClick={() => run(decideApplication(a.id, 'refusee'), 'Candidature refusée.')}>Refuser</button>
                       </>
                     )}
                   </div>
                 ))}
-                <button type="button" className="text-xs underline" onClick={() => run(archiveStage(s.id), 'Stage retiré.')}>Retirer ce stage</button>
+                <button type="button" className="text-xs underline disabled:opacity-40" disabled={busy} onClick={() => run(archiveStage(s.id), 'Stage retiré.')}>Retirer ce stage</button>
               </>
             ) : sent ? (
               <p className="text-xs">Votre candidature : {STATUS[sent.status]}</p>
             ) : (
-              <button type="button" className={BUTTON} onClick={() => run(applyToStage(user, s, applicantName, ''), 'Candidature envoyée.')}>Candidater</button>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  className={`${FIELD} min-w-[180px] flex-1`}
+                  aria-label={`Message pour ${s.title}`}
+                  placeholder="Message optionnel (max 600 car.)"
+                  maxLength={600}
+                  value={note}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                />
+                <button
+                  type="button"
+                  className={BUTTON}
+                  disabled={busy}
+                  onClick={() => run(applyToStage(user, s, applicantName, note), 'Candidature envoyée.', () => setNotes((prev) => ({ ...prev, [s.id]: '' })))}
+                >
+                  Candidater
+                </button>
+              </div>
             )}
           </article>
         );
